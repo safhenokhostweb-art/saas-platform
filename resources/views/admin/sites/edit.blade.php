@@ -307,6 +307,70 @@
 
     @include('admin.asset-access.partials.site-grants-panel')
 
+    {{-- تاریخچه به‌روزرسانی‌ها و تغییرات اعمال‌شده روی این سایت --}}
+    <div class="card p-5 shadow-sm rounded-2xl mb-5 border border-indigo-100 bg-white">
+        <div class="flex items-center justify-between flex-wrap gap-2 mb-4 pb-3 border-b border-gray-100">
+            <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center font-bold text-base">🚀</span>
+                <div>
+                    <h5 class="font-bold text-gray-900 m-0 text-sm">تاریخچه به‌روزرسانی‌ها و تغییرات این سایت</h5>
+                    <p class="text-xs text-gray-500 m-0">شامل ارتقاهای سراسری ناوگان و به‌روزرسانی‌های اختصاصی اعمال‌شده</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('admin.sites.updates.index', $site) }}" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition">
+                    <span>➕</span>
+                    <span>مدیریت و ثبت بروزرسانی</span>
+                </a>
+            </div>
+        </div>
+
+        @if(!isset($appliedUpdates) || $appliedUpdates->isEmpty())
+            <p class="text-xs text-gray-500 text-center py-4">هنوز به‌روزرسانی‌ای برای این سایت ثبت نشده است.</p>
+        @else
+            <div class="divide-y divide-gray-100">
+                @foreach($appliedUpdates as $update)
+                    <div class="py-3 flex items-start justify-between flex-wrap gap-2">
+                        <div class="space-y-1">
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-2 py-0.5 rounded text-xs font-mono font-bold bg-indigo-100 text-indigo-800">
+                                    {{ $update->version ?: $update->version_label }}
+                                </span>
+                                <span class="text-xs font-bold text-gray-800">
+                                    {{ $update->title ?: 'به‌روزرسانی سایت' }}
+                                </span>
+                                <span class="px-2 py-0.5 rounded text-[10px] font-semibold {{ $update->update_type === 'feature' ? 'bg-emerald-100 text-emerald-800' : ($update->update_type === 'security' ? 'bg-rose-100 text-rose-800' : 'bg-blue-100 text-blue-800') }}">
+                                    {{ $update->getTypeLabel() }}
+                                </span>
+                                @if($update->isFleet())
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-purple-100 text-purple-800">ارتقای ناوگان</span>
+                                @else
+                                    <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-gray-100 text-gray-700">اختصاصی سایت</span>
+                                @endif
+                            </div>
+                            @if(!empty($update->notes))
+                                <p class="text-xs text-gray-600 leading-relaxed mb-0">{{ $update->notes }}</p>
+                            @endif
+                            @if(!empty($update->features) && is_array($update->features))
+                                <div class="flex flex-wrap gap-1.5 pt-1">
+                                    @foreach($update->features as $group)
+                                        <span class="inline-flex items-center gap-1 text-[11px] bg-slate-50 text-slate-700 px-2 py-0.5 rounded border border-slate-200">
+                                            <span class="text-indigo-500 font-bold">✓</span>
+                                            <span>{{ $group['category'] ?? 'امکانات' }}</span>
+                                        </span>
+                                    @endforeach
+                                </div>
+                            @endif
+                        </div>
+                        <div class="text-[11px] text-gray-500 font-medium">
+                            📅 {{ $update->shamsi_date ?: ($update->distributed_at ? \App\Helpers\Jalali::formatFa($update->distributed_at) : '—') }}
+                        </div>
+                    </div>
+                @endforeach
+            </div>
+        @endif
+    </div>
+
     @if(isset($hasNewerThemeRelease) && $hasNewerThemeRelease)
     <form id="upgrade-theme-form" method="POST" action="{{ route('admin.onboarding.fleet-update') }}" class="hidden">
         @csrf

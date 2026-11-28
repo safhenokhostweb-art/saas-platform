@@ -242,6 +242,14 @@ class SiteController extends Controller
         $verticals = BusinessVerticals::LABELS;
         $sourceLabels = SiteAssetGrant::SOURCE_LABELS;
 
+        $appliedUpdates = \App\Models\SiteUpdate::query()
+            ->forSite($site->id)
+            ->published()
+            ->orderByDesc('release_date')
+            ->orderByDesc('id')
+            ->take(10)
+            ->get();
+
         return view('admin.sites.edit', compact(
             'site',
             'customers',
@@ -253,7 +261,8 @@ class SiteController extends Controller
             'entitlements',
             'assetRows',
             'verticals',
-            'sourceLabels'
+            'sourceLabels',
+            'appliedUpdates'
         ));
     }
 
