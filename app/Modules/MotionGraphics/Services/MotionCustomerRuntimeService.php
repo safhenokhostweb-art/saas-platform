@@ -275,9 +275,12 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
     private function publicCatalogAssetIds(): array
     {
         return MotionGraphic::query()
-            ->whereIn('slug', array_keys(MotionLibraryCatalogService::ASSETS))
+            ->where(function ($q) {
+                $q->whereIn('slug', array_keys(MotionLibraryCatalogService::ASSETS))
+                  ->orWhere('visibility', MotionGraphic::VISIBILITY_PUBLIC)
+                  ->orWhere('access_type', 'free');
+            })
             ->where('ownership_type', MotionGraphic::OWNERSHIP_GLOBAL)
-            ->where('visibility', MotionGraphic::VISIBILITY_PUBLIC)
             ->where('runtime_enabled', true)
             ->whereNotNull('published_version')
             ->orderBy('id')

@@ -4659,7 +4659,7 @@ class BlockRenderer
             return '';
         }
 
-        return '<div class="tb-nav-header-topbar' . $topbarHideMobile . '"' . $topbarStyleAttr . ' data-tb-inspector-target="topbar">'
+        return '<div class="tb-nav-header-topbar' . $topbarHideMobile . '"' . $topbarStyleAttr . $this->inspectorTargetAttrs('topbar', 'topbar_bg', 'topbar_hide_mobile') . '>'
             . '<div class="tb-nav-header-topbar-inner">'
             . ($topbarStart !== '' ? '<div class="tb-topbar-start">' . $topbarStart . '</div>' : '')
             . ($topbarEnd !== '' ? '<div class="tb-topbar-end">' . $topbarEnd . '</div>' : '')
@@ -5141,20 +5141,20 @@ class BlockRenderer
         }
         $desktopLogo = '';
         if ($siteLogoHtml !== '') {
-            $desktopLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop" data-tb-inspector-target="logo">' . $siteLogoHtml . '</div>';
+            $desktopLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop"' . $this->inspectorTargetAttrs('logo', 'logo_height', 'sticky') . '>' . $siteLogoHtml . '</div>';
         } elseif ($desktopLogoContent !== '') {
             $desktopLogoStyle = ($desktopLogoImage !== '')
                 ? ' style="--tb-logo-h:' . $logoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px"'
                 : '';
-            $desktopLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop" data-tb-inspector-target="logo"><a href="' . $logoUrl . '" class="tb-nav-header-logo' . ($desktopLogoImage !== '' ? ' tb-nav-header-logo--image' : '') . '"' . $desktopLogoStyle . ' data-widget-slot="logo" data-tb-inspector-target="logo">' . $desktopLogoContent . '</a></div>';
+            $desktopLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop"' . $this->inspectorTargetAttrs('logo', 'logo_height', 'sticky') . '><a href="' . $logoUrl . '" class="tb-nav-header-logo' . ($desktopLogoImage !== '' ? ' tb-nav-header-logo--image' : '') . '"' . $desktopLogoStyle . ' data-widget-slot="logo"' . $this->inspectorTargetAttrs('logo', 'logo_height', 'sticky') . '>' . $desktopLogoContent . '</a></div>';
         }
 
         $mobileLogo = '';
         if ($mobileLogoImage !== '') {
-            $mobileLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--mobile" data-tb-inspector-target="logo"><a href="' . $logoUrl . '" class="tb-nav-header-logo tb-nav-header-logo--image tb-nav-header-logo--mobile" style="--tb-logo-h:' . $mobileLogoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px" data-widget-slot="logo" data-tb-inspector-target="logo"><img src="' . $mobileLogoImage . '" alt="' . $logoAlt . '" class="tb-nav-header-logo-img' . $logoAnimClass . '" style="--tb-hdr-logo-anim-dur:' . $logoAnimDur . ';" height="' . $mobileLogoHeight . '" decoding="async"></a></div>';
+            $mobileLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--mobile"' . $this->inspectorTargetAttrs('logo', 'logo_height_mobile', 'sticky') . '><a href="' . $logoUrl . '" class="tb-nav-header-logo tb-nav-header-logo--image tb-nav-header-logo--mobile" style="--tb-logo-h:' . $mobileLogoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px" data-widget-slot="logo"' . $this->inspectorTargetAttrs('logo', 'logo_height_mobile', 'sticky') . '><img src="' . $mobileLogoImage . '" alt="' . $logoAlt . '" class="tb-nav-header-logo-img' . $logoAnimClass . '" style="--tb-hdr-logo-anim-dur:' . $logoAnimDur . ';" height="' . $mobileLogoHeight . '" decoding="async"></a></div>';
         }
         if ($desktopLogo === '' && $mobileLogo === '') {
-            $desktopLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop" data-tb-inspector-target="logo"><span class="tb-nav-header-logo" data-widget-slot="logo" data-tb-inspector-target="logo">' . ($logoText !== '' ? $logoText : 'خانه') . '</span></div>';
+            $desktopLogo = '<div class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop"' . $this->inspectorTargetAttrs('logo', 'logo_height', 'sticky') . '><span class="tb-nav-header-logo" data-widget-slot="logo"' . $this->inspectorTargetAttrs('logo', 'logo_height', 'sticky') . '>' . ($logoText !== '' ? $logoText : 'خانه') . '</span></div>';
         }
 
         $menuHtml = '';
@@ -5230,12 +5230,12 @@ class BlockRenderer
                 $toggleAttrs = str_contains($searchAttrs, ' data-tb-search=')
                     ? ' aria-haspopup="dialog" data-tb-search-open="' . $this->escapeAttr($searchFormId) . '"'
                     : ' aria-expanded="false" aria-controls="' . $this->escapeAttr($searchFormId) . '"';
-                $searchHtml = '<div class="tb-nav-header-search-wrap tb-nav-header-search-wrap--icon" data-tb-inspector-target="search">'
+                $searchHtml = '<div class="tb-nav-header-search-wrap tb-nav-header-search-wrap--icon"' . $this->inspectorTargetAttrs('search', 'action_icon_bg', 'search_scope') . '>'
                     . '<button type="button" class="tb-nav-header-search-toggle tb-nav-header-icon-link" aria-label="باز کردن جستجو"' . $toggleAttrs . '>' . $this->iconHtml('search') . '</button>'
                     . '<form id="' . $this->escapeAttr($searchFormId) . '" class="tb-nav-header-search tb-nav-header-search-popover" role="search" hidden' . $searchAttrs . '>' . $searchInput . '<button type="submit" class="tb-nav-header-search-submit" aria-label="جستجو">' . $this->iconHtml('search') . '</button></form>'
                     . '</div>';
             } else {
-                $searchHtml = '<form id="' . $this->escapeAttr($searchFormId) . '" class="tb-nav-header-search" role="search"' . $searchAttrs . ' data-tb-inspector-target="search">'
+                $searchHtml = '<form id="' . $this->escapeAttr($searchFormId) . '" class="tb-nav-header-search" role="search"' . $searchAttrs . $this->inspectorTargetAttrs('search', 'action_icon_bg', 'search_scope') . '>'
                     . $searchInput
                     . '</form>';
             }
@@ -5246,7 +5246,7 @@ class BlockRenderer
         $socialDisplay = $props['header_social_display'] ?? ($this->flag($props['show_social_in_main_header'] ?? false) ? 'main_header' : 'topbar');
         $showInMainHeader = !isset($props['header_social_display']) || in_array($socialDisplay, ['main_header', 'all'], true) || $this->flag($props['show_social_in_main_header'] ?? false);
         $socialClasses = 'tb-nav-header-social' . ($this->flag($props['social_show_mobile'] ?? false) ? ' tb-nav-header-social--mobile' : '');
-        $socialHtml = ($showInMainHeader && !empty($socialLinks)) ? '<div class="tb-nav-header-social-wrap" data-tb-inspector-target="social">' . $this->socialIconsHtml($socialLinks, $safeId . '-quick', 'quick-access', $socialStyle, $socialClasses, true) . '</div>' : '';
+        $socialHtml = ($showInMainHeader && !empty($socialLinks)) ? '<div class="tb-nav-header-social-wrap"' . $this->inspectorTargetAttrs('social', 'social_icon_size', 'header_social_display') . '>' . $this->socialIconsHtml($socialLinks, $safeId . '-quick', 'quick-access', $socialStyle, $socialClasses, true) . '</div>' : '';
 
         $phoneHtml = '';
         $phone = trim($this->stringify($props['phone'] ?? ''));
@@ -5256,22 +5256,23 @@ class BlockRenderer
             $safePhoneUrl = $phoneHref !== '' ? $this->linkHref('tel:' . $phoneHref, '') : '';
             if ($safePhoneUrl !== '') {
                 $rawPhoneGlowColor = trim($this->stringify($props['phone_glow_color'] ?? ''));
-                $phoneGlow = $glowEnabled || $this->flag($props['phone_glow_enabled'] ?? false) || $rawPhoneGlowColor !== '';
-                $phoneGlowColor = $this->escapeAttr($this->cssColor($rawPhoneGlowColor !== '' ? $rawPhoneGlowColor : $rawGlowColor, 'var(--tb-primary, #c2410c)'));
-                $phoneGlowClass = $phoneGlow ? ' tb-phone--glow tb-nav-header-glow' : '';
-                $phoneGlowStyle = $rawPhoneGlowColor !== '' ? ' style="--tb-nav-header-glow:' . $phoneGlowColor . ';--phone-glow-color:' . $phoneGlowColor . '"' : '';
-                $phoneHtml = '<a href="' . $safePhoneUrl . '" class="tb-nav-header-phone' . $phoneGlowClass . '"' . $phoneGlowStyle . ' data-widget-slot="contact" data-tb-inspector-target="phone">' . $this->escape($phone) . '</a>';
+                $phoneGlow = $this->flag($props['phone_glow_enabled'] ?? false) || $rawPhoneGlowColor !== '';
+                $phoneGlowColor = $this->escapeAttr($this->cssColor($rawPhoneGlowColor, 'var(--tb-primary, #c2410c)'));
+                $phoneGlowClass = $phoneGlow ? ' tb-phone--glow' : '';
+                $phoneGlowStyle = $phoneGlow ? ' style="--tb-phone-glow-color:' . $phoneGlowColor . ';--phone-glow-color:' . $phoneGlowColor . '"' : '';
+                $phoneIconSvg = '<svg class="tb-phone-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="16" height="16" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>';
+                $phoneHtml = '<a href="' . $safePhoneUrl . '" class="tb-nav-header-phone' . $phoneGlowClass . '"' . $phoneGlowStyle . ' data-widget-slot="contact"' . $this->inspectorTargetAttrs('phone', 'phone_glow_enabled', 'sticky') . '>' . $phoneIconSvg . '<span class="tb-phone-digits">' . $this->escape($phone) . '</span></a>';
             }
         }
 
         $cartHtml = '';
         if ($this->flag($props['show_cart'] ?? false)) {
-            $cartHtml = '<span data-tb-inspector-target="cart">' . $this->cartTriggerHtml('tb-nav-header-icon-link tb-nav-header-cart', $this->iconHtml('shopping-cart')) . '</span>';
+            $cartHtml = '<span' . $this->inspectorTargetAttrs('cart', 'action_icon_bg', 'sticky') . '>' . $this->cartTriggerHtml('tb-nav-header-icon-link tb-nav-header-cart', $this->iconHtml('shopping-cart')) . '</span>';
         }
         $accountHtml = '';
         if ($this->flag($props['show_account'] ?? false)) {
             $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
-            $accountHtml = '<a href="' . $accountUrl . '" class="tb-nav-header-icon-link tb-nav-header-account" aria-label="حساب کاربری" data-tb-inspector-target="account">' . $this->iconHtml('user') . '</a>';
+            $accountHtml = '<a href="' . $accountUrl . '" class="tb-nav-header-icon-link tb-nav-header-account" aria-label="حساب کاربری"' . $this->inspectorTargetAttrs('account', 'action_icon_bg', 'sticky') . '>' . $this->iconHtml('user') . '</a>';
         }
         $darkToggleHtml = '';
         if ($this->flag($props['show_dark_toggle'] ?? false)) {
@@ -5289,22 +5290,23 @@ class BlockRenderer
         $isGlass = $skin === 'glass_nimbus' || $skin === 'header_glass_nimbus';
         $isModern = $skin === 'modern' || $skin === 'header_modern_v1';
         if ($ctaText !== '' && (!$isModern || $this->showsLink($ctaUrl))) {
-            $rawCtaGlowColor = trim($this->stringify($props['cta_glow_color'] ?? $rawGlowColor));
-            $ctaGlow = $glowEnabled || $rawCtaGlowColor !== '';
+            $rawCtaGlowColor = trim($this->stringify($props['cta_glow_color'] ?? ''));
+            $ctaGlow = $this->flag($props['cta_glow_enabled'] ?? false) || $rawCtaGlowColor !== '';
             $ctaGlowColor = $this->escapeAttr($this->cssColor($rawCtaGlowColor, 'var(--tb-primary, #c2410c)'));
             $ctaGlowClass = $ctaGlow ? ' tb-cta--glow tb-nav-header-glow' : '';
             $ctaGlowStyle = $ctaGlow ? ' style="--tb-nav-header-glow:' . $ctaGlowColor . ';--cta-glow-color:' . $ctaGlowColor . '"' : '';
             $ctaArrow = ($isGlass || !empty($props['cta_arrow'])) ? ' <span class="tb-btn-arrow" aria-hidden="true">←</span>' : '';
             $ctaOutline = ($props['cta_style'] ?? 'primary') === 'outline';
             $ctaInner = $this->headerButtonIcon($props['cta_icon'] ?? '') . ($isGlass ? '<span>' . $ctaText . '</span>' . $ctaArrow : $ctaText);
+            $ctaTargetAttrs = $this->inspectorTargetAttrs('cta', 'cta_style', 'sticky');
             if ($isModern) {
-                $ctaHtml = '<a class="tb-header-modern__cta" href="' . $ctaUrl . '"' . $this->deadLinkMark($ctaUrl) . $this->inspectorTarget('cta') . '>' . $ctaInner . '</a>';
+                $ctaHtml = '<a class="tb-header-modern__cta" href="' . $ctaUrl . '"' . $this->deadLinkMark($ctaUrl) . $ctaTargetAttrs . '>' . $ctaInner . '</a>';
                 $ctaPlainHtml = $ctaHtml;
             } else {
                 $ctaSkinClass = $isGlass ? ' tb-header-cta-primary' : '';
                 $ctaClass = 'tb-btn ' . ($ctaOutline ? 'tb-nav-header-cta--outline' : 'tb-btn-primary') . ' tb-nav-header-cta' . $ctaSkinClass;
-                $ctaHtml = '<a href="' . $ctaUrl . '" class="' . $ctaClass . $ctaGlowClass . '"' . $ctaGlowStyle . $this->deadLinkMark($ctaUrl) . $this->inspectorTarget('cta') . '>' . $ctaInner . '</a>';
-                $ctaPlainHtml = '<a href="' . $ctaUrl . '" class="' . $ctaClass . '"' . $this->deadLinkMark($ctaUrl) . $this->inspectorTarget('cta') . '>' . $ctaInner . '</a>';
+                $ctaHtml = '<a href="' . $ctaUrl . '" class="' . $ctaClass . $ctaGlowClass . '"' . $ctaGlowStyle . $this->deadLinkMark($ctaUrl) . $ctaTargetAttrs . '>' . $ctaInner . '</a>';
+                $ctaPlainHtml = '<a href="' . $ctaUrl . '" class="' . $ctaClass . '"' . $this->deadLinkMark($ctaUrl) . $ctaTargetAttrs . '>' . $ctaInner . '</a>';
             }
         }
         // ADR-084: the second button sits before the first one in the same slot.
@@ -5316,7 +5318,7 @@ class BlockRenderer
         $cta2Url = $this->linkHref($props['cta2_url'] ?? $props['secondary_url'] ?? '', '#');
         if ($cta2Text !== '' && (!$isModern || $this->showsLink($cta2Url))) {
             $cta2Class = 'tb-btn ' . (($props['cta2_style'] ?? 'outline') === 'primary' ? 'tb-btn-primary' : 'tb-nav-header-cta--outline') . ' tb-nav-header-cta tb-nav-header-cta--second' . ($isModern ? ' tb-header-modern__cta tb-header-modern__cta--second' : '');
-            $cta2Html = '<a href="' . $cta2Url . '" class="' . $cta2Class . '"' . $this->deadLinkMark($cta2Url) . ' data-tb-inspector-target="login">' . $this->headerButtonIcon($props['cta2_icon'] ?? '') . $cta2Text . '</a>';
+            $cta2Html = '<a href="' . $cta2Url . '" class="' . $cta2Class . '"' . $this->deadLinkMark($cta2Url) . $this->inspectorTargetAttrs('login', 'cta2_style', 'sticky') . '>' . $this->headerButtonIcon($props['cta2_icon'] ?? '') . $cta2Text . '</a>';
         }
 
         // ADR-084: what the open drawer carries besides the menu (phones move
@@ -5367,20 +5369,20 @@ class BlockRenderer
         $showDrawerSocial = $this->flag($props['drawer_show_social'] ?? ($props['social_show_mobile'] ?? false))
             || in_array($props['header_social_display'] ?? '', ['mobile_drawer', 'all'], true);
         $drawerSocial = ($showDrawerSocial && $socialHtml !== '')
-            ? '<div class="tb-nav-header-drawer-social tb-nav-header-drawer-only" data-tb-inspector-target="social" style="display:flex;gap:0.5rem;justify-content:center;padding:0.75rem 0;">' . $socialHtml . '</div>'
+            ? '<div class="tb-nav-header-drawer-social tb-nav-header-drawer-only"' . $this->inspectorTargetAttrs('social', 'social_icon_size', 'header_social_display') . ' style="display:flex;gap:0.5rem;justify-content:center;padding:0.75rem 0;">' . $socialHtml . '</div>'
             : '';
         $drawerDarkToggleHtml = '';
         if ($this->flag($props['show_dark_toggle'] ?? false)) {
             $drawerDarkToggleHtml = $this->renderDarkModeToggle($safeId, $props['light_mode_icon'] ?? 'sun', $props['dark_mode_icon'] ?? 'moon', 'mobile');
         }
         $drawerDark = ($this->flag($props['show_dark_toggle'] ?? false) && $drawerDarkToggleHtml !== '')
-            ? '<div class="tb-nav-header-drawer-dark tb-nav-header-drawer-only" data-tb-inspector-target="dark_toggle" style="display:flex;justify-content:center;padding:0.5rem 0;">' . $drawerDarkToggleHtml . '</div>'
+            ? '<div class="tb-nav-header-drawer-dark tb-nav-header-drawer-only"' . $this->inspectorTargetAttrs('dark_toggle', 'dark_mode_icon', 'sticky') . ' style="display:flex;justify-content:center;padding:0.5rem 0;">' . $drawerDarkToggleHtml . '</div>'
             : '';
 
-        $closeButton = '<button type="button" class="tb-nav-header-menu-close" aria-label="بستن منو" data-tb-inspector-target="mobile">' . $this->iconHtml('x') . '</button>';
+        $closeButton = '<button type="button" class="tb-nav-header-menu-close" aria-label="بستن منو"' . $this->inspectorTargetAttrs('mobile', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('x') . '</button>';
         $menuHtml = $hasMenu
-            ? '<nav class="tb-nav-header-links" aria-label="' . $menuLabel . '" data-widget-slot="menu" data-tb-inspector-target="menu">'
-                . '<div id="' . $this->escapeAttr($menuPanelId) . '" class="tb-nav-header-menu-panel" data-tb-inspector-target="mobile">'
+            ? '<nav class="tb-nav-header-links" aria-label="' . $menuLabel . '" data-widget-slot="menu"' . $this->inspectorTargetAttrs('menu', 'menu_typography', 'burger_breakpoint') . '>'
+                . '<div id="' . $this->escapeAttr($menuPanelId) . '" class="tb-nav-header-menu-panel"' . $this->inspectorTargetAttrs('mobile', 'burger_color', 'burger_breakpoint') . '>'
                 . ($drawerLogo !== '' ? '<div class="tb-nav-header-drawer-head">' . $drawerLogo . $closeButton . '</div>' : $closeButton)
                 . $drawerSearch
                 . $menuItemsHtml
@@ -5393,7 +5395,7 @@ class BlockRenderer
         $skin = trim($this->stringify($props['header_skin'] ?? 'default'));
 
         $burger = $menuHtml !== ''
-            ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '" data-tb-inspector-target="mobile">' . $this->iconHtml('menu') . '</button>'
+            ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '"' . $this->inspectorTargetAttrs('mobile', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('menu') . '</button>'
             : '';
 
         $headerOrderRaw = $props['header_order'] ?? null;
@@ -5748,7 +5750,7 @@ class BlockRenderer
         // Phase 1 (ADR-067): catalog SVG icons instead of ☀️ 🌙 💻.
         $icons = json_encode(['light' => $lightSvg, 'dark' => $darkSvg, 'system' => $systemSvg], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
 
-        return "<button type=\"button\" id=\"{$toggleId}\" class=\"tb-theme-toggle tb-nav-header-icon-link\" aria-label=\"تغییر حالت رنگی\" data-tb-inspector-target=\"dark_toggle\">
+        return "<button type=\"button\" id=\"{$toggleId}\" class=\"tb-theme-toggle tb-nav-header-icon-link\" aria-label=\"تغییر حالت رنگی\"" . $this->inspectorTargetAttrs('dark_toggle', 'dark_mode_icon', 'sticky') . ">
             <span class=\"tb-theme-toggle-icon\" aria-hidden=\"true\">" . $systemSvg . "</span>
         </button>
         <script>(function(){
@@ -7239,6 +7241,22 @@ class BlockRenderer
     protected function inspectorTarget(string $target): string
     {
         return $this->isEditorRendering() ? ' data-tb-inspector-target="' . $this->escapeAttr($target) . '"' : '';
+    }
+
+    protected function inspectorTargetAttrs(string $target, ?string $styleTarget = null, ?string $advancedTarget = null): string
+    {
+        if (!$this->isEditorRendering()) {
+            return '';
+        }
+        $attrs = ' data-tb-inspector-target="' . $this->escapeAttr($target) . '"';
+        $attrs .= ' data-tb-target-content="' . $this->escapeAttr($target) . '"';
+        if ($styleTarget !== null && $styleTarget !== '') {
+            $attrs .= ' data-tb-target-style="' . $this->escapeAttr($styleTarget) . '"';
+        }
+        if ($advancedTarget !== null && $advancedTarget !== '') {
+            $attrs .= ' data-tb-target-advanced="' . $this->escapeAttr($advancedTarget) . '"';
+        }
+        return $attrs;
     }
 
     /** A `link` field as a validated, attribute-safe href (see escapeUrl()). */

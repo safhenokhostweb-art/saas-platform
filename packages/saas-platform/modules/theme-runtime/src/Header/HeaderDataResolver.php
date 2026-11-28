@@ -166,6 +166,8 @@ final class HeaderDataResolver
             ],
             'actions' => [
                 'phone' => $phone,
+                'phone_glow_enabled' => (bool) ($props['phone_glow_enabled'] ?? false),
+                'phone_glow_color' => (string) ($props['phone_glow_color'] ?? ''),
                 'cta' => [
                     'text' => $ctaText,
                     'url' => $ctaUrl,

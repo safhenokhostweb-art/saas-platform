@@ -19,7 +19,16 @@ final class DatabaseMotionAssetReader implements MotionAssetReadContract
 {
     public function findByCanonicalId(string $assetId, ?int $version = null): ?AssetReadModel
     {
-        $motion = MotionGraphic::query()->where('uuid', $assetId)->with(['group', 'category', 'tags'])->first();
+        $cleanId = str_starts_with($assetId, 'motion:') ? substr($assetId, 7) : $assetId;
+        $motion = MotionGraphic::query()
+            ->where(function ($q) use ($assetId, $cleanId) {
+                $q->where('uuid', $assetId)
+                  ->orWhere('uuid', $cleanId)
+                  ->orWhere('slug', $assetId)
+                  ->orWhere('slug', $cleanId);
+            })
+            ->with(['group', 'category', 'tags'])
+            ->first();
         if ($motion === null) {
             return null;
         }
@@ -39,12 +48,28 @@ final class DatabaseMotionAssetReader implements MotionAssetReadContract
 
     public function resolveActiveVersion(string $assetId): ?int
     {
-        return MotionGraphic::query()->where('uuid', $assetId)->value('published_version');
+        $cleanId = str_starts_with($assetId, 'motion:') ? substr($assetId, 7) : $assetId;
+        return MotionGraphic::query()
+            ->where(function ($q) use ($assetId, $cleanId) {
+                $q->where('uuid', $assetId)
+                  ->orWhere('uuid', $cleanId)
+                  ->orWhere('slug', $assetId)
+                  ->orWhere('slug', $cleanId);
+            })
+            ->value('published_version');
     }
 
     public function verifyLifecycleState(string $assetId, int $version, string $expectedState): bool
     {
-        $motion = MotionGraphic::query()->where('uuid', $assetId)->first();
+        $cleanId = str_starts_with($assetId, 'motion:') ? substr($assetId, 7) : $assetId;
+        $motion = MotionGraphic::query()
+            ->where(function ($q) use ($assetId, $cleanId) {
+                $q->where('uuid', $assetId)
+                  ->orWhere('uuid', $cleanId)
+                  ->orWhere('slug', $assetId)
+                  ->orWhere('slug', $cleanId);
+            })
+            ->first();
         if ($motion === null) {
             return false;
         }

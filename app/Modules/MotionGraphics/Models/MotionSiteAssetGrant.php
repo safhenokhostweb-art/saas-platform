@@ -60,15 +60,88 @@ final class MotionSiteAssetGrant extends Model
 
     public static function isGranted(int $siteId, string $assetId): bool
     {
-        return $siteId > 0 && $assetId !== '' && self::query()->active()
+        if ($siteId <= 0 || $assetId === '') {
+            return false;
+        }
+
+        if (self::query()->active()
             ->where('site_id', $siteId)
             ->where('asset_id', $assetId)
-            ->exists();
+            ->exists()) {
+            return true;
+        }
+
+        $rawAssetId = str_starts_with($assetId, 'motion:') ? substr($assetId, 7) : $assetId;
+
+        if (self::query()->active()
+            ->where('site_id', $siteId)
+            ->where('asset_id', $rawAssetId)
+            ->exists()) {
+            return true;
+        }
+
+        if (class_exists(\App\Models\SiteAssetGrant::class) && \Illuminate\Support\Facades\Schema::hasTable('site_asset_grants')) {
+            $hasCanvasGrant = \App\Models\SiteAssetGrant::query()->active()
+                ->where('site_id', $siteId)
+                ->where('asset_kind', 'motion')
+                ->where(function ($q) use ($assetId, $rawAssetId) {
+                    $q->where('asset_key', $assetId)
+                      ->orWhere('asset_key', $rawAssetId)
+                      ->orWhere('asset_key', 'motion:' . $rawAssetId);
+                })
+                ->exists();
+
+            if ($hasCanvasGrant) {
+                return true;
+            }
+
+            $motion = \SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic::query()
+                ->where('uuid', $rawAssetId)
+                ->orWhere('slug', $rawAssetId)
+                ->first();
+            if ($motion !== null) {
+                return \App\Models\SiteAssetGrant::query()->active()
+                    ->where('site_id', $siteId)
+                    ->where('asset_kind', 'motion')
+                    ->where(function ($q) use ($motion) {
+                        $q->where('asset_key', $motion->uuid)
+                          ->orWhere('asset_key', $motion->slug)
+                          ->orWhere('asset_key', 'motion:' . $motion->slug);
+                    })
+                    ->exists();
+            }
+        }
+
+        return false;
     }
 
     /** @return list<string> asset ids this site holds an active grant for */
     public static function grantedAssetIds(int $siteId): array
     {
-        return self::query()->active()->where('site_id', $siteId)->orderBy('id')->pluck('asset_id')->all();
+        $granted = self::query()->active()->where('site_id', $siteId)->orderBy('id')->pluck('asset_id')->all();
+
+        if (class_exists(\App\Models\SiteAssetGrant::class) && \Illuminate\Support\Facades\Schema::hasTable('site_asset_grants')) {
+            $canvasKeys = \App\Models\SiteAssetGrant::query()->active()
+                ->where('site_id', $siteId)
+                ->where('asset_kind', 'motion')
+                ->pluck('asset_key')
+                ->all();
+
+            foreach ($canvasKeys as $k) {
+                $rawKey = str_starts_with($k, 'motion:') ? substr($k, 7) : $k;
+                $motion = \SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic::query()
+                    ->where('uuid', $rawKey)
+                    ->orWhere('slug', $rawKey)
+                    ->first();
+                if ($motion !== null) {
+                    $granted[] = (string) $motion->uuid;
+                    $granted[] = (string) $motion->slug;
+                } else {
+                    $granted[] = $rawKey;
+                }
+            }
+        }
+
+        return array_values(array_unique(array_filter($granted)));
     }
 }

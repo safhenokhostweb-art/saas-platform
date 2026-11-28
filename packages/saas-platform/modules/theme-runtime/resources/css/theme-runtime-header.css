@@ -841,6 +841,83 @@ header.tb-hdr-sticky,
    100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--tb-effective-glow) 60%, transparent), 0 8px 20px -4px var(--tb-effective-glow); }
 }
 
+/* ── Direct Phone Text & Icon Glow (Zero Box/Border/Background) ── */
+.tb-nav-header-root .tb-nav-header-phone {
+   display: inline-flex !important;
+   align-items: center !important;
+   gap: 0.45rem !important;
+   min-height: var(--tb-hdr-phone-h, 2.5rem);
+   padding-inline: var(--tb-hdr-phone-pad-inline, .35rem);
+   color: inherit !important;
+   font-weight: var(--tb-hdr-phone-weight, 700);
+   text-decoration: none !important;
+   white-space: nowrap;
+   background: transparent !important;
+   border: none !important;
+   box-shadow: none !important;
+   outline: none !important;
+   transition: color .25s ease, text-shadow .25s ease, filter .25s ease;
+}
+
+.tb-nav-header-root .tb-nav-header-phone .tb-phone-icon {
+   display: inline-flex;
+   align-items: center;
+   justify-content: center;
+   flex-shrink: 0;
+   transition: filter .25s ease;
+}
+
+.tb-nav-header-root .tb-nav-header-phone .tb-phone-digits {
+   font-variant-numeric: tabular-nums;
+   direction: ltr;
+   display: inline-block;
+   transition: text-shadow .25s ease;
+}
+
+.tb-nav-header-root .tb-nav-header-phone.tb-phone--glow {
+   position: relative;
+   background: transparent !important;
+   border: none !important;
+   box-shadow: none !important;
+   --tb-eff-phone-glow: var(--tb-phone-glow-color, var(--phone-glow-color, var(--tb-primary, #c2410c)));
+}
+
+.tb-nav-header-root .tb-nav-header-phone.tb-phone--glow .tb-phone-digits {
+   animation: tbPhoneDigitsGlowPulse 2.2s infinite ease-in-out !important;
+}
+
+.tb-nav-header-root .tb-nav-header-phone.tb-phone--glow .tb-phone-icon {
+   animation: tbPhoneIconGlowPulse 2.2s infinite ease-in-out !important;
+}
+
+@keyframes tbPhoneDigitsGlowPulse {
+   0%, 100% {
+      text-shadow: 0 0 3px color-mix(in srgb, var(--tb-eff-phone-glow) 60%, transparent),
+                   0 0 8px color-mix(in srgb, var(--tb-eff-phone-glow) 30%, transparent);
+   }
+   50% {
+      text-shadow: 0 0 8px var(--tb-eff-phone-glow),
+                   0 0 18px color-mix(in srgb, var(--tb-eff-phone-glow) 75%, transparent),
+                   0 0 28px color-mix(in srgb, var(--tb-eff-phone-glow) 45%, transparent);
+   }
+}
+
+@keyframes tbPhoneIconGlowPulse {
+   0%, 100% {
+      filter: drop-shadow(0 0 2px color-mix(in srgb, var(--tb-eff-phone-glow) 60%, transparent));
+   }
+   50% {
+      filter: drop-shadow(0 0 6px var(--tb-eff-phone-glow)) drop-shadow(0 0 14px color-mix(in srgb, var(--tb-eff-phone-glow) 65%, transparent));
+   }
+}
+
+@media(prefers-reduced-motion: reduce) {
+   .tb-nav-header-root .tb-nav-header-phone.tb-phone--glow .tb-phone-digits,
+   .tb-nav-header-root .tb-nav-header-phone.tb-phone--glow .tb-phone-icon {
+      animation: none !important;
+   }
+}
+
 /* ══════════════════════════════════════════════════════════════════
    FIX-002 — Top Bar layout  (tb-nav-header-topbar)
    BlockRenderer::renderNavHeader() builds:

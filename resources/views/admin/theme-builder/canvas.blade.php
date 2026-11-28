@@ -2683,29 +2683,56 @@ function themeCanvas() {
             this.documentState?.select(nodeId || null, this.blocks);
         },
 
-        focusInspectorTarget(targetKey) {
+        focusInspectorTarget(targetKey, preserveCurrentTab = false) {
             if (!targetKey) return;
+            const currentTab = this.selectedTab || 'content';
             const targetMap = {
-                'logo': { field: 'logo_image', altField: 'logo_text', tab: 'content' },
-                'topbar': { field: 'topbar_enable', altField: 'topbar_text', tab: 'content' },
-                'menu': { field: 'nav_links', altField: 'menu_items', tab: 'content' },
-                'search': { field: 'show_search', altField: 'search_placeholder', tab: 'content' },
-                'cart': { field: 'show_cart', tab: 'content' },
-                'account': { field: 'show_account', tab: 'content' },
-                'dark_toggle': { field: 'show_dark_toggle', tab: 'content' },
-                'cta': { field: 'cta_text', altField: 'cta_url', tab: 'content' },
-                'login': { field: 'cta2_text', altField: 'show_login_btn', tab: 'content' },
-                'phone': { field: 'phone', tab: 'content' },
-                'social': { field: 'social_links', altField: 'social_icon_size', tab: 'content' },
-                'mobile': { field: 'drawer_show_logo', altField: 'drawer_action_text', tab: 'content' },
-                'burger': { field: 'burger_breakpoint', altField: 'drawer_style', tab: 'advanced' },
+                'logo': { content: 'logo_image', style: 'logo_height', advanced: 'sticky', altContent: 'logo_text' },
+                'topbar': { content: 'topbar_enable', style: 'topbar_bg', advanced: 'topbar_hide_mobile', altContent: 'topbar_text' },
+                'menu': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altContent: 'menu_items' },
+                'search': { content: 'show_search', style: 'action_icon_bg', advanced: 'search_scope', altContent: 'search_placeholder' },
+                'cart': { content: 'show_cart', style: 'action_icon_bg', advanced: 'sticky' },
+                'account': { content: 'show_account', style: 'action_icon_bg', advanced: 'sticky' },
+                'dark_toggle': { content: 'show_dark_toggle', style: 'dark_mode_icon', advanced: 'sticky' },
+                'cta': { content: 'cta_text', style: 'cta_style', advanced: 'sticky', altContent: 'cta_url', altStyle: 'cta_glow_enabled' },
+                'login': { content: 'cta2_text', style: 'cta2_style', advanced: 'sticky', altContent: 'show_login_btn' },
+                'phone': { content: 'phone', style: 'phone_glow_enabled', advanced: 'sticky' },
+                'social': { content: 'social_links', style: 'social_icon_size', advanced: 'show_social_in_main_header' },
+                'mobile': { content: 'drawer_show_logo', style: 'burger_color', advanced: 'burger_breakpoint', altContent: 'drawer_action_text', altStyle: 'mobile_drawer_width' },
+                'burger': { content: 'drawer_style', style: 'burger_color', advanced: 'burger_breakpoint' },
             };
-            const targetInfo = targetMap[targetKey] || { field: targetKey, tab: 'content' };
-            this.selectedTab = targetInfo.tab;
+            const mapping = targetMap[targetKey];
+            let targetField = targetKey;
+            let altField = null;
+
+            if (mapping) {
+                if (preserveCurrentTab) {
+                    if (currentTab === 'style') {
+                        targetField = mapping.style || mapping.content;
+                        altField = mapping.altStyle;
+                    } else if (currentTab === 'advanced') {
+                        targetField = mapping.advanced || mapping.content;
+                        altField = mapping.altAdvanced;
+                    } else {
+                        targetField = mapping.content;
+                        altField = mapping.altContent;
+                    }
+                } else {
+                    targetField = mapping.content;
+                    altField = mapping.altContent;
+                    this.selectedTab = 'content';
+                }
+            } else if (!preserveCurrentTab) {
+                this.selectedTab = 'content';
+            }
+
             setTimeout(() => {
-                const fieldEl = document.querySelector('[data-testid="tb-field-' + targetInfo.field + '"]')
-                    || (targetInfo.altField ? document.querySelector('[data-testid="tb-field-' + targetInfo.altField + '"]') : null)
-                    || document.getElementById('ctrl-' + targetInfo.field);
+                const fieldEl = document.querySelector('[data-testid="tb-field-' + targetField + '"]')
+                    || document.querySelector('[data-testid="tb-prop-' + targetField + '"]')
+                    || (altField ? document.querySelector('[data-testid="tb-field-' + altField + '"]') : null)
+                    || (altField ? document.querySelector('[data-testid="tb-prop-' + altField + '"]') : null)
+                    || document.getElementById('ctrl-' + targetField)
+                    || (altField ? document.getElementById('ctrl-' + altField) : null);
                 if (fieldEl) {
                     fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
                     fieldEl.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'rounded-lg', 'transition-all');
@@ -3957,6 +3984,58 @@ function themeCanvas() {
                                 this.selectedTab = 'content';
                                 if (d.inspectorTarget) {
                                     this.focusInspectorTarget(d.inspectorTarget);
+                                }
+                            }
+                        });
+                    }
+                    break;
+                }
+
+                case 'blockDblClicked': {
+                    const activeTab = this.selectedTab || 'content';
+                    let target = d.inspectorTarget;
+                    if (activeTab === 'style' && d.targetStyle) {
+                        target = d.targetStyle;
+                    } else if (activeTab === 'advanced' && d.targetAdvanced) {
+                        target = d.targetAdvanced;
+                    } else if (d.targetContent) {
+                        target = d.targetContent;
+                    }
+
+                    if (CanvasIdentity.findById(this.blocks, d.blockId)) {
+                        this.showLeftSidebar = true;
+                        this.selectBlockById(d.blockId);
+                        this.selectedTab = activeTab;
+                        if (target) {
+                            this.focusInspectorTarget(target, true);
+                        }
+                    } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
+                        this.showLeftSidebar = true;
+                        if (this.activeTarget !== 'header') {
+                            await this.switchTarget('header');
+                        }
+                        this.$nextTick(() => {
+                            const blockTarget = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
+                            if (blockTarget) {
+                                this.selectBlockById(blockTarget.id);
+                                this.selectedTab = activeTab;
+                                if (target) {
+                                    this.focusInspectorTarget(target, true);
+                                }
+                            }
+                        });
+                    } else if (CanvasIdentity.findById(this.footerBlocks, d.blockId) || (this.footerBlocks.length > 0 && (d.blockId === 'footer' || this.footerBlocks.some(b => b.id === d.blockId)))) {
+                        this.showLeftSidebar = true;
+                        if (this.activeTarget !== 'footer') {
+                            await this.switchTarget('footer');
+                        }
+                        this.$nextTick(() => {
+                            const blockTarget = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
+                            if (blockTarget) {
+                                this.selectBlockById(blockTarget.id);
+                                this.selectedTab = activeTab;
+                                if (target) {
+                                    this.focusInspectorTarget(target, true);
                                 }
                             }
                         });

@@ -23,7 +23,15 @@ final class PublishedRuntimeProjectionProvider implements MotionRuntimeProjectio
 
     public function projectAsset(string $assetId, ?string $siteIdentifier = null): ?RuntimeProjectionReadModel
     {
-        $motion = MotionGraphic::query()->where('uuid', $assetId)->first();
+        $cleanId = str_starts_with($assetId, 'motion:') ? substr($assetId, 7) : $assetId;
+        $motion = MotionGraphic::query()
+            ->where(function ($q) use ($assetId, $cleanId) {
+                $q->where('uuid', $assetId)
+                  ->orWhere('uuid', $cleanId)
+                  ->orWhere('slug', $assetId)
+                  ->orWhere('slug', $cleanId);
+            })
+            ->first();
         if ($motion === null || $motion->published_version === null) {
             return null;
         }
@@ -34,12 +42,16 @@ final class PublishedRuntimeProjectionProvider implements MotionRuntimeProjectio
             return null;
         }
 
-        $asset = $this->assets->findByCanonicalId($assetId, $motion->published_version);
+        $asset = $this->assets->findByCanonicalId($motion->uuid, $motion->published_version);
         if ($asset === null) {
             return null;
         }
 
         $publishedRecord = $motion->versions()->where('version', $motion->published_version)->where('status', 'published')->first();
+        if ($publishedRecord === null) {
+            $publishedRecord = $motion->versions()->where('version', $motion->published_version)->first()
+                ?? $motion->versions()->latest('version')->first();
+        }
         if ($publishedRecord === null) {
             return null;
         }

@@ -962,6 +962,42 @@ class CanvasAssetAdminController extends Controller
             ->with('success', "نسخه {$newVer} موشن «{$motion->name}» منتشر شد.");
     }
 
+    public function destroyMotion(int $id): RedirectResponse
+    {
+        $motion = MotionGraphic::findOrFail($id);
+        $name = $motion->name;
+        $slug = $motion->slug;
+        $uuid = $motion->uuid;
+
+        // Cascade delete versions
+        CanvasAssetVersion::where('asset_kind', AssetRef::KIND_MOTION)
+            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug)->orWhere('asset_key', $uuid))
+            ->delete();
+
+        // Cascade delete grants & bust site cache
+        $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_MOTION)
+            ->where(fn ($q) => $q->where('asset_key', $slug)->orWhere('asset_key', $uuid))
+            ->pluck('site_id')
+            ->unique()
+            ->all();
+
+        SiteAssetGrant::where('asset_kind', AssetRef::KIND_MOTION)
+            ->where(fn ($q) => $q->where('asset_key', $slug)->orWhere('asset_key', $uuid))
+            ->delete();
+
+        if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+            foreach ($siteIds as $siteId) {
+                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            }
+        }
+
+        $motion->versions()->delete();
+        $motion->delete();
+
+        return redirect()->route('admin.canvas-assets.index', ['tab' => 'motions'])
+            ->with('success', "موشن گرافیک «{$name}» و تمام دسترسی‌ها و نسخه‌های مرتبط با موفقیت حذف شدند.");
+    }
+
     // ─────────────────────────────────────────────────────────────
     // GRANT & REVOKE TO SITES (SINGLE & BULK)
     // ─────────────────────────────────────────────────────────────
@@ -1029,6 +1065,199 @@ class CanvasAssetAdminController extends Controller
 
         return redirect()->back()
             ->with('success', "دسترسی دارایی «{$label}» از سایت با موفقیت لغو و حذف شد.");
+    }
+
+    public function bulkDestroyGrants(Request $request): RedirectResponse
+    {
+        $grantIds = $request->input('grant_ids', []);
+        if (is_string($grantIds)) {
+            $grantIds = json_decode($grantIds, true) ?: explode(',', $grantIds);
+        }
+        $grantIds = array_filter(array_map('intval', (array) $grantIds));
+
+        if (empty($grantIds)) {
+            return redirect()->back()->with('warning', 'هیچ گرنتی برای حذف انتخاب نشده است.');
+        }
+
+        $grants = SiteAssetGrant::whereIn('id', $grantIds)->get();
+        $siteIds = $grants->pluck('site_id')->unique()->all();
+        $count = $grants->count();
+
+        SiteAssetGrant::whereIn('id', $grantIds)->delete();
+
+        if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+            foreach ($siteIds as $siteId) {
+                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            }
+        }
+
+        return redirect()->back()->with('success', "تعداد {$count} گرنت فعال با موفقیت حذف شدند.");
+    }
+
+    public function bulkDestroyAssets(Request $request): RedirectResponse
+    {
+        $assetKind = (string) $request->input('asset_kind');
+        $ids = $request->input('ids', []);
+        if (is_string($ids)) {
+            $ids = json_decode($ids, true) ?: explode(',', $ids);
+        }
+        $ids = array_filter(array_map('intval', (array) $ids));
+
+        if (empty($ids)) {
+            return redirect()->back()->with('warning', 'هیچ دارایی برای حذف انتخاب نشده است.');
+        }
+
+        $count = 0;
+        $tab = 'buttons';
+
+        switch ($assetKind) {
+            case AssetRef::KIND_BUTTON_PACK:
+            case 'button_pack':
+            case 'buttons':
+                $tab = 'buttons';
+                $packs = CanvasButtonPack::whereIn('id', $ids)->get();
+                foreach ($packs as $pack) {
+                    $slug = $pack->slug;
+                    CanvasAssetVersion::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
+                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->delete();
+                    $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
+                        ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
+                    SiteAssetGrant::where('asset_kind', AssetRef::KIND_BUTTON_PACK)->where('asset_key', $slug)->delete();
+                    if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+                        foreach ($siteIds as $siteId) {
+                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                        }
+                    }
+                    $pack->presets()->delete();
+                    $pack->delete();
+                    $count++;
+                }
+                break;
+
+            case AssetRef::KIND_ICON_PACK:
+            case 'icon_pack':
+            case 'icons':
+                $tab = 'icons';
+                $packs = CanvasIconPack::whereIn('id', $ids)->get();
+                foreach ($packs as $pack) {
+                    $slug = $pack->slug;
+                    CanvasAssetVersion::where('asset_kind', AssetRef::KIND_ICON_PACK)
+                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->delete();
+                    $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_ICON_PACK)
+                        ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
+                    SiteAssetGrant::where('asset_kind', AssetRef::KIND_ICON_PACK)->where('asset_key', $slug)->delete();
+                    if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+                        foreach ($siteIds as $siteId) {
+                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                        }
+                    }
+                    $pack->items()->delete();
+                    $pack->delete();
+                    $count++;
+                }
+                break;
+
+            case AssetRef::KIND_HEADER:
+            case 'header':
+            case 'headers':
+                $tab = 'headers';
+                $presets = CanvasHeaderPreset::whereIn('id', $ids)->get();
+                foreach ($presets as $preset) {
+                    $slug = $preset->slug;
+                    CanvasAssetVersion::where('asset_kind', AssetRef::KIND_HEADER)
+                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->delete();
+                    $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_HEADER)
+                        ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
+                    SiteAssetGrant::where('asset_kind', AssetRef::KIND_HEADER)->where('asset_key', $slug)->delete();
+                    if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+                        foreach ($siteIds as $siteId) {
+                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                        }
+                    }
+                    $preset->delete();
+                    $count++;
+                }
+                break;
+
+            case AssetRef::KIND_FOOTER:
+            case 'footer':
+            case 'footers':
+                $tab = 'footers';
+                $presets = CanvasFooterPreset::whereIn('id', $ids)->get();
+                foreach ($presets as $preset) {
+                    $slug = $preset->slug;
+                    CanvasAssetVersion::where('asset_kind', AssetRef::KIND_FOOTER)
+                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->delete();
+                    $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_FOOTER)
+                        ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
+                    SiteAssetGrant::where('asset_kind', AssetRef::KIND_FOOTER)->where('asset_key', $slug)->delete();
+                    if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+                        foreach ($siteIds as $siteId) {
+                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                        }
+                    }
+                    $preset->delete();
+                    $count++;
+                }
+                break;
+
+            case AssetRef::KIND_SECTION:
+            case 'section':
+            case 'sections':
+                $tab = 'sections';
+                $presets = CanvasSectionPreset::whereIn('id', $ids)->get();
+                foreach ($presets as $preset) {
+                    $slug = $preset->slug;
+                    CanvasAssetVersion::where('asset_kind', AssetRef::KIND_SECTION)
+                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->delete();
+                    $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_SECTION)
+                        ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
+                    SiteAssetGrant::where('asset_kind', AssetRef::KIND_SECTION)->where('asset_key', $slug)->delete();
+                    if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+                        foreach ($siteIds as $siteId) {
+                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                        }
+                    }
+                    $preset->delete();
+                    $count++;
+                }
+                break;
+
+            case AssetRef::KIND_MOTION:
+            case 'motion':
+            case 'motions':
+                $tab = 'motions';
+                if (class_exists(MotionGraphic::class)) {
+                    $motions = MotionGraphic::whereIn('id', $ids)->get();
+                    foreach ($motions as $motion) {
+                        $slug = $motion->slug;
+                        $uuid = $motion->uuid;
+                        $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_MOTION)
+                            ->where(fn ($q) => $q->where('asset_key', $slug)->orWhere('asset_key', $uuid))
+                            ->pluck('site_id')->unique()->all();
+                        SiteAssetGrant::where('asset_kind', AssetRef::KIND_MOTION)
+                            ->where(fn ($q) => $q->where('asset_key', $slug)->orWhere('asset_key', $uuid))
+                            ->delete();
+                        if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+                            foreach ($siteIds as $siteId) {
+                                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                            }
+                        }
+                        $motion->versions()->delete();
+                        $motion->delete();
+                        $count++;
+                    }
+                }
+                break;
+        }
+
+        return redirect()->route('admin.canvas-assets.index', ['tab' => $tab])
+            ->with('success', "تعداد {$count} دارایی با موفقیت به همراه تمام وابستگی‌ها و دسترسی‌ها حذف شدند.");
     }
 
     public function cleanupOrphans(): RedirectResponse

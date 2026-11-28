@@ -11,6 +11,17 @@
 <div class="max-w-7xl mx-auto space-y-6" x-data="{
     activeTab: '{{ $activeTab ?? 'buttons' }}',
     grantSearch: '',
+    grantFilterKind: '',
+    selectedGrants: [],
+
+    // Per-tab selections for bulk delete
+    selectedButtons: [],
+    selectedIcons: [],
+    selectedHeaders: [],
+    selectedFooters: [],
+    selectedSections: [],
+    selectedMotions: [],
+
     importModalOpen: false,
     grantModalOpen: false,
     grantAssetKind: '',
@@ -22,6 +33,22 @@
     versionAssetKey: '',
     versionActionUrl: '',
     versionCurrent: '',
+
+    // Single Delete Confirmation Modal
+    singleDeleteModalOpen: false,
+    deleteModalTitle: '',
+    deleteModalType: '',
+    deleteModalActiveGrants: 0,
+    deleteModalActionUrl: '',
+
+    // Bulk Delete Confirmation Modal
+    bulkDeleteModalOpen: false,
+    bulkDeleteKind: '',
+    bulkDeleteTypeLabel: '',
+    bulkDeleteActionUrl: '',
+    bulkDeleteIds: [],
+    bulkDeleteCount: 0,
+
     openGrantModal(kind, key, title, version) {
         this.grantAssetKind = kind;
         this.grantAssetKey = key;
@@ -35,6 +62,29 @@
         this.versionActionUrl = actionUrl;
         this.versionCurrent = current || '1.0.0';
         this.versionModalOpen = true;
+    },
+    openSingleDeleteModal(actionUrl, title, type, activeGrantsCount = 0) {
+        this.deleteModalActionUrl = actionUrl;
+        this.deleteModalTitle = title;
+        this.deleteModalType = type;
+        this.deleteModalActiveGrants = activeGrantsCount;
+        this.singleDeleteModalOpen = true;
+    },
+    openBulkDeleteModal(kind, typeLabel, ids, actionUrl) {
+        if (!ids || ids.length === 0) return;
+        this.bulkDeleteKind = kind;
+        this.bulkDeleteTypeLabel = typeLabel;
+        this.bulkDeleteIds = [...ids];
+        this.bulkDeleteCount = ids.length;
+        this.bulkDeleteActionUrl = actionUrl;
+        this.bulkDeleteModalOpen = true;
+    },
+    toggleSelectAll(listName, allIds) {
+        if (this[listName].length === allIds.length) {
+            this[listName] = [];
+        } else {
+            this[listName] = [...allIds];
+        }
     }
 }">
 
@@ -150,11 +200,27 @@
                 <h2 class="text-lg font-bold text-gray-900">کتابخانه‌های دکمه (Button Libraries)</h2>
                 <p class="text-xs text-gray-500 mt-0.5">مدیریت پکیج‌های دکمه (فانتزی، شیشه‌ای، کلاسیک، مدرن) جهت قیمت‌گذاری، انتشار نسخه و فروش دسته‌ای.</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-create-button-pack').showModal()"
-                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                <span>افزودن پکیج دکمه جدید</span>
-            </button>
+            <div class="flex items-center gap-2">
+                @if($buttonPacks->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectAll('selectedButtons', [{{ $buttonPacks->pluck('id')->join(',') }}])"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedButtons.length === {{ $buttonPacks->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $buttonPacks->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedButtons.length > 0"
+                            @click="openBulkDeleteModal('button_pack', 'پکیج‌های دکمه', selectedButtons, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
+                            class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف دسته‌جمعی (<span x-text="selectedButtons.length"></span>)</span>
+                    </button>
+                @endif
+                <button type="button" onclick="document.getElementById('modal-create-button-pack').showModal()"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>افزودن پکیج دکمه جدید</span>
+                </button>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -162,13 +228,17 @@
                 @php
                     $grantCount = $grantCounts->get(AssetRef::KIND_BUTTON_PACK . ':' . $pack->slug, 0);
                 @endphp
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col justify-between hover:border-indigo-200 transition">
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col justify-between hover:border-indigo-200 transition"
+                     :class="selectedButtons.includes({{ $pack->id }}) ? 'ring-2 ring-indigo-500 bg-indigo-50/20' : ''">
                     <div class="space-y-3">
                         <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 font-medium">{{ $pack->category_label ?: 'عمومی' }}</span>
-                                <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ $pack->title }}</h3>
-                                <div class="text-xs text-gray-400 font-mono mt-0.5">{{ $pack->slug }}</div>
+                            <div class="flex items-start gap-2.5">
+                                <input type="checkbox" :value="{{ $pack->id }}" x-model="selectedButtons" class="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                <div>
+                                    <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 font-medium">{{ $pack->category_label ?: 'عمومی' }}</span>
+                                    <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ $pack->title }}</h3>
+                                    <div class="text-xs text-gray-400 font-mono mt-0.5">{{ $pack->slug }}</div>
+                                </div>
                             </div>
                             <div class="flex flex-col items-end gap-1">
                                 @if($pack->access_type === 'free')
@@ -195,11 +265,9 @@
                                 @forelse($pack->presets as $preset)
                                     <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg bg-white border border-gray-200 shadow-2xs">
                                         <span>{{ $preset->title }}</span>
-                                        <form method="POST" action="{{ route('admin.canvas-assets.button-presets.destroy', $preset) }}" onsubmit="return confirm('این پریست حذف شود؟')" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="text-gray-400 hover:text-rose-600 ml-0.5">×</button>
-                                        </form>
+                                        <button type="button"
+                                                @click="openSingleDeleteModal('{{ route('admin.canvas-assets.button-presets.destroy', $preset) }}', '{{ $preset->title }}', 'پریست دکمه', 0)"
+                                                class="text-gray-400 hover:text-rose-600 ml-0.5">×</button>
                                     </span>
                                 @empty
                                     <span class="text-xs text-gray-400 italic">هنوز پریستی افزوده نشده است.</span>
@@ -229,13 +297,11 @@
                                     class="p-1.5 text-gray-400 hover:text-indigo-600 transition" title="ویرایش مشخصات">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                             </button>
-                            <form method="POST" action="{{ route('admin.canvas-assets.button-packs.destroy', $pack) }}" onsubmit="return confirm('آیا از حذف این پکیج دکمه اطمینان دارید؟')" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="p-1.5 text-gray-400 hover:text-rose-600 transition" title="حذف پکیج">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                </button>
-                            </form>
+                            <button type="button"
+                                    @click="openSingleDeleteModal('{{ route('admin.canvas-assets.button-packs.destroy', $pack) }}', '{{ $pack->title }}', 'پکیج دکمه', {{ $grantCount }})"
+                                    class="p-1.5 text-gray-400 hover:text-rose-600 transition" title="حذف پکیج">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -403,11 +469,27 @@
                 <h2 class="text-lg font-bold text-gray-900">کتابخانه‌های آیکن‌های اختصاصی (Icon Libraries)</h2>
                 <p class="text-xs text-gray-500 mt-0.5">مدیریت پکیج‌های آیکن SVG (فانتزی، گل و گیاه، غذاها، پزشکی، معماری) جهت فروش دسته‌ای و استفاده در Canvas.</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-create-icon-pack').showModal()"
-                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                <span>افزودن پکیج آیکن جدید</span>
-            </button>
+            <div class="flex items-center gap-2">
+                @if($iconPacks->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectAll('selectedIcons', [{{ $iconPacks->pluck('id')->join(',') }}])"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedIcons.length === {{ $iconPacks->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $iconPacks->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedIcons.length > 0"
+                            @click="openBulkDeleteModal('icon_pack', 'پکیج‌های آیکن', selectedIcons, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
+                            class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف دسته‌جمعی (<span x-text="selectedIcons.length"></span>)</span>
+                    </button>
+                @endif
+                <button type="button" onclick="document.getElementById('modal-create-icon-pack').showModal()"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>افزودن پکیج آیکن جدید</span>
+                </button>
+            </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -415,13 +497,17 @@
                 @php
                     $grantCount = $grantCounts->get(AssetRef::KIND_ICON_PACK . ':' . $pack->slug, 0);
                 @endphp
-                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col justify-between hover:border-indigo-200 transition">
+                <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-5 flex flex-col justify-between hover:border-indigo-200 transition"
+                     :class="selectedIcons.includes({{ $pack->id }}) ? 'ring-2 ring-indigo-500 bg-indigo-50/20' : ''">
                     <div class="space-y-3">
                         <div class="flex items-start justify-between gap-2">
-                            <div>
-                                <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 font-medium">{{ $pack->category_label ?: 'عمومی' }}</span>
-                                <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ $pack->title }}</h3>
-                                <div class="text-xs text-gray-400 font-mono mt-0.5">{{ $pack->slug }}</div>
+                            <div class="flex items-start gap-2.5">
+                                <input type="checkbox" :value="{{ $pack->id }}" x-model="selectedIcons" class="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                <div>
+                                    <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 font-medium">{{ $pack->category_label ?: 'عمومی' }}</span>
+                                    <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ $pack->title }}</h3>
+                                    <div class="text-xs text-gray-400 font-mono mt-0.5">{{ $pack->slug }}</div>
+                                </div>
                             </div>
                             <div class="flex flex-col items-end gap-1">
                                 @if($pack->access_type === 'free')
@@ -450,12 +536,11 @@
                                         <div class="w-6 h-6 text-gray-700 flex items-center justify-center">
                                             {!! $item->svg_content !!}
                                         </div>
-                                        <form method="POST" action="{{ route('admin.canvas-assets.icon-items.destroy', $item) }}" onsubmit="return confirm('این آیکن حذف شود؟')"
-                                              class="absolute -top-1 -right-1 hidden group-hover:block bg-rose-600 text-white rounded-full w-4 h-4 text-center text-[10px] leading-3 cursor-pointer">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="w-full h-full">×</button>
-                                        </form>
+                                        <button type="button"
+                                                @click="openSingleDeleteModal('{{ route('admin.canvas-assets.icon-items.destroy', $item) }}', '{{ $item->title }}', 'آیکن اختصاصی', 0)"
+                                                class="absolute -top-1 -right-1 hidden group-hover:block bg-rose-600 text-white rounded-full w-4 h-4 text-center text-[10px] leading-3 cursor-pointer">
+                                            ×
+                                        </button>
                                     </div>
                                 @empty
                                     <span class="text-xs text-gray-400 italic">هنوز آیکنی اضافه نشده است.</span>
@@ -485,13 +570,11 @@
                                     class="p-1.5 text-gray-400 hover:text-indigo-600 transition" title="ویرایش">
                                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
                             </button>
-                            <form method="POST" action="{{ route('admin.canvas-assets.icon-packs.destroy', $pack) }}" onsubmit="return confirm('این پکیج آیکن حذف شود؟')" class="inline">
-                                @csrf
-                                @method('DELETE')
-                                <button type="submit" class="p-1.5 text-gray-400 hover:text-rose-600 transition" title="حذف">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                </button>
-                            </form>
+                            <button type="button"
+                                    @click="openSingleDeleteModal('{{ route('admin.canvas-assets.icon-packs.destroy', $pack) }}', '{{ $pack->title }}', 'پکیج آیکن', {{ $grantCount }})"
+                                    class="p-1.5 text-gray-400 hover:text-rose-600 transition" title="حذف">
+                                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
                         </div>
                     </div>
                 </div>
@@ -658,17 +741,39 @@
                 <h2 class="text-lg font-bold text-gray-900">قالب‌های آماده هدر (Header Presets)</h2>
                 <p class="text-xs text-gray-500 mt-0.5">مدیریت قالب‌های هدر چندمنظوره با قابلیت فروش تکی و دسته‌ای و تزریق مستقیم به ویرایشگر Canvas.</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-create-header').showModal()"
-                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                <span>افزودن قالب هدر جدید</span>
-            </button>
+            <div class="flex items-center gap-2">
+                @if($headerPresets->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectAll('selectedHeaders', [{{ $headerPresets->pluck('id')->join(',') }}])"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedHeaders.length === {{ $headerPresets->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $headerPresets->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedHeaders.length > 0"
+                            @click="openBulkDeleteModal('header', 'قالب‌های هدر', selectedHeaders, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
+                            class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف دسته‌جمعی (<span x-text="selectedHeaders.length"></span>)</span>
+                    </button>
+                @endif
+                <button type="button" onclick="document.getElementById('modal-create-header').showModal()"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>افزودن قالب هدر جدید</span>
+                </button>
+            </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <table class="w-full text-right text-sm">
                 <thead class="bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
                     <tr>
+                        <th class="py-3.5 px-4 w-10 text-center">
+                            <input type="checkbox"
+                                   @click="toggleSelectAll('selectedHeaders', [{{ $headerPresets->pluck('id')->join(',') }}])"
+                                   :checked="selectedHeaders.length === {{ $headerPresets->count() }} && {{ $headerPresets->count() }} > 0"
+                                   class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        </th>
                         <th class="py-3.5 px-4 font-semibold">عنوان و شناسه هدر</th>
                         <th class="py-3.5 px-4 font-semibold">کامپوننت ویجت</th>
                         <th class="py-3.5 px-4 font-semibold">نوع دسترسی / قیمت</th>
@@ -682,7 +787,10 @@
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_HEADER . ':' . $header->slug, 0);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition">
+                        <tr class="hover:bg-gray-50/60 transition" :class="selectedHeaders.includes({{ $header->id }}) ? 'bg-indigo-50/20' : ''">
+                            <td class="py-3.5 px-4 text-center">
+                                <input type="checkbox" :value="{{ $header->id }}" x-model="selectedHeaders" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            </td>
                             <td class="py-3.5 px-4">
                                 <div class="font-bold text-gray-900">{{ $header->title }}</div>
                                 <div class="text-xs text-gray-400 font-mono">{{ $header->slug }}</div>
@@ -713,17 +821,15 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
-                                    <form method="POST" action="{{ route('admin.canvas-assets.header-presets.destroy', $header) }}" onsubmit="return confirm('این هدر حذف شود؟')" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1 text-gray-400 hover:text-rose-600">✕</button>
-                                    </form>
+                                    <button type="button"
+                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.header-presets.destroy', $header) }}', '{{ $header->title }}', 'قالب هدر', {{ $grantCount }})"
+                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-xs text-gray-400">هنوز قالب هدری ثبت نشده است.</td>
+                            <td colspan="7" class="py-8 text-center text-xs text-gray-400">هنوز قالب هدری ثبت نشده است.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -796,17 +902,39 @@
                 <h2 class="text-lg font-bold text-gray-900">قالب‌های آماده فوتر (Footer Presets)</h2>
                 <p class="text-xs text-gray-500 mt-0.5">مدیریت قالب‌های فوتر استاندارد با پشتیبانی از بلوک‌های Canvas و واگذاری به سایت‌ها.</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-create-footer').showModal()"
-                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                <span>افزودن قالب فوتر جدید</span>
-            </button>
+            <div class="flex items-center gap-2">
+                @if($footerPresets->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectAll('selectedFooters', [{{ $footerPresets->pluck('id')->join(',') }}])"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedFooters.length === {{ $footerPresets->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $footerPresets->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedFooters.length > 0"
+                            @click="openBulkDeleteModal('footer', 'قالب‌های فوتر', selectedFooters, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
+                            class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف دسته‌جمعی (<span x-text="selectedFooters.length"></span>)</span>
+                    </button>
+                @endif
+                <button type="button" onclick="document.getElementById('modal-create-footer').showModal()"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>افزودن قالب فوتر جدید</span>
+                </button>
+            </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <table class="w-full text-right text-sm">
                 <thead class="bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
                     <tr>
+                        <th class="py-3.5 px-4 w-10 text-center">
+                            <input type="checkbox"
+                                   @click="toggleSelectAll('selectedFooters', [{{ $footerPresets->pluck('id')->join(',') }}])"
+                                   :checked="selectedFooters.length === {{ $footerPresets->count() }} && {{ $footerPresets->count() }} > 0"
+                                   class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        </th>
                         <th class="py-3.5 px-4 font-semibold">عنوان و شناسه فوتر</th>
                         <th class="py-3.5 px-4 font-semibold">دسته‌بندی</th>
                         <th class="py-3.5 px-4 font-semibold">نوع دسترسی / قیمت</th>
@@ -820,7 +948,10 @@
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_FOOTER . ':' . $footer->slug, 0);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition">
+                        <tr class="hover:bg-gray-50/60 transition" :class="selectedFooters.includes({{ $footer->id }}) ? 'bg-indigo-50/20' : ''">
+                            <td class="py-3.5 px-4 text-center">
+                                <input type="checkbox" :value="{{ $footer->id }}" x-model="selectedFooters" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            </td>
                             <td class="py-3.5 px-4">
                                 <div class="font-bold text-gray-900">{{ $footer->title }}</div>
                                 <div class="text-xs text-gray-400 font-mono">{{ $footer->slug }}</div>
@@ -851,17 +982,15 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
-                                    <form method="POST" action="{{ route('admin.canvas-assets.footer-presets.destroy', $footer) }}" onsubmit="return confirm('این فوتر حذف شود؟')" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1 text-gray-400 hover:text-rose-600">✕</button>
-                                    </form>
+                                    <button type="button"
+                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.footer-presets.destroy', $footer) }}', '{{ $footer->title }}', 'قالب فوتر', {{ $grantCount }})"
+                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-xs text-gray-400">هنوز قالب فوتری ثبت نشده است.</td>
+                            <td colspan="7" class="py-8 text-center text-xs text-gray-400">هنوز قالب فوتری ثبت نشده است.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -934,17 +1063,39 @@
                 <h2 class="text-lg font-bold text-gray-900">سکشن‌های آماده (Section Presets)</h2>
                 <p class="text-xs text-gray-500 mt-0.5">مدیریت بخش‌های آماده از پیش طراحی‌شده (Hero، ویژگی‌ها، فراخوان، تعرفه‌ها و...).</p>
             </div>
-            <button type="button" onclick="document.getElementById('modal-create-section').showModal()"
-                    class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
-                <span>افزودن سکشن جدید</span>
-            </button>
+            <div class="flex items-center gap-2">
+                @if($sectionPresets->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectAll('selectedSections', [{{ $sectionPresets->pluck('id')->join(',') }}])"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedSections.length === {{ $sectionPresets->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $sectionPresets->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedSections.length > 0"
+                            @click="openBulkDeleteModal('section', 'سکشن‌های آماده', selectedSections, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
+                            class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف دسته‌جمعی (<span x-text="selectedSections.length"></span>)</span>
+                    </button>
+                @endif
+                <button type="button" onclick="document.getElementById('modal-create-section').showModal()"
+                        class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-sm font-medium transition shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                    <span>افزودن سکشن جدید</span>
+                </button>
+            </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <table class="w-full text-right text-sm">
                 <thead class="bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
                     <tr>
+                        <th class="py-3.5 px-4 w-10 text-center">
+                            <input type="checkbox"
+                                   @click="toggleSelectAll('selectedSections', [{{ $sectionPresets->pluck('id')->join(',') }}])"
+                                   :checked="selectedSections.length === {{ $sectionPresets->count() }} && {{ $sectionPresets->count() }} > 0"
+                                   class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        </th>
                         <th class="py-3.5 px-4 font-semibold">عنوان و شناسه سکشن</th>
                         <th class="py-3.5 px-4 font-semibold">دسته‌بندی</th>
                         <th class="py-3.5 px-4 font-semibold">نوع دسترسی / قیمت</th>
@@ -958,7 +1109,10 @@
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_SECTION . ':' . $section->slug, 0);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition">
+                        <tr class="hover:bg-gray-50/60 transition" :class="selectedSections.includes({{ $section->id }}) ? 'bg-indigo-50/20' : ''">
+                            <td class="py-3.5 px-4 text-center">
+                                <input type="checkbox" :value="{{ $section->id }}" x-model="selectedSections" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            </td>
                             <td class="py-3.5 px-4">
                                 <div class="font-bold text-gray-900">{{ $section->title }}</div>
                                 <div class="text-xs text-gray-400 font-mono">{{ $section->slug }}</div>
@@ -989,17 +1143,15 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
-                                    <form method="POST" action="{{ route('admin.canvas-assets.section-presets.destroy', $section) }}" onsubmit="return confirm('این سکشن حذف شود؟')" class="inline">
-                                        @csrf
-                                        @method('DELETE')
-                                        <button type="submit" class="p-1 text-gray-400 hover:text-rose-600">✕</button>
-                                    </form>
+                                    <button type="button"
+                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.section-presets.destroy', $section) }}', '{{ $section->title }}', 'سکشن آماده', {{ $grantCount }})"
+                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
                                 </div>
                             </td>
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="py-8 text-center text-xs text-gray-400">هنوز سکشنی ثبت نشده است.</td>
+                            <td colspan="7" class="py-8 text-center text-xs text-gray-400">هنوز سکشنی ثبت نشده است.</td>
                         </tr>
                     @endforelse
                 </tbody>
@@ -1072,18 +1224,40 @@
                 <h2 class="text-lg font-bold text-gray-900">ویجت‌های موشن گرافیک (Motion Graphics)</h2>
                 <p class="text-xs text-gray-500 mt-0.5">مدیریت تجاری و قیمت‌گذاری تکی موشن گرافیک‌ها، صدور لایسنس و انتشار نسخه برای Canvas.</p>
             </div>
-            @if(Route::has('admin.motion-graphics.catalog.index'))
-                <a href="{{ route('admin.motion-graphics.catalog.index') }}" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium transition flex items-center gap-1.5">
-                    <span>کاتالوگ فنی موشن‌ها</span>
-                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                </a>
-            @endif
+            <div class="flex items-center gap-2">
+                @if($motions->isNotEmpty())
+                    <button type="button"
+                            @click="toggleSelectAll('selectedMotions', [{{ $motions->pluck('id')->join(',') }}])"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedMotions.length === {{ $motions->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $motions->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedMotions.length > 0"
+                            @click="openBulkDeleteModal('motion', 'موشن گرافیک‌ها', selectedMotions, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
+                            class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                        <span>حذف دسته‌جمعی (<span x-text="selectedMotions.length"></span>)</span>
+                    </button>
+                @endif
+                @if(Route::has('admin.motion-graphics.catalog.index'))
+                    <a href="{{ route('admin.motion-graphics.catalog.index') }}" class="px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-medium transition flex items-center gap-1.5">
+                        <span>کاتالوگ فنی موشن‌ها</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                    </a>
+                @endif
+            </div>
         </div>
 
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-hidden">
             <table class="w-full text-right text-sm">
                 <thead class="bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
                     <tr>
+                        <th class="py-3.5 px-4 w-10 text-center">
+                            <input type="checkbox"
+                                   @click="toggleSelectAll('selectedMotions', [{{ $motions->pluck('id')->join(',') }}])"
+                                   :checked="selectedMotions.length === {{ $motions->count() }} && {{ $motions->count() }} > 0"
+                                   class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        </th>
                         <th class="py-3.5 px-4 font-semibold">عنوان موشن گرافیک</th>
                         <th class="py-3.5 px-4 font-semibold">موتور / فرمت</th>
                         <th class="py-3.5 px-4 font-semibold">مدل تجاری / قیمت</th>
@@ -1097,7 +1271,10 @@
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_MOTION . ':' . $motion->slug, 0);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition">
+                        <tr class="hover:bg-gray-50/60 transition" :class="selectedMotions.includes({{ $motion->id }}) ? 'bg-indigo-50/20' : ''">
+                            <td class="py-3.5 px-4 text-center">
+                                <input type="checkbox" :value="{{ $motion->id }}" x-model="selectedMotions" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            </td>
                             <td class="py-3.5 px-4">
                                 <div class="font-bold text-gray-900">{{ $motion->name }}</div>
                                 <div class="text-xs text-gray-400 font-mono">{{ $motion->slug }}</div>
@@ -1132,6 +1309,9 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
+                                    <button type="button"
+                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.motions.destroy', $motion->id) }}', '{{ $motion->name }}', 'موشن گرافیک', {{ $grantCount }})"
+                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف موشن">✕</button>
                                 </div>
                             </td>
                         </tr>
@@ -1189,10 +1369,32 @@
         <div class="flex items-center justify-between flex-wrap gap-4">
             <div>
                 <h2 class="text-lg font-bold text-gray-900">سایت‌های دارای دسترسی به دارایی‌های Canvas</h2>
-                <p class="text-xs text-gray-500 mt-0.5">مشاهده، بررسی و لغو فوری دسترسی سایت‌های مشتری به هدرها، فوترها، دکمه‌ها، آیکن‌ها و موشن‌های تجاری.</p>
+                <p class="text-xs text-gray-500 mt-0.5">مشاهده، بررسی، فیلتر و لغو فوری دسترسی سایت‌های مشتری به هدرها، فوترها، دکمه‌ها، آیکن‌ها و موشن‌های تجاری.</p>
             </div>
-            <div class="flex items-center gap-2">
-                <input type="text" x-model="grantSearch" placeholder="جستجوی سایت یا دارایی..." class="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300 w-64">
+            <div class="flex items-center flex-wrap gap-2">
+                <!-- Advanced Filter: Asset Kind -->
+                <select x-model="grantFilterKind" class="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                    <option value="">همه انواع دارایی</option>
+                    <option value="header">قالب‌های هدر</option>
+                    <option value="footer">قالب‌های فوتر</option>
+                    <option value="section">سکشن‌های آماده</option>
+                    <option value="button_pack">پکیج‌های دکمه</option>
+                    <option value="icon_pack">پکیج‌های آیکن</option>
+                    <option value="motion">موشن گرافیک‌ها</option>
+                    <option value="template">قالب‌های صفحه</option>
+                </select>
+
+                <!-- Search input -->
+                <input type="text" x-model="grantSearch" placeholder="جستجوی سایت یا دارایی..." class="text-xs px-3 py-2 rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-300 w-56">
+
+                <!-- Bulk Delete Button -->
+                <button type="button"
+                        x-show="selectedGrants.length > 0"
+                        @click="openBulkDeleteModal('grant', 'گرنت‌های دسترسی سایت', selectedGrants, '{{ route('admin.canvas-assets.grants.bulk-destroy') }}')"
+                        class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    <span>لغو و حذف دسته‌جمعی (<span x-text="selectedGrants.length"></span>)</span>
+                </button>
             </div>
         </div>
 
@@ -1206,6 +1408,12 @@
                     <table class="w-full text-right text-xs">
                         <thead class="bg-gray-50 border-b border-gray-100 text-gray-500">
                             <tr>
+                                <th class="py-3 px-4 w-10 text-center">
+                                    <input type="checkbox"
+                                           @click="toggleSelectAll('selectedGrants', [{{ $activeGrants->pluck('id')->join(',') }}])"
+                                           :checked="selectedGrants.length === {{ $activeGrants->count() }} && {{ $activeGrants->count() }} > 0"
+                                           class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                </th>
                                 <th class="py-3 px-4 font-semibold">شناسه</th>
                                 <th class="py-3 px-4 font-semibold">نوع دارایی</th>
                                 <th class="py-3 px-4 font-semibold">کلید دارایی</th>
@@ -1230,7 +1438,12 @@
                                     ];
                                     $kBadge = $kindBadges[$grant->asset_kind] ?? ['bg' => 'bg-gray-50 text-gray-700 border-gray-200', 'label' => $grant->asset_kind];
                                 @endphp
-                                <tr class="hover:bg-gray-50 transition" x-show="!grantSearch || '{{ strtolower($grant->asset_key . ' ' . ($grant->site?->title ?? '') . ' ' . ($grant->site?->domain ?? '')) }}'.includes(grantSearch.toLowerCase())">
+                                <tr class="hover:bg-gray-50 transition"
+                                    :class="selectedGrants.includes({{ $grant->id }}) ? 'bg-indigo-50/20' : ''"
+                                    x-show="(!grantFilterKind || '{{ $grant->asset_kind }}' === grantFilterKind) && (!grantSearch || '{{ strtolower($grant->asset_key . ' ' . ($grant->site?->title ?? '') . ' ' . ($grant->site?->domain ?? '')) }}'.includes(grantSearch.toLowerCase()))">
+                                    <td class="py-3 px-4 text-center">
+                                        <input type="checkbox" :value="{{ $grant->id }}" x-model="selectedGrants" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                    </td>
                                     <td class="py-3 px-4 font-mono text-gray-400">#{{ $grant->id }}</td>
                                     <td class="py-3 px-4">
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-semibold border {{ $kBadge['bg'] }}">
@@ -1243,14 +1456,12 @@
                                     <td class="py-3 px-4 font-mono text-gray-600">{{ $grant->granted_version ?: '1.0.0' }}</td>
                                     <td class="py-3 px-4 text-gray-500">{{ $grant->granted_at ? \App\Helpers\Jalali::formatFa($grant->granted_at) : '—' }}</td>
                                     <td class="py-3 px-4 text-center">
-                                        <form method="POST" action="{{ route('admin.canvas-assets.grants.destroy', $grant) }}" onsubmit="return confirm('آیا از لغو اختصاص این دارایی از سایت «{{ $grant->site?->title ?? $grant->site_id }}» اطمینان دارید؟ با این کار کش دسترسی سایت فوراً باطل خواهد شد.');" class="inline">
-                                            @csrf
-                                            @method('DELETE')
-                                            <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-medium transition inline-flex items-center gap-1">
-                                                <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                                <span>لغو اختصاص از سایت</span>
-                                            </button>
-                                        </form>
+                                        <button type="button"
+                                                @click="openSingleDeleteModal('{{ route('admin.canvas-assets.grants.destroy', $grant) }}', '{{ $grant->asset_key }} (سایت: {{ $grant->site?->title ?? $grant->site_id }})', 'گرنت دسترسی سایت', 1)"
+                                                class="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-medium transition inline-flex items-center gap-1">
+                                            <svg class="w-3.5 h-3.5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                                            <span>لغو اختصاص از سایت</span>
+                                        </button>
                                     </td>
                                 </tr>
                             @endforeach
@@ -1395,6 +1606,99 @@
                         <span>شروع پردازش و ورود اطلاعات</span>
                     </button>
                 </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: CONFIRMATION FOR DELETING AN ASSET (ITEM 2) -->
+    <!-- ===================================================================== -->
+    <div x-show="singleDeleteModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" style="display: none;">
+        <div @click.away="singleDeleteModalOpen = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 text-right">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-900 text-base">تأیید حذف قطعی دارایی</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">این عملیات غیرقابل بازگشت است</p>
+                    </div>
+                </div>
+                <button type="button" @click="singleDeleteModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+            </div>
+
+            <div class="space-y-3">
+                <div class="p-3 bg-gray-50 rounded-xl border border-gray-100 flex items-center justify-between">
+                    <div>
+                        <span class="text-xs text-gray-500 block">عنوان دارایی:</span>
+                        <span class="text-sm font-bold text-gray-800" x-text="deleteModalTitle"></span>
+                    </div>
+                    <div>
+                        <span class="text-xs px-2.5 py-1 rounded-lg bg-gray-200 text-gray-700 font-medium" x-text="deleteModalType"></span>
+                    </div>
+                </div>
+
+                <template x-if="deleteModalActiveGrants > 0">
+                    <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-800 space-y-1">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <svg class="w-4 h-4 text-amber-600 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                            <span>هشدار اختصاص به سایت‌ها:</span>
+                        </div>
+                        <p>این دارایی در حال حاضر به <strong class="text-amber-900 font-bold" x-text="deleteModalActiveGrants"></strong> سایت مشتری اختصاص داده شده است. با حذف آن، دسترسی این سایت‌ها فوراً لغو و کش آن‌ها باطل خواهد شد.</p>
+                    </div>
+                </template>
+
+                <p class="text-xs text-gray-500 leading-5">
+                    با تأیید، تمام رکوردهای مرتبط از جمله نگارش‌ها (Versions)، پریست‌ها و گرنت‌های فعال به صورت آبشاری حذف خواهند شد.
+                </p>
+            </div>
+
+            <form method="POST" :action="deleteModalActionUrl" class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                @csrf
+                @method('DELETE')
+                <button type="button" @click="singleDeleteModalOpen = false" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition">انصراف</button>
+                <button type="submit" class="px-4 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm transition">تأیید و حذف قطعی</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- MODAL: CONFIRMATION FOR BULK DELETE (ITEM 3 & 4) -->
+    <!-- ===================================================================== -->
+    <div x-show="bulkDeleteModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-xs" style="display: none;">
+        <div @click.away="bulkDeleteModalOpen = false" class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 text-right">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center flex-shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-900 text-base">تأیید حذف دسته‌جمعی</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">حذف گروهی اقلام انتخاب‌شده</p>
+                    </div>
+                </div>
+                <button type="button" @click="bulkDeleteModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+            </div>
+
+            <div class="space-y-3">
+                <div class="p-3 bg-rose-50 border border-rose-200 rounded-xl text-xs text-rose-800 space-y-1">
+                    <p>شما در حال حذف دسته‌جمعی <strong class="font-bold text-rose-900" x-text="bulkDeleteCount"></strong> مورد از <span class="font-bold" x-text="bulkDeleteTypeLabel"></span> هستید.</p>
+                    <p class="text-[11px] text-rose-700">با این کار، تمام داده‌های وابسته، پریست‌ها و گرنت‌های فعال سایت‌ها بلافاصله حذف شده و کش دسترسی سایت‌های متأثر پاک‌سازی خواهد شد.</p>
+                </div>
+            </div>
+
+            <form method="POST" :action="bulkDeleteActionUrl" class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                @csrf
+                <input type="hidden" name="asset_kind" :value="bulkDeleteKind">
+                <template x-for="id in bulkDeleteIds" :key="id">
+                    <div>
+                        <input type="hidden" name="ids[]" :value="id">
+                        <input type="hidden" name="grant_ids[]" :value="id">
+                    </div>
+                </template>
+                <button type="button" @click="bulkDeleteModalOpen = false" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl transition">انصراف</button>
+                <button type="submit" class="px-5 py-2 text-xs font-bold bg-rose-600 hover:bg-rose-700 text-white rounded-xl shadow-sm transition">تأیید و حذف همه موارد انتخاب‌شده</button>
             </form>
         </div>
     </div>

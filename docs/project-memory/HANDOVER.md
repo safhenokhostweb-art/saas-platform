@@ -5,7 +5,21 @@
 
 ---
 
-## CURRENT TASK (2026-11-28 — 9 HEADER DEFECTS & OPERATIONAL INTEGRATION — COMPLETED & VERIFIED)
+## CURRENT TASK (2026-11-28 — 8 OPERATIONAL ITEMS & CANVAS INTEGRATION OVERHAUL — COMPLETED & VERIFIED)
+
+All 8 operational requirements and defect fixes across `saas-platform` and `customer-site` have been comprehensively implemented, verified, and cross-synchronized:
+1. **Motion Graphics Entitlements & Resolution:** Resolved motion graphics assigned via SaaS panel (or free) in Canvas widget (`module:motion`), supporting both `motion:<slug>` and raw `<slug>` formats seamlessly across API and resolver layers.
+2. **Confirmation Modal on Asset Deletion:** Replaced browser alerts with Alpine modal in `canvas-assets/index.blade.php`, displaying asset name, type, grant count, and cascade deletion warnings.
+3. **Advanced Filter & Bulk Delete in Site Grants:** Implemented multi-select, select-all, asset kind dropdown filter, and batch deletion route (`grants.bulk-destroy`) with automatic entitlement cache busting in `CanvasAssetAdminController`.
+4. **Bulk Delete for Canvas Assets:** Checkboxes, Select All, and Bulk Delete modal across buttons, icons, headers, footers, sections, motions with cascade deletion of versions, presets, and grants.
+5. **Glass Header Skin Persistence (`glass_nimbus`):** Fixed `header_skin` switching stability so re-selecting `glass_nimbus` restores all variables cleanly without residue, and `<select>` bindings in `canvas-editor.blade.php` properly synchronize via `ctlSetProp`.
+6. **Double-Click Header Navigation in Canvas:** Emits `data-tb-target-content`, `data-tb-target-style`, and `data-tb-target-advanced` on all header elements; `blockDblClicked` handler preserves active inspector tab (`content`, `style`, `advanced`) and scrolls/highlights the corresponding field within that tab.
+7. **Full-Page Dark/Light Mode Toggle:** Excluded `.tb-theme-toggle` from `handleBlockSelect` in live preview, applying `.dark`, `.tb-dark-mode`, and `data-theme="dark"` across `<html>` and `<body>` synchronously with `localStorage` persistence.
+8. **Decoupled CTA & Phone Glow + Direct Text Glow:** Completely decoupled `cta_glow_*` and `phone_glow_*`. Phone element has transparent background, zero border, and zero box-shadow, with pulsing direct `text-shadow` on digits and `drop-shadow` on SVG icon.
+
+---
+
+## PREVIOUS TASK (2026-11-28 — 9 HEADER DEFECTS & OPERATIONAL INTEGRATION — COMPLETED & VERIFIED)
 
 All 9 critical operational defects and requirements requested across `saas-platform` and `customer-site` have been comprehensively implemented, verified, and cross-synchronized:
 1. **Fix 500 Error in Orphan Grant Cleanup & Site Grant Revocation (`saas-platform`):**

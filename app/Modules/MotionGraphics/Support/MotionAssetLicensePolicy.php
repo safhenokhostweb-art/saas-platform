@@ -54,10 +54,12 @@ final class MotionAssetLicensePolicy
      */
     public function decide(Site $site, array $compatibility, ?string $assetId = null): LicenseCompatibilityDecision
     {
+        if ($assetId !== null && MotionSiteAssetGrant::isGranted((int) $site->id, $assetId)) {
+            return LicenseCompatibilityDecision::allow('license_asset_granted', 'The site holds a grant for this motion asset.');
+        }
+
         if (self::visibilityOf($compatibility) === MotionGraphic::VISIBILITY_PRIVATE) {
-            return $assetId !== null && MotionSiteAssetGrant::isGranted((int) $site->id, $assetId)
-                ? LicenseCompatibilityDecision::allow('license_asset_granted', 'The site holds a grant for this private motion asset.')
-                : LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This private motion asset has not been granted to this site.');
+            return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This private motion asset has not been granted to this site.');
         }
 
         if (self::tierOf($compatibility) === MotionGraphic::LICENSE_TIER_FREE) {

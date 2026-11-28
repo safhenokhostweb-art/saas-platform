@@ -6,7 +6,7 @@ use App\Models\CanvasAssetVersion;
 use App\Models\CanvasHeaderPreset;
 use App\Models\Site;
 use App\Services\ThemeBuilder\BlockRenderer;
-use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Foundation\Testing\DatabaseTransactions;
 use SaaSPlatform\ThemeRuntime\Access\AssetAccessCatalog;
 use SaaSPlatform\ThemeRuntime\Access\AssetAccessDecision;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
@@ -16,7 +16,7 @@ use Tests\TestCase;
 
 class HeaderGlassNimbusTest extends TestCase
 {
-    use RefreshDatabase;
+    use DatabaseTransactions;
 
     protected function setUp(): void
     {

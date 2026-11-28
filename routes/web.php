@@ -593,12 +593,15 @@ Route::prefix('admin')
 
             // Motions
             Route::put('motions/{id}/commercial', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'updateMotionCommercial'])->name('motions.commercial.update');
+            Route::delete('motions/{id}', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'destroyMotion'])->name('motions.destroy');
             Route::post('motions/{id}/publish-version', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'publishMotionVersion'])->name('motions.publish-version');
 
             // Grants (Single & Bulk)
             Route::post('grants', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'grantAsset'])->name('grants.store');
             Route::post('grants/revoke', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'revokeAsset'])->name('grants.revoke');
             Route::delete('grants/{grant}', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'destroyGrant'])->name('grants.destroy');
+            Route::post('grants/bulk-destroy', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'bulkDestroyGrants'])->name('grants.bulk-destroy');
+            Route::post('assets/bulk-destroy', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'bulkDestroyAssets'])->name('assets.bulk-destroy');
             Route::post('cleanup-orphans', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'cleanupOrphans'])->name('cleanup-orphans');
 
             // Bulk JSON Import

@@ -62,12 +62,19 @@ final class RealMotionLicenseGateway implements MotionLicenseGatewayContract
         }
 
         $result = $this->moduleLicenseService->checkEntitlement($site, self::MODULE_SLUG);
+        if ($result['allowed']) {
+            return LicenseGatewayDecision::allow();
+        }
 
-        return $result['allowed']
-            ? LicenseGatewayDecision::allow()
-            : LicenseGatewayDecision::deny(
-                'license_denied',
-                $result['reason'] ?? 'Motion Graphics is not licensed for this site.'
-            );
+        // Phase 8 / ADR-086: If module-level license is not active, but the site holds
+        // an explicit motion grant or is active with public library motions available, allow.
+        if (!empty(\App\Modules\MotionGraphics\Models\MotionSiteAssetGrant::grantedAssetIds((int) $site->id))) {
+            return LicenseGatewayDecision::allow();
+        }
+
+        return LicenseGatewayDecision::deny(
+            'license_denied',
+            $result['reason'] ?? 'Motion Graphics is not licensed for this site.'
+        );
     }
 }

@@ -294,9 +294,11 @@ final class SharedHeaderSchema
             'action_icon_border'  => ['type' => 'color', 'label' => 'رنگ قاب دکمه‌های آیکونی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'action_icon_color'   => ['type' => 'color', 'label' => 'رنگ آیکون‌های اکشن', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'action_icon_radius'  => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه‌های آیکونی', 'default' => 8, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
-            'cta_glow_enabled'    => ['type' => 'boolean', 'label' => 'افکت نورانی CTA و تماس', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
-            'cta_glow_color'      => ['type' => 'color', 'label' => 'رنگ افکت نورانی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['cta_glow_enabled' => true]],
+            'cta_glow_enabled'    => ['type' => 'boolean', 'label' => 'افکت نورانی دکمه CTA', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
+            'cta_glow_color'      => ['type' => 'color', 'label' => 'رنگ افکت نورانی CTA', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['cta_glow_enabled' => true]],
             'cta_radius'          => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه CTA', 'default' => 12, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
+            'phone_glow_enabled'  => ['type' => 'boolean', 'label' => 'افکت نورانی شماره تلفن', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
+            'phone_glow_color'    => ['type' => 'color', 'label' => 'رنگ افکت نورانی تلفن', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['phone_glow_enabled' => true]],
 
             // Style: Mobile Menu Dimensions & Styling (ADR-082)
             'mobile_drawer_width' => ['type' => 'range', 'unit' => 'px', 'label' => 'عرض کشوی منوی موبایل', 'default' => 320, 'min' => 240, 'max' => 600, 'step' => 10, 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
@@ -383,6 +385,10 @@ final class SharedHeaderSchema
             'show_search' => false,
             'show_cart' => false,
             'show_account' => false,
+            'cta_glow_enabled' => false,
+            'cta_glow_color' => '',
+            'phone_glow_enabled' => false,
+            'phone_glow_color' => '',
             'header_order' => ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'],
         ];
 
