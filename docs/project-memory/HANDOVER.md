@@ -5,6 +5,33 @@
 
 ---
 
+## CURRENT TASK (2026-11-28 — 9 HEADER DEFECTS & OPERATIONAL INTEGRATION — COMPLETED & VERIFIED)
+
+All 9 critical operational defects and requirements requested across `saas-platform` and `customer-site` have been comprehensively implemented, verified, and cross-synchronized:
+1. **Fix 500 Error in Orphan Grant Cleanup & Site Grant Revocation (`saas-platform`):**
+   - Corrected `CanvasAssetAdminController::destroyGrant()` and `cleanupOrphans()` with safe route-model binding handling (accepting model or raw ID), cache invalidation via `SiteAssetEntitlementService::bustSiteCache()`, and verified with new test `CanvasAssetAdminGrantTest` (2 passed, 4 assertions).
+2. **Fix `header_skin` Switching & Skin Persistence:**
+   - Fixed conditional check in `BlockRenderer.php` so changing skins (`glass_nimbus`, `modern`, `default`) in Canvas inspector persists cleanly and toggles skin-scoped classes/CSS variables without leaking into other skins.
+3. **Dark/Light Mode Switcher in Header (Desktop & Drawer):**
+   - Wired `show_dark_toggle` across `SharedHeaderSchema`, `HeaderDataResolver`, and `BlockRenderer` (`renderDarkModeToggle()`), providing FOUC-free theme toggle syncing with `data-theme`, `html/body.dark`, and `localStorage`.
+4. **Social Icon Size Control (`social_icon_size`):**
+   - Added range control in `SharedHeaderSchema` (14px–32px, default 18px), mapped to `social-icon-h` in `HeaderStyleVars.php`, inline `--tb-social-icon-size` in `BlockRenderer`, and CSS rules in `theme-runtime-header.css`.
+5. **Inline Vector SVGs Normalization Layer:**
+   - Extended `IconLibrary.php` and `BlockRenderer.php` with icon alias normalization for common names (`home`, `search`, `user`, `cart`, `sun`, `moon`, `close`, `phone`, etc.), emojis, and FontAwesome classes, guaranteeing crisp vector SVGs without emoji or missing text rendering.
+6. **Click-to-Inspect in Canvas Live Preview:**
+   - Added `data-tb-inspector-target` to header sub-elements (logo, topbar, menu, search, cart, account, dark_toggle, cta, login, phone, social, mobile) emitted in editor mode.
+   - Updated `canvas-live-preview.blade.php` to pass `inspectorTarget` on click, and `canvas.blade.php` to switch tabs (`content`/`style`/`advanced`), scroll to field, highlight with animated ring, and focus the input.
+7. **CTA Glow Aura Effect (`cta_glow_enabled` & `cta_glow_color`):**
+   - Enhanced `.tb-cta-glow`, `.tb-cta--glow` in `theme-runtime-header.css` with `@keyframes tbCtaGlowPulse` and `color-mix()`. Unlocked glowing animation on `glass_nimbus` skin primary CTA button.
+8. **Restored Mobile Content Settings + Independent Mobile Glow:**
+   - Restored drawer content options in `SharedHeaderSchema` (`drawer_show_logo`, `drawer_show_search`, `drawer_show_social`, `drawer_show_ctas`, `drawer_action_text`, `drawer_action_url`, `drawer_action_icon`, `drawer_action_style`) and added independent `mobile_glow_enabled` / `mobile_glow_color` decoupled from desktop CTA glow.
+9. **Mobile Menu Drawer Styling, Dimensions & Parity:**
+   - Added `mobile_drawer_width` and `mobile_drawer_height` to Style tab, wired to `--tb-drawer-width` and `--tb-drawer-height` in `HeaderStyleVars` and `theme-runtime-header.css`.
+   - Preserved ADR-082 multi-unit range `drawer_width` (`{size, unit}`) and theme-scoped `show_calc_btn` in `SharedHeaderSchema`.
+   - Verified 100% test passing in both repositories: `HeaderStyleVarsTest` (13/13 passed, 617 assertions), `HeaderGlassNimbusTest` (6/6 passed, 89 assertions), `CanvasAssetAdminGrantTest` (2/2 passed), and customer-site tests (`Adr082InspectorControlsHostTest`, `HeaderLogoDeadCtaPinTest`, `ThemeIsolationAndMultiOwnershipTest` — 12/12 passed, 89 assertions).
+
+---
+
 ## CURRENT TASK (2026-11-28 — UNIFIED HEADER ARCHITECTURE & GLASSMORPHIC STICKY HEADER — COMPLETED & READY FOR RELEASE)
 
 All 4 phases of the unified header architecture and modern glassmorphic header implementation have been completed and verified across both repositories:

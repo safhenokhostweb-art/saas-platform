@@ -2683,6 +2683,43 @@ function themeCanvas() {
             this.documentState?.select(nodeId || null, this.blocks);
         },
 
+        focusInspectorTarget(targetKey) {
+            if (!targetKey) return;
+            const targetMap = {
+                'logo': { field: 'logo_image', altField: 'logo_text', tab: 'content' },
+                'topbar': { field: 'topbar_enable', altField: 'topbar_text', tab: 'content' },
+                'menu': { field: 'nav_links', altField: 'menu_items', tab: 'content' },
+                'search': { field: 'show_search', altField: 'search_placeholder', tab: 'content' },
+                'cart': { field: 'show_cart', tab: 'content' },
+                'account': { field: 'show_account', tab: 'content' },
+                'dark_toggle': { field: 'show_dark_toggle', tab: 'content' },
+                'cta': { field: 'cta_text', altField: 'cta_url', tab: 'content' },
+                'login': { field: 'cta2_text', altField: 'show_login_btn', tab: 'content' },
+                'phone': { field: 'phone', tab: 'content' },
+                'social': { field: 'social_links', altField: 'social_icon_size', tab: 'content' },
+                'mobile': { field: 'drawer_show_logo', altField: 'drawer_action_text', tab: 'content' },
+                'burger': { field: 'burger_breakpoint', altField: 'drawer_style', tab: 'advanced' },
+            };
+            const targetInfo = targetMap[targetKey] || { field: targetKey, tab: 'content' };
+            this.selectedTab = targetInfo.tab;
+            setTimeout(() => {
+                const fieldEl = document.querySelector('[data-testid="tb-field-' + targetInfo.field + '"]')
+                    || (targetInfo.altField ? document.querySelector('[data-testid="tb-field-' + targetInfo.altField + '"]') : null)
+                    || document.getElementById('ctrl-' + targetInfo.field);
+                if (fieldEl) {
+                    fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    fieldEl.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'rounded-lg', 'transition-all');
+                    setTimeout(() => {
+                        fieldEl.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
+                    }, 2500);
+                    const input = fieldEl.querySelector('input, select, textarea, button') || fieldEl;
+                    if (typeof input.focus === 'function') {
+                        try { input.focus(); } catch (e) {}
+                    }
+                }
+            }, 150);
+        },
+
         structuralError(error) {
             const labels = { cycle: 'انتقال چرخه‌ای مجاز نیست.', 'locked-structure': 'ساختار این بخش قفل است.', 'invalid-parent-capability': 'این مقصد فرزند نمی‌پذیرد.', 'invalid-child-capability': 'نوع بلوک با مقصد سازگار نیست.', 'max-children': 'ظرفیت مقصد تکمیل است.', 'max-depth': 'عمق تو در تو بیش از حد مجاز است.' };
             this.showToast(labels[error?.message] || 'جابجایی ساختاری معتبر نیست.', 'error');
@@ -3890,6 +3927,9 @@ function themeCanvas() {
                         this.showLeftSidebar = true;
                         this.selectBlockById(d.blockId);
                         this.selectedTab = 'content';
+                        if (d.inspectorTarget) {
+                            this.focusInspectorTarget(d.inspectorTarget);
+                        }
                     } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
                         if (this.activeTarget !== 'header') {
@@ -3900,6 +3940,9 @@ function themeCanvas() {
                             if (target) {
                                 this.selectBlockById(target.id);
                                 this.selectedTab = 'content';
+                                if (d.inspectorTarget) {
+                                    this.focusInspectorTarget(d.inspectorTarget);
+                                }
                             }
                         });
                     } else if (CanvasIdentity.findById(this.footerBlocks, d.blockId) || (this.footerBlocks.length > 0 && (d.blockId === 'footer' || this.footerBlocks.some(b => b.id === d.blockId)))) {
@@ -3912,6 +3955,9 @@ function themeCanvas() {
                             if (target) {
                                 this.selectBlockById(target.id);
                                 this.selectedTab = 'content';
+                                if (d.inspectorTarget) {
+                                    this.focusInspectorTarget(d.inspectorTarget);
+                                }
                             }
                         });
                     }

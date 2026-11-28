@@ -53,11 +53,75 @@ final class IconLibrary
             return null;
         }
         $name = strtolower(trim($value));
-        if ($name === 'fas fa-sun' || $name === 'fa-sun') {
-            return 'sun-solar';
+        if ($name === '') {
+            return null;
         }
 
-        return $name !== '' && isset(self::catalog()['icons'][$name]) ? $name : null;
+        // Canonical alias, FA class, and emoji normalization dictionary
+        static $aliases = [
+            'home'             => 'house',
+            'cart'             => 'shopping-cart',
+            'close'            => 'x',
+            'login'            => 'log-in',
+            'logout'           => 'log-out',
+            'sun'              => 'sun',
+            'moon'             => 'moon',
+            'search'           => 'search',
+            'user'             => 'user',
+            'phone'            => 'phone',
+            'mail'             => 'mail',
+            'menu'             => 'menu',
+            'chevron-down'     => 'chevron-down',
+            'envelope'         => 'mail',
+            'bars'             => 'menu',
+            'times'            => 'x',
+            'solar'            => 'sun-solar',
+            // FontAwesome / prefixed variants
+            'fas fa-sun'       => 'sun-solar',
+            'fa-sun'           => 'sun-solar',
+            'fa-home'          => 'house',
+            'fas fa-home'      => 'house',
+            'fa-search'        => 'search',
+            'fas fa-search'    => 'search',
+            'fa-shopping-cart' => 'shopping-cart',
+            'fas fa-shopping-cart' => 'shopping-cart',
+            'fa-cart'          => 'shopping-cart',
+            'fa-user'          => 'user',
+            'fas fa-user'      => 'user',
+            'fa-phone'         => 'phone',
+            'fas fa-phone'     => 'phone',
+            'fa-envelope'      => 'mail',
+            'fas fa-envelope'  => 'mail',
+            'fa-bars'          => 'menu',
+            'fas fa-bars'      => 'menu',
+            'fa-times'         => 'x',
+            'fas fa-times'     => 'x',
+            'fa-close'         => 'x',
+            // Unicode emojis
+            '☀️'               => 'sun',
+            '🌞'               => 'sun',
+            '🌙'               => 'moon',
+            '🏠'               => 'house',
+            '🔍'               => 'search',
+            '🔎'               => 'search',
+            '🛒'               => 'shopping-cart',
+            '👤'               => 'user',
+            '📞'               => 'phone',
+            '📱'               => 'smartphone',
+            '✉️'              => 'mail',
+            '✉'                => 'mail',
+            '🍔'               => 'menu',
+            '☰'                => 'menu',
+            '❌'               => 'x',
+            '✖'                => 'x',
+            '✕'                => 'x',
+        ];
+
+        if (isset($aliases[$name])) {
+            $name = $aliases[$name];
+        }
+
+        return isset(self::catalog()['icons'][$name]) ? $name : null;
     }
 
     public static function label(string $name): string

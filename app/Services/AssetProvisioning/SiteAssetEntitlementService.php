@@ -46,6 +46,14 @@ class SiteAssetEntitlementService
         protected ActivityLoggerInterface $logger,
     ) {}
 
+    public static function bustSiteCache(?int $siteId = null): void
+    {
+        if ($siteId !== null) {
+            \Illuminate\Support\Facades\Cache::forget("site_asset_entitlements_{$siteId}");
+            \Illuminate\Support\Facades\Cache::forget("site_{$siteId}_entitlements");
+        }
+    }
+
     public function forSite(Site $site): SiteAssetEntitlements
     {
         if (!$site->is_active) {

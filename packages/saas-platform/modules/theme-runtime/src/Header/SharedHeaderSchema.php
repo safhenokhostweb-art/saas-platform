@@ -178,6 +178,7 @@ final class SharedHeaderSchema
             'show_search'        => ['type' => 'boolean', 'label' => 'نمایش جستجو', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_cart'          => ['type' => 'boolean', 'label' => 'نمایش سبد خرید (با شمارنده زنده)', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_account'       => ['type' => 'boolean', 'label' => 'نمایش حساب کاربری', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
+            'show_calc_btn'      => ['type' => 'boolean', 'label' => 'نمایش دکمه ماشین‌حساب خورشیدی', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها', 'theme_scope' => 'solar-industry'],
             'show_dark_toggle'   => ['type' => 'boolean', 'label' => 'نمایش تغییر حالت روشن/تاریک', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'search_mode'        => ['type' => 'select', 'label' => 'حالت جستجو', 'options' => ['input' => 'فیلد جستجوی ثابت', 'icon' => 'آیکون با پنجره بازشو'], 'default' => 'icon', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
             'search_placeholder' => ['type' => 'string', 'label' => 'متن جای‌گزین جستجو', 'default' => 'جستجو...', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
@@ -230,12 +231,25 @@ final class SharedHeaderSchema
             'social_show_mobile' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در موبایل', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['social_links!' => '']],
             'header_icons_animation' => ['type' => 'select', 'label' => 'انیمیشن آیکون‌های اکشن هدر', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'group' => 'دسترسی سریع و اکشن‌ها'],
 
+            // ─── Mobile Menu Content & Actions (Content Tab) ─────────────────────────
+            'drawer_show_logo'   => ['type' => 'boolean', 'label' => 'نمایش لوگو در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_show_search' => ['type' => 'boolean', 'label' => 'نمایش جستجو در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_show_social' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_show_ctas'   => ['type' => 'boolean', 'label' => 'نمایش دکمه‌های اقدام در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_action_text' => ['type' => 'string', 'label' => 'متن دکمه اختصاصی موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_action_url'  => ['type' => 'link', 'label' => 'آدرس دکمه اختصاصی موبایل', 'default' => '#', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_action_icon' => ['type' => 'icon', 'label' => 'آیکون دکمه اختصاصی موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_action_style'=> ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اختصاصی موبایل', 'options' => ['primary' => 'توپر', 'outline' => 'خطی'], 'default' => 'primary', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'mobile_glow_enabled'=> ['type' => 'boolean', 'label' => 'افکت نورانی مستقل دکمه موبایل', 'default' => false, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'mobile_glow_color'  => ['type' => 'color', 'label' => 'رنگ افکت نورانی دکمه موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل', 'condition' => ['mobile_glow_enabled' => true]],
+
             // ─── Style: Colors, Spacing & Container ──────────────────────────────────
             'header_skin'        => [
                 'type' => 'select',
                 'label' => 'پوسته ظاهری هدر',
                 'options' => [
                     'default' => 'کلاسیک / استاندارد',
+                    'glass_nimbus' => 'شیشه‌ای مدرن (Glass Nimbus)',
                     'modern' => 'مدرن مینیمال',
                 ],
                 'default' => 'default',
@@ -275,6 +289,7 @@ final class SharedHeaderSchema
             'menu_icon_color'     => ['type' => 'color', 'label' => 'رنگ آیکون منو', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
 
             // Style: Action Buttons & Icons
+            'social_icon_size'   => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه آیکون‌های شبکه‌های اجتماعی', 'default' => 18, 'min' => 14, 'max' => 32, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'action_icon_bg'      => ['type' => 'color', 'label' => 'پس‌زمینه دکمه‌های آیکونی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'action_icon_border'  => ['type' => 'color', 'label' => 'رنگ قاب دکمه‌های آیکونی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'action_icon_color'   => ['type' => 'color', 'label' => 'رنگ آیکون‌های اکشن', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
@@ -282,6 +297,17 @@ final class SharedHeaderSchema
             'cta_glow_enabled'    => ['type' => 'boolean', 'label' => 'افکت نورانی CTA و تماس', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'cta_glow_color'      => ['type' => 'color', 'label' => 'رنگ افکت نورانی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['cta_glow_enabled' => true]],
             'cta_radius'          => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه CTA', 'default' => 12, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
+
+            // Style: Mobile Menu Dimensions & Styling (ADR-082)
+            'mobile_drawer_width' => ['type' => 'range', 'unit' => 'px', 'label' => 'عرض کشوی منوی موبایل', 'default' => 320, 'min' => 240, 'max' => 600, 'step' => 10, 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'mobile_drawer_height'=> ['type' => 'range', 'unit' => 'vh', 'label' => 'حداکثر ارتفاع منوی موبایل', 'default' => 100, 'min' => 40, 'max' => 100, 'step' => 5, 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'drawer_width'        => ['type' => 'range', 'units' => ['px', '%'], 'unit' => 'px', 'unit_limits' => ['%' => ['min' => 40, 'max' => 100]], 'label' => 'عرض کشو (خالی = خودکار)', 'default' => '', 'min' => 200, 'max' => 600, 'step' => 1, 'panel' => 'style', 'group' => 'استایل منوی موبایل', 'condition' => ['drawer_style' => 'side']],
+            'drawer_bg'           => ['type' => 'color', 'label' => 'رنگ پس‌زمینهٔ منوی بازشو', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'drawer_text'         => ['type' => 'color', 'label' => 'رنگ متن منوی بازشو', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'drawer_divider_color'=> ['type' => 'color', 'label' => 'رنگ خط جداکنندهٔ آیتم‌ها', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'drawer_overlay_color'=> ['type' => 'color', 'label' => 'رنگ پوشش پشت منو', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'burger_color'        => ['type' => 'color', 'label' => 'رنگ دکمهٔ همبرگری', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'burger_size'         => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازهٔ آیکون همبرگری (خالی = پیش‌فرض)', 'default' => '', 'min' => 14, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
 
             // ─── Advanced: Sticky, Responsive & Mobile ───────────────────────────────
             'sticky'                => ['type' => 'boolean', 'label' => 'چسبان به بالا (Sticky)', 'default' => true, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول'],
@@ -300,9 +326,6 @@ final class SharedHeaderSchema
             'burger_breakpoint'     => ['type' => 'select', 'label' => 'نمایش منوی همبرگری', 'options' => ['mobile' => 'موبایل (کمتر از ۷۶۸ پیکسل)', 'tablet' => 'تبلت و موبایل (کمتر از ۱۰۲۴ پیکسل)', 'always' => 'همیشه', 'never' => 'هرگز'], 'default' => 'mobile', 'panel' => 'advanced', 'group' => 'منوی موبایل'],
             'drawer_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'سبک منوی موبایل', 'options' => ['popover' => 'پنجره شیشه‌ای (Popover)', 'side' => 'کشوی کناری', 'full' => 'تمام‌صفحه', 'dropdown' => 'زیر هدر'], 'default' => 'popover', 'panel' => 'advanced', 'group' => 'منوی موبایل', 'condition' => ['burger_breakpoint!' => 'never']],
             'drawer_side'           => ['type' => 'select', 'ui' => 'segmented', 'label' => 'جهت بازشدن کشو', 'options' => ['start' => 'راست', 'end' => 'چپ'], 'default' => 'start', 'panel' => 'advanced', 'group' => 'منوی موبایل', 'condition' => ['burger_breakpoint!' => 'never', 'drawer_style' => 'side']],
-            'drawer_show_logo'      => ['type' => 'boolean', 'label' => 'نمایش لوگو در منوی موبایل', 'default' => true, 'panel' => 'advanced', 'group' => 'منوی موبایل', 'condition' => ['burger_breakpoint!' => 'never']],
-            'drawer_show_search'    => ['type' => 'boolean', 'label' => 'نمایش جستجو در منوی موبایل', 'default' => true, 'panel' => 'advanced', 'group' => 'منوی موبایل', 'condition' => ['burger_breakpoint!' => 'never', 'show_search' => true]],
-            'drawer_show_ctas'      => ['type' => 'boolean', 'label' => 'نمایش دکمه‌ها در منوی موبایل', 'default' => true, 'panel' => 'advanced', 'group' => 'منوی موبایل', 'condition' => ['burger_breakpoint!' => 'never']],
             'compact_below'         => ['type' => 'select', 'label' => 'حالت فشردهٔ دسکتاپ (برای منوهای پرآیتم)', 'options' => ['off' => 'خاموش', '1280' => 'از ۱۰۲۴ تا ۱۲۷۹ پیکسل'], 'default' => 'off', 'panel' => 'advanced', 'group' => 'حالت فشردهٔ دسکتاپ'],
 
             // Mega menu style

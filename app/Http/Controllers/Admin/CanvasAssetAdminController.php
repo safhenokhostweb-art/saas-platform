@@ -17,6 +17,7 @@ use App\Services\AssetProvisioning\CanvasAssetProvisioningService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -1012,16 +1013,22 @@ class CanvasAssetAdminController extends Controller
             ->with('success', "دسترسی دارایی «{$data['asset_key']}» از {$count} سایت لغو شد.");
     }
 
-    public function destroyGrant(SiteAssetGrant $grant): RedirectResponse
+    public function destroyGrant($grant): RedirectResponse
     {
-        $siteId = $grant->site_id;
-        $ref = AssetRef::make($grant->asset_kind, $grant->asset_key);
-        $grant->delete();
+        $grantModel = $grant instanceof SiteAssetGrant ? $grant : SiteAssetGrant::findOrFail($grant);
+        $siteId = $grantModel->site_id;
+        $kind = (string) $grantModel->asset_kind;
+        $key = (string) $grantModel->asset_key;
+        $label = "{$kind}:{$key}";
 
-        \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+        $grantModel->delete();
+
+        if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
+            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+        }
 
         return redirect()->back()
-            ->with('success', "دسترسی دارایی «{$ref}» از سایت با موفقیت لغو و حذف شد.");
+            ->with('success', "دسترسی دارایی «{$label}» از سایت با موفقیت لغو و حذف شد.");
     }
 
     public function cleanupOrphans(): RedirectResponse
@@ -1029,38 +1036,48 @@ class CanvasAssetAdminController extends Controller
         $deletedCount = 0;
 
         // Headers
-        $validHeaders = CanvasHeaderPreset::pluck('slug')->filter()->all();
-        $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_HEADER)
-            ->whereNotIn('asset_key', $validHeaders)
-            ->delete();
+        if (Schema::hasTable('canvas_header_presets')) {
+            $validHeaders = CanvasHeaderPreset::pluck('slug')->filter()->all();
+            $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_HEADER)
+                ->whereNotIn('asset_key', $validHeaders)
+                ->delete();
+        }
 
         // Footers
-        $validFooters = CanvasFooterPreset::pluck('slug')->filter()->all();
-        $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_FOOTER)
-            ->whereNotIn('asset_key', $validFooters)
-            ->delete();
+        if (Schema::hasTable('canvas_footer_presets')) {
+            $validFooters = CanvasFooterPreset::pluck('slug')->filter()->all();
+            $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_FOOTER)
+                ->whereNotIn('asset_key', $validFooters)
+                ->delete();
+        }
 
         // Sections
-        $validSections = CanvasSectionPreset::pluck('slug')->filter()->all();
-        $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_SECTION)
-            ->whereNotIn('asset_key', $validSections)
-            ->delete();
+        if (Schema::hasTable('canvas_section_presets')) {
+            $validSections = CanvasSectionPreset::pluck('slug')->filter()->all();
+            $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_SECTION)
+                ->whereNotIn('asset_key', $validSections)
+                ->delete();
+        }
 
         // Button Packs
-        $validButtons = CanvasButtonPack::pluck('slug')->filter()->all();
-        $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
-            ->whereNotIn('asset_key', $validButtons)
-            ->delete();
+        if (Schema::hasTable('canvas_button_packs')) {
+            $validButtons = CanvasButtonPack::pluck('slug')->filter()->all();
+            $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
+                ->whereNotIn('asset_key', $validButtons)
+                ->delete();
+        }
 
         // Icon Packs
-        $validIcons = CanvasIconPack::pluck('slug')->filter()->all();
-        $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_ICON_PACK)
-            ->whereNotIn('asset_key', $validIcons)
-            ->delete();
+        if (Schema::hasTable('canvas_icon_packs')) {
+            $validIcons = CanvasIconPack::pluck('slug')->filter()->all();
+            $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_ICON_PACK)
+                ->whereNotIn('asset_key', $validIcons)
+                ->delete();
+        }
 
         // Motions
-        if (class_exists(MotionGraphic::class)) {
-            $validMotions = MotionGraphic::whereNull('archived_at')->pluck('key')->filter()->all();
+        if (class_exists(MotionGraphic::class) && Schema::hasTable('motion_graphics')) {
+            $validMotions = MotionGraphic::query()->pluck('slug')->filter()->all();
             $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_MOTION)
                 ->whereNotIn('asset_key', $validMotions)
                 ->delete();

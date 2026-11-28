@@ -387,7 +387,9 @@ body.tb-drag-active .tb-drop-zone {
             }
             if (blockId) {
                 selectBlock(blockId);
-                notifyParent({ action: 'blockSelected', blockId: state.selectedBlockId || blockId });
+                var inspectorTargetEl = e.target.closest('[data-tb-inspector-target]');
+                var inspectorTarget = inspectorTargetEl ? inspectorTargetEl.getAttribute('data-tb-inspector-target') : null;
+                notifyParent({ action: 'blockSelected', blockId: state.selectedBlockId || blockId, inspectorTarget: inspectorTarget });
             }
         }
     }
