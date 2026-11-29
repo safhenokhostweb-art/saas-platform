@@ -2,6 +2,7 @@
 
 namespace SaaSPlatform\ThemeRuntime\Header;
 
+use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
 
 /**
@@ -32,6 +33,13 @@ final class HeaderDataResolver
      */
     public static function resolve(array $props, array $context = []): array
     {
+        $entitlements = $context['site_entitlements'] ?? null;
+        if (!$entitlements instanceof SiteAssetEntitlements) {
+            $entitlements = null;
+        }
+        $props = HeaderSkinPolicy::sanitizeProps($props, $entitlements);
+        $skin = HeaderSkinPolicy::effectiveSkin($props, $entitlements);
+
         // ─── 1. Brand & Logo ──────────────────────────────────────────────────
         $siteName = self::safeString($context['site_name'] ?? 'برند شما', 'برند شما');
         $logoText = trim(self::safeString($props['logo_text'] ?? $props['brand_name'] ?? $props['brandName'] ?? ''));
@@ -90,8 +98,8 @@ final class HeaderDataResolver
         $ctaUrl = self::safeString($props['cta_url'] ?? $props['ctaUrl'] ?? '/contact', '/contact');
         $ctaIcon = self::safeString($props['cta_icon'] ?? '');
         $ctaStyle = self::safeString($props['cta_style'] ?? 'primary', 'primary');
-        $ctaColorStart = self::safeString($props['cta_color_start'] ?? $props['ctaColor'] ?? '#e20c35', '#e20c35');
-        $ctaColorEnd = self::safeString($props['cta_color_end'] ?? '#c4008d', '#c4008d');
+        $ctaColorStart = self::safeString($props['cta_color_start'] ?? $props['ctaColor'] ?? ($skin === 'glass_nimbus' ? '#e20c35' : '#4f46e5'), '#4f46e5');
+        $ctaColorEnd = self::safeString($props['cta_color_end'] ?? ($skin === 'glass_nimbus' ? '#c4008d' : $ctaColorStart), $ctaColorStart);
 
         $cta2Text = self::safeString($props['cta2_text'] ?? $props['secondary_label'] ?? $props['cta2Text'] ?? '');
         $cta2Url = self::safeString($props['cta2_url'] ?? $props['secondary_url'] ?? $props['cta2Url'] ?? '/login', '/login');
@@ -116,7 +124,7 @@ final class HeaderDataResolver
         $stickyHideOnScroll = (bool) ($props['sticky_hide_on_scroll'] ?? false);
         $stickyOffset = (int) ($props['sticky_offset'] ?? 0);
         $stickyShrink = (bool) ($props['sticky_shrink'] ?? false);
-        $backdropBlur = (int) ($props['backdrop_blur'] ?? 16);
+        $backdropBlur = (int) ($props['backdrop_blur'] ?? ($skin === 'glass_nimbus' ? 16 : 0));
 
         $burgerBreakpoint = self::safeString($props['burger_breakpoint'] ?? 'mobile', 'mobile');
         $drawerStyle = self::safeString($props['drawer_style'] ?? 'popover', 'popover');
@@ -125,7 +133,7 @@ final class HeaderDataResolver
         // ─── 6. Colors & Ink ──────────────────────────────────────────────────
         $bgColor = self::safeString($props['bg_color'] ?? $props['bgColor'] ?? '#ffffff', '#ffffff');
         $textColor = self::safeString($props['text_color'] ?? $props['textColor'] ?? '#111827', '#111827');
-        $inkColor = self::safeString($props['ink_color'] ?? '#211c48', '#211c48');
+        $inkColor = self::safeString($props['ink_color'] ?? ($skin === 'glass_nimbus' ? '#211c48' : $textColor), $textColor);
 
         return [
             'brand' => [
@@ -194,8 +202,6 @@ final class HeaderDataResolver
                 'show_cart' => $showCart,
                 'show_account' => $showAccount,
                 'show_dark_toggle' => $showDarkToggle,
-                'dark_mode_icon' => self::safeString($props['dark_mode_icon'] ?? 'moon', 'moon'),
-                'light_mode_icon' => self::safeString($props['light_mode_icon'] ?? 'sun', 'sun'),
                 'show_social_in_main_header' => (bool) ($props['show_social_in_main_header'] ?? false),
                 'social_links' => is_array($props['social_links'] ?? null) ? $props['social_links'] : [],
                 'social_style' => self::safeString($props['social_style'] ?? 'mono', 'mono'),
@@ -247,7 +253,7 @@ final class HeaderDataResolver
                 'burger_size' => self::safeString($props['burger_size'] ?? ''),
             ],
             'style' => [
-                'header_skin' => self::safeString($props['header_skin'] ?? 'default', 'default'),
+                'header_skin' => $skin,
                 'bg_color' => $bgColor,
                 'text_color' => $textColor,
                 'ink_color' => $inkColor,
@@ -264,7 +270,7 @@ final class HeaderDataResolver
                 'radius' => (int) ($props['header_radius'] ?? $props['menu_item_radius'] ?? 16),
                 'menu_color_hover' => self::safeString($props['menu_color_hover'] ?? ''),
             ],
-            'header_skin' => self::safeString($props['header_skin'] ?? 'default', 'default'),
+            'header_skin' => $skin,
             'order' => is_array($props['header_order'] ?? null) ? $props['header_order'] : ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'],
             'asset_version' => self::safeString($props['asset_version'] ?? '1.2.0', '1.2.0'),
             'raw_props' => $props,

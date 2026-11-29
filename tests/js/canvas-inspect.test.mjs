@@ -33,8 +33,7 @@ test('text fields and contenteditable keep Ctrl+I (italic)', () => {
   assert.equal(I.isEditableTarget(null), false);
 });
 
-test('the renderer method follows the generic dispatch (Str::studly)', () => {
-  assert.equal(I.rendererMethod('header_modern_v1'), 'renderHeaderModernV1');
+test('the canonical header uses the unified renderer method', () => {
   assert.equal(I.rendererMethod('nav_header'), 'renderNavHeader');
   assert.equal(I.rendererMethod('module:shop_wishlist_icon'), null);
   assert.equal(I.rendererMethod(''), null);

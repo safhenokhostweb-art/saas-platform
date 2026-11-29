@@ -14,16 +14,20 @@ use App\Models\CanvasSectionPreset;
 use App\Models\Site;
 use App\Models\SiteAssetGrant;
 use App\Services\AssetProvisioning\CanvasAssetProvisioningService;
+use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
+use SaaSPlatform\ThemeRuntime\Access\AssetAccessCatalog;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
 use SaaSPlatform\ThemeRuntime\Contracts\AssetVersionMetadata;
+use SaaSPlatform\ThemeRuntime\TemplateLibrary;
 
 /**
  * Unified Admin Controller for Canvas Assets:
@@ -34,6 +38,16 @@ use SaaSPlatform\ThemeRuntime\Contracts\AssetVersionMetadata;
  */
 class CanvasAssetAdminController extends Controller
 {
+    private const GRANTABLE_KINDS = [
+        AssetRef::KIND_HEADER,
+        AssetRef::KIND_FOOTER,
+        AssetRef::KIND_SECTION,
+        AssetRef::KIND_BUTTON_PACK,
+        AssetRef::KIND_ICON_PACK,
+        AssetRef::KIND_MOTION,
+        AssetRef::KIND_TEMPLATE,
+    ];
+
     public function __construct(
         protected CanvasAssetProvisioningService $provisioningService,
     ) {}
@@ -75,7 +89,24 @@ class CanvasAssetAdminController extends Controller
             ? MotionGraphic::query()->whereNull('archived_at')->orderBy('id')->get()
             : collect();
 
+        $templates = collect(TemplateLibrary::list())->map(function (array $template): array {
+            $key = substr($template['id'], strlen(TemplateLibrary::ID_PREFIX));
+            $rule = AssetAccessCatalog::declaredRule(AssetRef::KIND_TEMPLATE, $key);
+
+            return [
+                ...$template,
+                'key' => $key,
+                'access_label' => $rule?->isPublic ? 'عمومی' : 'اختصاصی',
+            ];
+        })->values();
+
         $sites = Site::query()->orderBy('title')->get(['id', 'title', 'domain']);
+        $grantSites = $sites->map(fn (Site $site): array => [
+            'id' => $site->id,
+            'title' => $site->title,
+            'domain' => $site->domain,
+            'search' => mb_strtolower($site->title . ' ' . $site->domain),
+        ])->values();
 
         $grantCounts = SiteAssetGrant::query()->active()
             ->selectRaw('asset_kind, asset_key, COUNT(*) as aggregate')
@@ -94,6 +125,56 @@ class CanvasAssetAdminController extends Controller
             ->orderByDesc('id')
             ->get();
 
+        $grantAssetCatalog = [
+            AssetRef::KIND_BUTTON_PACK => $buttonPacks->map(fn (CanvasButtonPack $asset): array => [
+                'id' => $asset->id,
+                'key' => $asset->slug,
+                'title' => $asset->title,
+                'version' => $asset->current_version,
+            ])->values(),
+            AssetRef::KIND_ICON_PACK => $iconPacks->map(fn (CanvasIconPack $asset): array => [
+                'id' => $asset->id,
+                'key' => $asset->slug,
+                'title' => $asset->title,
+                'version' => $asset->current_version,
+            ])->values(),
+            AssetRef::KIND_HEADER => $headerPresets->map(fn (CanvasHeaderPreset $asset): array => [
+                'id' => $asset->id,
+                'key' => $asset->slug,
+                'title' => $asset->title,
+                'version' => $asset->current_version,
+            ])->values(),
+            AssetRef::KIND_FOOTER => $footerPresets->map(fn (CanvasFooterPreset $asset): array => [
+                'id' => $asset->id,
+                'key' => $asset->slug,
+                'title' => $asset->title,
+                'version' => $asset->current_version,
+            ])->values(),
+            AssetRef::KIND_SECTION => $sectionPresets->map(fn (CanvasSectionPreset $asset): array => [
+                'id' => $asset->id,
+                'key' => $asset->slug,
+                'title' => $asset->title,
+                'version' => $asset->current_version,
+            ])->values(),
+            AssetRef::KIND_MOTION => $motions->map(fn (MotionGraphic $asset): array => [
+                'id' => $asset->id,
+                'key' => $asset->slug,
+                'title' => $asset->name,
+                'version' => $asset->current_version ?: '1.0.0',
+            ])->values(),
+            AssetRef::KIND_TEMPLATE => $templates->map(fn (array $asset): array => [
+                'id' => $asset['key'],
+                'key' => $asset['key'],
+                'title' => $asset['name'],
+                'version' => '',
+            ])->values(),
+        ];
+
+        $siteGrantsByAsset = SiteAssetGrant::query()->active()
+            ->get(['asset_kind', 'asset_key', 'site_id'])
+            ->groupBy(fn ($g) => $g->asset_kind . ':' . $g->asset_key)
+            ->map(fn ($group) => $group->pluck('site_id')->all());
+
         return view('admin.canvas-assets.index', [
             'activeTab' => $activeTab,
             'buttonPacks' => $buttonPacks,
@@ -102,10 +183,14 @@ class CanvasAssetAdminController extends Controller
             'footerPresets' => $footerPresets,
             'sectionPresets' => $sectionPresets,
             'motions' => $motions,
+            'templates' => $templates,
             'sites' => $sites,
+            'grantSites' => $grantSites,
+            'grantAssetCatalog' => $grantAssetCatalog,
             'grantCounts' => $grantCounts,
             'versions' => $versions,
             'activeGrants' => $activeGrants,
+            'siteGrantsByAsset' => $siteGrantsByAsset,
         ]);
     }
 
@@ -189,7 +274,7 @@ class CanvasAssetAdminController extends Controller
 
         // Cascade delete versions
         CanvasAssetVersion::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
-            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+            ->where('asset_slug', $slug)
             ->delete();
 
         // Cascade delete grants & bust site cache
@@ -204,7 +289,7 @@ class CanvasAssetAdminController extends Controller
             ->delete();
 
         foreach ($siteIds as $siteId) {
-            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            SiteAssetEntitlementService::bustSiteCache($siteId);
         }
 
         $pack->delete();
@@ -379,7 +464,7 @@ class CanvasAssetAdminController extends Controller
 
         // Cascade delete versions
         CanvasAssetVersion::where('asset_kind', AssetRef::KIND_ICON_PACK)
-            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+            ->where('asset_slug', $slug)
             ->delete();
 
         // Cascade delete grants & bust site cache
@@ -394,7 +479,7 @@ class CanvasAssetAdminController extends Controller
             ->delete();
 
         foreach ($siteIds as $siteId) {
-            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            SiteAssetEntitlementService::bustSiteCache($siteId);
         }
 
         $pack->delete();
@@ -572,7 +657,7 @@ class CanvasAssetAdminController extends Controller
 
         // Cascade delete versions
         CanvasAssetVersion::where('asset_kind', AssetRef::KIND_HEADER)
-            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+            ->where('asset_slug', $slug)
             ->delete();
 
         // Cascade delete grants & bust site cache
@@ -587,7 +672,7 @@ class CanvasAssetAdminController extends Controller
             ->delete();
 
         foreach ($siteIds as $siteId) {
-            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            SiteAssetEntitlementService::bustSiteCache($siteId);
         }
 
         $preset->delete();
@@ -712,7 +797,7 @@ class CanvasAssetAdminController extends Controller
 
         // Cascade delete versions
         CanvasAssetVersion::where('asset_kind', AssetRef::KIND_FOOTER)
-            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+            ->where('asset_slug', $slug)
             ->delete();
 
         // Cascade delete grants & bust site cache
@@ -727,7 +812,7 @@ class CanvasAssetAdminController extends Controller
             ->delete();
 
         foreach ($siteIds as $siteId) {
-            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            SiteAssetEntitlementService::bustSiteCache($siteId);
         }
 
         $preset->delete();
@@ -852,7 +937,7 @@ class CanvasAssetAdminController extends Controller
 
         // Cascade delete versions
         CanvasAssetVersion::where('asset_kind', AssetRef::KIND_SECTION)
-            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+            ->where('asset_slug', $slug)
             ->delete();
 
         // Cascade delete grants & bust site cache
@@ -867,7 +952,7 @@ class CanvasAssetAdminController extends Controller
             ->delete();
 
         foreach ($siteIds as $siteId) {
-            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            SiteAssetEntitlementService::bustSiteCache($siteId);
         }
 
         $preset->delete();
@@ -971,7 +1056,7 @@ class CanvasAssetAdminController extends Controller
 
         // Cascade delete versions
         CanvasAssetVersion::where('asset_kind', AssetRef::KIND_MOTION)
-            ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug)->orWhere('asset_key', $uuid))
+            ->whereIn('asset_slug', [$slug, $uuid])
             ->delete();
 
         // Cascade delete grants & bust site cache
@@ -987,7 +1072,7 @@ class CanvasAssetAdminController extends Controller
 
         if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
             foreach ($siteIds as $siteId) {
-                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                SiteAssetEntitlementService::bustSiteCache($siteId);
             }
         }
 
@@ -1005,15 +1090,16 @@ class CanvasAssetAdminController extends Controller
     public function grantAsset(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'asset_kind' => ['required', Rule::in(AssetRef::KINDS)],
-            'asset_key' => 'required|string|max:100',
+            'asset_kind' => ['required', Rule::in(self::GRANTABLE_KINDS)],
+            'asset_key' => 'required|string|max:120',
             'site_ids' => 'required|array|min:1',
             'site_ids.*' => 'integer|exists:sites,id',
             'version' => 'nullable|string|max:20',
             'reference' => 'nullable|string|max:191',
         ]);
 
-        $siteIds = array_map('intval', $data['site_ids']);
+        $this->assertManagedAsset($data['asset_kind'], $data['asset_key'], 'asset_key');
+        $siteIds = array_values(array_unique(array_map('intval', $data['site_ids'])));
         $count = $this->provisioningService->grantToMultipleSites(
             $siteIds,
             $data['asset_kind'],
@@ -1024,8 +1110,68 @@ class CanvasAssetAdminController extends Controller
             Auth::id()
         );
 
+        foreach ($siteIds as $siteId) {
+            SiteAssetEntitlementService::bustSiteCache($siteId);
+        }
+
         return redirect()->back()
             ->with('success', "دسترسی دارایی «{$data['asset_key']}» برای {$count} سایت با موفقیت فعال شد.");
+    }
+
+    public function bulkGrantAssets(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'assets' => 'required|array|min:1|max:500',
+            'assets.*' => 'required|array',
+            'assets.*.asset_kind' => ['required', Rule::in(self::GRANTABLE_KINDS)],
+            'assets.*.asset_key' => 'required|string|max:120',
+            'assets.*.version' => 'nullable|string|max:20',
+            'site_ids' => 'required|array|min:1',
+            'site_ids.*' => 'integer|exists:sites,id',
+            'reference' => 'nullable|string|max:191',
+        ]);
+
+        foreach ($data['assets'] as $index => $asset) {
+            $this->assertManagedAsset($asset['asset_kind'], $asset['asset_key'], "assets.{$index}.asset_key");
+        }
+
+        $siteIds = array_values(array_unique(array_map('intval', $data['site_ids'])));
+        $count = $this->provisioningService->grantAssetsToMultipleSites(
+            $siteIds,
+            $data['assets'],
+            SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            $data['reference'] ?? null,
+            Auth::id(),
+        );
+
+        foreach ($siteIds as $siteId) {
+            SiteAssetEntitlementService::bustSiteCache($siteId);
+        }
+
+        $siteCount = count($siteIds);
+        $assetCount = intdiv($count, $siteCount);
+
+        return redirect()->back()
+            ->with('success', "{$count} اختصاص برای {$assetCount} دارایی و {$siteCount} سایت با موفقیت فعال شد.");
+    }
+
+    private function assertManagedAsset(string $kind, string $key, string $field): void
+    {
+        $exists = match ($kind) {
+            AssetRef::KIND_HEADER => CanvasHeaderPreset::query()->where('slug', $key)->exists(),
+            AssetRef::KIND_FOOTER => CanvasFooterPreset::query()->where('slug', $key)->exists(),
+            AssetRef::KIND_SECTION => CanvasSectionPreset::query()->where('slug', $key)->exists(),
+            AssetRef::KIND_BUTTON_PACK => CanvasButtonPack::query()->where('slug', $key)->exists(),
+            AssetRef::KIND_ICON_PACK => CanvasIconPack::query()->where('slug', $key)->exists(),
+            AssetRef::KIND_MOTION => class_exists(MotionGraphic::class)
+                && MotionGraphic::query()->where('slug', $key)->whereNull('archived_at')->exists(),
+            AssetRef::KIND_TEMPLATE => TemplateLibrary::isLibraryId(TemplateLibrary::ID_PREFIX . $key),
+            default => false,
+        };
+
+        if (!$exists || !AssetRef::isValid($kind . ':' . $key)) {
+            throw ValidationException::withMessages([$field => 'دارایی انتخاب‌شده در مدیریت Canvas یافت نشد.']);
+        }
     }
 
     public function revokeAsset(Request $request): RedirectResponse
@@ -1060,7 +1206,7 @@ class CanvasAssetAdminController extends Controller
         $grantModel->delete();
 
         if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
-            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+            SiteAssetEntitlementService::bustSiteCache($siteId);
         }
 
         return redirect()->back()
@@ -1087,7 +1233,7 @@ class CanvasAssetAdminController extends Controller
 
         if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
             foreach ($siteIds as $siteId) {
-                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                SiteAssetEntitlementService::bustSiteCache($siteId);
             }
         }
 
@@ -1119,14 +1265,14 @@ class CanvasAssetAdminController extends Controller
                 foreach ($packs as $pack) {
                     $slug = $pack->slug;
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
-                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->where('asset_slug', $slug)
                         ->delete();
                     $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_BUTTON_PACK)
                         ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
                     SiteAssetGrant::where('asset_kind', AssetRef::KIND_BUTTON_PACK)->where('asset_key', $slug)->delete();
                     if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
                         foreach ($siteIds as $siteId) {
-                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                            SiteAssetEntitlementService::bustSiteCache($siteId);
                         }
                     }
                     $pack->presets()->delete();
@@ -1143,14 +1289,14 @@ class CanvasAssetAdminController extends Controller
                 foreach ($packs as $pack) {
                     $slug = $pack->slug;
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_ICON_PACK)
-                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->where('asset_slug', $slug)
                         ->delete();
                     $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_ICON_PACK)
                         ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
                     SiteAssetGrant::where('asset_kind', AssetRef::KIND_ICON_PACK)->where('asset_key', $slug)->delete();
                     if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
                         foreach ($siteIds as $siteId) {
-                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                            SiteAssetEntitlementService::bustSiteCache($siteId);
                         }
                     }
                     $pack->items()->delete();
@@ -1167,14 +1313,14 @@ class CanvasAssetAdminController extends Controller
                 foreach ($presets as $preset) {
                     $slug = $preset->slug;
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_HEADER)
-                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->where('asset_slug', $slug)
                         ->delete();
                     $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_HEADER)
                         ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
                     SiteAssetGrant::where('asset_kind', AssetRef::KIND_HEADER)->where('asset_key', $slug)->delete();
                     if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
                         foreach ($siteIds as $siteId) {
-                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                            SiteAssetEntitlementService::bustSiteCache($siteId);
                         }
                     }
                     $preset->delete();
@@ -1190,14 +1336,14 @@ class CanvasAssetAdminController extends Controller
                 foreach ($presets as $preset) {
                     $slug = $preset->slug;
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_FOOTER)
-                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->where('asset_slug', $slug)
                         ->delete();
                     $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_FOOTER)
                         ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
                     SiteAssetGrant::where('asset_kind', AssetRef::KIND_FOOTER)->where('asset_key', $slug)->delete();
                     if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
                         foreach ($siteIds as $siteId) {
-                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                            SiteAssetEntitlementService::bustSiteCache($siteId);
                         }
                     }
                     $preset->delete();
@@ -1213,14 +1359,14 @@ class CanvasAssetAdminController extends Controller
                 foreach ($presets as $preset) {
                     $slug = $preset->slug;
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_SECTION)
-                        ->where(fn ($q) => $q->where('asset_slug', $slug)->orWhere('asset_key', $slug))
+                        ->where('asset_slug', $slug)
                         ->delete();
                     $siteIds = SiteAssetGrant::where('asset_kind', AssetRef::KIND_SECTION)
                         ->where('asset_key', $slug)->pluck('site_id')->unique()->all();
                     SiteAssetGrant::where('asset_kind', AssetRef::KIND_SECTION)->where('asset_key', $slug)->delete();
                     if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
                         foreach ($siteIds as $siteId) {
-                            \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                            SiteAssetEntitlementService::bustSiteCache($siteId);
                         }
                     }
                     $preset->delete();
@@ -1245,7 +1391,7 @@ class CanvasAssetAdminController extends Controller
                             ->delete();
                         if (class_exists(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)) {
                             foreach ($siteIds as $siteId) {
-                                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache($siteId);
+                                SiteAssetEntitlementService::bustSiteCache($siteId);
                             }
                         }
                         $motion->versions()->delete();

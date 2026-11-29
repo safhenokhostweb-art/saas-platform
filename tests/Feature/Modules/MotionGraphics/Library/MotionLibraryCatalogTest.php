@@ -26,8 +26,17 @@ final class MotionLibraryCatalogTest extends TestCase
         return $this->app->make(MotionLibraryCatalogService::class)->sync();
     }
 
+    private function makePubliclyFree(string ...$slugs): void
+    {
+        $this->sync();
+        MotionGraphic::query()->whereIn('slug', $slugs)->update(['access_type' => 'free']);
+        $this->sync();
+    }
+
     public function test_every_published_reference_is_served_with_the_font_embedded_and_hardened_headers(): void
     {
+        $this->makePubliclyFree('hero-motion', 'business-growth-motion');
+
         foreach (MotionLibraryCatalogService::ASSETS as $slug => $libraryVersion) {
             // ADR-086: a private library file has no public URL at all (its
             // signed delivery is covered by PrivateMotionLicensingTest).
@@ -56,6 +65,8 @@ final class MotionLibraryCatalogTest extends TestCase
 
     public function test_query_parameters_customise_the_served_svg_safely(): void
     {
+        $this->makePubliclyFree('hero-motion', 'business-growth-motion');
+
         $response = $this->get('/motion/business-growth-motion/v2/animation.svg?'.http_build_query([
             'report_title' => 'گزارش <b>ویژه</b> 1405',
             'share_percent' => '72',
@@ -83,6 +94,7 @@ final class MotionLibraryCatalogTest extends TestCase
 
     public function test_v1_is_still_served_byte_for_byte_as_published(): void
     {
+        $this->makePubliclyFree('hero-motion');
         $file = MotionLibraryCatalogService::libraryDirectory('hero-motion', 'v1').'/animation.svg';
 
         $this->assertSame(file_get_contents($file), $this->get('/motion/hero-motion/v1/animation.svg?window_title=x')->getContent());
@@ -116,6 +128,7 @@ final class MotionLibraryCatalogTest extends TestCase
             $this->assertSame($expectedTier[$slug], $motion->licenseTier());
             $this->assertSame($expectedVisibility[$slug], $motion->visibility());
             $this->assertTrue($motion->isRuntimeEnabled());
+            $this->assertSame('paid', $motion->access_type);
             $this->assertSame($motion->uuid, $result[$slug]['uuid']);
 
             $version = $motion->versions()->where('version', 1)->firstOrFail();
@@ -130,10 +143,10 @@ final class MotionLibraryCatalogTest extends TestCase
             $served = MotionLibraryCatalogService::render($slug, $libraryVersion, []);
             $asset = $version->compiled_assets[0];
             $this->assertSame('svg', $asset['type']);
-            // ADR-086: a private version stores the unsigned private base.
-            $this->assertSame($expectedVisibility[$slug] === 'private'
-                ? MotionPrivateAssetUrl::baseReference($slug, $libraryVersion)
-                : '/'.MotionLibraryCatalogService::assetPath($slug, $libraryVersion), $asset['url']);
+            // Only explicitly free assets receive an unsigned public URL.
+            $this->assertSame($motion->access_type === 'free' && $expectedVisibility[$slug] !== 'private'
+                ? '/'.MotionLibraryCatalogService::assetPath($slug, $libraryVersion)
+                : MotionPrivateAssetUrl::baseReference($slug, $libraryVersion), $asset['url']);
             $this->assertSame('image/svg+xml', $asset['mime_type']);
             $this->assertSame(strlen($served), $asset['size']);
             $this->assertSame(hash('sha256', $served), $asset['sha256']);
@@ -180,7 +193,7 @@ final class MotionLibraryCatalogTest extends TestCase
 
         $projection = $this->app->make(MotionRuntimeProjectionReadContract::class)->projectAsset($uuid);
         $this->assertNotNull($projection);
-        $this->assertSame('/motion/business-growth-motion/v2/animation.svg', $projection->optimizedReference);
+        $this->assertSame(MotionPrivateAssetUrl::baseReference('business-growth-motion', 'v2'), $projection->optimizedReference);
         $this->assertSame(['width' => 960, 'height' => 540, 'viewBox' => '0 0 960 540'], $projection->placementRules['dimensions']);
         $keys = array_column($projection->parameters, 'key');
         $this->assertContains('share_percent', $keys);

@@ -22,11 +22,11 @@ use Tests\TestCase;
 
 /**
  * ADR-086 end to end, no fakes in the motion chain. The real library
- * catalog (hero-motion free/public, business-growth-motion premium/public,
- * solar-motion-graphic premium/PRIVATE) is synced, real sites are
- * provisioned through the demo provisioner (which grants the premium
- * licence), and every assertion goes through /api/motion-runtime/manifest
- * and the real file routes.
+ * catalog is synced; hero-motion and business-growth-motion are explicitly
+ * marked free/public for these fixtures, while solar-motion-graphic remains
+ * premium/PRIVATE. Real sites are provisioned through the demo provisioner,
+ * and every assertion goes through /api/motion-runtime/manifest and the real
+ * file routes.
  *
  * - A private motion never reaches a site that was not granted it, not even
  *   one holding the `motion-graphics-premium` licence, and its file has no
@@ -49,6 +49,9 @@ final class PrivateMotionLicensingTest extends TestCase
     {
         parent::setUp();
         $this->fakeActivityLogger();
+        $this->app->make(MotionLibraryCatalogService::class)->sync();
+        MotionGraphic::query()->whereIn('slug', ['hero-motion', 'business-growth-motion'])
+            ->update(['access_type' => 'free']);
     }
 
     private function admin(): User

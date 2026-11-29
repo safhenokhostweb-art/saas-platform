@@ -412,7 +412,10 @@ class ThemeBuilderController extends Controller
                 $menuHtml = $items;
             }
         }
-        $this->renderer->setContext(['menu_html' => $menuHtml]);
+        $this->renderer->setContext([
+            'menu_html' => $menuHtml,
+            'site_entitlements' => app(\App\Services\AssetProvisioning\SiteAssetEntitlementService::class)->forTheme($theme_builder),
+        ]);
         $html = $this->renderer->renderBlocks($blocks);
         $globalStyles = $theme_builder->global_styles ?? $this->themeService->defaultGlobalStyles();
         $css = $this->styleEngine->renderCssBlock($globalStyles, $theme_builder->site_id);

@@ -63,7 +63,10 @@ class HeaderGlassNimbusTest extends TestCase
     public function test_renderer_outputs_expected_glassmorphic_structure_rtl_arrow_and_popover(): void
     {
         $renderer = new BlockRenderer();
-        $renderer->setContext(['current_url' => '/products']);
+        $renderer->setContext([
+            'current_url' => '/products',
+            'site_entitlements' => SiteAssetEntitlements::make(null, [], ['header:header-glass-nimbus']),
+        ]);
 
         $block = [
             'type' => 'header_glass_nimbus',
@@ -152,6 +155,17 @@ class HeaderGlassNimbusTest extends TestCase
         $this->assertIsArray($preset->blocks);
         $this->assertSame('nav_header', $preset->blocks[0]['type']);
         $this->assertSame('glass_nimbus', $preset->blocks[0]['props']['header_skin'] ?? null);
+        $this->assertSame('header-glass-nimbus', $preset->blocks[0]['props']['_preset_slug'] ?? null);
+
+        $renderer = new BlockRenderer();
+        $renderer->setContext([
+            'site_entitlements' => SiteAssetEntitlements::make(null, [], ['header:header-glass-nimbus']),
+        ]);
+        $html = $renderer->renderBlock([
+            ...$preset->blocks[0],
+            'id' => 'official_glass_preset',
+        ]);
+        $this->assertStringContainsString('tb-header-skin--glass-nimbus', $html);
 
         $version = CanvasAssetVersion::where('asset_kind', AssetRef::KIND_HEADER)
             ->where('asset_slug', 'header-glass-nimbus')
@@ -159,17 +173,22 @@ class HeaderGlassNimbusTest extends TestCase
             ->first();
 
         $this->assertNotNull($version, 'Asset version 1.3.0 record must exist');
+        $this->assertSame('header-glass-nimbus', $version->snapshot_summary['_preset_slug'] ?? null);
     }
 
     public function test_nav_header_with_glass_nimbus_renders_pure_css_styles_and_all_unified_features(): void
     {
         $renderer = new BlockRenderer();
-        $renderer->setContext(['current_url' => '/shop']);
+        $renderer->setContext([
+            'current_url' => '/shop',
+            'site_entitlements' => SiteAssetEntitlements::make(null, [], ['header:header-glass-nimbus']),
+        ]);
 
         $block = [
             'type' => 'nav_header',
             'id' => 'glass_nav_test',
             'props' => [
+                '_preset_slug' => 'header-glass-nimbus',
                 'header_skin' => 'glass_nimbus',
                 'logo_text' => 'شیشه نوین',
                 'logo_badge_symbol' => '◆',
@@ -240,8 +259,6 @@ class HeaderGlassNimbusTest extends TestCase
     public function test_inspector_isolation_glass_fields_conditioned_and_hidden_on_default(): void
     {
         $schema = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema();
-
-        // 1. Verify glass-specific fields are conditioned on header_skin = glass_nimbus
         $glassScopedKeys = [
             'ink_color',
             'backdrop_blur',
@@ -255,14 +272,33 @@ class HeaderGlassNimbusTest extends TestCase
         foreach ($glassScopedKeys as $key) {
             $this->assertArrayHasKey($key, $schema, "Schema must contain {$key}");
             $this->assertSame(
-                ['header_skin' => 'glass_nimbus'],
+                ['_preset_slug' => 'header-glass-nimbus'],
                 $schema[$key]['condition'] ?? null,
-                "Field [{$key}] must be strictly conditioned on header_skin = glass_nimbus"
+                "Field [{$key}] must be strictly conditioned on the Glass preset"
             );
+            $this->assertSame('header:header-glass-nimbus', $schema[$key]['required_grant'] ?? null);
         }
 
-        // 2. Verify standard header_shadow is conditioned NOT to show on glass_nimbus
-        $this->assertArrayHasKey('header_shadow', $schema);
-        $this->assertSame(['header_skin!' => 'glass_nimbus'], $schema['header_shadow']['condition'] ?? null);
+        $this->assertSame(
+            ['_preset_slug!' => 'header-glass-nimbus'],
+            $schema['header_shadow']['condition'] ?? null
+        );
+
+        $definition = ['schema' => $schema];
+        $withoutGrant = \SaaSPlatform\ThemeRuntime\Inspector\InspectorFieldRegistry::normalizeDefinition(
+            $definition,
+            SiteAssetEntitlements::none()
+        );
+        foreach ($glassScopedKeys as $key) {
+            $this->assertArrayNotHasKey($key, $withoutGrant['schema']);
+        }
+
+        $withGrant = \SaaSPlatform\ThemeRuntime\Inspector\InspectorFieldRegistry::normalizeDefinition(
+            $definition,
+            SiteAssetEntitlements::make(null, [], ['header:header-glass-nimbus'])
+        );
+        foreach ($glassScopedKeys as $key) {
+            $this->assertArrayHasKey($key, $withGrant['schema']);
+        }
     }
 }

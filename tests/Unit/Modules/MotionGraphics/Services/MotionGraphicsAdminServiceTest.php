@@ -127,7 +127,7 @@ class MotionGraphicsAdminServiceTest extends TestCase
     {
         $assets->shouldReceive('resolveActiveVersion')->with($assetId)->andReturn($version)->byDefault();
         $assets->shouldReceive('findByCanonicalId')->with($assetId, $version)->andReturn(
-            new AssetReadModel($assetId, $version, 'lottie', null, [], 'checksum-'.$version, false)
+            new AssetReadModel($assetId, $version, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-'.$version, false)
         )->byDefault();
     }
 
@@ -233,7 +233,7 @@ class MotionGraphicsAdminServiceTest extends TestCase
         $this->stubAsset($assets, 'motion-1', 1);
         $projections->shouldReceive('projectAsset')->with('motion-1', (string) $site->id)->andReturn(
             new RuntimeProjectionReadModel(
-                assetReference: new AssetReadModel('motion-1', 1, 'lottie', null, [], 'checksum-1', false),
+                assetReference: new AssetReadModel('motion-1', 1, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-1', false),
                 publishedVersion: 1,
                 optimizedReference: '/motion/x/v1/a.json',
             )
@@ -283,7 +283,7 @@ class MotionGraphicsAdminServiceTest extends TestCase
         [$admin, , $projections] = $this->service($site);
         $projections->shouldReceive('projectAsset')->with('motion-1', (string) $site->id)->andReturn(
             new RuntimeProjectionReadModel(
-                assetReference: new AssetReadModel('motion-1', 1, 'lottie', null, [], 'checksum-1', false),
+                assetReference: new AssetReadModel('motion-1', 1, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-1', false),
                 publishedVersion: 1,
                 optimizedReference: '/motion/x/v1/a.json',
             )

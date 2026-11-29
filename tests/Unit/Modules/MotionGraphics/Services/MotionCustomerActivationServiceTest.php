@@ -89,13 +89,13 @@ class MotionCustomerActivationServiceTest extends TestCase
         $assets = Mockery::mock(MotionAssetReadContract::class);
         $assets->shouldReceive('resolveActiveVersion')->andReturn(1)->byDefault();
         $assets->shouldReceive('findByCanonicalId')->andReturn(
-            new AssetReadModel('motion-1', 1, 'lottie', null, [], 'checksum-1', false)
+            new AssetReadModel('motion-1', 1, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-1', false)
         )->byDefault();
 
         $projections = Mockery::mock(MotionRuntimeProjectionReadContract::class);
         $projections->shouldReceive('projectAsset')->andReturn(
             new RuntimeProjectionReadModel(
-                assetReference: new AssetReadModel('motion-1', 1, 'lottie', null, [], 'checksum-1', false),
+                assetReference: new AssetReadModel('motion-1', 1, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-1', false),
                 publishedVersion: 1,
                 optimizedReference: '/motion/motion-1/v1/output.json',
             )

@@ -97,7 +97,7 @@ class SiteAssetPackageActivationServiceTest extends TestCase
     private function projectionFor(string $assetId, int $version): RuntimeProjectionReadModel
     {
         return new RuntimeProjectionReadModel(
-            assetReference: new AssetReadModel($assetId, $version, 'lottie', null, [], 'checksum-'.$version, false),
+            assetReference: new AssetReadModel($assetId, $version, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-'.$version, false),
             publishedVersion: $version,
             optimizedReference: '/motion/x/v'.$version.'/a.json',
         );

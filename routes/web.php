@@ -598,6 +598,7 @@ Route::prefix('admin')
 
             // Grants (Single & Bulk)
             Route::post('grants', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'grantAsset'])->name('grants.store');
+            Route::post('grants/bulk', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'bulkGrantAssets'])->name('grants.bulk');
             Route::post('grants/revoke', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'revokeAsset'])->name('grants.revoke');
             Route::delete('grants/{grant}', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'destroyGrant'])->name('grants.destroy');
             Route::post('grants/bulk-destroy', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'bulkDestroyGrants'])->name('grants.bulk-destroy');

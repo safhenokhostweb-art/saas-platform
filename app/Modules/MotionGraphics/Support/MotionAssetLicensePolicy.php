@@ -4,6 +4,7 @@ namespace App\Modules\MotionGraphics\Support;
 
 use App\Models\Site;
 use App\Modules\MotionGraphics\DTO\LicenseCompatibilityDecision;
+use App\Modules\MotionGraphics\Models\MotionBespokeAssignment;
 use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
 use SaaSPlatform\CoreUtils\Contracts\Services\ModuleLicenseServiceInterface;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
@@ -27,13 +28,16 @@ use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
  *
  * - `private`: delivered only to a site holding an ACTIVE
  *   MotionSiteAssetGrant for exactly this asset (purchase, licence or admin
- *   assignment made in the central panel). The grant is the entitlement, so
- *   the tier is not consulted, and the `motion-graphics-premium` module never
- *   unlocks a private motion on its own.
+ *   assignment made in the central panel), or an active bespoke assignment
+ *   whose recorded purchase is the entitlement (ADR-081). The grant or
+ *   assignment is the entitlement, so the tier is not consulted, and the
+ *   `motion-graphics-premium` module never unlocks a private motion on its own.
  * - `public` (or a read model that predates the key): the tier rules above,
  *   unchanged.
  *
  * A missing or unknown tier is premium; an unknown visibility is private.
+ * Under ADR-087 / ADR-091, only an explicit free access type may reach the
+ * tier check. Paid, missing and unknown access types require a site grant.
  * Every failure denies; nothing here throws, so callers decide whether a
  * denial skips an item or fails a whole operation.
  */
@@ -58,8 +62,21 @@ final class MotionAssetLicensePolicy
             return LicenseCompatibilityDecision::allow('license_asset_granted', 'The site holds a grant for this motion asset.');
         }
 
+        if ($assetId !== null && $this->hasBespokeAssignment((int) $site->id, $assetId)) {
+            return LicenseCompatibilityDecision::allow('license_bespoke_assigned', 'The site holds an active bespoke assignment for this motion asset.');
+        }
+
         if (self::visibilityOf($compatibility) === MotionGraphic::VISIBILITY_PRIVATE) {
             return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This private motion asset has not been granted to this site.');
+        }
+
+        $accessType = $compatibility['access_type'] ?? null;
+        if ($accessType === null && $assetId !== null) {
+            $accessType = MotionGraphic::query()->where('uuid', $assetId)->orWhere('slug', $assetId)->value('access_type');
+        }
+
+        if ($accessType !== 'free') {
+            return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This motion asset requires an explicit site grant.');
         }
 
         if (self::tierOf($compatibility) === MotionGraphic::LICENSE_TIER_FREE) {
@@ -71,6 +88,21 @@ final class MotionAssetLicensePolicy
         return ($result['allowed'] ?? false) === true
             ? LicenseCompatibilityDecision::allow('license_premium_entitled', 'The site holds a premium motion license.')
             : LicenseCompatibilityDecision::deny('premium_license_required', 'This motion asset requires a premium motion license for this site.');
+    }
+
+    private function hasBespokeAssignment(int $siteId, string $assetId): bool
+    {
+        $motion = MotionGraphic::query()
+            ->where('uuid', $assetId)
+            ->orWhere('slug', $assetId)
+            ->first();
+        $canonicalId = $motion?->uuid ?? $assetId;
+
+        return MotionBespokeAssignment::query()
+            ->where('site_id', $siteId)
+            ->where('status', MotionBespokeAssignment::STATUS_ACTIVE)
+            ->where('asset_id', $canonicalId)
+            ->exists();
     }
 
     /**

@@ -84,7 +84,7 @@ class CanvasInspectContractTest extends TestCase
         $this->assertNotContains('setInspect', PreviewProtocol::TO_PREVIEW);
         // updateHeaderLogoAnim added for live brand icon animation postMessage
         $this->assertCount(10, PreviewProtocol::TO_PREVIEW);
-        // 2026-11-10: columnResize is the only additive action (column drag).
-        $this->assertCount(10, PreviewProtocol::TO_EDITOR);
+        $this->assertContains('blockDblClicked', PreviewProtocol::TO_EDITOR);
+        $this->assertCount(11, PreviewProtocol::TO_EDITOR);
     }
 }

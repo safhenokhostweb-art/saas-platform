@@ -106,6 +106,7 @@ final class DatabaseMotionAssetReader implements MotionAssetReadContract
                 // license policy. Not secret (the free/premium split is
                 // shown in the catalog), so it may cross the read boundary.
                 'license_tier' => $motion->licenseTier(),
+                'access_type' => $motion->access_type,
                 // ADR-086: per-asset delivery rules for the host's runtime
                 // (public vs grant-only, and the admin kill switch), plus the
                 // version's release identifiers. None of it is secret: they

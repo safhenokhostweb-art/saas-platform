@@ -76,7 +76,8 @@ final class MotionVersionLabelTest extends TestCase
         $this->assertSame('public', MotionLibraryCatalogService::fileVisibility('business-growth-motion', 'v2'));
         $this->assertSame('private', MotionLibraryCatalogService::fileVisibility('solar-motion-graphic', 'v1'));
         $this->assertTrue(MotionLibraryCatalogService::isPrivateLibraryFile('solar-motion-graphic', 'v1'));
-        $this->assertFalse(MotionLibraryCatalogService::isPrivateLibraryFile('hero-motion', 'v2'));
+        $this->assertTrue(MotionLibraryCatalogService::isPrivateLibraryFile('hero-motion', 'v2'));
+        $this->assertTrue(MotionLibraryCatalogService::isPrivateLibraryFile('business-growth-motion', 'v2'));
         $this->assertFalse(MotionLibraryCatalogService::isPrivateLibraryFile('not-in-catalog', 'v1'));
     }
 }

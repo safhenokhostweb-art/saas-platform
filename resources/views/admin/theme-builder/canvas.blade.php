@@ -825,15 +825,15 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                         </template>
 
                         {{-- Section: Typography --}}
-                        <div class="border-b border-slate-100" x-show="genericStyleVisible('typography')">
-                            <button @click="styleSection.typography = !styleSection.typography"
+                        <div class="border-b border-slate-100" x-show="genericStyleVisible('typography')" data-inspector-group="typography">
+                            <button @click="styleSection.typography = !styleSection.typography" :aria-expanded="styleSection.typography"
                                 class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                 <span>تایپوگرافی</span>
                                 <svg :class="styleSection.typography ? 'rotate-180' : ''" class="w-3 h-3 text-slate-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
                             <div x-show="styleSection.typography" class="px-4 pb-4 space-y-3">
                                 <div class="grid grid-cols-2 gap-2">
-                                    <div>
+                                    <div data-inspector-field="fontSize">
                                         <p class="text-[10px] text-slate-500 mb-1 flex items-center gap-1">
                                             سایز فونت (px)
                                             <span x-show="hasResponsiveOverride('fontSize', activeBreakpoint) && activeBreakpoint !== 'desktop'" class="w-1.5 h-1.5 bg-amber-400 rounded-full inline-block"></span>
@@ -845,7 +845,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                             class="w-full text-xs px-2 py-1.5 rounded-lg border focus:outline-none focus:ring-1 focus:ring-indigo-300"
                                             :class="hasResponsiveOverride('fontSize', activeBreakpoint) && activeBreakpoint !== 'desktop' ? 'border-amber-300 bg-amber-50' : 'border-slate-200'">
                                     </div>
-                                    <div>
+                                    <div data-inspector-field="fontWeight">
                                         <p class="text-[10px] text-slate-500 mb-1 flex items-center gap-1">
                                             وزن فونت
                                             <span x-show="hasResponsiveOverride('fontWeight', activeBreakpoint) && activeBreakpoint !== 'desktop'" class="w-1.5 h-1.5 bg-amber-400 rounded-full inline-block"></span>
@@ -865,7 +865,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                     </div>
                                 </div>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <div>
+                                    <div data-inspector-field="lineHeight">
                                         <p class="text-[10px] text-slate-500 mb-1">فاصله خطوط</p>
                                         <input type="number" min="1" max="4" step="0.1"
                                             :value="getCascadedValue('lineHeight', '')"
@@ -873,7 +873,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                             placeholder="پیش‌فرض"
                                             class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                     </div>
-                                    <div>
+                                    <div data-inspector-field="letterSpacing">
                                         <p class="text-[10px] text-slate-500 mb-1">فاصله حروف (px)</p>
                                         <input type="number" min="-5" max="20" step="0.5"
                                             :value="getCascadedValue('letterSpacing', '')"
@@ -882,7 +882,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                             class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                     </div>
                                 </div>
-                                <div>
+                                <div data-inspector-field="textAlign">
                                     <p class="text-[10px] text-slate-500 mb-1">تراز متن</p>
                                     <div class="flex gap-1">
                                         <template x-for="alignment in [['right','←','راست'],['center','↔','وسط'],['left','→','چپ'],['justify','≡','کامل']]" :key="alignment[0]">
@@ -896,14 +896,14 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                         </div>
 
                         {{-- Section: Colors --}}
-                        <div class="border-b border-slate-100" x-show="genericStyleVisible('colors')">
-                            <button @click="styleSection.colors = !styleSection.colors"
+                        <div class="border-b border-slate-100" x-show="genericStyleVisible('colors')" data-inspector-group="colors">
+                            <button @click="styleSection.colors = !styleSection.colors" :aria-expanded="styleSection.colors"
                                 class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                 <span>رنگ‌ها</span>
                                 <svg :class="styleSection.colors ? 'rotate-180' : ''" class="w-3 h-3 text-slate-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
                             <div x-show="styleSection.colors" class="px-4 pb-4 space-y-3">
-                                <div>
+                                <div data-inspector-field="bgColor">
                                     <p class="text-[10px] text-slate-500 mb-1 flex items-center gap-1">
                                         رنگ پس‌زمینه
                                         <span x-show="hasResponsiveOverride('bgColor', activeBreakpoint) && activeBreakpoint !== 'desktop'" class="w-1.5 h-1.5 bg-amber-400 rounded-full inline-block"></span>
@@ -914,7 +914,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                         <button x-show="getCascadedValue('bgColor')" @click="updateStyle('bgColor', '')" class="text-slate-400 hover:text-red-500 shrink-0">×</button>
                                     </div>
                                 </div>
-                                <div>
+                                <div data-inspector-field="textColor">
                                     <p class="text-[10px] text-slate-500 mb-1 flex items-center gap-1">
                                         رنگ متن
                                         <span x-show="hasResponsiveOverride('textColor', activeBreakpoint) && activeBreakpoint !== 'desktop'" class="w-1.5 h-1.5 bg-amber-400 rounded-full inline-block"></span>
@@ -933,11 +933,16 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                     </label>
                                     <div x-show="selectedBlock?.style?.bgGradientFrom || selectedBlock?.style?.bgGradientTo" class="space-y-2">
                                         <div class="flex items-center gap-1.5">
-                                            <input type="color" :value="selectedBlock?.style?.bgGradientFrom || '#4f46e5'" @change="updateStyle('bgGradientFrom', $event.target.value)" class="w-8 h-7 rounded border border-slate-200 cursor-pointer p-0.5 shrink-0">
-                                            <span class="text-[10px] text-slate-500">شروع</span>
-                                            <input type="color" :value="selectedBlock?.style?.bgGradientTo || '#7c3aed'" @change="updateStyle('bgGradientTo', $event.target.value)" class="w-8 h-7 rounded border border-slate-200 cursor-pointer p-0.5 shrink-0">
-                                            <span class="text-[10px] text-slate-500">پایان</span>
+                                            <div class="flex items-center gap-1.5" data-inspector-field="bgGradientFrom">
+                                                <input type="color" :value="selectedBlock?.style?.bgGradientFrom || '#4f46e5'" @change="updateStyle('bgGradientFrom', $event.target.value)" class="w-8 h-7 rounded border border-slate-200 cursor-pointer p-0.5 shrink-0">
+                                                <span class="text-[10px] text-slate-500">شروع</span>
+                                            </div>
+                                            <div class="flex items-center gap-1.5" data-inspector-field="bgGradientTo">
+                                                <input type="color" :value="selectedBlock?.style?.bgGradientTo || '#7c3aed'" @change="updateStyle('bgGradientTo', $event.target.value)" class="w-8 h-7 rounded border border-slate-200 cursor-pointer p-0.5 shrink-0">
+                                                <span class="text-[10px] text-slate-500">پایان</span>
+                                            </div>
                                         </div>
+                                        <div data-inspector-field="bgGradientDir">
                                         <select :value="selectedBlock?.style?.bgGradientDir || 'to bottom'" @change="updateStyle('bgGradientDir', $event.target.value)" class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                             <option value="to bottom">بالا به پایین</option>
                                             <option value="to top">پایین به بالا</option>
@@ -946,14 +951,15 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                             <option value="135deg">مورب ↗</option>
                                             <option value="45deg">مورب ↖</option>
                                         </select>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
 
                         {{-- Section: Spacing --}}
-                        <div class="border-b border-slate-100" x-show="genericStyleVisible('spacing')">
-                            <button @click="styleSection.spacing = !styleSection.spacing"
+                        <div class="border-b border-slate-100" x-show="genericStyleVisible('spacing')" data-inspector-group="spacing">
+                            <button @click="styleSection.spacing = !styleSection.spacing" :aria-expanded="styleSection.spacing"
                                 class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                 <span>فاصله‌گذاری</span>
                                 <svg :class="styleSection.spacing ? 'rotate-180' : ''" class="w-3 h-3 text-slate-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
@@ -962,7 +968,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 <p class="text-[10px] text-slate-500">پدینگ (px)</p>
                                 <div class="grid grid-cols-4 gap-1.5">
                                     <template x-for="padding in [['paddingTop','بالا'],['paddingRight','راست'],['paddingBottom','پایین'],['paddingLeft','چپ']]" :key="padding[0]">
-                                        <div>
+                                        <div :data-inspector-field="padding[0]">
                                             <p class="text-[9px] text-slate-400 text-center mb-1" x-text="padding[1]"></p>
                                             <input type="number" min="0" max="300"
                                                 :value="getCascadedValue(padding[0], '')"
@@ -974,11 +980,11 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 </div>
                                 <p class="text-[10px] text-slate-500">مارجین (px)</p>
                                 <div class="grid grid-cols-2 gap-2">
-                                    <div>
+                                    <div data-inspector-field="marginTop">
                                         <p class="text-[9px] text-slate-400 mb-1">بالا</p>
                                         <input type="number" min="-100" max="300" :value="getCascadedValue('marginTop', '')" @input.debounce.300ms="updateStyle('marginTop', $event.target.value === '' ? '' : Number($event.target.value))" class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                     </div>
-                                    <div>
+                                    <div data-inspector-field="marginBottom">
                                         <p class="text-[9px] text-slate-400 mb-1">پایین</p>
                                         <input type="number" min="-100" max="300" :value="getCascadedValue('marginBottom', '')" @input.debounce.300ms="updateStyle('marginBottom', $event.target.value === '' ? '' : Number($event.target.value))" class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                     </div>
@@ -987,19 +993,19 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                         </div>
 
                         {{-- Section: Border --}}
-                        <div class="border-b border-slate-100" x-show="genericStyleVisible('border')">
-                            <button @click="styleSection.border = !styleSection.border"
+                        <div class="border-b border-slate-100" x-show="genericStyleVisible('border')" data-inspector-group="border">
+                            <button @click="styleSection.border = !styleSection.border" :aria-expanded="styleSection.border"
                                 class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                 <span>حاشیه</span>
                                 <svg :class="styleSection.border ? 'rotate-180' : ''" class="w-3 h-3 text-slate-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
                             <div x-show="styleSection.border" class="px-4 pb-4 space-y-3">
                                 <div class="grid grid-cols-2 gap-2">
-                                    <div>
+                                    <div data-inspector-field="borderWidth">
                                         <p class="text-[10px] text-slate-500 mb-1">ضخامت حاشیه (px)</p>
                                         <input type="number" min="0" max="20" :value="getCascadedValue('borderWidth', '')" @input.debounce.300ms="updateStyle('borderWidth', $event.target.value === '' ? '' : Number($event.target.value))" class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                     </div>
-                                    <div>
+                                    <div data-inspector-field="borderStyle">
                                         <p class="text-[10px] text-slate-500 mb-1">نوع حاشیه</p>
                                         <select :value="getCascadedValue('borderStyle', 'solid')" @change="updateStyle('borderStyle', $event.target.value)" class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                             <option value="solid">solid</option>
@@ -1009,14 +1015,14 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                         </select>
                                     </div>
                                 </div>
-                                <div>
+                                <div data-inspector-field="borderColor">
                                     <p class="text-[10px] text-slate-500 mb-1">رنگ حاشیه</p>
                                     <div class="flex items-center gap-1.5">
                                         <input type="color" :value="getCascadedValue('borderColor', '#e5e7eb')" @change="updateStyle('borderColor', $event.target.value)" class="w-8 h-7 rounded border border-slate-200 cursor-pointer p-0.5 shrink-0">
                                         <input type="text" :value="getCascadedValue('borderColor', '')" @input.debounce.300ms="updateStyle('borderColor', $event.target.value)" placeholder="#e5e7eb" class="flex-1 text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300 font-mono">
                                     </div>
                                 </div>
-                                <div>
+                                <div data-inspector-field="borderRadius">
                                     <p class="text-[10px] text-slate-500 mb-1">گوشه‌های گرد (px)</p>
                                     <input type="number" min="0" max="100" :value="getCascadedValue('borderRadius', '')" @input.debounce.300ms="updateStyle('borderRadius', $event.target.value === '' ? '' : Number($event.target.value))" placeholder="۰" class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-300">
                                 </div>
@@ -1024,13 +1030,13 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                         </div>
 
                         {{-- Section: Shadow --}}
-                        <div class="border-b border-slate-100" x-show="genericStyleVisible('shadow')">
-                            <button @click="styleSection.shadow = !styleSection.shadow"
+                        <div class="border-b border-slate-100" x-show="genericStyleVisible('shadow')" data-inspector-group="shadow">
+                            <button @click="styleSection.shadow = !styleSection.shadow" :aria-expanded="styleSection.shadow"
                                 class="w-full flex items-center justify-between px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition">
                                 <span>سایه</span>
                                 <svg :class="styleSection.shadow ? 'rotate-180' : ''" class="w-3 h-3 text-slate-400 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
                             </button>
-                            <div x-show="styleSection.shadow" class="px-4 pb-4">
+                            <div x-show="styleSection.shadow" class="px-4 pb-4" data-inspector-field="shadow">
                                 <div class="flex flex-wrap gap-1.5 mb-3">
                                     <template x-for="shadowOption in [['none','هیچ'],['sm','کوچک'],['md','متوسط'],['lg','بزرگ'],['xl','خیلی بزرگ']]" :key="shadowOption[0]">
                                         <button @click="updateStyle('shadow', getCascadedValue('shadow') === shadowOption[0] ? '' : shadowOption[0])"
@@ -1042,7 +1048,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                         </div>
 
                         {{-- Section: Opacity --}}
-                        <div class="border-b border-slate-100 px-4 py-3" x-show="genericStyleVisible('opacity')">
+                        <div class="border-b border-slate-100 px-4 py-3" x-show="genericStyleVisible('opacity')" data-inspector-group="opacity" data-inspector-field="opacity">
                             <p class="text-[10px] text-slate-500 mb-2">شفافیت</p>
                             <div class="flex items-center gap-2">
                                 <input type="range" min="0.1" max="1" step="0.05" :value="getCascadedValue('opacity', 1)" @input.debounce.300ms="updateStyle('opacity', Number($event.target.value))" class="flex-1">
@@ -1059,7 +1065,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
 
                     {{-- ── ADVANCED TAB ───────────────────────────────────────── --}}
                     <div x-show="selectedTab === 'advanced'" class="px-4 py-4 space-y-5">
-                        <div>
+                        <div data-inspector-group="advanced" data-inspector-field="customClass">
                             <label class="block text-xs font-semibold text-slate-600 mb-1.5">کلاس CSS سفارشی</label>
                             <input type="text"
                                 :value="selectedBlock?.style?.customClass ?? ''"
@@ -1067,24 +1073,24 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 placeholder="مثال: my-hero featured-section"
                                 class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300 font-mono">
                         </div>
-                        <div>
+                        <div data-inspector-group="visibility">
                             <label class="block text-xs font-semibold text-slate-600 mb-2">نمایش در دستگاه‌ها</label>
                             <div class="space-y-2">
-                                <label class="flex items-center gap-2.5 cursor-pointer">
+                                <label class="flex items-center gap-2.5 cursor-pointer" data-inspector-field="hideDesktop">
                                     <input type="checkbox" :checked="selectedBlock?.style?.hideDesktop" @change="updateStyle('hideDesktop', $event.target.checked || '')" class="rounded text-indigo-600">
                                     <span class="text-xs text-slate-700">پنهان در دسکتاپ</span>
                                 </label>
-                                <label class="flex items-center gap-2.5 cursor-pointer">
+                                <label class="flex items-center gap-2.5 cursor-pointer" data-inspector-field="hideTablet">
                                     <input type="checkbox" :checked="selectedBlock?.style?.hideTablet" @change="updateStyle('hideTablet', $event.target.checked || '')" class="rounded text-indigo-600">
                                     <span class="text-xs text-slate-700">پنهان در تبلت</span>
                                 </label>
-                                <label class="flex items-center gap-2.5 cursor-pointer">
+                                <label class="flex items-center gap-2.5 cursor-pointer" data-inspector-field="hideMobile">
                                     <input type="checkbox" :checked="selectedBlock?.style?.hideMobile" @change="updateStyle('hideMobile', $event.target.checked || '')" class="rounded text-indigo-600">
                                     <span class="text-xs text-slate-700">پنهان در موبایل</span>
                                 </label>
                             </div>
                         </div>
-                        <div>
+                        <div data-inspector-group="animation" data-inspector-field="animation">
                             <label class="block text-xs font-semibold text-slate-600 mb-1.5">انیمیشن ورود</label>
                             <select :value="selectedBlock?.style?.animation ?? 'none'"
                                 @change="updateStyle('animation', $event.target.value === 'none' ? '' : $event.target.value)"
@@ -1097,7 +1103,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 <option value="bounce-in">جهش (Bounce In)</option>
                             </select>
                             <template x-if="selectedBlock?.style?.animation && selectedBlock.style.animation !== 'none'">
-                                <div>
+                                <div data-inspector-field="animationDuration">
                                     <label class="block text-[10px] text-slate-500 mb-1">مدت زمان انیمیشن (ms)</label>
                                     <input type="number" min="200" max="3000" step="100"
                                         :value="selectedBlock?.style?.animationDuration ?? 600"
@@ -1117,7 +1123,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                         :class="selectedTab === 'content' ? '' : 'order-first border-b border-slate-100'"
                         class="px-4 py-4 space-y-4" :data-testid="'tb-panel-fields-' + selectedTab">
                         <template x-for="(schemaDef, propKey) in panelFields(selectedTab)" :key="propKey">
-                            <div :data-testid="'tb-field-' + propKey">
+                            <div :data-testid="'tb-field-' + propKey" :data-inspector-field="propKey" :data-inspector-group="schemaDef.group || ''">
                                 {{-- Phase 3G-B-6 (§30): every control below now carries a real
                                      programmatic id<->label association (:id / :for keyed by
                                      propKey) — fixed once, generically, for built-in AND
@@ -1127,7 +1133,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                      where it first appears, so a widget organises its own
                                      Inspector without editor changes. --}}
                                 <template x-if="fieldGroupStart(propKey)">
-                                    <p class="mt-2 mb-3 pb-1 border-b border-slate-100 text-xs font-bold tracking-wide text-indigo-700" x-text="schemaDef.group" :data-testid="'tb-field-group-' + propKey"></p>
+                                    <p class="mt-2 mb-3 pb-1 border-b border-slate-100 text-xs font-bold tracking-wide text-indigo-700" x-text="schemaDef.group" :data-testid="'tb-field-group-' + propKey" :data-inspector-group="schemaDef.group || ''"></p>
                                 </template>
                                 {{-- ADR-082: Normal / Hover / Active above a state_group --}}
                                 <template x-if="fieldStateStart(propKey)">
@@ -2129,8 +2135,8 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
      * BlockRegistry::isContainerType() static method, which would silently
      * report every `ext:*` container type as non-container.
      */
-    $blockSchemasForJs = collect($registry)->mapWithKeys(function ($d, $t) {
-        $definition = \SaaSPlatform\ThemeRuntime\Inspector\InspectorFieldRegistry::normalizeDefinition($d);
+    $blockSchemasForJs = collect($registry)->mapWithKeys(function ($d, $t) use ($siteEntitlements) {
+        $definition = \SaaSPlatform\ThemeRuntime\Inspector\InspectorFieldRegistry::normalizeDefinition($d, $siteEntitlements);
         return [$t => [
             'schema' => $definition['schema'],
             'defaultProps' => $definition['defaultProps'] ?? [],
@@ -2512,12 +2518,15 @@ function themeCanvas() {
             (block.children ?? []).forEach(c => this._regenIds(c));
         },
 
-        selectBlock(pathOrIndex) {
+        selectBlock(pathOrIndex, preserveTab = false) {
             // Accept path array or legacy integer index
             const path = Array.isArray(pathOrIndex) ? pathOrIndex : (pathOrIndex >= 0 ? [pathOrIndex] : null);
+            const isSameBlock = path && this.selectedPath && path.join(',') === this.selectedPath.join(',');
             const selected = CanvasIdentity.nodeAtPath(this.blocks, path);
             this.documentState?.select(selected?.id ?? null, this.blocks);
-            this.selectedTab = 'content';
+            if (!preserveTab && !isSameBlock) {
+                this.selectedTab = 'content';
+            }
             if (this.selectedBlock) {
                 this.sendToIframe({ action: 'select', blockId: this.selectedBlock.id });
             }
@@ -2683,9 +2692,15 @@ function themeCanvas() {
             this.documentState?.select(nodeId || null, this.blocks);
         },
 
-        focusInspectorTarget(targetKey, preserveCurrentTab = false) {
-            if (!targetKey) return;
+        focusInspectorTarget(targetKey, preserveCurrentTab = true, explicitTargets = {}) {
+            if (!targetKey && !explicitTargets) return;
             const currentTab = this.selectedTab || 'content';
+            let explicit = explicitTargets[currentTab] || null;
+            if (explicit === targetKey) explicit = null;
+            if (!explicit && currentTab === 'content') explicit = explicitTargets.targetContent;
+            if (!explicit && currentTab === 'style') explicit = explicitTargets.targetStyle;
+            if (!explicit && currentTab === 'advanced') explicit = explicitTargets.targetAdvanced;
+
             const targetMap = {
                 'logo': { content: 'logo_image', style: 'logo_height', advanced: 'sticky', altContent: 'logo_text' },
                 'topbar': { content: 'topbar_enable', style: 'topbar_bg', advanced: 'topbar_hide_mobile', altContent: 'topbar_text' },
@@ -2693,7 +2708,7 @@ function themeCanvas() {
                 'search': { content: 'show_search', style: 'action_icon_bg', advanced: 'search_scope', altContent: 'search_placeholder' },
                 'cart': { content: 'show_cart', style: 'action_icon_bg', advanced: 'sticky' },
                 'account': { content: 'show_account', style: 'action_icon_bg', advanced: 'sticky' },
-                'dark_toggle': { content: 'show_dark_toggle', style: 'dark_mode_icon', advanced: 'sticky' },
+                'dark_toggle': { content: 'show_dark_toggle', style: 'action_icon_bg', advanced: 'sticky' },
                 'cta': { content: 'cta_text', style: 'cta_style', advanced: 'sticky', altContent: 'cta_url', altStyle: 'cta_glow_enabled' },
                 'login': { content: 'cta2_text', style: 'cta2_style', advanced: 'sticky', altContent: 'show_login_btn' },
                 'phone': { content: 'phone', style: 'phone_glow_enabled', advanced: 'sticky' },
@@ -2702,49 +2717,74 @@ function themeCanvas() {
                 'burger': { content: 'drawer_style', style: 'burger_color', advanced: 'burger_breakpoint' },
             };
             const mapping = targetMap[targetKey];
-            let targetField = targetKey;
+            let targetField = explicit || targetKey;
             let altField = null;
 
             if (mapping) {
-                if (preserveCurrentTab) {
-                    if (currentTab === 'style') {
-                        targetField = mapping.style || mapping.content;
-                        altField = mapping.altStyle;
-                    } else if (currentTab === 'advanced') {
-                        targetField = mapping.advanced || mapping.content;
-                        altField = mapping.altAdvanced;
-                    } else {
-                        targetField = mapping.content;
-                        altField = mapping.altContent;
-                    }
+                if (currentTab === 'style') {
+                    targetField = explicit || mapping.style || mapping.content;
+                    altField = mapping.altStyle;
+                } else if (currentTab === 'advanced') {
+                    targetField = explicit || mapping.advanced || mapping.content;
+                    altField = mapping.altAdvanced;
                 } else {
-                    targetField = mapping.content;
+                    targetField = explicit || mapping.content;
                     altField = mapping.altContent;
-                    this.selectedTab = 'content';
                 }
             } else if (!preserveCurrentTab) {
                 this.selectedTab = 'content';
             }
 
-            setTimeout(() => {
-                const fieldEl = document.querySelector('[data-testid="tb-field-' + targetField + '"]')
-                    || document.querySelector('[data-testid="tb-prop-' + targetField + '"]')
-                    || (altField ? document.querySelector('[data-testid="tb-field-' + altField + '"]') : null)
-                    || (altField ? document.querySelector('[data-testid="tb-prop-' + altField + '"]') : null)
-                    || document.getElementById('ctrl-' + targetField)
-                    || (altField ? document.getElementById('ctrl-' + altField) : null);
-                if (fieldEl) {
-                    fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    fieldEl.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'rounded-lg', 'transition-all');
-                    setTimeout(() => {
-                        fieldEl.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
-                    }, 2500);
-                    const input = fieldEl.querySelector('input, select, textarea, button') || fieldEl;
-                    if (typeof input.focus === 'function') {
-                        try { input.focus(); } catch (e) {}
-                    }
+            if (this.styleSection) {
+                const styleSectionMap = {
+                    'fontSize': 'typography', 'fontWeight': 'typography', 'lineHeight': 'typography',
+                    'letterSpacing': 'typography', 'textAlign': 'typography',
+                    'bgColor': 'colors', 'textColor': 'colors', 'bgGradientFrom': 'colors',
+                    'bgGradientTo': 'colors', 'bgGradientDir': 'colors',
+                    'paddingTop': 'spacing', 'paddingBottom': 'spacing', 'paddingRight': 'spacing', 'paddingLeft': 'spacing',
+                    'marginTop': 'spacing', 'marginBottom': 'spacing',
+                    'borderWidth': 'border', 'borderStyle': 'border', 'borderColor': 'border', 'borderRadius': 'border',
+                    'shadow': 'shadow', 'opacity': 'opacity'
+                };
+                if (styleSectionMap[targetField]) {
+                    this.styleSection[styleSectionMap[targetField]] = true;
                 }
-            }, 150);
+            }
+
+            this.$nextTick(() => {
+                const selectors = [
+                    `[data-inspector-field="${targetField}"]`,
+                    `[data-inspector-group="${targetField}"]`,
+                    `[data-testid="tb-field-${targetField}"]`,
+                    `[data-testid="tb-prop-${targetField}"]`,
+                    altField ? `[data-inspector-field="${altField}"]` : null,
+                    altField ? `[data-inspector-group="${altField}"]` : null,
+                    altField ? `[data-testid="tb-field-${altField}"]` : null,
+                    altField ? `[data-testid="tb-prop-${altField}"]` : null,
+                    `#ctrl-${targetField}`,
+                    altField ? `#ctrl-${altField}` : null
+                ].filter(Boolean);
+
+                let fieldEl = null;
+                for (const selector of selectors) {
+                    fieldEl = document.querySelector(selector);
+                    if (fieldEl) break;
+                }
+                if (!fieldEl) return;
+
+                const group = fieldEl.closest('[data-inspector-group]');
+                const toggle = group?.querySelector(':scope > button[aria-expanded="false"]');
+                if (toggle) toggle.click();
+                fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                fieldEl.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'rounded-lg', 'transition-all');
+                setTimeout(() => {
+                    fieldEl.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
+                }, 2500);
+                const input = fieldEl.querySelector('input, select, textarea, button') || fieldEl;
+                if (typeof input.focus === 'function') {
+                    try { input.focus(); } catch (e) {}
+                }
+            });
         },
 
         structuralError(error) {
@@ -3952,10 +3992,9 @@ function themeCanvas() {
                 case 'blockSelected': {
                     if (CanvasIdentity.findById(this.blocks, d.blockId)) {
                         this.showLeftSidebar = true;
-                        this.selectBlockById(d.blockId);
-                        this.selectedTab = 'content';
+                        this.selectBlock(CanvasIdentity.pathForId(this.blocks, d.blockId));
                         if (d.inspectorTarget) {
-                            this.focusInspectorTarget(d.inspectorTarget);
+                            this.focusInspectorTarget(d.inspectorTarget, true);
                         }
                     } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
@@ -3965,10 +4004,9 @@ function themeCanvas() {
                         this.$nextTick(() => {
                             const target = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
                             if (target) {
-                                this.selectBlockById(target.id);
-                                this.selectedTab = 'content';
+                                this.selectBlock(CanvasIdentity.pathForId(this.blocks, target.id) || [0]);
                                 if (d.inspectorTarget) {
-                                    this.focusInspectorTarget(d.inspectorTarget);
+                                    this.focusInspectorTarget(d.inspectorTarget, true);
                                 }
                             }
                         });
@@ -3980,10 +4018,9 @@ function themeCanvas() {
                         this.$nextTick(() => {
                             const target = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
                             if (target) {
-                                this.selectBlockById(target.id);
-                                this.selectedTab = 'content';
+                                this.selectBlock(CanvasIdentity.pathForId(this.blocks, target.id) || [0]);
                                 if (d.inspectorTarget) {
-                                    this.focusInspectorTarget(d.inspectorTarget);
+                                    this.focusInspectorTarget(d.inspectorTarget, true);
                                 }
                             }
                         });
@@ -3993,21 +4030,19 @@ function themeCanvas() {
 
                 case 'blockDblClicked': {
                     const activeTab = this.selectedTab || 'content';
-                    let target = d.inspectorTarget;
-                    if (activeTab === 'style' && d.targetStyle) {
-                        target = d.targetStyle;
-                    } else if (activeTab === 'advanced' && d.targetAdvanced) {
-                        target = d.targetAdvanced;
-                    } else if (d.targetContent) {
-                        target = d.targetContent;
-                    }
+                    const explicitTargets = {
+                        content: d.targetContent,
+                        style: d.targetStyle,
+                        advanced: d.targetAdvanced
+                    };
+                    const target = explicitTargets[activeTab] || d.inspectorTarget;
 
                     if (CanvasIdentity.findById(this.blocks, d.blockId)) {
                         this.showLeftSidebar = true;
-                        this.selectBlockById(d.blockId);
                         this.selectedTab = activeTab;
-                        if (target) {
-                            this.focusInspectorTarget(target, true);
+                        this.selectBlock(CanvasIdentity.pathForId(this.blocks, d.blockId), true);
+                        if (target || d.targetContent || d.targetStyle || d.targetAdvanced) {
+                            this.focusInspectorTarget(target, true, explicitTargets);
                         }
                     } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
@@ -4017,10 +4052,10 @@ function themeCanvas() {
                         this.$nextTick(() => {
                             const blockTarget = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
                             if (blockTarget) {
-                                this.selectBlockById(blockTarget.id);
                                 this.selectedTab = activeTab;
-                                if (target) {
-                                    this.focusInspectorTarget(target, true);
+                                this.selectBlock(CanvasIdentity.pathForId(this.blocks, blockTarget.id) || [0], true);
+                                if (target || d.targetContent || d.targetStyle || d.targetAdvanced) {
+                                    this.focusInspectorTarget(target, true, explicitTargets);
                                 }
                             }
                         });
@@ -4032,10 +4067,10 @@ function themeCanvas() {
                         this.$nextTick(() => {
                             const blockTarget = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
                             if (blockTarget) {
-                                this.selectBlockById(blockTarget.id);
                                 this.selectedTab = activeTab;
-                                if (target) {
-                                    this.focusInspectorTarget(target, true);
+                                this.selectBlock(CanvasIdentity.pathForId(this.blocks, blockTarget.id) || [0], true);
+                                if (target || d.targetContent || d.targetStyle || d.targetAdvanced) {
+                                    this.focusInspectorTarget(target, true, explicitTargets);
                                 }
                             }
                         });

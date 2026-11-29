@@ -178,46 +178,38 @@ class Adr082InspectorControlsTest extends TestCase
             $byPanel[$field['panel']][] = $key;
         }
         $this->assertSame([
-            'bg_color', 'text_color',
-            // step 3: the header container, then the menu
-            'min_height', 'padding', 'items_gap', 'content_width', 'content_max_width', 'border_bottom_width', 'border_bottom_color', 'header_shadow', 'backdrop_blur',
-            'menu_typography', 'menu_gap', 'menu_item_padding_x', 'menu_item_padding_y', 'menu_color', 'menu_color_hover', 'menu_color_active', 'menu_bg', 'menu_bg_hover', 'menu_bg_active',
-            'pointer', 'pointer_animation', 'pointer_color', 'pointer_thickness',
-            // ADR-084: the pill pointer and item icons, the mega panel, the logo lockup, boxed action icons
-            'menu_item_radius', 'menu_border_hover', 'menu_icon_size', 'menu_icon_color',
-            'mega_layout', 'mega_max_width', 'mega_radius', 'mega_offset', 'mega_padding', 'mega_bg', 'mega_border_color', 'mega_shadow',
-            'mega_col_title_color', 'mega_col_title_divider', 'mega_link_color', 'mega_link_bg_hover',
-            'mega_icon_style', 'mega_icon_box_size', 'mega_icon_box_radius', 'mega_icon_box_bg', 'mega_icon_box_border', 'mega_icon_color',
-            'logo_icon_size', 'logo_icon_color', 'logo_accent_color', 'logo_tagline_color',
-            'action_icon_bg', 'action_icon_bg_hover', 'action_icon_border', 'action_icon_color', 'action_icon_radius',
-            // step 4: the phone drawer and burger
-            'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_width', 'drawer_overlay_color', 'burger_color', 'burger_size',
-            'cta_glow_enabled', 'cta_glow_color',
-            'cta_radius', 'cta_font_size', // ADR-084
+            'logo_height', 'logo_height_mobile',
+            'topbar_bg', 'topbar_color',
+            'cta_style', 'cta2_style',
+            'header_skin', 'bg_color', 'text_color',
+            // Header container and navigation styling.
+            'min_height', 'padding', 'items_gap', 'content_width', 'content_max_width', 'border_bottom_width', 'border_bottom_color', 'header_shadow', 'header_radius',
+            'menu_typography', 'menu_gap', 'menu_item_padding_x', 'menu_item_padding_y', 'menu_color', 'menu_color_hover', 'menu_color_active',
+            'pointer', 'menu_item_radius', 'menu_icon_size', 'menu_icon_color',
+            // Actions and independent CTA/phone glow.
+            'social_icon_size', 'action_icon_bg', 'action_icon_border', 'action_icon_color', 'action_icon_radius',
+            'cta_glow_enabled', 'cta_glow_color', 'cta_radius', 'phone_glow_enabled', 'phone_glow_color',
+            // Mobile drawer dimensions and appearance.
+            'mobile_drawer_width', 'mobile_drawer_height', 'drawer_width', 'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_overlay_color', 'burger_color', 'burger_size',
+            'mega_layout', 'mega_icon_style',
         ], $byPanel['style']);
         $this->assertSame(['menu_color', 'menu_color_hover', 'menu_color_active'], array_keys(array_filter($schema, fn ($f) => ($f['state_group'] ?? null) === 'menu_text')));
         $this->assertSame([
+            'topbar_hide_mobile', 'search_scope', 'header_social_display',
             'sticky', 'sticky_hide_on_scroll',
-            // step 4: sticky options and the scrolled look
-            'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink', 'sticky_shrink_height', 'sticky_logo_scale', 'scrolled_bg_color', 'scrolled_text_color', 'scrolled_shadow',
-            'z_index', // step 5
-            'transparent_over_hero', 'transparent_text_color',
+            'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink', 'scrolled_bg_color', 'scrolled_text_color',
+            'z_index', 'transparent_over_hero', 'transparent_text_color',
             'burger_breakpoint', 'drawer_style', 'drawer_side',
-            // ADR-084: drawer extras and the compact desktop bar
-            'drawer_show_logo', 'drawer_show_search', 'drawer_show_ctas',
-            'drawer_action_text', 'drawer_action_url', 'drawer_action_icon', 'drawer_action_style', 'drawer_duration', 'drawer_easing',
-            'compact_below',
-            // step 5: accessibility
-            'menu_aria_label', 'focus_color',
+            'compact_below', 'menu_aria_label',
         ], $byPanel['advanced']);
         $this->assertContains('logo_image', $byPanel['content']);
         $this->assertSame(true, $definition['editor']['hideGenericStyle']);
 
-        $this->assertSame(['nav_source' => 'custom'], $schema['nav_links']['condition']);
+        $this->assertSame(['menu_source' => 'custom_links'], $schema['nav_links']['condition']);
         $this->assertSame(['show_search' => true], $schema['search_mode']['condition']);
         $this->assertSame(['sticky' => true], $schema['sticky_hide_on_scroll']['condition']);
         $this->assertSame(['transparent_over_hero' => true], $schema['transparent_text_color']['condition']);
-        $this->assertArrayNotHasKey('condition', $schema['cta_glow_color'], 'a colour alone turns the glow on, so it stays editable');
+        $this->assertSame(['cta_glow_enabled' => true], $schema['cta_glow_color']['condition']);
         $this->assertSame(['range', 'px'], [$schema['logo_height']['type'], $schema['logo_height']['unit']]);
     }
 

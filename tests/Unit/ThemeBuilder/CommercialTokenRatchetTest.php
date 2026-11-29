@@ -39,9 +39,6 @@ class CommercialTokenRatchetTest extends TestCase
             // Item bg/text defaults (#f8fafc/#0f172a, no equal token
             // default), glow default, and the pulse keyframes.
             'renderBentoGrid' => ['renderBentoGrid', 7],
-            // Hex defaults feed readableTextColorOn() contrast math and are
-            // emitted as the block's own --tb-header-* variables.
-            'renderHeaderModernV1' => ['renderHeaderModernV1', 4],
             // Footer now uses FooterStyleVars (--footer-*) — zero inline raw colours.
             'renderNavFooter' => ['renderNavFooter', 0],
         ];

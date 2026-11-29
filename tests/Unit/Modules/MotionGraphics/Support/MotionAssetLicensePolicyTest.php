@@ -32,7 +32,7 @@ final class MotionAssetLicensePolicyTest extends TestCase
 
     public function test_a_free_asset_is_allowed_without_consulting_the_license_service(): void
     {
-        $decision = $this->policy(null)->decide(new Site(), ['license_tier' => 'free']);
+        $decision = $this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free']);
 
         $this->assertTrue($decision->allowed);
         $this->assertSame('license_free_tier', $decision->code);
@@ -40,18 +40,38 @@ final class MotionAssetLicensePolicyTest extends TestCase
 
     public function test_a_premium_asset_needs_the_premium_module_license(): void
     {
-        $this->assertTrue($this->policy(true)->decide(new Site(), ['license_tier' => 'premium'])->allowed);
+        $this->assertTrue($this->policy(true)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free'])->allowed);
 
-        $denied = $this->policy(false)->decide(new Site(), ['license_tier' => 'premium']);
+        $denied = $this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free']);
         $this->assertFalse($denied->allowed);
         $this->assertSame('premium_license_required', $denied->code);
     }
 
     public function test_a_missing_or_unknown_tier_is_treated_as_premium(): void
     {
-        $this->assertFalse($this->policy(false)->decide(new Site(), [])->allowed);
-        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'gratis'])->allowed);
+        $this->assertFalse($this->policy(false)->decide(new Site(), ['access_type' => 'free'])->allowed);
+        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'gratis', 'access_type' => 'free'])->allowed);
         $this->assertSame('premium', MotionAssetLicensePolicy::tierOf(['license_tier' => null]));
+    }
+
+    public function test_paid_missing_and_unknown_access_types_require_an_explicit_grant(): void
+    {
+        $site = $this->createSite('Grant required');
+        foreach ([['access_type' => 'paid'], ['license_tier' => 'free'], ['access_type' => 'unknown', 'license_tier' => 'free']] as $compatibility) {
+            $decision = $this->policy(null)->decide($site, $compatibility);
+            $this->assertFalse($decision->allowed);
+            $this->assertSame(MotionAssetLicensePolicy::GRANT_REQUIRED, $decision->code);
+        }
+
+        MotionSiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_id' => 'unknown-motion',
+            'status' => MotionSiteAssetGrant::STATUS_ACTIVE,
+            'granted_at' => now(),
+        ]);
+        $decision = $this->policy(null)->decide($site, ['access_type' => 'unknown'], 'unknown-motion');
+        $this->assertTrue($decision->allowed);
+        $this->assertSame('license_asset_granted', $decision->code);
     }
 
     public function test_a_private_asset_needs_an_active_grant_and_never_the_premium_licence(): void
@@ -87,9 +107,9 @@ final class MotionAssetLicensePolicyTest extends TestCase
         $this->assertSame('private', MotionAssetLicensePolicy::visibilityOf(['visibility' => 'Public ']));
         $this->assertSame('private', MotionAssetLicensePolicy::visibilityOf(['visibility' => null]));
 
-        // A public asset keeps the ADR-078 tier rules exactly.
-        $this->assertTrue($this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'visibility' => 'public'])->allowed);
-        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'visibility' => 'public'])->allowed);
+        // Explicitly free public assets keep the ADR-078 tier rules.
+        $this->assertTrue($this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'])->allowed);
+        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free', 'visibility' => 'public'])->allowed);
     }
 
     public function test_runtime_enabled_is_false_only_when_explicitly_switched_off(): void

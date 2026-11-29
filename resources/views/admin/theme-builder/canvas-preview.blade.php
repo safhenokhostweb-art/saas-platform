@@ -18,38 +18,39 @@
          BlockRenderer::renderDarkModeToggle() talks to. --}}
     <script>(function(){
         var KEY = 'tb-theme';
-        function resolve(p) {
-            if (p === 'system') {
-                try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
-                catch (e) { return 'light'; }
-            }
-            return p === 'dark' ? 'dark' : 'light';
-        }
         function apply(p) {
-            document.documentElement.setAttribute('data-theme', resolve(p));
-            document.documentElement.setAttribute('data-theme-pref', p);
+            var resolved = p === 'dark' ? 'dark' : 'light';
+            document.documentElement.setAttribute('data-theme', resolved);
+            document.documentElement.setAttribute('data-theme-pref', resolved);
+            document.documentElement.classList.toggle('dark', resolved === 'dark');
+            document.documentElement.classList.toggle('tb-dark-mode', resolved === 'dark');
+            if (document.body) {
+                document.body.classList.toggle('dark', resolved === 'dark');
+                document.body.classList.toggle('tb-dark-mode', resolved === 'dark');
+            }
+            try {
+                localStorage.setItem('theme', resolved);
+                localStorage.setItem(KEY, resolved);
+            } catch (e) {}
         }
-        var pref = 'system';
-        try { pref = localStorage.getItem(KEY) || 'system'; } catch (e) {}
+        var pref = 'light';
+        try {
+            var stored = localStorage.getItem(KEY) || localStorage.getItem('theme');
+            pref = stored === 'dark' ? 'dark' : 'light';
+        } catch (e) {}
         apply(pref);
         window.__tbTheme = {
             get: function () { return pref; },
             set: function (p) {
-                pref = (p === 'light' || p === 'dark' || p === 'system') ? p : 'system';
+                pref = p === 'dark' ? 'dark' : 'light';
                 apply(pref);
-                try { localStorage.setItem(KEY, pref); } catch (e) {}
-                document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: resolve(pref) } }));
+                document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: pref } }));
             },
             cycle: function () {
-                var order = ['light', 'dark', 'system'];
-                this.set(order[(order.indexOf(pref) + 1) % order.length]);
+                this.set(pref === 'dark' ? 'light' : 'dark');
             }
         };
-        try {
-            window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () {
-                if (pref === 'system') { apply('system'); document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: resolve(pref) } })); }
-            });
-        } catch (e) {}
+        document.addEventListener('DOMContentLoaded', function () { apply(pref); });
     })();</script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <x-seo-meta :meta-data="$metaData" />

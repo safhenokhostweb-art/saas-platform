@@ -69,7 +69,7 @@ final class MotionLicensingGuardsTest extends TestCase
 
         $decision = $this->app->make(MotionAssetLicensePolicy::class)->decide($site, ['license_tier' => 'premium', 'visibility' => 'public']);
         $this->assertFalse($decision->allowed);
-        $this->assertSame('premium_license_required', $decision->code);
+        $this->assertSame('asset_grant_required', $decision->code);
     }
 
     public function test_building_a_manifest_never_creates_a_package(): void

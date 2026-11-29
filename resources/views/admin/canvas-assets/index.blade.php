@@ -21,13 +21,17 @@
     selectedFooters: [],
     selectedSections: [],
     selectedMotions: [],
+    selectedTemplates: [],
+    allTemplateIds: @json($templates->pluck('key')->all()),
 
     importModalOpen: false,
     grantModalOpen: false,
-    grantAssetKind: '',
-    grantAssetKey: '',
-    grantAssetTitle: '',
-    grantVersion: '',
+    grantAssets: [],
+    grantSites: @json($grantSites),
+    grantAssetCatalog: @json($grantAssetCatalog),
+    siteGrantsByAsset: @json($siteGrantsByAsset),
+    grantSiteSearch: '',
+    grantSelectedSites: [],
     versionModalOpen: false,
     versionAssetKind: '',
     versionAssetKey: '',
@@ -50,11 +54,40 @@
     bulkDeleteCount: 0,
 
     openGrantModal(kind, key, title, version) {
-        this.grantAssetKind = kind;
-        this.grantAssetKey = key;
-        this.grantAssetTitle = title;
-        this.grantVersion = version || '';
+        this.setGrantAssets([{ kind, key, title, version: version || '' }]);
+    },
+    openGrantModalFrom(button) {
+        this.openGrantModal(
+            button.dataset.grantKind,
+            button.dataset.grantKey,
+            button.dataset.grantTitle,
+            button.dataset.grantVersion,
+        );
+    },
+    openBulkGrantModal(kind, selectedIds) {
+        const selected = new Set(selectedIds.map(String));
+        const assets = (this.grantAssetCatalog[kind] || [])
+            .filter(asset => selected.has(String(asset.id)))
+            .map(asset => ({ kind, key: asset.key, title: asset.title, version: asset.version || '' }));
+        if (assets.length > 0) this.setGrantAssets(assets);
+    },
+    setGrantAssets(assets) {
+        this.grantAssets = assets;
+        this.grantSiteSearch = '';
+        this.grantSelectedSites = [];
         this.grantModalOpen = true;
+    },
+    selectAllGrantSites() {
+        this.grantSelectedSites = this.grantSites.map(site => site.id);
+    },
+    grantSiteMatches(site) {
+        const term = this.grantSiteSearch.trim().toLowerCase();
+        return term === '' || site.search.includes(term);
+    },
+    siteGrantCount(siteId) {
+        return this.grantAssets.filter(asset =>
+            (this.siteGrantsByAsset[asset.kind + ':' + asset.key] || []).includes(siteId)
+        ).length;
     },
     openVersionModal(kind, key, actionUrl, current) {
         this.versionAssetKind = kind;
@@ -135,7 +168,7 @@
                     :class="activeTab === 'headers' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
-                <span>قالب‌های هدر</span>
+                <span>قالب‌های هدر (تکی/دسته‌ای)</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'headers' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $headerPresets->count() }}</span>
             </button>
 
@@ -161,6 +194,14 @@
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                 <span>ویجت‌های موشن گرافیک (تکی)</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'motions' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $motions->count() }}</span>
+            </button>
+
+            <button type="button" @click="activeTab = 'templates'"
+                    :class="activeTab === 'templates' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
+                    class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 5a2 2 0 012-2h12a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V5zm4 4h8M8 13h8m-8 4h5"></path></svg>
+                <span>قالب‌های کتابخانه</span>
+                <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'templates' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $templates->count() }}</span>
             </button>
 
             <button type="button" @click="activeTab = 'grants'"
@@ -206,6 +247,13 @@
                             @click="toggleSelectAll('selectedButtons', [{{ $buttonPacks->pluck('id')->join(',') }}])"
                             class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
                         <span x-text="selectedButtons.length === {{ $buttonPacks->count() }} ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $buttonPacks->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedButtons.length > 0"
+                            @click="openBulkGrantModal('button_pack', selectedButtons)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedButtons.length"></span>)</span>
                     </button>
                     <button type="button"
                             x-show="selectedButtons.length > 0"
@@ -283,9 +331,14 @@
 
                     <div class="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 mt-4">
                         <div class="flex items-center gap-1.5">
-                            <button type="button" @click="openGrantModal('{{ AssetRef::KIND_BUTTON_PACK }}', '{{ $pack->slug }}', '{{ $pack->title }}', '{{ $pack->current_version }}')"
+                            <button type="button"
+                                    data-grant-kind="{{ AssetRef::KIND_BUTTON_PACK }}"
+                                    data-grant-key="{{ $pack->slug }}"
+                                    data-grant-title="{{ $pack->title }}"
+                                    data-grant-version="{{ $pack->current_version }}"
+                                    @click="openGrantModalFrom($el)"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                اختصاص به سایت‌ها
+                                اختصاص به چند سایت
                             </button>
                             <button type="button" @click="openVersionModal('{{ AssetRef::KIND_BUTTON_PACK }}', '{{ $pack->slug }}', '{{ route('admin.canvas-assets.button-packs.publish-version', $pack) }}', '{{ $pack->current_version }}')"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -478,6 +531,13 @@
                     </button>
                     <button type="button"
                             x-show="selectedIcons.length > 0"
+                            @click="openBulkGrantModal('icon_pack', selectedIcons)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedIcons.length"></span>)</span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedIcons.length > 0"
                             @click="openBulkDeleteModal('icon_pack', 'پکیج‌های آیکن', selectedIcons, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
                             class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -556,9 +616,14 @@
 
                     <div class="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 mt-4">
                         <div class="flex items-center gap-1.5">
-                            <button type="button" @click="openGrantModal('{{ AssetRef::KIND_ICON_PACK }}', '{{ $pack->slug }}', '{{ $pack->title }}', '{{ $pack->current_version }}')"
+                            <button type="button"
+                                    data-grant-kind="{{ AssetRef::KIND_ICON_PACK }}"
+                                    data-grant-key="{{ $pack->slug }}"
+                                    data-grant-title="{{ $pack->title }}"
+                                    data-grant-version="{{ $pack->current_version }}"
+                                    @click="openGrantModalFrom($el)"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                اختصاص به سایت‌ها
+                                اختصاص به چند سایت
                             </button>
                             <button type="button" @click="openVersionModal('{{ AssetRef::KIND_ICON_PACK }}', '{{ $pack->slug }}', '{{ route('admin.canvas-assets.icon-packs.publish-version', $pack) }}', '{{ $pack->current_version }}')"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -750,6 +815,13 @@
                     </button>
                     <button type="button"
                             x-show="selectedHeaders.length > 0"
+                            @click="openBulkGrantModal('header', selectedHeaders)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedHeaders.length"></span>)</span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedHeaders.length > 0"
                             @click="openBulkDeleteModal('header', 'قالب‌های هدر', selectedHeaders, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
                             class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -813,9 +885,14 @@
                             </td>
                             <td class="py-3.5 px-4 text-left">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button type="button" @click="openGrantModal('{{ AssetRef::KIND_HEADER }}', '{{ $header->slug }}', '{{ $header->title }}', '{{ $header->current_version }}')"
+                                    <button type="button"
+                                            data-grant-kind="{{ AssetRef::KIND_HEADER }}"
+                                            data-grant-key="{{ $header->slug }}"
+                                            data-grant-title="{{ $header->title }}"
+                                            data-grant-version="{{ $header->current_version }}"
+                                            @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                        اختصاص
+                                        اختصاص به چند سایت
                                     </button>
                                     <button type="button" @click="openVersionModal('{{ AssetRef::KIND_HEADER }}', '{{ $header->slug }}', '{{ route('admin.canvas-assets.header-presets.publish-version', $header) }}', '{{ $header->current_version }}')"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -911,6 +988,13 @@
                     </button>
                     <button type="button"
                             x-show="selectedFooters.length > 0"
+                            @click="openBulkGrantModal('footer', selectedFooters)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedFooters.length"></span>)</span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedFooters.length > 0"
                             @click="openBulkDeleteModal('footer', 'قالب‌های فوتر', selectedFooters, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
                             class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -974,9 +1058,14 @@
                             </td>
                             <td class="py-3.5 px-4 text-left">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button type="button" @click="openGrantModal('{{ AssetRef::KIND_FOOTER }}', '{{ $footer->slug }}', '{{ $footer->title }}', '{{ $footer->current_version }}')"
+                                    <button type="button"
+                                            data-grant-kind="{{ AssetRef::KIND_FOOTER }}"
+                                            data-grant-key="{{ $footer->slug }}"
+                                            data-grant-title="{{ $footer->title }}"
+                                            data-grant-version="{{ $footer->current_version }}"
+                                            @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                        اختصاص
+                                        اختصاص به چند سایت
                                     </button>
                                     <button type="button" @click="openVersionModal('{{ AssetRef::KIND_FOOTER }}', '{{ $footer->slug }}', '{{ route('admin.canvas-assets.footer-presets.publish-version', $footer) }}', '{{ $footer->current_version }}')"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -1072,6 +1161,13 @@
                     </button>
                     <button type="button"
                             x-show="selectedSections.length > 0"
+                            @click="openBulkGrantModal('section', selectedSections)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedSections.length"></span>)</span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedSections.length > 0"
                             @click="openBulkDeleteModal('section', 'سکشن‌های آماده', selectedSections, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
                             class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -1135,9 +1231,14 @@
                             </td>
                             <td class="py-3.5 px-4 text-left">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button type="button" @click="openGrantModal('{{ AssetRef::KIND_SECTION }}', '{{ $section->slug }}', '{{ $section->title }}', '{{ $section->current_version }}')"
+                                    <button type="button"
+                                            data-grant-kind="{{ AssetRef::KIND_SECTION }}"
+                                            data-grant-key="{{ $section->slug }}"
+                                            data-grant-title="{{ $section->title }}"
+                                            data-grant-version="{{ $section->current_version }}"
+                                            @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                        اختصاص
+                                        اختصاص به چند سایت
                                     </button>
                                     <button type="button" @click="openVersionModal('{{ AssetRef::KIND_SECTION }}', '{{ $section->slug }}', '{{ route('admin.canvas-assets.section-presets.publish-version', $section) }}', '{{ $section->current_version }}')"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -1233,6 +1334,13 @@
                     </button>
                     <button type="button"
                             x-show="selectedMotions.length > 0"
+                            @click="openBulkGrantModal('motion', selectedMotions)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedMotions.length"></span>)</span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedMotions.length > 0"
                             @click="openBulkDeleteModal('motion', 'موشن گرافیک‌ها', selectedMotions, '{{ route('admin.canvas-assets.assets.bulk-destroy') }}')"
                             class="px-3.5 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
@@ -1297,9 +1405,14 @@
                             </td>
                             <td class="py-3.5 px-4 text-left">
                                 <div class="flex items-center justify-end gap-1.5">
-                                    <button type="button" @click="openGrantModal('{{ AssetRef::KIND_MOTION }}', '{{ $motion->slug }}', '{{ $motion->name }}', '{{ $motion->current_version ?: '1.0.0' }}')"
+                                    <button type="button"
+                                            data-grant-kind="{{ AssetRef::KIND_MOTION }}"
+                                            data-grant-key="{{ $motion->slug }}"
+                                            data-grant-title="{{ $motion->name }}"
+                                            data-grant-version="{{ $motion->current_version ?: '1.0.0' }}"
+                                            @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                        اختصاص به سایت
+                                        اختصاص به چند سایت
                                     </button>
                                     <button type="button" onclick="document.getElementById('modal-edit-motion-{{ $motion->id }}').showModal()"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -1363,7 +1476,93 @@
     </div>
 
     <!-- ===================================================================== -->
-    <!-- TAB 7: ACTIVE SITE GRANTS & REVOCATION -->
+    <!-- TAB 7: LIBRARY TEMPLATES -->
+    <!-- ===================================================================== -->
+    <div x-show="activeTab === 'templates'" class="space-y-6">
+        <div class="flex items-center justify-between flex-wrap gap-4">
+            <div>
+                <h2 class="text-lg font-bold text-gray-900">قالب‌های کتابخانه Canvas</h2>
+                <p class="text-xs text-gray-500 mt-0.5">اختصاص قالب‌های هدر، فوتر، سکشن و صفحه به یک یا چند سایت مشتری.</p>
+            </div>
+            @if($templates->isNotEmpty())
+                <div class="flex items-center gap-2">
+                    <button type="button"
+                            @click="toggleSelectAll('selectedTemplates', allTemplateIds)"
+                            class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
+                        <span x-text="selectedTemplates.length === allTemplateIds.length ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $templates->count() }})'"></span>
+                    </button>
+                    <button type="button"
+                            x-show="selectedTemplates.length > 0"
+                            @click="openBulkGrantModal('template', selectedTemplates)"
+                            class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+                        <span>اختصاص گروهی به سایت‌ها (<span x-text="selectedTemplates.length"></span>)</span>
+                    </button>
+                </div>
+            @endif
+        </div>
+
+        <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
+            <table class="w-full min-w-[760px] text-right text-sm">
+                <thead class="bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
+                    <tr>
+                        <th class="py-3.5 px-4 w-10 text-center">
+                            <input type="checkbox"
+                                   @click="toggleSelectAll('selectedTemplates', allTemplateIds)"
+                                   :checked="selectedTemplates.length === allTemplateIds.length && allTemplateIds.length > 0"
+                                   class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                        </th>
+                        <th class="py-3.5 px-4 font-semibold">عنوان و شناسه قالب</th>
+                        <th class="py-3.5 px-4 font-semibold">نوع قالب</th>
+                        <th class="py-3.5 px-4 font-semibold">دسته‌بندی</th>
+                        <th class="py-3.5 px-4 font-semibold">نوع دسترسی</th>
+                        <th class="py-3.5 px-4 font-semibold">اختصاص‌های فعال</th>
+                        <th class="py-3.5 px-4 font-semibold text-left">عملیات</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100">
+                    @forelse($templates as $template)
+                        @php
+                            $grantCount = $grantCounts->get(AssetRef::KIND_TEMPLATE . ':' . $template['key'], 0);
+                        @endphp
+                        <tr class="hover:bg-gray-50/60 transition" :class="selectedTemplates.includes('{{ $template['key'] }}') ? 'bg-indigo-50/20' : ''">
+                            <td class="py-3.5 px-4 text-center">
+                                <input type="checkbox" value="{{ $template['key'] }}" x-model="selectedTemplates" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                            </td>
+                            <td class="py-3.5 px-4">
+                                <div class="font-bold text-gray-900">{{ $template['name'] }}</div>
+                                <div class="text-xs text-gray-400 font-mono">{{ $template['key'] }}</div>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-gray-600">{{ $template['type_label'] }}</td>
+                            <td class="py-3.5 px-4 text-xs text-gray-600">{{ $template['category_label'] }}</td>
+                            <td class="py-3.5 px-4">
+                                <span class="text-xs px-2.5 py-0.5 rounded-full border font-medium {{ $template['access_label'] === 'عمومی' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-purple-50 text-purple-700 border-purple-200' }}">{{ $template['access_label'] }}</span>
+                            </td>
+                            <td class="py-3.5 px-4 text-xs text-gray-700 font-bold">{{ $grantCount }} سایت</td>
+                            <td class="py-3.5 px-4 text-left">
+                                <button type="button"
+                                        data-grant-kind="{{ AssetRef::KIND_TEMPLATE }}"
+                                        data-grant-key="{{ $template['key'] }}"
+                                        data-grant-title="{{ $template['name'] }}"
+                                        data-grant-version=""
+                                        @click="openGrantModalFrom($el)"
+                                        class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
+                                    اختصاص به چند سایت
+                                </button>
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="py-8 text-center text-xs text-gray-400">قالبی در کتابخانه یافت نشد.</td>
+                        </tr>
+                    @endforelse
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- TAB 8: ACTIVE SITE GRANTS & REVOCATION -->
     <!-- ===================================================================== -->
     <div x-show="activeTab === 'grants'" class="space-y-6" style="display: none;">
         <div class="flex items-center justify-between flex-wrap gap-4">
@@ -1475,49 +1674,111 @@
     <!-- ===================================================================== -->
     <!-- GLOBAL MODAL: GRANT ASSET TO SITE(S) -->
     <!-- ===================================================================== -->
-    <div x-show="grantModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs" style="display: none;">
-        <div @click.away="grantModalOpen = false" class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl border border-gray-100 space-y-4 text-right">
-            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+    <div x-show="grantModalOpen"
+         @keydown.escape.window="grantModalOpen = false"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+         style="display: none;">
+        <div @click.self="grantModalOpen = false"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="grant-modal-title"
+             class="bg-white rounded-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto p-5 sm:p-6 shadow-2xl border border-gray-100 space-y-4 text-right">
+            <div class="flex items-start justify-between gap-4 pb-3 border-b border-gray-100">
                 <div>
-                    <h3 class="font-bold text-gray-900 text-base">اختصاص دارایی به سایت‌های مشتری</h3>
-                    <div class="text-xs text-gray-500 mt-0.5">
-                        دارایی: <span class="font-bold text-indigo-700" x-text="grantAssetTitle"></span>
-                        (<span class="font-mono text-gray-400" x-text="grantAssetKind + ':' + grantAssetKey"></span>)
-                    </div>
+                    <h3 id="grant-modal-title" class="font-bold text-gray-900 text-base">اختصاص به چند سایت</h3>
+                    <p class="text-xs text-gray-500 mt-1">دارایی‌ها و سایت‌های موردنظر را انتخاب کنید؛ اختصاص‌های موجود حفظ می‌شوند.</p>
                 </div>
-                <button type="button" @click="grantModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+                <button type="button" @click="grantModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg" aria-label="بستن">✕</button>
             </div>
 
-            <form method="POST" action="{{ route('admin.canvas-assets.grants.store') }}" class="space-y-4">
+            <div class="rounded-xl border border-gray-200 bg-gray-50/60 p-3 space-y-1.5">
+                <div class="text-xs font-semibold text-gray-700">دارایی‌های انتخاب‌شده (<span x-text="grantAssets.length"></span>)</div>
+                <template x-for="(asset, index) in grantAssets" :key="asset.kind + ':' + asset.key">
+                    <div class="flex items-center justify-between gap-3 text-xs">
+                        <span class="font-medium text-gray-800" x-text="asset.title"></span>
+                        <span class="font-mono text-gray-400" dir="ltr" x-text="asset.kind + ':' + asset.key"></span>
+                    </div>
+                </template>
+            </div>
+
+            <form method="POST"
+                  :action="grantAssets.length === 1 ? '{{ route('admin.canvas-assets.grants.store') }}' : '{{ route('admin.canvas-assets.grants.bulk') }}'"
+                  class="space-y-4">
                 @csrf
-                <input type="hidden" name="asset_kind" :value="grantAssetKind">
-                <input type="hidden" name="asset_key" :value="grantAssetKey">
-                <input type="hidden" name="version" :value="grantVersion">
+                <template x-if="grantAssets.length === 1">
+                    <div>
+                        <input type="hidden" name="asset_kind" :value="grantAssets[0].kind">
+                        <input type="hidden" name="asset_key" :value="grantAssets[0].key">
+                        <input type="hidden" name="version" :value="grantAssets[0].version">
+                    </div>
+                </template>
+                <template x-if="grantAssets.length > 1">
+                    <div>
+                        <template x-for="(asset, index) in grantAssets" :key="asset.kind + ':' + asset.key">
+                            <div>
+                                <input type="hidden" :name="`assets[${index}][asset_kind]`" :value="asset.kind">
+                                <input type="hidden" :name="`assets[${index}][asset_key]`" :value="asset.key">
+                                <input type="hidden" :name="`assets[${index}][version]`" :value="asset.version">
+                            </div>
+                        </template>
+                    </div>
+                </template>
 
                 <div>
-                    <div class="flex items-center justify-between mb-1.5">
-                        <label class="block text-xs font-medium text-gray-700">انتخاب سایت‌های مشتری (یک یا چند سایت)</label>
-                        <span class="text-[11px] text-gray-400">{{ $sites->count() }} سایت موجود</span>
+                    <input type="text"
+                           x-model="grantSiteSearch"
+                           placeholder="جستجو بر اساس نام یا دامنه سایت..."
+                           aria-label="جستجوی سایت"
+                           class="w-full text-sm rounded-xl border-gray-200 px-3 py-2 focus:ring-2 focus:ring-indigo-300">
+
+                    <div class="flex items-center justify-between mt-3 mb-1.5">
+                        <label class="block text-xs font-medium text-gray-700">انتخاب سایت‌های مشتری</label>
+                        <div class="flex items-center gap-2">
+                            <button type="button"
+                                    @click="selectAllGrantSites()"
+                                    :disabled="grantSites.length === 0"
+                                    class="text-[11px] text-indigo-600 hover:underline disabled:text-gray-400">انتخاب همه سایت‌ها</button>
+                            <span class="text-gray-300">|</span>
+                            <button type="button"
+                                    @click="grantSelectedSites = []"
+                                    class="text-[11px] text-gray-500 hover:underline">لغو انتخاب همه</button>
+                        </div>
                     </div>
-                    <div class="max-h-52 overflow-y-auto border border-gray-200 rounded-xl p-2 space-y-1 bg-gray-50/50">
-                        @foreach($sites as $site)
-                            <label class="flex items-center gap-2 p-1.5 hover:bg-white rounded-lg cursor-pointer text-xs transition">
-                                <input type="checkbox" name="site_ids[]" value="{{ $site->id }}" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
-                                <span class="font-medium text-gray-800">{{ $site->title }}</span>
-                                <span class="text-gray-400 text-[11px] font-mono mr-auto" dir="ltr">{{ $site->domain }}</span>
+
+                    <div class="max-h-60 overflow-y-auto border border-gray-200 rounded-xl p-2 space-y-1 bg-gray-50/50">
+                        <template x-for="site in grantSites" :key="site.id">
+                            <label x-show="grantSiteMatches(site)"
+                                   class="flex items-center gap-2 p-2 hover:bg-white rounded-lg cursor-pointer text-xs transition">
+                                <input type="checkbox"
+                                       name="site_ids[]"
+                                       :value="site.id"
+                                       x-model="grantSelectedSites"
+                                       class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                <span class="font-medium text-gray-800" x-text="site.title"></span>
+                                <span class="text-gray-400 text-[11px] font-mono mr-auto" dir="ltr" x-text="site.domain"></span>
+                                <span x-show="siteGrantCount(site.id) > 0"
+                                      x-text="`دارای دسترسی به ${siteGrantCount(site.id)} از ${grantAssets.length} دارایی`"
+                                      class="text-[10px] px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold whitespace-nowrap"></span>
                             </label>
-                        @endforeach
+                        </template>
+                        <p x-show="grantSites.length === 0" class="py-6 text-center text-xs text-gray-400">سایتی برای اختصاص وجود ندارد.</p>
                     </div>
+                    <p class="text-[11px] text-gray-400 mt-1">
+                        <span x-text="grantSites.length"></span> سایت موجود |
+                        <span x-text="grantSelectedSites.length"></span> سایت انتخاب شده
+                    </p>
                 </div>
 
                 <div>
                     <label class="block text-xs font-medium text-gray-700 mb-1">توضیحات یا شناسه فاکتور / سفارش (اختیاری)</label>
-                    <input type="text" name="reference" placeholder="مثلاً: هدیه ثبت نام / سفارش پلن VIP" class="w-full text-sm rounded-xl border-gray-200">
+                    <input type="text" name="reference" maxlength="191" placeholder="مثلاً: هدیه ثبت نام / سفارش پلن VIP" class="w-full text-sm rounded-xl border-gray-200">
                 </div>
 
                 <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
                     <button type="button" @click="grantModalOpen = false" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl">انصراف</button>
-                    <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm">تأیید و بازگشایی دسترسی</button>
+                    <button type="submit"
+                            :disabled="grantAssets.length === 0 || grantSelectedSites.length === 0"
+                            class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm disabled:bg-gray-300 disabled:cursor-not-allowed">تأیید و بازگشایی دسترسی</button>
                 </div>
             </form>
         </div>

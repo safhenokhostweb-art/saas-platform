@@ -18,6 +18,10 @@
             case 'setProp': return typeof data.blockId === 'string' && data.blockId !== ''
                 && typeof data.propKey === 'string' && data.propKey !== '';
             case 'blockSelected': return typeof data.blockId === 'string';
+            case 'blockDblClicked': return typeof data.blockId === 'string' && data.blockId !== ''
+                && (data.targetContent == null || typeof data.targetContent === 'string')
+                && (data.targetStyle == null || typeof data.targetStyle === 'string')
+                && (data.targetAdvanced == null || typeof data.targetAdvanced === 'string');
             case 'showDropZones': return typeof data.visible === 'boolean';
             case 'setDropTarget': return data.beforeId == null || typeof data.beforeId === 'string';
             case 'setContainerTarget': return data.containerId == null || typeof data.containerId === 'string';

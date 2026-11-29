@@ -118,6 +118,52 @@ class CanvasAssetProvisioningService
         });
     }
 
+    public function grantAssetsToMultipleSites(
+        array $siteIds,
+        array $assets,
+        string $source = SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ?string $reference = null,
+        ?int $adminId = null,
+    ): int {
+        $siteIds = array_values(array_unique(array_map('intval', $siteIds)));
+        $normalizedAssets = [];
+        foreach ($assets as $asset) {
+            $kind = (string) ($asset['asset_kind'] ?? '');
+            $key = (string) ($asset['asset_key'] ?? '');
+            $ref = AssetRef::make($kind, $key);
+            $normalizedAssets[$ref] = [
+                'asset_kind' => $kind,
+                'asset_key' => $key,
+                'version' => $asset['version'] ?? null,
+            ];
+        }
+
+        if ($siteIds === [] || $normalizedAssets === []) {
+            throw new \InvalidArgumentException('At least one site and one asset are required.');
+        }
+
+        return DB::transaction(function () use ($siteIds, $normalizedAssets, $source, $reference, $adminId) {
+            $sites = Site::query()->whereIn('id', $siteIds)->get();
+            $count = 0;
+            foreach ($normalizedAssets as $asset) {
+                foreach ($sites as $site) {
+                    $this->grantToSite(
+                        $site,
+                        $asset['asset_kind'],
+                        $asset['asset_key'],
+                        $asset['version'],
+                        $source,
+                        $reference,
+                        $adminId,
+                    );
+                    $count++;
+                }
+            }
+
+            return $count;
+        });
+    }
+
     /**
      * Revokes access to an asset from a single site.
      */

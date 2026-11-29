@@ -3,6 +3,8 @@
 namespace SaaSPlatform\ThemeRuntime;
 
 use Illuminate\Support\Str;
+use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
+use SaaSPlatform\ThemeRuntime\Header\HeaderSkinPolicy;
 use SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider;
 use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
 use SaaSPlatform\ThemeRuntime\Support\JalaliDate;
@@ -70,9 +72,6 @@ class BlockRenderer
      * otherwise re-emit the identical script text.
      */
     private static bool $referenceBlockScriptEmitted = false;
-
-    /** Phase 11: one JS/CSS carrier for every rendered modern-header document. */
-    private bool $headerModernAssetsEmitted = false;
 
     /** Phase 0.7 (ADR-066): blocks/site-forms.js is inlined once per render. */
     private bool $siteFormsAssetsEmitted = false;
@@ -147,6 +146,21 @@ class BlockRenderer
             $this->setMode(is_string($this->context['mode']) ? $this->context['mode'] : '');
         }
         return $this;
+    }
+
+    protected function siteAssetEntitlements(): ?SiteAssetEntitlements
+    {
+        $explicit = $this->context['site_entitlements'] ?? null;
+        if ($explicit instanceof SiteAssetEntitlements) {
+            return $explicit;
+        }
+        if (function_exists('app') && app()->bound(SiteAssetEntitlements::class)) {
+            $resolved = app(SiteAssetEntitlements::class);
+
+            return $resolved instanceof SiteAssetEntitlements ? $resolved : null;
+        }
+
+        return null;
     }
 
     /**
@@ -233,6 +247,9 @@ class BlockRenderer
             $type = 'nav_header';
             if (!isset($props['header_skin']) || $props['header_skin'] === '') {
                 $props['header_skin'] = 'glass_nimbus';
+            }
+            if (!isset($props['_preset_slug']) || $props['_preset_slug'] === '') {
+                $props['_preset_slug'] = 'header-glass-nimbus';
             }
         } elseif ($type === 'header_modern_v1') {
             $type = 'nav_header';
@@ -4666,386 +4683,14 @@ class BlockRenderer
             . '</div></div>';
     }
 
-    protected function renderHeaderModernV1(array $props, string $inner, string $id): string
-    {
-        $data = \SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver::resolve($props, $this->context);
-        $brand = $data['brand'];
-        $nav = $data['navigation'];
-        $actions = $data['actions'];
-        $styleData = $data['style'];
-
-        $bgColor = $this->headerModernColor($styleData['bg_color'] ?? null, '#ffffff');
-        $textColor = $this->headerModernColor($styleData['text_color'] ?? null, '#172033');
-        $ctaColor = $this->headerModernColor($actions['cta']['color_start'] ?? null, '#4f46e5');
-        $ctaTextColor = $this->readableTextColorOn($ctaColor) ?? '#ffffff';
-
-        $safeId = $this->escapeAttr($id);
-        $menuId = 'tb-header-modern-menu-' . $safeId;
-
-        $logoAnim = $this->escapeAttr(trim($this->stringify($brand['animation'] ?? 'none')));
-        $logoAnimClass = ($logoAnim !== '' && $logoAnim !== 'none') ? ' tb-logo-anim--' . $logoAnim : '';
-        $logoAnimDurRaw = trim($this->stringify($brand['animation_dur'] ?? '5s'));
-        $logoAnimDur = is_numeric($logoAnimDurRaw) ? $logoAnimDurRaw . 's' : ($logoAnimDurRaw !== '' ? $logoAnimDurRaw : '5s');
-        $animDurStyle = ($logoAnim !== '' && $logoAnim !== 'none') ? ' style="--tb-hdr-logo-anim-dur:' . $logoAnimDur . ';"' : '';
-
-        $brandName = $this->escape($brand['name']);
-        $homeUrl = $this->linkHref($brand['url'] ?? '/', '/');
-        $logoSrc = $brand['image'] !== '' ? $this->escapeUrl($brand['image'], '') : '';
-        $mobileLogoSrc = $brand['mobile_image'] !== '' ? $this->escapeUrl($brand['mobile_image'], '') : '';
-        $logo = $logoSrc !== ''
-            ? '<img class="tb-header-modern__logo' . $logoAnimClass . '" src="' . $logoSrc . '" alt="' . $brandName . '"' . $animDurStyle . '>'
-            : '<span class="' . $logoAnimClass . '"' . $animDurStyle . '>' . $brandName . '</span>';
-        $mobileLogo = $mobileLogoSrc !== ''
-            ? '<img class="tb-header-modern__logo tb-header-modern__logo--mobile' . $logoAnimClass . '" src="' . $mobileLogoSrc . '" alt="' . $brandName . '"' . $animDurStyle . '>'
-            : '';
-
-        $topbarHtml = $this->renderTopBarHtml($data['topbar'], $actions['social_links']);
-
-        $menuHtml = '';
-        $hasMegaMenu = false;
-        foreach ($nav['items'] as $item) {
-            $label = trim($this->stringify($item['label'] ?? ''));
-            if ($label === '') {
-                continue;
-            }
-            $url = $this->escapeUrl($this->stringify($item['url'] ?? '#'), '#');
-            $iconHtml = !empty($item['icon']) ? $this->headerIconHtml($item['icon']) . ' ' : '';
-            $mega = $this->normalizeMegaMenuData($item);
-            if ($mega !== null) {
-                $menuHtml .= $this->renderMegaMenuItem($safeId, $url, $this->escape($label), $mega, $iconHtml);
-                $hasMegaMenu = true;
-            } else {
-                $menuHtml .= '<a class="tb-header-modern__link" href="' . $url . '">' . $iconHtml . $this->escape($label) . '</a>';
-            }
-        }
-
-        $socialHtml = '';
-        if (!empty($actions['show_social_in_main_header']) || (!empty($actions['social_links']) && empty($data['topbar']['enabled']))) {
-            $socialStyle = ($actions['social_style'] ?? 'mono') === 'brand';
-            $socialClasses = 'tb-header-modern__social tb-nav-header-social flex items-center gap-1.5' . ($actions['social_show_mobile'] ? ' tb-nav-header-social--mobile' : '');
-            $socialHtml = $this->socialIconsHtml($actions['social_links'], $safeId . '-modern-social', 'quick-access', $socialStyle, $socialClasses, true);
-        }
-
-        $searchHtml = '';
-        if (!empty($actions['show_search'])) {
-            $searchHtml = '<a href="/shop" class="tb-header-modern__action-btn tb-nav-header-icon-link" aria-label="جستجو">' . $this->headerIconHtml('search') . '</a>';
-        }
-        $cartHtml = '';
-        if (!empty($actions['show_cart'])) {
-            $cartHtml = $this->cartTriggerHtml('tb-header-modern__action-btn tb-nav-header-cart', $this->headerIconHtml('shopping-bag'));
-        }
-        $accountHtml = '';
-        if (!empty($actions['show_account'])) {
-            $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
-            $accountHtml = '<a href="' . $accountUrl . '" class="tb-header-modern__action-btn tb-nav-header-icon-link" aria-label="حساب کاربری">' . $this->headerIconHtml('user') . '</a>';
-        }
-        $darkToggleHtml = '';
-        if (!empty($actions['show_dark_toggle'])) {
-            $darkToggleHtml = $this->renderDarkModeToggle($safeId, $actions['light_mode_icon'] ?? 'sun', $actions['dark_mode_icon'] ?? 'moon');
-        }
-
-        $cta2Text = trim($this->stringify($actions['cta2']['text'] ?? ''));
-        $cta2Url = $this->linkHref($actions['cta2']['url'] ?? '#', '#');
-        $cta2Html = '';
-        if ($cta2Text !== '' && $this->showsLink($cta2Url)) {
-            $cta2IconHtml = !empty($actions['cta2']['icon']) ? $this->headerIconHtml($actions['cta2']['icon']) . ' ' : '';
-            $cta2Html = '<a class="tb-header-modern__cta tb-header-modern__cta--second" href="' . $cta2Url . '"' . $this->deadLinkMark($cta2Url) . '>' . $cta2IconHtml . $this->escape($cta2Text) . '</a>';
-        }
-
-        $ctaText = trim($this->stringify($actions['cta']['text'] ?? ''));
-        $ctaUrl = $this->linkHref($actions['cta']['url'] ?? '#', '#');
-        $ctaHtml = '';
-        if ($ctaText !== '' && $this->showsLink($ctaUrl)) {
-            $ctaGlow = $this->flag($props['ctaGlow'] ?? false) || !empty($actions['cta']['glow_enabled']);
-            $ctaGlowClass = $ctaGlow ? ' is-glow' : '';
-            $ctaIconHtml = !empty($actions['cta']['icon']) ? $this->headerIconHtml($actions['cta']['icon']) . ' ' : '';
-            $ctaHtml = '<a class="tb-header-modern__cta' . $ctaGlowClass . '" href="' . $ctaUrl . '"' . $this->deadLinkMark($ctaUrl) . '>' . $ctaIconHtml . $this->escape($ctaText) . '</a>';
-        }
-
-        $phone = trim($this->stringify($actions['phone'] ?? ''));
-        $phoneHtml = '';
-        if ($phone !== '') {
-            $phoneHref = preg_replace('/[^0-9+]/', '', strtr($phone, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9', '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9'])) ?: '';
-            $safePhoneUrl = $phoneHref !== '' ? $this->linkHref('tel:' . $phoneHref, '') : '';
-            if ($safePhoneUrl !== '') {
-                $phoneGlow = $this->flag($props['phoneGlow'] ?? false);
-                $phoneGlowClass = $phoneGlow ? ' is-glow' : '';
-                $phoneHtml = '<a class="tb-header-modern__phone' . $phoneGlowClass . '" href="' . $safePhoneUrl . '">' . $this->escape($phone) . '</a>';
-            }
-        }
-
-        $versionAttr = !empty($props['asset_version']) ? ' data-asset-version="' . $this->escapeAttr((string) $props['asset_version']) . '"' : '';
-        $style = '--tb-header-bg:' . $bgColor
-            . ';--tb-header-text:' . $textColor
-            . ';--tb-header-cta:' . $ctaColor
-            . ';--tb-header-cta-text:' . $ctaTextColor . ';';
-
-        $assets = $this->headerModernAssets();
-        $siteAssets = $hasMegaMenu ? $this->siteHeaderAssets() : '';
-
-        return '<div id="tb-' . $safeId . '" class="tb-header-modern"' . $versionAttr . ' style="' . $style . '">'
-            . $topbarHtml
-            . '<div class="tb-header-modern__inner">'
-            . '<a class="tb-header-modern__brand" href="' . $homeUrl . '" aria-label="' . $brandName . '">' . $logo . ($mobileLogo !== '' ? $mobileLogo : '') . '</a>'
-            . '<nav id="' . $menuId . '" class="tb-header-modern__menu" aria-label="منوی اصلی">' . $menuHtml . '</nav>'
-            . '<div class="tb-header-modern__actions">' . $socialHtml . $searchHtml . $cartHtml . $accountHtml . $darkToggleHtml . $cta2Html . $ctaHtml . $phoneHtml
-            . '<button type="button" class="tb-header-modern__toggle" aria-expanded="false" aria-controls="' . $menuId . '" aria-label="باز کردن منو">'
-            . '<span class="tb-header-modern__toggle-lines" aria-hidden="true"></span></button></div>'
-            . '</div></div>' . $assets . $siteAssets;
-    }
-
-    private function headerModernColor(mixed $value, string $fallback): string
-    {
-        $color = trim($this->stringify($value));
-        if (preg_match('/^#[0-9a-f]{3}$/i', $color)) {
-            return '#' . strtolower($color[1] . $color[1] . $color[2] . $color[2] . $color[3] . $color[3]);
-        }
-        return preg_match('/^#[0-9a-f]{6}$/i', $color) ? strtolower($color) : $fallback;
-    }
-
-    private function headerModernAssets(): string
-    {
-        if ($this->headerModernAssetsEmitted) {
-            return '';
-        }
-        $this->headerModernAssetsEmitted = true;
-
-        $css = @file_get_contents(ThemeRuntimeServiceProvider::headerModernStylePath());
-        $js = @file_get_contents(ThemeRuntimeServiceProvider::headerModernScriptPath());
-        if (!is_string($css) || $css === '' || !is_string($js) || $js === '') {
-            throw new \RuntimeException('Theme runtime packaging fault: header_modern_v1 assets are missing.');
-        }
-
-        return '<style data-tb-block-asset="header_modern_v1">' . $css . '</style>'
-            . '<script data-tb-block-asset="header_modern_v1">' . $js . '</script>';
-    }
-
-    protected function renderHeaderGlassNimbus(array $props, string $inner, string $id): string
-    {
-        $safeId = $this->escapeAttr(preg_replace('/[^A-Za-z0-9_-]/', '-', $id) ?: 'nimbus');
-        $rootId = 'tb-header-nimbus-' . $safeId;
-        $menuId = 'tgn01-menu-' . $safeId;
-
-        $data = \SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver::resolve($props, $this->context);
-        $brand = $data['brand'];
-        $nav = $data['navigation'];
-        $actions = $data['actions'];
-        $style = $data['style'];
-
-        $topbarHtml = $this->renderTopBarHtml($data['topbar'], $actions['social_links']);
-
-        $logoAnim = $this->escapeAttr(trim($this->stringify($brand['animation'] ?? 'none')));
-        $logoAnimClass = ($logoAnim !== '' && $logoAnim !== 'none') ? ' tb-logo-anim--' . $logoAnim : '';
-        $logoAnimDurRaw = trim($this->stringify($brand['animation_dur'] ?? '5s'));
-        $logoAnimDur = is_numeric($logoAnimDurRaw) ? $logoAnimDurRaw . 's' : ($logoAnimDurRaw !== '' ? $logoAnimDurRaw : '5s');
-        $animDurStyle = ($logoAnim !== '' && $logoAnim !== 'none') ? ' style="--tb-hdr-logo-anim-dur:' . $logoAnimDur . ';"' : '';
-
-        $escapedBrand = $this->escape($brand['name'] !== '' ? $brand['name'] : 'برند شما');
-        $brandAccent = $brand['accent'] !== '' ? ' <span class="tb-header-nimbus__accent text-[var(--color-tgn01-cta1)]">' . $this->escape($brand['accent']) . '</span>' : '';
-        $brandTagline = $brand['tagline'] !== '' ? '<span class="tb-header-nimbus__tagline block text-[10px] font-normal opacity-70">' . $this->escape($brand['tagline']) . '</span>' : '';
-        $brandTextHtml = '<span class="tb-header-nimbus__brand-text flex flex-col leading-tight"><span>' . $escapedBrand . $brandAccent . '</span>' . $brandTagline . '</span>';
-        $homeUrl = $this->linkHref($brand['url'] ?? '/', '/');
-
-        $logoSrc = $brand['image'] !== '' ? $this->escapeUrl($brand['image'], '') : '';
-        $logoBadgeSymbol = $brand['badge_symbol'] !== '' ? $brand['badge_symbol'] : '◆';
-        $escapedBadgeSymbol = $this->escape($logoBadgeSymbol);
-
-        $badgeContent = !empty($brand['icon']) ? $this->headerIconHtml($brand['icon']) : $escapedBadgeSymbol;
-        $logoHtml = $logoSrc !== ''
-            ? '<img src="' . $logoSrc . '" alt="' . $escapedBrand . '" class="tb-header-nimbus__logo size-8 rounded-[10px] object-contain' . $logoAnimClass . '"' . $animDurStyle . '>'
-            : '<span aria-hidden="true" class="tb-header-nimbus__badge grid size-8 place-items-center rounded-[10px] bg-gradient-to-br from-[var(--color-tgn01-cta1)] to-[var(--color-tgn01-cta2)] text-xs text-white shadow-[0_4px_12px_-2px_var(--color-tgn01-cta2)]' . $logoAnimClass . '"' . $animDurStyle . '>' . $badgeContent . '</span>';
-
-        $rawCtaStart = trim($this->stringify($actions['cta']['color_start'] ?? '#e20c35'));
-        $rawCtaEnd = trim($this->stringify($actions['cta']['color_end'] ?? '#c4008d'));
-        $rawInk = trim($this->stringify($style['ink_color'] ?? '#211c48'));
-
-        $ctaColor1 = $this->cssColor($rawCtaStart, '#e20c35');
-        $ctaColor2 = $this->cssColor($rawCtaEnd, '#c4008d');
-        $inkColor = $this->cssColor($rawInk, '#211c48');
-
-        $bg = $this->escapeAttr($this->cssColor($style['bg_color'] ?? '', 'rgba(255, 255, 255, 0.5)'));
-        $textColor = $this->escapeAttr($this->cssColor($style['text_color'] ?? '', '#211c48'));
-        $linkHover = $this->escapeAttr($this->cssColor($style['menu_color_hover'] ?? '', 'rgba(255, 255, 255, 0.55)'));
-        $borderColor = $this->escapeAttr($this->cssColor($style['border_bottom_color'] ?? '', 'rgba(255, 255, 255, 0.6)'));
-        $borderWidth = (int) ($style['border_bottom_width'] ?? 1);
-        $borderWidthStr = ($borderWidth > 0 ? $borderWidth . 'px' : '1px');
-        $radius = (int) ($style['radius'] ?? 16);
-        $radiusStr = $radius . 'px';
-        $blur = (int) ($style['backdrop_blur'] ?? 16);
-        $blurStr = $blur . 'px';
-        $minHeight = (int) ($style['min_height'] ?? 64);
-        $minHeightStr = $minHeight . 'px';
-
-        $styleVars = '--color-tgn01-ink:' . $this->escapeAttr($inkColor)
-            . ';--color-tgn01-cta1:' . $this->escapeAttr($ctaColor1)
-            . ';--color-tgn01-cta2:' . $this->escapeAttr($ctaColor2)
-            . ';--tgn01-bg:' . $bg
-            . ';--tgn01-ink:' . $this->escapeAttr($inkColor)
-            . ';--tgn01-text:' . $textColor
-            . ';--tgn01-link-hover:' . $linkHover
-            . ';--tgn01-border-color:' . $borderColor
-            . ';--tgn01-border-width:' . $borderWidthStr
-            . ';--tgn01-radius:' . $radiusStr
-            . ';--tgn01-blur:' . $blurStr
-            . ';--tgn01-min-height:' . $minHeightStr
-            . ';--tgn01-cta1:' . $this->escapeAttr($ctaColor1)
-            . ';--tgn01-cta2:' . $this->escapeAttr($ctaColor2)
-            . ';min-height:' . $minHeightStr . ';';
-
-        $desktopMenuHtml = '';
-        $mobileMenuHtml = '';
-        $hasMegaMenu = false;
-
-        foreach ($nav['items'] as $item) {
-            $label = trim($this->stringify($item['label'] ?? ''));
-            if ($label === '') {
-                continue;
-            }
-            $url = $this->linkHref($item['url'] ?? '#', '#');
-            $escapedLabel = $this->escape($label);
-            $iconHtml = !empty($item['icon']) ? $this->headerIconHtml($item['icon']) . ' ' : '';
-            $badgeHtml = !empty($item['badge']) ? ' <span class="ms-1 rounded bg-white/50 px-1 text-xs">' . $this->escape($item['badge']) . '</span>' : '';
-            $ariaCurrent = !empty($item['is_active']) ? ' aria-current="page"' : '';
-
-            $mega = $this->normalizeMegaMenuData($item);
-            if ($mega !== null) {
-                $desktopMenuHtml .= '<li class="tb-header-nimbus__menu-item">' . $this->renderMegaMenuItem($safeId, $url, $escapedLabel, $mega, $iconHtml) . '</li>';
-                $mobileMenuHtml .= $this->renderMegaMenuItem($safeId . '-m', $url, $escapedLabel, $mega, $iconHtml);
-                $hasMegaMenu = true;
-            } else {
-                $desktopMenuHtml .= '<li><a href="' . $url . '"' . $ariaCurrent . ' class="tb-header-nimbus__link flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-[var(--color-tgn01-ink)]/80 transition-colors hover:bg-white/55 hover:text-[var(--color-tgn01-ink)] aria-[current=page]:bg-white/70 aria-[current=page]:text-[var(--color-tgn01-ink)]">' . $iconHtml . $escapedLabel . $badgeHtml . '</a></li>';
-                $mobileMenuHtml .= '<a href="' . $url . '"' . $ariaCurrent . ' class="tb-header-nimbus__mobile-link flex h-12 items-center gap-2 rounded-xl px-4 text-[15px] font-semibold hover:bg-white/60">' . $iconHtml . $escapedLabel . $badgeHtml . '</a>';
-            }
-        }
-
-        // Social Icons in Main Header
-        $socialHtml = '';
-        if (!empty($actions['show_social_in_main_header']) || (!empty($actions['social_links']) && empty($data['topbar']['enabled']))) {
-            $socialStyle = ($actions['social_style'] ?? 'mono') === 'brand';
-            $socialClasses = 'tb-header-nimbus__social tb-nav-header-social flex items-center gap-1.5' . ($actions['social_show_mobile'] ? ' tb-nav-header-social--mobile' : '');
-            $socialHtml = $this->socialIconsHtml($actions['social_links'], $safeId . '-nimbus-social', 'quick-access', $socialStyle, $socialClasses, true);
-        }
-
-        // Action buttons (social, search, cart, account, dark toggle)
-        $actionButtonsHtml = '';
-        if ($socialHtml !== '') {
-            $actionButtonsHtml .= $socialHtml;
-        }
-
-        $searchAssets = '';
-        if (!empty($actions['show_search'])) {
-            $searchMode = $actions['search_mode'] ?? 'icon';
-            $scope = $actions['search_scope'] ?? 'all';
-            [$searchAttrs, $hiddenInputs, $searchAssets, $searchParam] = $this->searchForm($scope);
-            $placeholder = $this->escapeAttr($actions['search_placeholder'] ?? 'جستجو...');
-            if ($searchMode === 'icon') {
-                $actionButtonsHtml .= '<div class="tb-header-nimbus__search-wrap relative flex items-center">'
-                    . '<button type="button" class="tb-header-nimbus__action-btn" aria-label="جستجو" data-tb-search-open="' . $rootId . '-search">' . $this->headerIconHtml('search') . '</button>'
-                    . '<form id="' . $rootId . '-search" class="tb-header-nimbus__search-popover tb-nav-header-search-popover" role="search" hidden' . $searchAttrs . '>'
-                    . '<input type="search" name="' . $this->escapeAttr($searchParam) . '" class="tb-nav-header-search-input" placeholder="' . $placeholder . '" autocomplete="off">'
-                    . $hiddenInputs
-                    . '<button type="submit" class="tb-nav-header-search-submit" aria-label="جستجو">' . $this->headerIconHtml('search') . '</button>'
-                    . '</form></div>';
-            } else {
-                $actionButtonsHtml .= '<form class="tb-header-nimbus__search-input-form relative flex items-center" role="search"' . $searchAttrs . '>'
-                    . '<input type="search" name="' . $this->escapeAttr($searchParam) . '" class="h-9 px-3 text-xs rounded-xl border border-white/60 bg-white/40 focus:bg-white focus:outline-none" placeholder="' . $placeholder . '" autocomplete="off">'
-                    . $hiddenInputs
-                    . '<button type="submit" class="absolute end-2 text-slate-500" aria-label="جستجو">' . $this->headerIconHtml('search') . '</button>'
-                    . '</form>';
-            }
-        }
-        if (!empty($actions['show_cart'])) {
-            $actionButtonsHtml .= $this->cartTriggerHtml('tb-header-nimbus__action-btn tb-nav-header-cart', $this->headerIconHtml('shopping-bag'));
-        }
-        if (!empty($actions['show_account'])) {
-            $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
-            $actionButtonsHtml .= '<a href="' . $accountUrl . '" class="tb-header-nimbus__action-btn" aria-label="حساب کاربری">' . $this->headerIconHtml('user') . '</a>';
-        }
-        if (!empty($actions['show_dark_toggle'])) {
-            $actionButtonsHtml .= $this->renderDarkModeToggle($safeId, $actions['light_mode_icon'] ?? 'sun', $actions['dark_mode_icon'] ?? 'moon');
-        }
-
-        $secondaryLabel = trim($this->stringify($actions['cta2']['text'] ?? ''));
-        $secondaryUrl = $this->linkHref($actions['cta2']['url'] ?? '/login', '/login');
-        $secondaryHtml = '';
-        $mobileSecondaryHtml = '';
-        if ($secondaryLabel !== '') {
-            $escapedSec = $this->escape($secondaryLabel);
-            $secIcon = !empty($actions['cta2']['icon']) ? $this->headerIconHtml($actions['cta2']['icon']) . ' ' : '';
-            $secondaryHtml = '<a href="' . $secondaryUrl . '" class="tb-header-nimbus__secondary flex h-11 items-center gap-1.5 rounded-xl px-3.5 text-sm font-semibold text-[var(--color-tgn01-ink)]/80 transition-colors hover:bg-white/55 hover:text-[var(--color-tgn01-ink)] max-sm:hidden">' . $secIcon . $escapedSec . '</a>';
-            $mobileSecondaryHtml = '<a href="' . $secondaryUrl . '" class="tb-header-nimbus__mobile-secondary mt-1 flex h-12 items-center gap-2 rounded-xl rounded-t-none border-t border-[var(--color-tgn01-ink)]/10 px-4 text-[15px] font-semibold hover:bg-white/60">' . $secIcon . $escapedSec . '</a>';
-        }
-
-        $ctaLabel = trim($this->stringify($actions['cta']['text'] ?? ''));
-        $ctaUrl = $this->linkHref($actions['cta']['url'] ?? '/register', '/register');
-        $ctaHtml = '';
-        if ($ctaLabel !== '') {
-            $escapedCta = $this->escape($ctaLabel);
-            $ctaIcon = !empty($actions['cta']['icon']) ? $this->headerIconHtml($actions['cta']['icon']) . ' ' : '';
-            $ctaHtml = '<a href="' . $ctaUrl . '" class="tb-header-nimbus__cta group flex h-11 items-center gap-1.5 rounded-xl bg-gradient-to-br from-[var(--color-tgn01-cta1)] to-[var(--color-tgn01-cta2)] px-4 text-sm font-bold text-white shadow-[0_8px_20px_-4px_var(--color-tgn01-cta2)] transition-[translate,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-[0_12px_26px_-4px_var(--color-tgn01-cta2)] sm:px-5">'
-                . $ctaIcon
-                . '<span>' . $escapedCta . '</span>'
-                . '<span aria-hidden="true" class="transition-transform group-hover:-translate-x-0.5">←</span>'
-                . '</a>';
-        }
-
-        $version = !empty($data['asset_version']) ? (string) $data['asset_version'] : '1.2.0';
-        $versionAttr = ' data-asset-version="' . $this->escapeAttr($version) . '"';
-
-        $headerFlags = [];
-        if ($this->flag($props['sticky'] ?? true)) {
-            $headerFlags[] = 'sticky';
-            if ($this->flag($props['sticky_hide_on_scroll'] ?? false)) {
-                $headerFlags[] = 'smart';
-            }
-        }
-        $headerAttrs = $headerFlags !== [] ? ' data-tb-header="' . implode(' ', $headerFlags) . '"' : '';
-
-        $script = '<script>(function(){'
-            . 'var h=document.getElementById("' . $rootId . '");if(!h||h.dataset.nimbusInit)return;h.dataset.nimbusInit="1";'
-            . 'var btn=h.querySelector("[data-nimbus-toggle]");var m=document.getElementById("' . $menuId . '");if(!btn||!m)return;'
-            . 'btn.addEventListener("click",function(e){'
-            . 'if(typeof m.showPopover==="function"){try{if(m.matches(":popover-open")){m.hidePopover();}else{m.showPopover();}return;}catch(x){}}'
-            . 'var open=m.classList.toggle("is-open");btn.setAttribute("aria-expanded",open?"true":"false");'
-            . '});'
-            . 'document.addEventListener("click",function(e){if(!h.contains(e.target)&&!m.contains(e.target)){m.classList.remove("is-open");btn.setAttribute("aria-expanded","false");}});'
-            . 'var here=location.pathname.replace(/\/+$/,"")||"/";'
-            . 'm.querySelectorAll("a").forEach(function(a){if(a.hasAttribute("aria-current"))return;try{var u=new URL(a.getAttribute("href")||"",location.href);if(u.origin===location.origin&&(u.pathname.replace(/\/+$/,"")||"/")===here)a.setAttribute("aria-current","page");}catch(x){}});'
-            . '})();</script>';
-
-        $siteAssets = ($hasMegaMenu || $headerFlags !== []) ? $this->siteHeaderAssets() : '';
-
-        return $topbarHtml
-            . '<header id="' . $rootId . '" class="tb-header-nimbus sticky top-3 z-30 flex h-16 items-center gap-4 rounded-2xl border border-white/60 bg-white/50 py-2.5 px-4 shadow-[0_8px_30px_-6px_oklch(0.25_0.1_285/0.35)] backdrop-blur-lg backdrop-saturate-[1.8] sm:px-5" style="' . $styleVars . '"' . $versionAttr . $headerAttrs . ' dir="rtl">'
-            . '<a class="tb-header-nimbus__brand flex items-center gap-2.5 rounded-lg text-lg font-extrabold text-[var(--color-tgn01-ink)]" href="' . $homeUrl . '">'
-            . $logoHtml
-            . $brandTextHtml
-            . '</a>'
-            . '<nav class="tb-header-nimbus__nav mx-auto max-md:hidden" aria-label="منوی اصلی">'
-            . '<ul class="tb-header-nimbus__menu flex gap-1">'
-            . $desktopMenuHtml
-            . '</ul>'
-            . '</nav>'
-            . '<div class="tb-header-nimbus__actions flex items-center gap-1.5 max-md:ms-auto">'
-            . $actionButtonsHtml
-            . $secondaryHtml
-            . $ctaHtml
-            . '<button type="button" popovertarget="' . $menuId . '" data-nimbus-toggle="' . $menuId . '" aria-controls="' . $menuId . '" aria-expanded="false" aria-label="باز کردن منو" class="tb-header-nimbus__burger grid size-11 cursor-pointer place-items-center rounded-xl text-[var(--color-tgn01-ink)] hover:bg-white/55 md:hidden">'
-            . '<svg class="size-5" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14"/></svg>'
-            . '</button>'
-            . '</div>'
-            . '</header>'
-            . '<nav id="' . $menuId . '" popover aria-label="منوی موبایل" class="tb-header-nimbus-mobile fixed inset-x-3 top-20 bottom-auto m-0 w-auto rounded-2xl border border-white/70 bg-white/75 p-2 text-[var(--color-tgn01-ink)] shadow-[0_20px_50px_-12px_oklch(0.25_0.1_285/0.45)] backdrop-blur-xl backdrop-saturate-[1.8]" style="' . $styleVars . '" dir="rtl">'
-            . $mobileMenuHtml
-            . $mobileSecondaryHtml
-            . '</nav>'
-            . $searchAssets
-            . $siteAssets
-            . $script;
-    }
-
     public function renderNavHeader(array $props, string $inner, string $id): string
     {
+        $siteEntitlements = $this->siteAssetEntitlements();
+        $props = HeaderSkinPolicy::sanitizeProps($props, $siteEntitlements);
+        $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
+        $isGlass = $skin === 'glass_nimbus';
+        $isModern = $skin === 'modern';
+
         $safeId = preg_replace('/[^A-Za-z0-9_-]/', '-', $id) ?: 'header';
         $rootId = 'tb-' . $safeId;
         $menuPanelId = $rootId . '-menu-panel';
@@ -5164,7 +4809,10 @@ class BlockRenderer
         } elseif (($props['nav_source'] ?? '') === 'menu' && is_string($this->context['menu_html'] ?? null) && trim($this->context['menu_html']) !== '') {
             $menuHtml = $this->context['menu_html'];
         } else {
-            $resolvedHeader = \SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver::resolve($props, $this->context);
+            $resolvedHeader = \SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver::resolve(
+                $props,
+                array_replace($this->context, ['site_entitlements' => $siteEntitlements])
+            );
             $links = $resolvedHeader['navigation']['items'];
             foreach ($links as $link) {
                 if (!is_array($link)) {
@@ -5276,7 +4924,7 @@ class BlockRenderer
         }
         $darkToggleHtml = '';
         if ($this->flag($props['show_dark_toggle'] ?? false)) {
-            $darkToggleHtml = $this->renderDarkModeToggle($safeId, $props['light_mode_icon'] ?? 'sun', $props['dark_mode_icon'] ?? 'moon', 'desktop');
+            $darkToggleHtml = $this->renderDarkModeToggle($safeId, 'desktop');
         }
 
         $ctaHtml = '';
@@ -5286,9 +4934,6 @@ class BlockRenderer
             $ctaText = 'ثبت‌نام';
         }
         $ctaUrl = $this->linkHref($props['cta_url'] ?? $props['ctaUrl'] ?? '', '#');
-        $skin = trim($this->stringify($props['header_skin'] ?? 'default'));
-        $isGlass = $skin === 'glass_nimbus' || $skin === 'header_glass_nimbus';
-        $isModern = $skin === 'modern' || $skin === 'header_modern_v1';
         if ($ctaText !== '' && (!$isModern || $this->showsLink($ctaUrl))) {
             $rawCtaGlowColor = trim($this->stringify($props['cta_glow_color'] ?? ''));
             $ctaGlow = $this->flag($props['cta_glow_enabled'] ?? false) || $rawCtaGlowColor !== '';
@@ -5300,7 +4945,7 @@ class BlockRenderer
             $ctaInner = $this->headerButtonIcon($props['cta_icon'] ?? '') . ($isGlass ? '<span>' . $ctaText . '</span>' . $ctaArrow : $ctaText);
             $ctaTargetAttrs = $this->inspectorTargetAttrs('cta', 'cta_style', 'sticky');
             if ($isModern) {
-                $ctaHtml = '<a class="tb-header-modern__cta" href="' . $ctaUrl . '"' . $this->deadLinkMark($ctaUrl) . $ctaTargetAttrs . '>' . $ctaInner . '</a>';
+                $ctaHtml = '<a class="tb-header-modern__cta' . $ctaGlowClass . '" href="' . $ctaUrl . '"' . $ctaGlowStyle . $this->deadLinkMark($ctaUrl) . $ctaTargetAttrs . '>' . $ctaInner . '</a>';
                 $ctaPlainHtml = $ctaHtml;
             } else {
                 $ctaSkinClass = $isGlass ? ' tb-header-cta-primary' : '';
@@ -5373,10 +5018,10 @@ class BlockRenderer
             : '';
         $drawerDarkToggleHtml = '';
         if ($this->flag($props['show_dark_toggle'] ?? false)) {
-            $drawerDarkToggleHtml = $this->renderDarkModeToggle($safeId, $props['light_mode_icon'] ?? 'sun', $props['dark_mode_icon'] ?? 'moon', 'mobile');
+            $drawerDarkToggleHtml = $this->renderDarkModeToggle($safeId, 'mobile');
         }
         $drawerDark = ($this->flag($props['show_dark_toggle'] ?? false) && $drawerDarkToggleHtml !== '')
-            ? '<div class="tb-nav-header-drawer-dark tb-nav-header-drawer-only"' . $this->inspectorTargetAttrs('dark_toggle', 'dark_mode_icon', 'sticky') . ' style="display:flex;justify-content:center;padding:0.5rem 0;">' . $drawerDarkToggleHtml . '</div>'
+            ? '<div class="tb-nav-header-drawer-dark tb-nav-header-drawer-only"' . $this->inspectorTargetAttrs('dark_toggle', 'action_icon_bg', 'sticky') . '>' . $drawerDarkToggleHtml . '</div>'
             : '';
 
         $closeButton = '<button type="button" class="tb-nav-header-menu-close" aria-label="بستن منو"' . $this->inspectorTargetAttrs('mobile', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('x') . '</button>';
@@ -5392,7 +5037,6 @@ class BlockRenderer
                 . '</div></nav>'
             : '';
         $drawerClasses = ($drawerSearch !== '' ? ' tb-nav-header--drawer-search' : '') . ($drawerCtas !== '' ? ' tb-nav-header--drawer-ctas' : '');
-        $skin = trim($this->stringify($props['header_skin'] ?? 'default'));
 
         $burger = $menuHtml !== ''
             ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '"' . $this->inspectorTargetAttrs('mobile', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('menu') . '</button>'
@@ -5506,33 +5150,17 @@ class BlockRenderer
             $headerAttrs .= ' data-asset-version="' . $this->escapeAttr((string) $props['asset_version']) . '"';
         }
 
-        $scripts = $headerFlags !== [] || $hasMegaMenu ? $this->siteHeaderAssets() : '';
-        $scriptRootId = json_encode($rootId, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES) ?: '""';
-        $interactionScript = '<script>(function(){var host=document.getElementById(' . $scriptRootId . ');var root=host&&host.querySelector(".tb-nav-header-root");if(!root||root.dataset.tbNavInit)return;root.dataset.tbNavInit="1";var menu=root.querySelector(".tb-nav-header-links"),panel=root.querySelector(".tb-nav-header-menu-panel"),toggle=root.querySelector(".tb-nav-header-toggle"),close=root.querySelector(".tb-nav-header-menu-close"),overlay=root.querySelector(".tb-nav-header-overlay"),searchToggle=root.querySelector(".tb-nav-header-search-toggle"),searchForm=root.querySelector(".tb-nav-header-search-popover");var previousFocus=null,oldOverflow="";function setInert(on){var bar=menu&&menu.parentNode;if(!bar)return;var mark=function(el){if(el===menu||el===overlay||el===toggle)return;if(el.contains(toggle)){Array.prototype.forEach.call(el.children,mark);return;}if(on)el.setAttribute("inert","");else el.removeAttribute("inert");};Array.prototype.forEach.call(bar.children,mark);}function setMenu(open,restore){if(!menu||!toggle)return;root.setAttribute("data-menu-open",open?"true":"false");toggle.setAttribute("aria-expanded",open?"true":"false");if(overlay)overlay.hidden=!open;if(panel){if(open){panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label",menu.getAttribute("aria-label")||"");}else{panel.removeAttribute("role");panel.removeAttribute("aria-modal");panel.removeAttribute("aria-label");}}if(open){previousFocus=document.activeElement;oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";close&&close.focus();setInert(true);}else{setInert(false);document.body.style.overflow=oldOverflow;if(restore&&previousFocus&&typeof previousFocus.focus==="function")previousFocus.focus();}}function setSearch(open){if(!searchForm||!searchToggle)return;searchForm.hidden=!open;searchToggle.setAttribute("aria-expanded",open?"true":"false");if(open){var input=searchForm.querySelector("input[type=search]");input&&input.focus();}}toggle&&toggle.addEventListener("click",function(){setMenu(root.getAttribute("data-menu-open")!=="true",true);});close&&close.addEventListener("click",function(){setMenu(false,true);});overlay&&overlay.addEventListener("click",function(){setMenu(false,true);});searchToggle&&searchToggle.addEventListener("click",function(){if(searchToggle.hasAttribute("data-tb-search-open")&&window.TbSiteForms)return;setSearch(searchForm.hidden);});document.addEventListener("click",function(event){if(!root.contains(event.target)){if(root.getAttribute("data-menu-open")==="true")setMenu(false,false);if(searchForm&&!searchForm.hidden)setSearch(false);}});document.addEventListener("keydown",function(event){if(event.key==="Escape"){if(searchForm&&!searchForm.hidden){setSearch(false);searchToggle&&searchToggle.focus();}else if(root.getAttribute("data-menu-open")==="true"){setMenu(false,true);}return;}if(event.key!=="Tab"||root.getAttribute("data-menu-open")!=="true"||!panel)return;var items=Array.prototype.filter.call(panel.querySelectorAll("a[href],button:not([disabled]),input:not([disabled]),[tabindex]:not([tabindex=\"-1\"])"),function(el){return el.getClientRects().length>0;});if(!items.length)return;var first=items[0],last=items[items.length-1];if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}else if(!event.shiftKey&&document.activeElement===last){event.preventDefault();first.focus();}});if(panel){var here=location.pathname.replace(/\/+$/,"")||"/";panel.querySelectorAll(":scope>a,.tb-nav-header-link,.nav-link").forEach(function(a){if(a.hasAttribute("aria-current"))return;try{var u=new URL(a.getAttribute("href")||"",location.href);if(u.origin===location.origin&&(u.pathname.replace(/\/+$/,"")||"/")===here)a.setAttribute("aria-current","page");}catch(e){}});}var bp=host.getAttribute("data-tb-burger");if(bp){var wide=window.matchMedia("(min-width: 1024px)"),mid=window.matchMedia("(min-width: 768px)");var mode=function(){var drawer=mid.matches&&(bp==="always"||(bp==="tablet"&&!wide.matches));root.classList.toggle("tb-nav-header-root--drawer",drawer);root.classList.toggle("tb-nav-header-root--inline",bp==="never"&&!mid.matches);if(!drawer&&mid.matches&&root.getAttribute("data-menu-open")==="true")setMenu(false,false);};mode();[wide,mid].forEach(function(m){if(m.addEventListener)m.addEventListener("change",mode);else m.addListener(mode);});}var mq=window.matchMedia("(min-width: 768px)");var reset=function(){if(mq.matches&&root.getAttribute("data-menu-open")==="true"&&!root.classList.contains("tb-nav-header-root--drawer"))setMenu(false,false);};if(mq.addEventListener)mq.addEventListener("change",reset);else mq.addListener(reset);})();</script>';
+        $scripts = $this->siteHeaderAssets();
+
 
         // ADR-082 step 2: the header layout lives in the shared CSS
         // (theme-runtime-header.css, shipped by theme-runtime::css.blocks and
         // css.header), driven by --tb-hdr-* properties; no per-header <style>.
 
-        $skin = trim($this->stringify($props['header_skin'] ?? 'default'));
-        if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
-            $entitlements = null;
-            if (class_exists(\SaaSPlatform\ThemeRuntime\Access\AssetAccessGate::class)) {
-                if (function_exists('app') && app()->bound(\SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements::class)) {
-                    $entitlements = app(\SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements::class);
-                } elseif (function_exists('app') && app()->bound('App\Services\AssetProvisioning\AssetEntitlementClient')) {
-                    $entitlements = app('App\Services\AssetProvisioning\AssetEntitlementClient')->current();
-                }
-                if ($entitlements !== null && !\SaaSPlatform\ThemeRuntime\Access\AssetAccessGate::isSkinAllowed($skin, $entitlements)) {
-                    $skin = 'default';
-                }
-            }
-        }
-
         $skinClass = '';
-        if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
+        if ($isGlass) {
             $skinClass = ' tb-header-skin--glass-nimbus tb-header-nimbus';
-        } elseif ($skin === 'modern' || $skin === 'header_modern_v1') {
+        } elseif ($isModern) {
             $skinClass = ' tb-header-skin--modern tb-header-modern';
         }
 
@@ -5587,7 +5215,7 @@ class BlockRenderer
             $colorVars .= ";--tb-drawer-height:{$drawerHeight};";
         }
 
-        if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
+        if ($isGlass) {
             $cta1 = $this->escapeAttr($props['cta_color_start'] ?? '#e20c35');
             $cta2 = $this->escapeAttr($props['cta_color_end'] ?? '#c4008d');
             $ink = $this->escapeAttr($props['ink_color'] ?? '#211c48');
@@ -5627,8 +5255,7 @@ class BlockRenderer
             . ($hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>' : '')
             . '</div></div></div>'
             . $searchAssets
-            . $scripts
-            . $interactionScript;
+            . $scripts;
     }
 
     /** ADR-084: a header button's optional leading icon. */
@@ -5735,36 +5362,34 @@ class BlockRenderer
      * blade.php / canvas-live-preview.blade.php on saas-platform) — that
      * script runs synchronously before first paint to prevent a flash of
      * the wrong theme, and is the single source of truth for the current
-     * light/dark/system preference so every toggle instance on the page
+     * light/dark preference so every toggle instance on the page
      * (this block can appear more than once, e.g. header + a duplicate in
      * a footer) stays in sync via the `tb-theme-change` event.
      */
-    private function renderDarkModeToggle(string $parentId, string $lightIcon = 'sun', string $darkIcon = 'moon', string $instance = 'desktop'): string
+    private function renderDarkModeToggle(string $parentId, string $instance = 'desktop'): string
     {
         $toggleId = "tb-{$parentId}-theme-toggle-{$instance}";
 
-        $lightSvg = IconLibrary::svg($lightIcon !== '' ? $lightIcon : 'sun') ?: IconLibrary::svg('sun');
-        $darkSvg = IconLibrary::svg($darkIcon !== '' ? $darkIcon : 'moon') ?: IconLibrary::svg('moon');
-        $systemSvg = IconLibrary::svg('monitor');
+        $lightSvg = IconLibrary::svg('sun') ?: '';
+        $darkSvg = IconLibrary::svg('moon') ?: '';
 
-        // Phase 1 (ADR-067): catalog SVG icons instead of ☀️ 🌙 💻.
-        $icons = json_encode(['light' => $lightSvg, 'dark' => $darkSvg, 'system' => $systemSvg], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
+        // Strictly 2 states: light and dark.
+        // In light mode, the button shows moon icon to switch to night.
+        // In dark mode, the button shows sun icon to switch to day.
+        $icons = json_encode(['light' => $darkSvg, 'dark' => $lightSvg], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES);
 
-        return "<button type=\"button\" id=\"{$toggleId}\" class=\"tb-theme-toggle tb-nav-header-icon-link\" aria-label=\"تغییر حالت رنگی\"" . $this->inspectorTargetAttrs('dark_toggle', 'dark_mode_icon', 'sticky') . ">
-            <span class=\"tb-theme-toggle-icon\" aria-hidden=\"true\">" . $systemSvg . "</span>
+        return "<button type=\"button\" id=\"{$toggleId}\" class=\"tb-theme-toggle tb-nav-header-icon-link\" aria-label=\"تغییر به حالت شب\"" . $this->inspectorTargetAttrs('dark_toggle', 'action_icon_bg', 'sticky') . ">
+            <span class=\"tb-theme-toggle-icon\" aria-hidden=\"true\">" . $darkSvg . "</span>
         </button>
         <script>(function(){
             var KEY = 'tb-theme';
             function resolvePref(p) {
-                if (p === 'system') {
-                    try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; } catch(e) { return 'light'; }
-                }
                 return p === 'dark' ? 'dark' : 'light';
             }
             function applyTheme(p) {
                 var res = resolvePref(p);
                 document.documentElement.setAttribute('data-theme', res);
-                document.documentElement.setAttribute('data-theme-pref', p);
+                document.documentElement.setAttribute('data-theme-pref', res);
                 if (res === 'dark') {
                     document.documentElement.classList.add('dark', 'tb-dark-mode');
                     if (document.body) document.body.classList.add('dark', 'tb-dark-mode');
@@ -5774,23 +5399,27 @@ class BlockRenderer
                 }
                 try {
                     localStorage.setItem('theme', res);
-                    localStorage.setItem(KEY, p);
+                    localStorage.setItem(KEY, res);
                 } catch(e) {}
             }
             if (!window.__tbTheme) {
-                var pref = 'system';
-                try { pref = localStorage.getItem('theme') || localStorage.getItem(KEY) || 'system'; } catch (e) {}
+                var pref = 'light';
+                try {
+                    var stored = localStorage.getItem('theme') || localStorage.getItem(KEY);
+                    if (stored === 'dark' || stored === 'light') {
+                        pref = stored;
+                    }
+                } catch (e) {}
                 applyTheme(pref);
                 window.__tbTheme = {
                     get: function () { return pref; },
                     set: function (p) {
-                        pref = (p === 'light' || p === 'dark' || p === 'system') ? p : 'system';
+                        pref = p === 'dark' ? 'dark' : 'light';
                         applyTheme(pref);
-                        document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: resolvePref(pref) } }));
+                        document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: pref } }));
                     },
                     cycle: function () {
-                        var order = ['light', 'dark', 'system'];
-                        this.set(order[(order.indexOf(pref) + 1) % order.length]);
+                        this.set(pref === 'dark' ? 'light' : 'dark');
                     }
                 };
             }
@@ -5801,15 +5430,14 @@ class BlockRenderer
             btn.dataset.tbInit = '1';
             var ICONS = {$icons};
             var LABELS = {
-                light: 'حالت رنگی: روشن — برای تغییر به تاریک کلیک کنید',
-                dark: 'حالت رنگی: تاریک — برای تغییر به خودکار (سیستم) کلیک کنید',
-                system: 'حالت رنگی: هماهنگ با سیستم — برای تغییر به روشن کلیک کنید'
+                light: 'تغییر به حالت شب',
+                dark: 'تغییر به حالت روز'
             };
             function render() {
-                var p = (window.__tbTheme && window.__tbTheme.get) ? window.__tbTheme.get() : 'system';
+                var p = (window.__tbTheme && window.__tbTheme.get) ? window.__tbTheme.get() : 'light';
                 var icon = btn.querySelector('.tb-theme-toggle-icon');
-                if (icon) icon.innerHTML = ICONS[p] || ICONS.system;
-                btn.setAttribute('aria-label', LABELS[p] || LABELS.system);
+                if (icon) icon.innerHTML = (p === 'dark' ? ICONS.dark : ICONS.light);
+                btn.setAttribute('aria-label', p === 'dark' ? LABELS.dark : LABELS.light);
             }
             btn.addEventListener('click', function () {
                 if (window.__tbTheme && window.__tbTheme.cycle) window.__tbTheme.cycle();

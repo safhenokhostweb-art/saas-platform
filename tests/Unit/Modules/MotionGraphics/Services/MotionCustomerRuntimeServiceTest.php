@@ -99,14 +99,20 @@ class MotionCustomerRuntimeServiceTest extends TestCase
         return [$service, $assets, $projections];
     }
 
-    private function stubAssetAndProjection(MotionAssetReadContract $assets, MotionRuntimeProjectionReadContract $projections, Site $site, string $assetId, int $version): void
+    private function stubAssetAndProjection(MotionAssetReadContract $assets, MotionRuntimeProjectionReadContract $projections, Site $site, string $assetId, int $version, string $licenseTier = 'free'): void
     {
+        $compatibility = [
+            'checksum' => str_repeat('a', 64),
+            'license_tier' => $licenseTier === '' ? null : $licenseTier,
+            'access_type' => 'free',
+            'visibility' => 'public',
+        ];
         $assets->shouldReceive('findByCanonicalId')->with($assetId, $version)->andReturn(
-            new AssetReadModel($assetId, $version, 'lottie', null, ['checksum' => str_repeat('a', 64)], 'checksum-'.$version, false)
+            new AssetReadModel($assetId, $version, 'lottie', null, $compatibility, 'checksum-'.$version, false)
         );
         $projections->shouldReceive('projectAsset')->with($assetId, (string) $site->id)->andReturn(
             new RuntimeProjectionReadModel(
-                assetReference: new AssetReadModel($assetId, $version, 'lottie', null, ['checksum' => str_repeat('a', 64)], 'checksum-'.$version, false),
+                assetReference: new AssetReadModel($assetId, $version, 'lottie', null, $compatibility, 'checksum-'.$version, false),
                 publishedVersion: $version,
                 optimizedReference: '/motion/'.$assetId.'/v'.$version.'/output.json',
                 themeTokens: ['primary' => '#111'],
@@ -193,9 +199,9 @@ class MotionCustomerRuntimeServiceTest extends TestCase
     {
         $site = $this->createSite();
         $this->activePackage($site);
-        // The stub asset declares no license_tier, so the policy treats it as premium.
+        // The stub asset is explicitly free to access but declares no license_tier, so the policy treats its tier as premium.
         [$service, $assets, $projections] = $this->service($site, policy: \Tests\Support\MotionLicensePolicyFactory::freeOnly());
-        $this->stubAssetAndProjection($assets, $projections, $site, 'motion-1', 1);
+        $this->stubAssetAndProjection($assets, $projections, $site, 'motion-1', 1, licenseTier: '');
 
         $manifest = $service->buildManifestForSite($site, new MotionAdapterContext('customer-site:'.$site->id, (string) $site->id, 'corr-1'));
         $array = $manifest->toArray();
@@ -224,11 +230,15 @@ class MotionCustomerRuntimeServiceTest extends TestCase
             '1', 'template-1', 'pkg', 1, now()->toIso8601String(), [], 'checksum',
             lockedAssets: [
                 ['asset_id' => 'motion-1', 'reason' => 'premium_license_required'],
-                ['asset_id' => 'motion-2', 'reason' => 'some internal detail'],
+                ['asset_id' => 'motion-2', 'reason' => 'asset_grant_required'],
+                ['asset_id' => 'motion-3', 'reason' => 'some internal detail'],
             ],
         );
 
-        $this->assertSame([['asset_id' => 'motion-1', 'reason' => 'premium_license_required']], $manifest->toArray()['locked_assets']);
+        $this->assertSame([
+            ['asset_id' => 'motion-1', 'reason' => 'premium_license_required'],
+            ['asset_id' => 'motion-2', 'reason' => 'asset_grant_required'],
+        ], $manifest->toArray()['locked_assets']);
     }
 
     public function test_the_manifest_never_carries_forbidden_fields(): void

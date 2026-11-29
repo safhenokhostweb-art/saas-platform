@@ -196,7 +196,7 @@ final class Phase2BSharedContractsTest extends TestCase
             PreviewProtocol::TO_PREVIEW
         );
         $this->assertSame(
-            ['ready', 'iframeHeight', 'blockSelected', 'dropIndexResult', 'inlinePropChange', 'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize'],
+            ['ready', 'iframeHeight', 'blockSelected', 'blockDblClicked', 'dropIndexResult', 'inlinePropChange', 'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize'],
             PreviewProtocol::TO_EDITOR
         );
     }
@@ -222,6 +222,16 @@ final class Phase2BSharedContractsTest extends TestCase
             'action' => 'setColumnWidths', 'blockId' => 'cols1', 'columns' => [['width' => 60]],
         ], 'to-editor'));
         $this->assertTrue(PreviewProtocol::validate(['action' => 'ready'], 'to-editor'));
+        $this->assertTrue(PreviewProtocol::validate([
+            'action' => 'blockDblClicked', 'blockId' => 'header-1',
+            'targetContent' => 'logo', 'targetStyle' => 'logo_height', 'targetAdvanced' => 'sticky',
+        ], 'to-editor'));
+        $this->assertFalse(PreviewProtocol::validate([
+            'action' => 'blockDblClicked', 'blockId' => '', 'targetContent' => 'logo',
+        ], 'to-editor'));
+        $this->assertFalse(PreviewProtocol::validate([
+            'action' => 'blockDblClicked', 'blockId' => 'header-1', 'targetStyle' => 42,
+        ], 'to-editor'));
         $this->assertTrue(PreviewProtocol::validate(['action' => 'getDropIndex', 'clientX' => 1, 'clientY' => 2], 'to-preview'));
         $this->assertTrue(PreviewProtocol::validate([
             'action' => 'columnResize', 'blockId' => 'cols1',

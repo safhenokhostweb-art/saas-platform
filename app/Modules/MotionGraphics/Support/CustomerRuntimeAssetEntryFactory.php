@@ -29,14 +29,20 @@ final class CustomerRuntimeAssetEntryFactory
     public function fromProjection(RuntimeProjectionDTO $projection, int $siteId): ?CustomerRuntimeAssetEntry
     {
         $reference = $projection->optimizedReference;
+        $compatibility = $projection->assetReference->compatibility;
+        if (! MotionPrivateAssetUrl::isPrivateReference($reference) && ($compatibility['access_type'] ?? null) !== 'free') {
+            $prefix = trim((string) config('motion-graphics.asset_path_prefix', 'motion'), '/');
+            $pattern = sprintf('#^/%s/([a-z0-9-]+)/(v[1-9][0-9]{0,3})/animation\.svg$#', preg_quote($prefix, '#'));
+            if (preg_match($pattern, (string) $reference, $matches) === 1) {
+                $reference = MotionPrivateAssetUrl::baseReference($matches[1], $matches[2]);
+            }
+        }
         if (MotionPrivateAssetUrl::isPrivateReference($reference)) {
             $reference = $this->urls->sign($reference, $siteId);
             if ($reference === null) {
                 return null;
             }
         }
-
-        $compatibility = $projection->assetReference->compatibility;
 
         return new CustomerRuntimeAssetEntry(
             assetId: $projection->assetReference->assetId,

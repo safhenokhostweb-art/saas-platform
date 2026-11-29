@@ -33,11 +33,18 @@ class Phase1HeaderFooterCarouselTest extends TestCase
 
     // ── Header ────────────────────────────────────────────────────────
 
-    public function test_header_flags_drive_the_shared_script_and_a_plain_header_stays_as_before(): void
+    public function test_header_flags_drive_attributes_and_a_plain_header_carries_the_unified_site_header_script(): void
     {
+        // ADR-091 (item 4): every nav_header carries the unified base — the
+        // site-header.js script (mega-menu keyboard nav, double-click
+        // inspector bridge, sticky/overlay init) — even when no sticky/overlay
+        // flag is set. `data-tb-header` itself stays conditional on the
+        // sticky/overlay flags because site-header.js only initialises that
+        // selector. Assertions about rendered attributes strip the embedded
+        // script (which references the selector in its own source).
         $plain = $this->render('nav_header', ['logo_text' => 'L']);
-        $this->assertStringNotContainsString('data-tb-header', $plain);
-        $this->assertStringNotContainsString('data-tb-block-asset="site_header"', $plain);
+        $this->assertStringNotContainsString('data-tb-header', self::withoutScripts($plain));
+        $this->assertStringContainsString('data-tb-block-asset="site_header"', $plain);
 
         $html = $this->render('nav_header', ['logo_text' => 'L', 'sticky' => true, 'sticky_hide_on_scroll' => true, 'transparent_over_hero' => true]);
         $this->assertStringContainsString('data-tb-header="sticky smart overlay" data-tb-overlay-text="auto"', $html);
@@ -46,7 +53,7 @@ class Phase1HeaderFooterCarouselTest extends TestCase
         $fixed = $this->render('nav_header', ['transparent_over_hero' => true, 'transparent_text_color' => '#0f172a']);
         $this->assertStringContainsString('data-tb-header="overlay" data-tb-overlay-text="#0f172a"', $fixed);
         $smartAlone = $this->render('nav_header', ['sticky_hide_on_scroll' => true]);
-        $this->assertStringNotContainsString('data-tb-header', $smartAlone, 'hide-on-scroll needs sticky');
+        $this->assertStringNotContainsString('data-tb-header', self::withoutScripts($smartAlone), 'hide-on-scroll needs sticky');
         $evil = $this->render('nav_header', ['transparent_over_hero' => true, 'transparent_text_color' => 'red;}body{display:none']);
         $this->assertStringContainsString('data-tb-overlay-text="auto"', $evil);
     }
@@ -88,9 +95,12 @@ class Phase1HeaderFooterCarouselTest extends TestCase
     public function test_theme_toggle_uses_catalog_icons(): void
     {
         $html = $this->render('nav_header', ['show_dark_toggle' => true]);
-        $this->assertStringContainsString('<span class="tb-theme-toggle-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-monitor"', $html);
+        $this->assertStringContainsString('<span class="tb-theme-toggle-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-moon"', $html);
+        $this->assertStringNotContainsString('tb-icon-svg-monitor', $html);
+        $this->assertStringContainsString('tb-icon-svg-sun', $html);
         $this->assertDoesNotMatchRegularExpression('/[☀🌙💻🌓]/u', $html);
-        $this->assertStringContainsString('icon.innerHTML = ICONS[p]', $html);
+        $this->assertStringContainsString("icon.innerHTML = (p === 'dark' ? ICONS.dark : ICONS.light)", $html);
+        $this->assertStringNotContainsString('ICONS.system', $html);
     }
 
     // ── Footer ────────────────────────────────────────────────────────

@@ -22,7 +22,7 @@ final class CustomerRuntimeManifest
     public const SCHEMA_VERSION = '1.0';
 
     /** Reasons a package item may be withheld; nothing else can be emitted. */
-    public const LOCK_REASONS = ['premium_license_required'];
+    public const LOCK_REASONS = ['premium_license_required', 'asset_grant_required'];
 
     /**
      * @param list<CustomerRuntimeAssetEntry> $assets

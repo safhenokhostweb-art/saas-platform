@@ -43,6 +43,10 @@ final class MotionLibraryAssetController
         // ADR-086: likewise a private (grant-only) file; only signed URLs of
         // a granted site reach it.
         abort_if(MotionLibraryCatalogService::fileVisibility($slug, $version) !== MotionGraphic::VISIBILITY_PUBLIC, 404);
+        abort_unless(
+            MotionGraphic::query()->where('slug', $slug)->where('access_type', 'free')->exists(),
+            404
+        );
         abort_if(strlen((string) $request->server('QUERY_STRING', '')) > self::MAX_QUERY_BYTES, 414);
 
         $svg = MotionLibraryCatalogService::render($slug, $version, $request->query());

@@ -127,7 +127,8 @@ class HeaderStyleVarsTest extends TestCase
         $this->assertSame(['style' => '', 'set' => [], 'classes' => []], HeaderStyleVars::forHeader('tb-h', ['logo_text' => 'x', 'pointer' => 'underline', 'pointer_animation' => 'grow', 'content_width' => 'boxed', 'border_bottom_width' => 0, 'backdrop_blur' => 0]));
         $html = (new BlockRenderer())->renderBlock(['type' => 'nav_header', 'id' => 'h', 'props' => ['logo_text' => 'x']]);
         $this->assertStringStartsWith('<div id="tb-h" class="tb-nav-header" style=', $html);
-        $this->assertStringNotContainsString('data-tb-hdr-set', $html);
+        $rootTag = substr($html, 0, (int) strpos($html, '>') + 1);
+        $this->assertStringNotContainsString('data-tb-hdr-set', $rootTag);
     }
 
     public function test_each_device_writes_only_its_own_value_in_its_own_media_query(): void
@@ -184,7 +185,8 @@ class HeaderStyleVarsTest extends TestCase
     {
         $html = (new BlockRenderer())->renderBlock(['type' => 'nav_header', 'id' => 'h', 'props' => ['logo_text' => 'x', 'menu_color' => '#1e293b', 'pointer' => 'double', 'min_height' => 90]]);
         $this->assertStringStartsWith('<style data-tb-hdr="tb-h">#tb-h{--tb-hdr-min-h:90px;--tb-hdr-menu-color:#1e293b}</style><div id="tb-h" class="tb-nav-header tb-nav-header--pointer-double" data-tb-hdr-set="menu-color" style=', $html);
-        $this->assertStringContainsString('a.setAttribute("aria-current","page")', $html, 'the header marks its current-page item (Active state)');
+        $js = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/js/blocks/site-header.js'));
+        $this->assertStringContainsString("a.setAttribute('aria-current', 'page')", $js, 'the header marks its current-page item (Active state)');
     }
 
     // ── Step 4: behaviour and the phone drawer ────────────────────────
@@ -227,9 +229,27 @@ class HeaderStyleVarsTest extends TestCase
         $this->assertStringNotContainsString('<script>"', $unsafe);
 
         $notSticky = $render(['sticky' => false, 'sticky_offset' => 24, 'sticky_devices' => 'desktop', 'burger_breakpoint' => 'never']);
-        $this->assertStringNotContainsString('data-tb-sticky', $notSticky, 'sticky options need sticky');
-        $this->assertStringContainsString('data-tb-burger="never"', $notSticky, 'the burger breakpoint is independent');
-        $this->assertStringContainsString('root.classList.toggle("tb-nav-header-root--drawer",drawer)', $notSticky);
+        $notStickyTag = substr($notSticky, 0, (int) strpos($notSticky, '>') + 1);
+        $this->assertStringNotContainsString('data-tb-sticky', $notStickyTag, 'sticky options need sticky');
+        $this->assertStringContainsString('data-tb-burger="never"', $notStickyTag, 'the burger breakpoint is independent');
+        $js = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/js/blocks/site-header.js'));
+        $this->assertStringContainsString("root.classList.toggle('tb-nav-header-root--drawer', drawer)", $js);
+    }
+
+    public function test_the_header_controller_reinitializes_after_a_canvas_live_replacement(): void
+    {
+        $html = (new BlockRenderer())->renderBlock(['type' => 'nav_header', 'id' => 'h', 'props' => ['logo_text' => 'x']]);
+        $js = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/js/blocks/site-header.js'));
+        $bootstrap = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/editor-bootstrap.blade.php'));
+
+        $this->assertStringContainsString('data-tb-block-asset="site_header"', $html);
+        $this->assertStringContainsString('ThemeRuntimeServiceProvider::siteHeaderScriptPath()', $bootstrap);
+        $this->assertStringNotContainsString('ThemeCanvasRuntime.register(hostId', $html, 'Canvas injects block HTML without executing its inline scripts');
+        $this->assertStringContainsString("document.addEventListener('theme:canvas-lifecycle'", $js);
+        $this->assertStringContainsString("else if (detail.phase === 'update' || detail.phase === 'refresh') initBlock(block)", $js);
+        $this->assertStringContainsString('host = document.getElementById(hostId);', $js);
+        $this->assertStringContainsString("root = host && host.querySelector('.tb-nav-header-root');", $js);
+        $this->assertStringContainsString('cleanupController.abort()', $js, 'document and media listeners from the replaced header must be retired');
     }
 
     /** ADR-082 step 5: no links → no navigation landmark, burger, drawer or backdrop. */
@@ -276,12 +296,18 @@ class HeaderStyleVarsTest extends TestCase
     public function test_the_open_drawer_is_a_labelled_modal_dialog_and_the_tab_trap_skips_hidden_items(): void
     {
         $html = (new BlockRenderer())->renderBlock(['type' => 'nav_header', 'id' => 'h', 'props' => ['logo_text' => 'x']]);
-        $this->assertStringContainsString('panel.setAttribute("role","dialog");panel.setAttribute("aria-modal","true");panel.setAttribute("aria-label",menu.getAttribute("aria-label")||"")', $html);
-        $this->assertStringContainsString('panel.removeAttribute("role");panel.removeAttribute("aria-modal")', $html);
-        $this->assertStringContainsString('return el.getClientRects().length>0;', $html);
+        $js = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/js/blocks/site-header.js'));
+        $this->assertStringContainsString("panel.setAttribute('role', 'dialog');", $js);
+        $this->assertStringContainsString("panel.setAttribute('aria-modal', 'true');", $js);
+        $this->assertStringContainsString("panel.setAttribute('aria-label', menu.getAttribute('aria-label') || '');", $js);
+        $this->assertStringContainsString("panel.removeAttribute('role');", $js);
+        $this->assertStringContainsString("panel.removeAttribute('aria-modal');", $js);
+        $this->assertStringContainsString('return el.getClientRects().length > 0;', $js);
         // The rest of the header turns inert after focus moves in, and back before it returns; the burger stays clickable.
-        $this->assertStringContainsString('close&&close.focus();setInert(true);}else{setInert(false);', $html);
-        $this->assertStringContainsString('if(el===menu||el===overlay||el===toggle)return;', $html);
+        $this->assertStringContainsString('close && close.focus();', $js);
+        $this->assertStringContainsString('setInert(true);', $js);
+        $this->assertStringContainsString('setInert(false);', $js);
+        $this->assertStringContainsString('if (el === menu || el === overlay || el === toggle) return;', $js);
         $this->assertStringNotContainsString('role="dialog"', substr($html, 0, (int) strpos($html, '<script')), 'a closed menu is plain navigation');
     }
 }

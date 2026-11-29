@@ -76,7 +76,8 @@ class ThemeCanvasController extends Controller
         // ADR-087: a theme a site owns offers only what that site may use
         // (hidden widgets dropped, locked ones badged); a global catalog
         // theme is the platform's design surface and badges restricted ones.
-        [$byCategory, $assetAccess] = AssetAccessGate::filterPalette($byCategory, app(SiteAssetEntitlementService::class)->forTheme($theme));
+        $siteEntitlements = app(SiteAssetEntitlementService::class)->forTheme($theme);
+        [$byCategory, $assetAccess] = AssetAccessGate::filterPalette($byCategory, $siteEntitlements);
 
         $extensionSelections = $theme->settings['extension_selections'] ?? [];
         $extensionSelectionErrors = ExtensionCanvasPaletteAdapter::resolveSelections($extensionSelections)['errors'];
@@ -117,7 +118,7 @@ class ThemeCanvasController extends Controller
             'theme', 'pages', 'registry', 'byCategory', 'catLabels', 'catIcons',
             'extensionSelections', 'extensionSelectionErrors', 'availableExtensions',
             'visualGlobalStyles', 'sites', 'layoutEnvelope', 'layoutAttributes',
-            'canvasTreeLimits', 'assetAccess'
+            'canvasTreeLimits', 'assetAccess', 'siteEntitlements'
         ));
     }
 
@@ -401,7 +402,7 @@ class ThemeCanvasController extends Controller
         }
 
         $blocks     = $page['blocks'] ?? [];
-        $this->renderer->setContext(['ext_container_types' => $this->extContainerTypesFor($theme)]);
+        $this->renderer->setContext(['ext_container_types' => $this->extContainerTypesFor($theme), 'site_entitlements' => app(SiteAssetEntitlementService::class)->forTheme($theme)]);
         $html       = $this->renderer->renderBlocks($blocks);
         $css        = $this->styleEngine->renderCssBlock($theme->global_styles ?? []);
         $hideChrome = $request->boolean('screenshot');
@@ -417,7 +418,7 @@ class ThemeCanvasController extends Controller
             'blocks'   => 'required|array',
         ]);
 
-        $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme)]);
+        $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme), 'site_entitlements' => app(SiteAssetEntitlementService::class)->forTheme($theme)]);
         $html = $this->renderer->renderBlocks($data['blocks']);
         $css  = $this->styleEngine->renderCssBlock($theme->global_styles ?? []);
 
@@ -464,7 +465,7 @@ class ThemeCanvasController extends Controller
         $globalStyles = $theme->global_styles ?? [];
         $css = $this->styleEngine->renderCssBlock($globalStyles, $theme->site_id);
 
-        $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme)]);
+        $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme), 'site_entitlements' => app(SiteAssetEntitlementService::class)->forTheme($theme)]);
 
         $renderedBlocks = [];
         foreach ($blocks as $block) {
@@ -525,7 +526,7 @@ class ThemeCanvasController extends Controller
             unset($blockData['data']);
         }
 
-        $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme)]);
+        $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme), 'site_entitlements' => app(SiteAssetEntitlementService::class)->forTheme($theme)]);
         $html = $this->renderer->renderBlock($blockData);
 
         return response()->json(['html' => $html]);

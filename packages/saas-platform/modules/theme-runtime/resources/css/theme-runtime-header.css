@@ -578,13 +578,17 @@
 .tb-nav-header.tb-nav-header--pointer-pill .tb-nav-header-menu-panel :is(.tb-nav-header-link,.nav-link)::after{content:none;}
 
 /* Drawer extras: logo head, search, buttons. Shown only while the menu is a drawer. */
-.tb-nav-header-root .tb-nav-header-drawer-head,.tb-nav-header-root .tb-nav-header-drawer-only{display:none;}
+.tb-nav-header-root .tb-nav-header-drawer-head,.tb-nav-header-root .tb-nav-header-drawer-only{display:none !important;}
 @media(max-width:767.98px){
-.tb-nav-header-root:not(.tb-nav-header-root--inline) :is(.tb-nav-header-drawer-head,.tb-nav-header-drawer-only){display:flex;}
-.tb-nav-header--drawer-search .tb-nav-header-actions :is(.tb-nav-header-search-wrap,.tb-nav-header-search){display:none;}
-.tb-nav-header--drawer-ctas .tb-nav-header-actions .tb-nav-header-cta{display:none;}
+.tb-nav-header-root:not(.tb-nav-header-root--inline) :is(.tb-nav-header-drawer-head,.tb-nav-header-drawer-only){display:flex !important;}
+.tb-nav-header--drawer-search .tb-nav-header-actions :is(.tb-nav-header-search-wrap,.tb-nav-header-search){display:none !important;}
+.tb-nav-header--drawer-ctas .tb-nav-header-actions .tb-nav-header-cta{display:none !important;}
 }
-.tb-nav-header-root.tb-nav-header-root--drawer :is(.tb-nav-header-drawer-head,.tb-nav-header-drawer-only){display:flex;}
+@media(min-width:768px){
+.tb-nav-header-root:not(.tb-nav-header-root--drawer) :is(.tb-nav-header-drawer-head,.tb-nav-header-drawer-only){display:none !important;}
+}
+.tb-nav-header-root.tb-nav-header-root--drawer :is(.tb-nav-header-drawer-head,.tb-nav-header-drawer-only){display:flex !important;}
+.tb-nav-header-drawer-dark{display:flex;justify-content:center;padding:.5rem 0;}
 .tb-nav-header-root .tb-nav-header-drawer-head{align-items:center;justify-content:space-between;gap:.75rem;padding-bottom:.75rem;border-bottom:1px solid var(--tb-hdr-drawer-divider, var(--tb-border,#e5e7eb));}
 .tb-nav-header-root .tb-nav-header-drawer-head .tb-nav-header-menu-close{align-self:center;}
 .tb-nav-header-root .tb-nav-header-drawer-head .tb-nav-header-logo-tagline{display:none;}

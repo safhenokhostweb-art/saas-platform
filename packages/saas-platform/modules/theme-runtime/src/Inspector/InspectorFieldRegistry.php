@@ -3,6 +3,7 @@
 namespace SaaSPlatform\ThemeRuntime\Inspector;
 
 use InvalidArgumentException;
+use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Layout\LayoutContract;
 use SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer;
 
@@ -81,7 +82,7 @@ final class InspectorFieldRegistry
     private const SHADOW_LIMITS = ['x' => [-100, 100], 'y' => [-100, 100], 'blur' => [0, 200], 'spread' => [-100, 100]];
 
     /** @return array<string,mixed> */
-    public static function normalizeDefinition(array $definition): array
+    public static function normalizeDefinition(array $definition, ?SiteAssetEntitlements $entitlements = null): array
     {
         $normalized = $definition;
         $normalized['schema'] = [];
@@ -91,6 +92,11 @@ final class InspectorFieldRegistry
             }
             if (!empty($field['hidden'])) {
                 continue; // Strip hidden legacy/alias fields from inspector JSON
+            }
+            if (isset($field['required_grant'])
+                && (!is_string($field['required_grant']) || !$entitlements?->hasGrant($field['required_grant']))
+            ) {
+                continue;
             }
             $normalized['schema'][$key] = self::normalizeField($key, $field);
         }

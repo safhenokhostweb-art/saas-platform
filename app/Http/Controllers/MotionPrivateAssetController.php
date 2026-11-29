@@ -81,8 +81,7 @@ final class MotionPrivateAssetController
         // it holds an active grant, re-checked here on every request, so a
         // revoked grant stops the file at once, not when the URL expires.
         if ($motion->ownership_type === MotionGraphic::OWNERSHIP_GLOBAL) {
-            return $motion->visibility() === MotionGraphic::VISIBILITY_PRIVATE
-                && MotionLibraryCatalogService::isPrivateLibraryFile($slug, $version)
+            return MotionLibraryCatalogService::isPrivateLibraryFile($slug, $version)
                 && MotionSiteAssetGrant::isGranted($siteId, (string) $motion->uuid);
         }
 

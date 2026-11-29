@@ -12,45 +12,39 @@
 <meta charset="UTF-8">
 <script>(function(){
     var KEY = 'tb-theme';
-    function resolve(p) {
-        if (p === 'system') {
-            try { return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'; }
-            catch (e) { return 'light'; }
-        }
-        return p === 'dark' ? 'dark' : 'light';
-    }
     function apply(p) {
-        var resolved = resolve(p);
+        var resolved = p === 'dark' ? 'dark' : 'light';
         document.documentElement.setAttribute('data-theme', resolved);
-        document.documentElement.setAttribute('data-theme-pref', p);
-        if (resolved === 'dark') {
-            document.documentElement.classList.add('dark', 'tb-dark-mode');
-            if (document.body) document.body.classList.add('dark', 'tb-dark-mode');
-        } else {
-            document.documentElement.classList.remove('dark', 'tb-dark-mode');
-            if (document.body) document.body.classList.remove('dark', 'tb-dark-mode');
+        document.documentElement.setAttribute('data-theme-pref', resolved);
+        document.documentElement.classList.toggle('dark', resolved === 'dark');
+        document.documentElement.classList.toggle('tb-dark-mode', resolved === 'dark');
+        if (document.body) {
+            document.body.classList.toggle('dark', resolved === 'dark');
+            document.body.classList.toggle('tb-dark-mode', resolved === 'dark');
         }
         try {
             localStorage.setItem('theme', resolved);
-            localStorage.setItem(KEY, p);
+            localStorage.setItem(KEY, resolved);
         } catch (e) {}
     }
-    var pref = 'system';
-    try { pref = localStorage.getItem(KEY) || 'system'; } catch (e) {}
+    var pref = 'light';
+    try {
+        var stored = localStorage.getItem(KEY) || localStorage.getItem('theme');
+        pref = stored === 'dark' ? 'dark' : 'light';
+    } catch (e) {}
     apply(pref);
     window.__tbTheme = {
         get: function () { return pref; },
         set: function (p) {
-            pref = (p === 'light' || p === 'dark' || p === 'system') ? p : 'system';
+            pref = p === 'dark' ? 'dark' : 'light';
             apply(pref);
-            try { localStorage.setItem(KEY, pref); } catch (e) {}
-            document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: resolve(pref) } }));
+            document.dispatchEvent(new CustomEvent('tb-theme-change', { detail: { pref: pref, resolved: pref } }));
         },
         cycle: function () {
-            var order = ['light', 'dark', 'system'];
-            this.set(order[(order.indexOf(pref) + 1) % order.length]);
+            this.set(pref === 'dark' ? 'light' : 'dark');
         }
     };
+    document.addEventListener('DOMContentLoaded', function () { apply(pref); });
 })();</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <x-seo-meta :meta-data="$metaData" />
@@ -368,6 +362,11 @@ body.tb-drag-active .tb-drop-zone {
 
     /* ── Block click → select (or inline edit on double-click) ─── */
     document.addEventListener('dblclick', function (e) {
+        var inspectorTarget = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced]');
+        if (inspectorTarget) {
+            disableInlineEditing();
+            return;
+        }
         var editableEl = e.target.closest('[data-tb-editable]');
         if (editableEl) {
             e.stopPropagation();
@@ -426,8 +425,9 @@ body.tb-drag-active .tb-drop-zone {
             e.stopPropagation();
             return;
         }
+        var targetEl = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced]');
         var editableEl = e.target.closest('[data-tb-editable]');
-        if (editableEl) {
+        if (editableEl && !targetEl) {
             e.stopPropagation();
             enableInlineEditing(editableEl);
             return;
@@ -448,7 +448,6 @@ body.tb-drag-active .tb-drop-zone {
             }
             if (blockId) {
                 selectBlock(blockId);
-                var targetEl = e.target.closest('[data-tb-target-content], [data-tb-inspector-target]');
                 var targetContent = targetEl ? (targetEl.getAttribute('data-tb-target-content') || targetEl.getAttribute('data-tb-inspector-target')) : null;
                 var targetStyle = targetEl ? targetEl.getAttribute('data-tb-target-style') : null;
                 var targetAdvanced = targetEl ? targetEl.getAttribute('data-tb-target-advanced') : null;

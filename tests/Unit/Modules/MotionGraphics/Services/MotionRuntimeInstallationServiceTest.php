@@ -67,7 +67,7 @@ class MotionRuntimeInstallationServiceTest extends TestCase
     private function projectionFor(string $assetId, int $version): RuntimeProjectionReadModel
     {
         return new RuntimeProjectionReadModel(
-            assetReference: new AssetReadModel($assetId, $version, 'lottie', null, [], 'checksum-'.$version, false),
+            assetReference: new AssetReadModel($assetId, $version, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-'.$version, false),
             publishedVersion: $version,
             optimizedReference: '/motion/x/v'.$version.'/a.json',
         );
@@ -108,7 +108,7 @@ class MotionRuntimeInstallationServiceTest extends TestCase
     {
         $assets->shouldReceive('resolveActiveVersion')->with($assetId)->andReturn($version)->byDefault();
         $assets->shouldReceive('findByCanonicalId')->with($assetId, $version)->andReturn(
-            new AssetReadModel($assetId, $version, 'lottie', null, [], 'checksum-'.$version, false)
+            new AssetReadModel($assetId, $version, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'checksum-'.$version, false)
         )->byDefault();
     }
 
@@ -152,8 +152,8 @@ class MotionRuntimeInstallationServiceTest extends TestCase
         $site = $this->createSite();
         [$service, $assets, $projections] = $this->service($site);
         $assets->shouldReceive('resolveActiveVersion')->with('motion-1')->andReturn(1, 2);
-        $assets->shouldReceive('findByCanonicalId')->with('motion-1', 1)->andReturn(new AssetReadModel('motion-1', 1, 'lottie', null, [], 'c1', false));
-        $assets->shouldReceive('findByCanonicalId')->with('motion-1', 2)->andReturn(new AssetReadModel('motion-1', 2, 'lottie', null, [], 'c2', false));
+        $assets->shouldReceive('findByCanonicalId')->with('motion-1', 1)->andReturn(new AssetReadModel('motion-1', 1, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'c1', false));
+        $assets->shouldReceive('findByCanonicalId')->with('motion-1', 2)->andReturn(new AssetReadModel('motion-1', 2, 'lottie', null, ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], 'c2', false));
         $projections->shouldReceive('projectAsset')->andReturn($this->projectionFor('motion-1', 1), $this->projectionFor('motion-1', 2));
         $context = new MotionAdapterContext('user:1', (string) $site->id, 'corr-1');
 

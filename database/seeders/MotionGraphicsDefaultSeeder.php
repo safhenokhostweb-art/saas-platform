@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Modules\MotionGraphics\Services\MotionLibraryCatalogService;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 /**
  * ADR-078: publishes the curated motion library (hero-motion,
@@ -25,5 +26,15 @@ final class MotionGraphicsDefaultSeeder extends Seeder
                 $slug, $state['uuid'], $state['version'], $state['created'] ? 'published' : 'unchanged'
             ));
         }
+
+        \SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic::query()
+            ->whereIn('slug', array_keys(MotionLibraryCatalogService::ASSETS))
+            ->where(function ($q) {
+                $q->whereNull('access_type')->orWhere('access_type', '!=', 'free');
+            })
+            ->update([
+                'access_type' => 'paid',
+                'price' => DB::raw('CASE WHEN price IS NULL OR price = 0 THEN 290000 ELSE price END'),
+            ]);
     }
 }

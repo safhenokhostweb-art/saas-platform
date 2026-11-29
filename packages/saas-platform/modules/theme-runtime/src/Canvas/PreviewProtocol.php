@@ -7,7 +7,7 @@ final class PreviewProtocol
     public const VERSION = 1;
     public const TO_PREVIEW = ['select', 'updateBlock', 'setProp', 'showDropZones', 'setDropTarget', 'setContainerTarget', 'getDropIndex', 'setStructuralDrop', 'setColumnWidths', 'updateHeaderLogoAnim'];
     public const TO_EDITOR = [
-        'ready', 'iframeHeight', 'blockSelected', 'dropIndexResult', 'inlinePropChange',
+        'ready', 'iframeHeight', 'blockSelected', 'blockDblClicked', 'dropIndexResult', 'inlinePropChange',
         'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize',
     ];
 
@@ -22,6 +22,11 @@ final class PreviewProtocol
             'setProp' => is_string($message['blockId'] ?? null) && $message['blockId'] !== ''
                 && is_string($message['propKey'] ?? null) && $message['propKey'] !== '',
             'blockSelected' => is_string($message['blockId'] ?? null),
+            'blockDblClicked' => is_string($message['blockId'] ?? null)
+                && $message['blockId'] !== ''
+                && (($message['targetContent'] ?? null) === null || is_string($message['targetContent']))
+                && (($message['targetStyle'] ?? null) === null || is_string($message['targetStyle']))
+                && (($message['targetAdvanced'] ?? null) === null || is_string($message['targetAdvanced'])),
             'showDropZones' => is_bool($message['visible'] ?? null),
             'getDropIndex' => is_numeric($message['clientY'] ?? null) && is_numeric($message['clientX'] ?? null),
             'iframeHeight' => is_numeric($message['height'] ?? null),

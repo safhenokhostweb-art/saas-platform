@@ -58,6 +58,20 @@
     ],
     "reviewed": [
       {
+        "path": "database/migrations/2026_11_29_100000_mark_glass_nimbus_preset_identity.php",
+        "sha256": "2075973032ce0a4e004fd1075a94e9ae70ecf327b59bccccf844dc5a68d3d2da",
+        "reviewed_by": "Owner (approved in session 2026-11-29 for ADR-087/091 Glass Nimbus grant isolation)",
+        "reviewed_at": "2026-11-29",
+        "reason": "Idempotently marks the official header-glass-nimbus nav_header preset and current-version snapshot with _preset_slug so the canonical renderer can require the exact active header grant before applying any Glass style."
+      },
+      {
+        "path": "database/migrations/2026_11_29_090000_restrict_seeded_motion_graphics_to_paid.php",
+        "sha256": "7db751a1a0eca0aee0fb6b4dac8562116c428de7ade1fdcb569c2d7fbe8490c2",
+        "reviewed_by": "Owner (approved in session 2026-11-29 for ADR-087/091 Motion Graphics paid restriction)",
+        "reviewed_at": "2026-11-29",
+        "reason": "Idempotently updates seeded motion graphics (hero-motion, business-growth-motion, solar-motion-graphic) to access_type = paid unless explicitly marked free, preserving existing nonzero paid prices and requiring explicit site_asset_grants."
+      },
+      {
         "path": "database/migrations/2026_11_28_170000_enhance_site_updates_for_changelog.php",
         "sha256": "e409bcc7a1316a8eea72501bd48269b87a4d5dcba9ad214118a67a130b5944ad",
         "reviewed_by": "Owner (approved in session 2026-11-28 for Persian update history and changelog system)",

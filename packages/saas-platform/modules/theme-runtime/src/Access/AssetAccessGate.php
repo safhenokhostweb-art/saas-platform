@@ -2,6 +2,7 @@
 
 namespace SaaSPlatform\ThemeRuntime\Access;
 
+use SaaSPlatform\ThemeRuntime\Header\HeaderSkinPolicy;
 use SaaSPlatform\ThemeRuntime\TemplateLibrary;
 
 /**
@@ -10,7 +11,8 @@ use SaaSPlatform\ThemeRuntime\TemplateLibrary;
  * insert, saving a block tree) refuses a locked asset. Rendering is never
  * gated: a page that already holds an asset keeps rendering it, so a
  * revoked or lapsed licence stops further use without breaking a live
- * site (see ADR-087 Consequences).
+ * site (see ADR-087 Consequences). The commercial Glass Nimbus skin is
+ * demoted to the standard header unless its exact preset grant is active.
  */
 final class AssetAccessGate
 {
@@ -55,26 +57,15 @@ final class AssetAccessGate
     }
 
     /**
-     * Checks if a visual skin is allowed for the given site entitlements.
-     * Standard skins ('default', 'modern', etc.) are public; commercial/restricted
-     * skins (such as 'glass_nimbus') require a valid site grant or purchase.
+     * Standard skins are public. Glass Nimbus requires the exact active
+     * header:header-glass-nimbus grant; designer and catalogue bypasses do not
+     * authorize a tenant's commercial skin.
      */
     public static function isSkinAllowed(string $skin, ?SiteAssetEntitlements $site = null): bool
     {
         $skin = trim($skin);
         if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
-            if ($site === null) {
-                return false;
-            }
-            if ($site->platformDesigner) {
-                return true;
-            }
-            if ($site->hasGrant('header:header-glass-nimbus') || $site->holdsAny(['header_glass_nimbus'])) {
-                return true;
-            }
-            $decision = self::decideHeader('header-glass-nimbus', $site);
-
-            return $decision !== null && $decision->allowed();
+            return HeaderSkinPolicy::hasGlassGrant($site);
         }
 
         return true;

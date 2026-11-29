@@ -36,7 +36,7 @@ class NavHeaderStickyTest extends TestCase
     public function test_the_script_selects_the_outer_header_element(): void
     {
         $js = file_get_contents(base_path(self::SCRIPT));
-        $this->assertStringContainsString("querySelectorAll('.tb-nav-header[data-tb-header]')", $js);
+        $this->assertStringContainsString("querySelectorAll('.tb-nav-header')", $js);
     }
 
     public function test_sticky_flags_are_on_the_outer_header_element(): void

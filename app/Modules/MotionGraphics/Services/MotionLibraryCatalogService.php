@@ -227,8 +227,16 @@ final class MotionLibraryCatalogService
      */
     public static function isPrivateLibraryFile(string $slug, string $libraryVersion): bool
     {
-        return array_key_exists($slug, self::ASSETS)
-            && self::fileVisibility($slug, $libraryVersion) === MotionGraphic::VISIBILITY_PRIVATE;
+        if (! array_key_exists($slug, self::ASSETS)) {
+            return false;
+        }
+        if (self::fileVisibility($slug, $libraryVersion) === MotionGraphic::VISIBILITY_PRIVATE) {
+            return true;
+        }
+
+        $motion = MotionGraphic::query()->where('slug', $slug)->first();
+
+        return $motion === null || $motion->access_type !== 'free';
     }
 
     /**
@@ -385,7 +393,7 @@ final class MotionLibraryCatalogService
 
         $versionLabel = self::versionLabelFor($metadata, $libraryVersion);
 
-        return DB::transaction(function () use ($slug, $metadata, $descriptor, $source, $sha256, $parameters, $ownerSiteId, $visibility, $versionLabel): array {
+        return DB::transaction(function () use ($slug, $metadata, $descriptor, $source, $sha256, $parameters, $ownerSiteId, $visibility, $versionLabel, $relative, $libraryVersion): array {
             [$group, $category] = $this->classification((string) ($metadata['category'] ?? 'hero'));
 
             $motion = MotionGraphic::withTrashed()->where('slug', $slug)->lockForUpdate()->first();
@@ -403,6 +411,13 @@ final class MotionLibraryCatalogService
                 throw new RuntimeException("Motion [{$slug}] ownership cannot change after it is published; use a new slug.");
             }
 
+            $accessType = $created ? 'paid' : ($motion->access_type ?? 'paid');
+            $descriptor['url'] = $ownerSiteId === null
+                && $visibility === MotionGraphic::VISIBILITY_PUBLIC
+                && $accessType === 'free'
+                ? '/'.$relative
+                : MotionPrivateAssetUrl::baseReference($slug, $libraryVersion);
+
             $attributes = [
                 'name' => (string) $metadata['name'],
                 'description' => (string) ($metadata['description'] ?? ''),
@@ -411,6 +426,8 @@ final class MotionLibraryCatalogService
                 // The admin switch (`runtime_enabled`) is deliberately not
                 // here, so a sync never re-enables a motion an admin turned off.
                 'visibility' => $visibility,
+                'access_type' => $accessType,
+                'price' => $created ? 290000 : ($motion->price ?? 290000),
                 'group_id' => $group->id,
                 'category_id' => $category->id,
                 'engine' => (string) ($metadata['engine'] ?? 'svg-js'),

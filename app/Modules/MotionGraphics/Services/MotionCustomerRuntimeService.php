@@ -140,7 +140,9 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
             $license = $this->licensePolicy->decide($site, $projectionDto->assetReference->compatibility, $item->asset_id);
             if (! $license->allowed) {
                 $this->recordSkipped($site, $item->asset_id, (int) $item->active_version, $license->code, $context);
-                $locked[] = ['asset_id' => $item->asset_id, 'reason' => $license->code];
+                if (MotionAssetLicensePolicy::visibilityOf($projectionDto->assetReference->compatibility) === MotionGraphic::VISIBILITY_PUBLIC) {
+                    $locked[] = ['asset_id' => $item->asset_id, 'reason' => $license->code];
+                }
                 continue;
             }
 
@@ -190,7 +192,16 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
                 $assets[] = $entry;
             }
         }
-        $assets = [...$assets, ...$bespoke];
+        $uniqueAssets = [];
+        $deliveredIds = [];
+        foreach ([...$assets, ...$bespoke] as $entry) {
+            if (isset($deliveredIds[$entry->assetId])) {
+                continue;
+            }
+            $deliveredIds[$entry->assetId] = true;
+            $uniqueAssets[] = $entry;
+        }
+        $assets = $uniqueAssets;
 
         $templateReference = $sitePackage?->template_reference ?? self::BESPOKE_ONLY_TEMPLATE_REFERENCE;
         $packageId = $sitePackage === null ? '' : (string) $sitePackage->uuid;
@@ -275,11 +286,8 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
     private function publicCatalogAssetIds(): array
     {
         return MotionGraphic::query()
-            ->where(function ($q) {
-                $q->whereIn('slug', array_keys(MotionLibraryCatalogService::ASSETS))
-                  ->orWhere('visibility', MotionGraphic::VISIBILITY_PUBLIC)
-                  ->orWhere('access_type', 'free');
-            })
+            ->where('access_type', 'free')
+            ->where('visibility', MotionGraphic::VISIBILITY_PUBLIC)
             ->where('ownership_type', MotionGraphic::OWNERSHIP_GLOBAL)
             ->where('runtime_enabled', true)
             ->whereNotNull('published_version')

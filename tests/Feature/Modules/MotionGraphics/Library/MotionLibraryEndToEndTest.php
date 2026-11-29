@@ -5,6 +5,7 @@ namespace Tests\Feature\Modules\MotionGraphics\Library;
 use App\Models\Module;
 use App\Models\ModuleLicense;
 use App\Models\Site;
+use App\Models\SiteAssetGrant;
 use App\Models\User;
 use App\Modules\MotionGraphics\Models\AssetActivation;
 use App\Modules\MotionGraphics\Models\SiteAssetPackageItem;
@@ -17,6 +18,7 @@ use App\Services\ModuleLicenseService;
 use Database\Seeders\MotionGraphicsDemoSiteSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Testing\TestResponse;
+use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 use Tests\Support\CreatesMotionTestSite;
 use Tests\Support\InteractsWithMotionRuntimeInstallation;
 use Tests\TestCase;
@@ -52,6 +54,26 @@ final class MotionLibraryEndToEndTest extends TestCase
         return $this->app->make(MotionGraphicsDemoSiteSeeder::class)->provision($site->fresh(), $admin, $premium);
     }
 
+    private function makeFree(string $slug): void
+    {
+        $this->app->make(MotionLibraryCatalogService::class)->sync();
+        MotionGraphic::query()->where('slug', $slug)->update(['access_type' => 'free']);
+    }
+
+    private function grantPaid(Site $site, string $slug): SiteAssetGrant
+    {
+        $uuid = (string) MotionGraphic::query()->where('slug', $slug)->value('uuid');
+
+        return SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => $slug,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
+    }
+
     private function fetchManifest(Site $site): TestResponse
     {
         $key = $this->app->make(LicenseServerService::class)->issue($site, 'customer.test');
@@ -67,9 +89,10 @@ final class MotionLibraryEndToEndTest extends TestCase
         }
     }
 
-    public function test_a_site_with_only_the_base_license_receives_only_the_free_hero_motion(): void
+    public function test_a_site_with_only_the_base_license_receives_only_the_explicitly_free_hero_motion(): void
     {
         $site = $this->createSite();
+        $this->makeFree('hero-motion');
         $manifest = $this->provision($site, $this->admin(), premium: false);
 
         $this->assertSame([self::HERO], array_map(fn ($a) => $a->name, $manifest->assets));
@@ -101,17 +124,21 @@ final class MotionLibraryEndToEndTest extends TestCase
         $this->assertSame('/motion/hero-motion/v2/animation.svg', $asset['optimized_reference']);
     }
 
-    public function test_a_premium_license_adds_business_growth_and_revoking_it_removes_it_without_reactivation(): void
+    public function test_a_premium_license_does_not_replace_the_paid_motion_grant_and_revocation_is_immediate(): void
     {
         $site = $this->createSite();
         $admin = $this->admin();
+        $this->makeFree('hero-motion');
         $this->provision($site, $admin, premium: false);
 
         $manifest = $this->provision($site, $admin, premium: true);
-        $this->assertEqualsCanonicalizing([self::HERO, self::GROWTH], array_map(fn ($a) => $a->name, $manifest->assets));
+        $this->assertSame([self::HERO], array_map(fn ($a) => $a->name, $manifest->assets));
+        $this->fetchManifest($site)->assertOk()->assertJsonCount(1, 'assets');
+
+        $grant = $this->grantPaid($site, 'business-growth-motion');
         $this->fetchManifest($site)->assertOk()->assertJsonCount(2, 'assets');
 
-        $this->revoke($site, MotionAssetLicensePolicy::PREMIUM_MODULE_SLUG);
+        $grant->update(['status' => SiteAssetGrant::STATUS_REVOKED, 'revoked_at' => now()]);
 
         $this->fetchManifest($site)->assertOk()
             ->assertJsonCount(1, 'assets')
@@ -122,6 +149,8 @@ final class MotionLibraryEndToEndTest extends TestCase
     {
         $site = $this->createSite();
         $admin = $this->admin();
+        $this->makeFree('hero-motion');
+        $this->grantPaid($site, 'business-growth-motion');
 
         $first = $this->provision($site, $admin, premium: true);
         $second = $this->provision($site, $admin, premium: true);

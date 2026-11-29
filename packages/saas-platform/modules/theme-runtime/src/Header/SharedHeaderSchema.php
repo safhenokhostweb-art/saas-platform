@@ -24,8 +24,8 @@ final class SharedHeaderSchema
             'logo_image'         => ['type' => 'image', 'label' => 'تصویر لوگو', 'default' => '', 'group' => 'لوگو و برند'],
             'mobile_logo'        => ['type' => 'image', 'label' => 'لوگوی اختصاصی موبایل', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_alt'           => ['type' => 'string', 'label' => 'متن جایگزین لوگو', 'default' => '', 'group' => 'لوگو و برند'],
-            'logo_height'        => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در دسکتاپ', 'default' => 40, 'min' => 20, 'max' => 120, 'step' => 1, 'group' => 'لوگو و برند'],
-            'logo_height_mobile' => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در موبایل', 'default' => 32, 'min' => 16, 'max' => 96, 'step' => 1, 'group' => 'لوگو و برند'],
+            'logo_height'        => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در دسکتاپ', 'default' => 40, 'min' => 20, 'max' => 120, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
+            'logo_height_mobile' => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در موبایل', 'default' => 32, 'min' => 16, 'max' => 96, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'logo_text'          => ['type' => 'string', 'label' => 'متن / نام برند', 'default' => '', 'group' => 'لوگو و برند'],
             'brand_name'         => ['type' => 'string', 'label' => 'نام برند (جایگزین متن لوگو)', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_url'           => ['type' => 'link', 'label' => 'لینک لوگو', 'default' => '/', 'group' => 'لوگو و برند'],
@@ -38,13 +38,13 @@ final class SharedHeaderSchema
 
             // ─── Top Bar ─────────────────────────────────────────────────────────────
             'topbar_enable'      => ['type' => 'boolean', 'label' => 'فعال‌سازی نوار بالایی (Top Bar)', 'default' => false, 'group' => 'نوار بالایی (Top Bar)'],
-            'topbar_hide_mobile' => ['type' => 'boolean', 'label' => 'مخفی‌سازی نوار بالایی در موبایل', 'default' => false, 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_hide_mobile' => ['type' => 'boolean', 'label' => 'مخفی‌سازی نوار بالایی در موبایل', 'default' => false, 'panel' => 'advanced', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_text'        => ['type' => 'string', 'label' => 'متن یا شعار نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_phone'       => ['type' => 'string', 'label' => 'شماره تماس نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_email'       => ['type' => 'string', 'label' => 'آدرس ایمیل نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_address'     => ['type' => 'string', 'label' => 'آدرس یا موقعیت مکانی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
-            'topbar_bg'          => ['type' => 'color', 'label' => 'رنگ پس‌زمینه نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
-            'topbar_color'       => ['type' => 'color', 'label' => 'رنگ متن نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_bg'          => ['type' => 'color', 'label' => 'رنگ پس‌زمینه نوار بالایی', 'default' => '', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_color'       => ['type' => 'color', 'label' => 'رنگ متن نوار بالایی', 'default' => '', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_social_links'=> ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در نوار بالا', 'default' => true, 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_links'       => ['type' => 'repeater', 'label' => 'لینک‌های سفارشی نوار بالایی', 'item_label' => 'لینک', 'fields' => ['label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''], 'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'], 'icon' => ['type' => 'icon', 'label' => 'آیکون (اختیاری)', 'default' => '']], 'default' => [], 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
 
@@ -162,16 +162,16 @@ final class SharedHeaderSchema
             'cta_label'          => ['type' => 'string', 'label' => 'متن دکمه اصلی', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'cta_url'            => ['type' => 'link', 'label' => 'لینک دکمه اصلی', 'default' => '/contact', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_icon'           => ['type' => 'icon', 'label' => 'آیکون دکمه اصلی (اختیاری)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اصلی', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'gradient' => 'گرادیانی'], 'default' => 'primary', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_color_start'    => ['type' => 'color', 'label' => 'رنگ شروع گرادیان / رنگ اصلی دکمه', 'default' => '#e20c35', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['header_skin' => 'glass_nimbus']],
-            'cta_color_end'      => ['type' => 'color', 'label' => 'رنگ پایان گرادیان دکمه', 'default' => '#c4008d', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['header_skin' => 'glass_nimbus']],
+            'cta_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اصلی', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'gradient' => 'گرادیانی'], 'default' => 'primary', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
+            'cta_color_start'    => ['type' => 'color', 'label' => 'رنگ شروع گرادیان / رنگ اصلی دکمه', 'default' => '#e20c35', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+            'cta_color_end'      => ['type' => 'color', 'label' => 'رنگ پایان گرادیان دکمه', 'default' => '#c4008d', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
 
             'cta2_text'          => ['type' => 'string', 'label' => 'متن دکمه ثانویه (مانند ورود)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها'],
             'secondary_label'    => ['type' => 'string', 'label' => 'متن لینک ثانویه', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'cta2_url'           => ['type' => 'link', 'label' => 'لینک دکمه ثانویه', 'default' => '/login', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
             'secondary_url'      => ['type' => 'link', 'label' => 'آدرس لینک ثانویه', 'default' => '/login', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'cta2_icon'          => ['type' => 'icon', 'label' => 'آیکون دکمه ثانویه (اختیاری)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
-            'cta2_style'         => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه ثانویه', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'subtle' => 'ساده'], 'default' => 'outline', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
+            'cta2_style'         => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه ثانویه', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'subtle' => 'ساده'], 'default' => 'outline', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
 
             'show_login_btn'     => ['type' => 'boolean', 'label' => 'نمایش دکمه ورود', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_register_btn'  => ['type' => 'boolean', 'label' => 'نمایش دکمه ثبت‌نام', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
@@ -182,9 +182,7 @@ final class SharedHeaderSchema
             'show_dark_toggle'   => ['type' => 'boolean', 'label' => 'نمایش تغییر حالت روشن/تاریک', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'search_mode'        => ['type' => 'select', 'label' => 'حالت جستجو', 'options' => ['input' => 'فیلد جستجوی ثابت', 'icon' => 'آیکون با پنجره بازشو'], 'default' => 'icon', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
             'search_placeholder' => ['type' => 'string', 'label' => 'متن جای‌گزین جستجو', 'default' => 'جستجو...', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
-            'search_scope'       => ['type' => 'select', 'label' => 'محدوده جستجو', 'options' => ['all' => 'همه (محصولات و مطالب)', 'products' => 'فقط محصولات', 'posts' => 'فقط مطالب'], 'default' => 'all', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
-            'dark_mode_icon'     => ['type' => 'icon', 'label' => 'آیکون حالت شب (Dark Mode)', 'default' => 'moon', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_dark_toggle' => true]],
-            'light_mode_icon'    => ['type' => 'icon', 'label' => 'آیکون حالت روز (Light Mode)', 'default' => 'sun', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_dark_toggle' => true]],
+            'search_scope'       => ['type' => 'select', 'label' => 'محدوده جستجو', 'options' => ['all' => 'همه (محصولات و مطالب)', 'products' => 'فقط محصولات', 'posts' => 'فقط مطالب'], 'default' => 'all', 'panel' => 'advanced', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
             'show_social_in_main_header' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در هدر اصلی', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'header_social_display' => [
                 'type' => 'select',
@@ -196,6 +194,7 @@ final class SharedHeaderSchema
                     'all' => 'همه بخش‌ها (نوار بالا، بدنه و موبایل)',
                 ],
                 'default' => 'topbar',
+                'panel' => 'advanced',
                 'group' => 'دسترسی سریع و اکشن‌ها',
             ],
             'ctaText'            => ['type' => 'string', 'label' => 'متن دکمه اصلی (قدیمی)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
@@ -249,7 +248,6 @@ final class SharedHeaderSchema
                 'label' => 'پوسته ظاهری هدر',
                 'options' => [
                     'default' => 'کلاسیک / استاندارد',
-                    'glass_nimbus' => 'شیشه‌ای مدرن (Glass Nimbus)',
                     'modern' => 'مدرن مینیمال',
                 ],
                 'default' => 'default',
@@ -265,15 +263,15 @@ final class SharedHeaderSchema
             'content_max_width'   => ['type' => 'range', 'unit' => 'px', 'label' => 'حداکثر عرض محتوا', 'default' => 1280, 'min' => 600, 'max' => 2400, 'step' => 10, 'panel' => 'style', 'group' => 'رنگ‌ها و کانتینر', 'condition' => ['content_width' => 'boxed']],
             'border_bottom_width' => ['type' => 'range', 'unit' => 'px', 'label' => 'ضخامت خط حاشیه پایین', 'default' => 0, 'min' => 0, 'max' => 10, 'step' => 1, 'panel' => 'style', 'group' => 'رنگ‌ها و کانتینر'],
             'border_bottom_color' => ['type' => 'color', 'label' => 'رنگ خط حاشیه پایین', 'default' => '', 'panel' => 'style', 'group' => 'رنگ‌ها و کانتینر', 'condition' => ['border_bottom_width!' => [0, '']]],
-            'header_shadow'       => ['type' => 'shadow', 'label' => 'سایه هدر', 'panel' => 'style', 'group' => 'رنگ‌ها و کانتینر', 'condition' => ['header_skin!' => 'glass_nimbus']],
+            'header_shadow'       => ['type' => 'shadow', 'label' => 'سایه هدر', 'panel' => 'style', 'group' => 'رنگ‌ها و کانتینر', 'condition' => ['_preset_slug!' => 'header-glass-nimbus']],
             'header_radius'       => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه هدر (Radius)', 'default' => 16, 'min' => 0, 'max' => 50, 'step' => 1, 'panel' => 'style', 'group' => 'رنگ‌ها و کانتینر'],
 
             // ─── Glass Skin Scoped Properties (ADR-091) ────────────────────────
-            'ink_color'           => ['type' => 'color', 'label' => 'رنگ جوهر متن و المان‌های شناور (Ink)', 'default' => '#211c48', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['header_skin' => 'glass_nimbus']],
-            'backdrop_blur'       => ['type' => 'range', 'unit' => 'px', 'label' => 'شدت محوشدگی شیشه‌ای (Backdrop blur)', 'default' => 16, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['header_skin' => 'glass_nimbus']],
-            'glass_bg_opacity'    => ['type' => 'range', 'unit' => '%', 'label' => 'شفافیت پس‌زمینه شیشه‌ای', 'default' => 52, 'min' => 10, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['header_skin' => 'glass_nimbus']],
-            'glass_floating_top'  => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله شناور هدر از بالا', 'default' => 12, 'min' => 0, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['header_skin' => 'glass_nimbus']],
-            'glass_shadow'        => ['type' => 'shadow', 'label' => 'سایه هدر شیشه‌ای', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['header_skin' => 'glass_nimbus']],
+            'ink_color'           => ['type' => 'color', 'label' => 'رنگ جوهر متن و المان‌های شناور (Ink)', 'default' => '#211c48', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+            'backdrop_blur'       => ['type' => 'range', 'unit' => 'px', 'label' => 'شدت محوشدگی شیشه‌ای (Backdrop blur)', 'default' => 16, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+            'glass_bg_opacity'    => ['type' => 'range', 'unit' => '%', 'label' => 'شفافیت پس‌زمینه شیشه‌ای', 'default' => 52, 'min' => 10, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+            'glass_floating_top'  => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله شناور هدر از بالا', 'default' => 12, 'min' => 0, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+            'glass_shadow'        => ['type' => 'shadow', 'label' => 'سایه هدر شیشه‌ای', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
 
             // Style: Menu Navigation Typography & Interaction
             'menu_typography'     => ['type' => 'typography', 'label' => 'تایپوگرافی منو', 'responsive' => true, 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
@@ -338,6 +336,7 @@ final class SharedHeaderSchema
             'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'], 'group' => 'چیدمان'],
             'menu_aria_label'       => ['type' => 'string', 'label' => 'نام منو برای صفحه‌خوان', 'default' => 'منوی اصلی', 'panel' => 'advanced', 'group' => 'دسترس‌پذیری'],
             'asset_version'         => ['type' => 'string', 'label' => 'نسخه هدر', 'default' => '1.2.0', 'group' => 'پیشرفته'],
+            '_preset_slug'          => ['type' => 'string', 'label' => 'شناسه preset هدر', 'default' => '', 'group' => 'پیشرفته', 'hidden' => true],
 
             // Legacy camelCase Aliases for 100% Backwards Compatibility
             'bgColor'               => ['type' => 'color', 'label' => 'رنگ پس‌زمینه (قدیمی)', 'default' => '#ffffff', 'group' => 'پیشرفته', 'hidden' => true],
@@ -394,6 +393,7 @@ final class SharedHeaderSchema
 
         if ($skin === 'header_glass_nimbus' || $skin === 'glass_nimbus') {
             return array_merge($base, [
+                '_preset_slug' => HeaderSkinPolicy::GLASS_PRESET,
                 'header_skin' => 'glass_nimbus',
                 'bg_color' => 'rgba(255, 255, 255, 0.52)',
                 'text_color' => '#211c48',

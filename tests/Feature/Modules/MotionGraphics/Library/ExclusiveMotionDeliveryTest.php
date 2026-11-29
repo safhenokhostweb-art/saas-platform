@@ -5,6 +5,7 @@ namespace Tests\Feature\Modules\MotionGraphics\Library;
 use App\Models\Module;
 use App\Models\ModuleLicense;
 use App\Models\Site;
+use App\Models\SiteAssetGrant;
 use App\Models\User;
 use App\Modules\MotionGraphics\Models\MotionBespokeAssignment;
 use App\Modules\MotionGraphics\Models\MotionBespokeCommission;
@@ -95,6 +96,27 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         $this->app->make(MotionGraphicsDemoSiteSeeder::class)->provision($site->fresh(), $admin, true);
     }
 
+    private function makeCatalogMotionsFree(array $slugs = ['hero-motion', 'business-growth-motion']): void
+    {
+        $exclusiveAssets = config('motion-library.exclusive_assets');
+        config(['motion-library.exclusive_assets' => []]);
+        $this->app->make(MotionLibraryCatalogService::class)->sync();
+        MotionGraphic::query()->whereIn('slug', $slugs)->update(['access_type' => 'free']);
+        config(['motion-library.exclusive_assets' => $exclusiveAssets]);
+    }
+
+    private function grantExclusive(Site $site): void
+    {
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => self::SLUG,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
+    }
+
     private function fetchManifest(Site $site): TestResponse
     {
         $domain = 'site'.$site->id.'.test';
@@ -124,6 +146,8 @@ final class ExclusiveMotionDeliveryTest extends TestCase
     {
         $siteA = $this->createSite('A');
         $this->writeExclusive($siteA->id);
+        $this->makeCatalogMotionsFree();
+        $this->grantExclusive($siteA);
         $this->provision($siteA, $this->admin());
 
         $manifest = $this->fetchManifest($siteA)->assertOk()->assertJsonPath('available', true)->assertJsonCount(3, 'assets');
@@ -156,7 +180,9 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         $siteA = $this->createSite('A');
         $siteB = $this->createSite('B');
         $this->writeExclusive($siteA->id);
+        $this->makeCatalogMotionsFree();
         $admin = $this->admin();
+        $this->grantExclusive($siteA);
         $this->provision($siteA, $admin);
         $this->provision($siteB, $admin);
 
@@ -176,7 +202,9 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         $siteA = $this->createSite('A');
         $siteB = $this->createSite('B');
         $this->writeExclusive($siteA->id);
+        $this->makeCatalogMotionsFree();
         $admin = $this->admin();
+        $this->grantExclusive($siteA);
         $this->provision($siteA, $admin);
         $this->provision($siteB, $admin);
 
@@ -216,6 +244,7 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         $siteA = $this->createSite('A');
         $siteB = $this->createSite('B');
         $this->writeExclusive($siteA->id);
+        $this->makeCatalogMotionsFree(['hero-motion']);
         $this->app->make(MotionLibraryCatalogService::class)->sync();
         ModuleSeeder::seedMotionModules();
         $admin = $this->admin();
@@ -242,13 +271,11 @@ final class ExclusiveMotionDeliveryTest extends TestCase
             'active_version' => 1, 'status' => MotionBespokeAssignment::STATUS_ACTIVE, 'assigned_at' => now(),
         ]);
 
-        // ADR-086: once the runtime is open for the site, the public library
-        // motions ride along (hero-motion is free; business-growth-motion is
-        // premium and this site has no premium licence, so it is locked).
+        // ADR-086: once the runtime is open for the site, the explicitly free
+        // public library motion rides along; paid public motions require a grant.
         $manifest = $this->fetchManifest($siteA)->assertOk()
             ->assertJsonPath('available', true)
-            ->assertJsonPath('template_reference', MotionCustomerRuntimeService::BESPOKE_ONLY_TEMPLATE_REFERENCE)
-            ->assertJsonCount(2, 'assets');
+            ->assertJsonPath('template_reference', MotionCustomerRuntimeService::BESPOKE_ONLY_TEMPLATE_REFERENCE);
         $this->assertSame(['hero-motion', 'site-a-exclusive-motion'], MotionGraphic::query()
             ->whereIn('uuid', array_column($manifest->json('assets'), 'asset_id'))->orderBy('slug')->pluck('slug')->all());
         $entry = $this->exclusiveEntry($manifest);
@@ -284,6 +311,7 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         // site is licensed; the exclusive asset is published afterwards and
         // reaches the site only through its bespoke assignment.
         config(['motion-library.exclusive_assets' => []]);
+        $this->makeCatalogMotionsFree();
         $this->provision($siteA, $this->admin());
         config(['motion-library.exclusive_assets' => [self::SLUG => 'v1']]);
         $this->app->make(MotionLibraryCatalogService::class)->sync();
@@ -345,6 +373,8 @@ final class ExclusiveMotionDeliveryTest extends TestCase
             ]])->all();
 
         config(['motion-library.exclusive_assets' => []]);
+        $catalog->sync();
+        MotionGraphic::query()->where('slug', 'hero-motion')->update(['access_type' => 'free']);
         $catalog->sync();
         $before = $public();
 

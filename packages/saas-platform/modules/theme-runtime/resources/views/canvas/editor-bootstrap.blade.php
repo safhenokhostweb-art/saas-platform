@@ -70,3 +70,12 @@
 @endforeach
 
 @includeIf('theme-runtime::interaction.runtime')
+
+@php
+    $siteHeaderScriptPath = \SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::siteHeaderScriptPath();
+    $siteHeaderScript = is_file($siteHeaderScriptPath) ? file_get_contents($siteHeaderScriptPath) : '';
+    if ($siteHeaderScript === false || $siteHeaderScript === '') {
+        throw new \RuntimeException('Theme runtime packaging fault: site-header.js is missing.');
+    }
+@endphp
+<script data-tb-block-asset="site_header">{!! $siteHeaderScript !!}</script>
