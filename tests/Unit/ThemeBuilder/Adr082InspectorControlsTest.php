@@ -191,6 +191,7 @@ class Adr082InspectorControlsTest extends TestCase
             'cta_glow_enabled', 'cta_glow_color', 'cta_radius', 'phone_glow_enabled', 'phone_glow_color',
             // Mobile drawer dimensions and appearance.
             'mobile_drawer_width', 'mobile_drawer_height', 'drawer_width', 'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_overlay_color', 'burger_color', 'burger_size',
+            'mobile_glow_enabled', 'mobile_glow_color',
             'mega_layout', 'mega_icon_style',
         ], $byPanel['style']);
         $this->assertSame(['menu_color', 'menu_color_hover', 'menu_color_active'], array_keys(array_filter($schema, fn ($f) => ($f['state_group'] ?? null) === 'menu_text')));

@@ -1,7 +1,33 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-11-28
+> Last Updated: 2026-11-30
+
+---
+
+## CURRENT TASK (2026-11-30 — ADR-091 HEADER SKIN PRESETS, INSPECTOR STYLE TAB & CANVAS ASSET PAGE INTEGRITY — READY FOR FINAL REVIEW)
+
+State: implementation complete and validated; **not committed yet** — commit/push and release preparation still need explicit owner authorization (governance §9.4).
+
+### What changed (saas-platform)
+- `database/migrations/2026_11_30_000000_register_all_canvas_header_presets.php` (new): registers every shipped header skin as a `nav_header` preset in `canvas_header_presets` — `header-classic-default` (default, free), `header-modern` (modern, free), `header-glass-nimbus` (glass_nimbus, paid 490,000) — with exact Persian names, unique slugs, `header_skin` props and 1.3.0 snapshots. Re-runs keep admin `access_type`/`price`/`is_active`/`sort_order`/edited `blocks`; `down()` deletes only the two rows it creates. SHA-256 `4646499a…` pinned in `.deployment/release-policy.json`.
+- `SharedHeaderSchema.php`: `mobile_glow_enabled` / `mobile_glow_color` moved from the Content panel to Style (group «استایل منوی موبایل»), gated by `drawer_action_text!` and `mobile_glow_enabled`.
+- `BlockRenderer.php`: `LEGACY_MODERN_HEADER_ALIASES` + `normalizeLegacyModernHeaderProps()` translate `header_modern_v1` camelCase props (bgColor, brandName, logoUrl, homeUrl, menuItems, ctaText/ctaUrl, glow, searchMode) onto canonical `nav_header` keys; canonical values win.
+- `theme-runtime-header.css`: `social_icon_size` now drives `--tb-hdr-social-icon-h` in main header, top bar and drawer (fixed 1.05rem topbar height removed); mega-card shadow uses `--tb-shadow-lg`; dark-toggle hover uses `color-mix(in srgb, currentColor 14%, transparent)`.
+- `resources/views/admin/canvas-assets/index.blade.php`: inline `x-data` state object replaced by `Alpine.data('canvasAssetsManager', () => ({ … }))` in a `<script>` (the old `@json` double quotes closed the attribute and leaked JS as page text).
+- Tests: 10 updated; 3 new — `tests/Feature/Admin/CanvasHeaderPresetsRegisteredTest.php`, `tests/Feature/Admin/CanvasAssetsPageAlpineIntegrityTest.php`, `tests/Unit/ThemeBuilder/HeaderStylePanelPlacementTest.php`. `ThemeCanvasInstallToSiteHttpTest` / `ThemeCanvasSyncPagesHttpTest` now compare the payload against `Theme::getPageList()` instead of the stale 24-page literal.
+
+### Validation evidence
+- `tests/Unit/ThemeBuilder`: **OK (572 tests, 24,177 assertions)**
+- `tests/Feature/Admin`: **OK (96 tests, 466 assertions)** (was 2 failures before the page-count fix)
+- `HeaderGlassNimbusTest` + `HeaderGlassNimbusIsolationTest`, `tests/Unit/ThemeRuntime/ThemeRuntimeAssetIntegrationTest`, new tests: PASS
+- `git diff --check` clean; `php -l` clean on all 19 changed PHP files; the rendered canvas-assets page's six inline scripts parse under Node (the object-literal factory assertion now guards the missing-brace class of defect).
+- `tests/Feature/ThemeBuilder` (670 tests): 8 failures reproduce unchanged at HEAD (TemplateLibrary schema, SleepShiman lifecycle ×2, Fleet upgrade scopes, PublishedThemeAssignment, legacy ledger eligibility, preview fallback, QA seeder block count 174 vs 173). One deadlock error in the first run was caused by running two DB suites concurrently, not by the code; run suites serially.
+
+### Next step
+1. Ask the owner for commit/push authorization (and release authorization separately).
+2. Commit with e.g. `feat(canvas): register all header skins and finish header style bundle`.
+3. Update `.deployment/release-task.json` for this unit, then run `php ../deployment-system/deployment/release-prepare.php check` in an isolated `main` worktree; `prepare` only after owner approval.
 
 ---
 

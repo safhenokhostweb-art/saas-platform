@@ -36,8 +36,8 @@ class Phase02bNestedListContractTest extends TestCase
         'nav_header.nav_links.url', 'nav_header.nav_links.mega_columns.items.url',
         'nav_header.nav_links.mega_banner_url', 'nav_header.cta_url', 'nav_footer.columns.links.url',
         'nav_footer.links.url', 'nav_footer.social_links.url', 'about_section.btn_url',
-        'service_cards.cards.url', 'project_cards.cards.url', 'header_modern_v1.homeUrl',
-        'header_modern_v1.ctaUrl', 'foodmart_hero.slides.cta_url', 'foodmart_hero.promos.cta_url',
+        'service_cards.cards.url', 'project_cards.cards.url', // ADR-088: header_modern_v1 is a nav_header skin — its URL fields are logo_url/list fields, already covered.
+        'foodmart_hero.slides.cta_url', 'foodmart_hero.promos.cta_url',
     ];
 
     private function render(string $type, array $props): string

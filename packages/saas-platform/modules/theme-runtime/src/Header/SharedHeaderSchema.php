@@ -239,8 +239,8 @@ final class SharedHeaderSchema
             'drawer_action_url'  => ['type' => 'link', 'label' => 'آدرس دکمه اختصاصی موبایل', 'default' => '#', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_action_icon' => ['type' => 'icon', 'label' => 'آیکون دکمه اختصاصی موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_action_style'=> ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اختصاصی موبایل', 'options' => ['primary' => 'توپر', 'outline' => 'خطی'], 'default' => 'primary', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
-            'mobile_glow_enabled'=> ['type' => 'boolean', 'label' => 'افکت نورانی مستقل دکمه موبایل', 'default' => false, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
-            'mobile_glow_color'  => ['type' => 'color', 'label' => 'رنگ افکت نورانی دکمه موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل', 'condition' => ['mobile_glow_enabled' => true]],
+            // (افکت‌های نورانی و مقادیر ظاهری دیگر منوی موبایل به تب استایل
+            // منتقل شدند — گروه «استایل منوی موبایل» در انتهای همین اسکیما.)
 
             // ─── Style: Colors, Spacing & Container ──────────────────────────────────
             'header_skin'        => [
@@ -308,6 +308,8 @@ final class SharedHeaderSchema
             'drawer_overlay_color'=> ['type' => 'color', 'label' => 'رنگ پوشش پشت منو', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
             'burger_color'        => ['type' => 'color', 'label' => 'رنگ دکمهٔ همبرگری', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
             'burger_size'         => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازهٔ آیکون همبرگری (خالی = پیش‌فرض)', 'default' => '', 'min' => 14, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
+            'mobile_glow_enabled'=> ['type' => 'boolean', 'label' => 'افکت نورانی مستقل دکمه موبایل', 'default' => false, 'panel' => 'style', 'group' => 'استایل منوی موبایل', 'condition' => ['drawer_action_text!' => '']],
+            'mobile_glow_color'  => ['type' => 'color', 'label' => 'رنگ افکت نورانی دکمه موبایل', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی موبایل', 'condition' => ['mobile_glow_enabled' => true]],
 
             // ─── Advanced: Sticky, Responsive & Mobile ───────────────────────────────
             'sticky'                => ['type' => 'boolean', 'label' => 'چسبان به بالا (Sticky)', 'default' => true, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول'],

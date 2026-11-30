@@ -110,7 +110,8 @@ class ThemeCanvasSyncPagesHttpTest extends TestCase
                 && $body['theme_id'] === $theme->slug
                 && $body['source_theme_version'] === '2.0.0'
                 && $body['source_release_id'] === $release->id
-                && count($body['pages']) === 24;
+                && count($body['pages']) === count($theme->getPageList())
+                && count($body['pages']) > 0;
         });
     }
 

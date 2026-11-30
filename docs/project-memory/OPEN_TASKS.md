@@ -1,6 +1,24 @@
 # OPEN TASKS
 > Current epics, features, tasks, status, dependencies, and acceptance criteria.
-> Last Updated: 2026-11-28
+> Last Updated: 2026-11-30
+
+---
+
+## RESOLVED & READY FOR FINAL REVIEW: ADR-091 HEADER SKIN PRESETS, INSPECTOR STYLE TAB & CANVAS ASSET PAGE INTEGRITY — 2026-11-30
+
+| Item | Status |
+|------|--------|
+| Register all shipped header skins as `canvas_header_presets` (`header-classic-default`, `header-modern`, `header-glass-nimbus`) | ✅ Idempotent migration + 1.3.0 snapshots + release-policy SHA-256 |
+| Preserve admin commerce/edit state on every migration re-run (access_type, price, is_active, sort_order, blocks) | ✅ Fixed + regression test |
+| Move `mobile_glow_enabled` / `mobile_glow_color` from Content to Inspector Style tab | ✅ `SharedHeaderSchema` + placement test |
+| Normalize legacy `header_modern_v1` camelCase props onto canonical `nav_header` keys | ✅ `BlockRenderer` alias map (canonical wins) + test |
+| Header CSS token contract (social icon size in topbar/drawer, mega shadow, dark-toggle hover) | ✅ `theme-runtime-header.css` + ADR-084/HeaderStyleVars tests |
+| Canvas asset admin page: move inline Alpine state into a registered component | ✅ `Alpine.data('canvasAssetsManager', () => ({ … }))` + integrity test (object-literal shape pinned) |
+| Stale hard-coded 24-page install/sync expectations | ✅ Now compare the payload against `Theme::getPageList()`; `tests/Feature/Admin` fully green |
+
+**Open follow-ups (pre-existing, outside this unit):** eight `tests/Feature/ThemeBuilder` failures reproduce unchanged at HEAD — `TemplateLibraryTest` registry/schema mismatch, `SleepShimanThemeLifecycleTest` (2), `FleetThemeUpgradeAndIsolationTest`, `PublishedThemeAssignmentServiceTest`, `ThemeLegacyMetadataCleanupTest`, `ThemeQualityPreviewUrlFactoryTest`, `UniversalMultipurposeQaThemeSeederTest` (block count 174 vs 173). Recorded in `AUDIT_HISTORY.md` / `KNOWN_ISSUES.md`; do not attribute them to this work unit.
+
+**Not yet authorized:** commit/push and release preparation await explicit owner authorization (governance §9.4).
 
 ---
 

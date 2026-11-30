@@ -83,8 +83,9 @@ class Phase05TokensAndNumbersTest extends TestCase
                 }
             }
         }
-        // header_modern computes its CTA text contrast from a hex value.
-        $this->assertSame(['header_modern_v1.ctaColor'], $literal);
+        // Every colour field follows the token grammar; the legacy modern
+        // theme's CTA colour now uses the platform token as its default too.
+        $this->assertSame([], $literal);
         $this->assertSame('var(--tb-primary, #4f46e5)', BlockRegistry::all()['cta_band']['defaultProps']['background']);
         $this->assertSame('var(--tb-secondary, #7c3aed)', BlockRegistry::all()['hero_gradient']['defaultProps']['gradient_to']);
     }

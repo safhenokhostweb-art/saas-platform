@@ -48,13 +48,17 @@ class HeaderModernBlockTest extends TestCase
                 ],
             ]);
 
-        $this->assertStringContainsString('data-tb-block-type="header_modern_v1"', $html);
-        $this->assertStringContainsString('class="tb-header-modern"', $html);
-        $this->assertStringContainsString('aria-controls="tb-header-modern-menu-header-1"', $html);
+        // ADR-088: header_modern_v1 renders through the canonical nav_header
+        // renderer as the `modern` skin of the unified base, so the runtime
+        // identity is nav_header (that is what selects site-header.js) while
+        // the legacy skin class is kept for existing per-skin CSS.
+        $this->assertStringContainsString('data-tb-block-type="nav_header"', $html);
+        $this->assertMatchesRegularExpression('/class="tb-nav-header tb-header-skin--modern tb-header-modern\b/', $html);
+        $this->assertStringContainsString('aria-controls="tb-header-1-menu-panel"', $html);
         $this->assertStringContainsString('src="/images/logo.svg"', $html);
         $this->assertStringContainsString('href="/start"', $html);
-        $this->assertStringContainsString('direction: rtl', $html);
-        $this->assertStringContainsString('HeaderModern.type = \'header_modern_v1\'', $html);
+        $this->assertStringContainsString('dir="rtl"', $html);
+        $this->assertStringContainsString('data-tb-block-asset="site_header"', $html);
         $this->assertStringNotContainsString('<script>alert(1)</script>', $html);
         $this->assertStringNotContainsString('href="javascript:', $html);
         $this->assertStringContainsString('href="#"', $html);
@@ -74,11 +78,38 @@ class HeaderModernBlockTest extends TestCase
             'props' => [],
         ]);
 
-        $this->assertMatchesRegularExpression('/class="tb-header-modern" style="([^"]+)"/', $first);
-        preg_match('/class="tb-header-modern" style="([^"]+)"/', $first, $styleMatch);
+        $this->assertMatchesRegularExpression('/class="tb-nav-header tb-header-skin--modern tb-header-modern[^"]*" style="([^"]+)"/', $first);
+        preg_match('/class="tb-nav-header tb-header-skin--modern tb-header-modern[^"]*" style="([^"]+)"/', $first, $styleMatch);
+        // The authored colour is rejected outright and the trusted fallback
+        // is emitted instead — nothing from the prop reaches the style attr.
         $this->assertStringNotContainsString('position:fixed', $styleMatch[1]);
-        $this->assertStringContainsString('--tb-header-bg:#ffffff', $first);
-        $this->assertStringContainsString('--tb-header-cta-text:#111827', $first);
-        $this->assertSame(2, substr_count($first . $second, 'data-tb-block-asset="header_modern_v1"'));
+        $this->assertStringContainsString('background:var(--tb-surface', $styleMatch[1]);
+        // One shared asset per renderer instance, not one per header.
+        $this->assertSame(1, substr_count($first . $second, 'data-tb-block-asset="site_header"'));
+    }
+    public function test_legacy_camel_case_props_keep_their_authored_values(): void
+    {
+        $html = (new BlockRenderer())
+            ->setMode(SharedBlockRenderer::MODE_PUBLIC)
+            ->renderBlock([
+                'type' => 'header_modern_v1',
+                'id' => 'legacy',
+                'props' => [
+                    'brandName' => 'فروشگاه من',
+                    'bgColor' => '#111111',
+                    'bg_color' => '#222222',
+                    'textColor' => '#abcdef',
+                    'ctaText' => 'خرید',
+                    'ctaUrl' => '/shop',
+                ],
+            ]);
+
+        preg_match('/class="tb-nav-header tb-header-skin--modern tb-header-modern[^"]*" style="([^"]+)"/', $html, $styleMatch);
+        $this->assertStringContainsString('فروشگاه من', $html);
+        $this->assertStringContainsString('background:#222222', $styleMatch[1]);
+        $this->assertStringNotContainsString('#111111', $styleMatch[1]);
+        $this->assertStringContainsString('color:#abcdef', $styleMatch[1]);
+        $this->assertStringContainsString('href="/shop"', $html);
+        $this->assertStringContainsString('خرید', $html);
     }
 }

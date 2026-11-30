@@ -1,6 +1,18 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-11-28
+> Last Updated: 2026-11-30
+
+---
+
+## ADR-091 Header Skin Assets, Inspector Style Tab & Canvas Asset Page Integrity
+
+**IMPLEMENTED, VALIDATED & READY FOR FINAL REVIEW — 2026-11-30.**
+- Asset provisioning: `2026_11_30_000000_register_all_canvas_header_presets.php` registers every shipped header skin as a `nav_header` preset in `canvas_header_presets` — `header-classic-default` (default), `header-modern` (modern) and `header-glass-nimbus` (glass_nimbus) — with exact Persian names, unique slugs, a `header_skin` block and 1.3.0 version snapshots. It is idempotent: `access_type`, `price`, `is_active`, `sort_order` and admin-edited `blocks` survive re-runs; `down()` removes only the two rows it creates. SHA-256 is pinned in `.deployment/release-policy.json`.
+- Inspector Style tab: `mobile_glow_enabled` / `mobile_glow_color` moved out of Content into Style (group «استایل منوی موبایل»), gated by `drawer_action_text!` and `mobile_glow_enabled`, so mobile-only appearance never appears in the content editor.
+- Legacy compatibility: `header_modern_v1` camelCase props (`bgColor`, `brandName`, `logoUrl`, `homeUrl`, `menuItems`, `ctaText`, …) are normalized onto canonical `nav_header` keys before rendering; canonical values always win.
+- Header CSS contract: `social_icon_size` now drives `--tb-hdr-social-icon-h` in the main header, the top bar and the drawer (the fixed 1.05rem topbar height is gone); mega-card shadow uses `--tb-shadow-lg`; dark-toggle hover uses `color-mix(currentColor)`.
+- Canvas asset admin page: the inline `x-data` state object (its `@json` payloads emitted double quotes, closing the attribute and printing JavaScript as page text) moved into `Alpine.data('canvasAssetsManager', () => ({ … }))` inside a `<script>`; the integrity test also pins the object-literal factory shape so a missing brace cannot silently break every modal.
+- Validation: `tests/Unit/ThemeBuilder` 572 tests / 24,177 assertions PASS; `tests/Feature/Admin` 96 / 466 PASS; header glass + theme-runtime asset integration feature tests PASS. `tests/Feature/ThemeBuilder` keeps 8 pre-existing failures reproduced unchanged at HEAD (TemplateLibrary schema, SleepShiman/Fleet/Published-assignment ledger, preview fallback, QA seeder block count) — outside this unit, recorded in `AUDIT_HISTORY.md` and `KNOWN_ISSUES.md`.
 
 ---
 

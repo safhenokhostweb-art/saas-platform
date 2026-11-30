@@ -39,7 +39,7 @@ class Phase06IconSystemTest extends TestCase
         $this->assertStringStartsWith('lucide-static@', $catalog['source']);
         $this->assertSame('ISC', $catalog['license']);
         $this->assertStringContainsString('ISC License', file_get_contents(base_path(self::RUNTIME . '/resources/icons/LICENSE-lucide.txt')));
-        $this->assertSame(['commerce', 'navigation', 'communication', 'tech', 'ui'], array_column($catalog['categories'], 'key'));
+        $this->assertSame(['commerce', 'navigation', 'communication', 'tech', 'ui', 'social'], array_column($catalog['categories'], 'key'));
         $this->assertGreaterThanOrEqual(100, count($catalog['icons']));
 
         foreach ($catalog['icons'] as $name => $icon) {

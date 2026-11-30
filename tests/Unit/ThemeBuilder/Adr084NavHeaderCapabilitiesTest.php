@@ -25,6 +25,13 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
         return (new BlockRenderer())->renderBlock(['type' => 'nav_header', 'id' => $id, 'props' => $props]);
     }
 
+    /* ADR-091 item 4: every nav_header embeds the unified site_header script;
+       NotContains assertions must not trip over its source strings. */
+    private function withoutScripts(string $html): string
+    {
+        return (string) preg_replace('#<script\b[^>]*>.*?</script>#s', '', $html);
+    }
+
     private function megaLink(array $extra = []): array
     {
         return $extra + [
@@ -53,12 +60,12 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
         $html = $this->render(['logo_text' => 'برند', 'nav_links' => [$this->megaLink(), ['label' => 'تماس', 'url' => '/contact']], 'cta_text' => 'تماس', 'cta_url' => '/contact', 'show_search' => true, 'search_mode' => 'icon']);
 
         foreach (['tb-nav-header-logo-lockup', 'tb-nav-header-logo-icon', 'tb-nav-header-link-icon', 'tb-mega-badge', 'tb-mega-menu-main', 'tb-mega-menu-promo', 'tb-nav-header-cta--outline', 'tb-nav-header-cta--second', 'tb-nav-header-cta-icon', 'tb-nav-header-drawer-logo', 'tb-nav-header-drawer-search', 'tb-nav-header--mega-', 'tb-nav-header--compact', 'tb-nav-header--pointer-pill'] as $marker) {
-            $this->assertStringNotContainsString($marker, $html, $marker);
+            $this->assertStringNotContainsString($marker, self::withoutScripts($html), $marker);
         }
         // The panel keeps its exact structure: columns straight inside it.
         $this->assertMatchesRegularExpression('~<div class="tb-mega-menu-panel" id="[^"]+-panel">\s*<div class="tb-mega-menu-cols">~', $html);
         $this->assertStringContainsString('<a href="/contact" class="tb-btn tb-btn-primary tb-nav-header-cta">تماس</a>', $html);
-        $this->assertStringContainsString('<a href="/contact" class="tb-nav-header-link">تماس</a>', $html);
+        $this->assertStringContainsString('<a href="/contact" class="tb-nav-header-link"><span>تماس</span></a>', $html);
         $this->assertStringContainsString('<button type="button" class="tb-nav-header-menu-close" aria-label="بستن منو">', $html);
         $this->assertStringContainsString('<a href="/shop/panel" class="tb-mega-menu-link"><span class="tb-mega-menu-link-icon">', $html);
     }
@@ -87,8 +94,8 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
             ]]]]),
             ['label' => 'تماس', 'url' => '/contact', 'icon' => 'mail'],
         ]]);
-        $this->assertMatchesRegularExpression('~class="tb-nav-header-link tb-mega-menu-trigger"[^>]*><span class="tb-nav-header-link-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-grid-3x3"~', $html);
-        $this->assertStringContainsString('<a href="/contact" class="tb-nav-header-link"><span class="tb-nav-header-link-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-mail"', $html);
+        $this->assertMatchesRegularExpression('~class="tb-nav-header-link tb-mega-menu-trigger"[^>]*><span class="tb-nav-header-link-icon[^"]*" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-grid-3x3"~', $html);
+        $this->assertStringContainsString('<a href="/contact" class="tb-nav-header-link"><span class="tb-nav-header-link-icon tb-header-icon-slot" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-mail"', $html);
         $this->assertStringContainsString('<span class="tb-mega-menu-link-text"><span>پنل</span><span class="tb-mega-badge tb-mega-badge--success">جدید</span></span>', $html);
         $this->assertStringContainsString('tb-mega-badge tb-mega-badge--primary">&lt;script&gt;x&lt;/script&gt;', $html, 'an unknown variant falls back to primary');
         $this->assertStringNotContainsString('<script>x', $html);
@@ -135,11 +142,11 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
     {
         $props = ['logo_text' => 'برند', 'nav_links' => [['label' => 'تماس', 'url' => '/contact']], 'show_search' => true, 'search_mode' => 'icon', 'cta_text' => 'ثبت‌نام', 'cta_url' => '/register', 'cta2_text' => 'ورود', 'cta2_url' => '/login'];
         $html = $this->render($props + ['drawer_show_logo' => true, 'drawer_show_search' => true, 'drawer_show_ctas' => true], 'dr');
-        $this->assertMatchesRegularExpression('~<div class="tb-nav-header-drawer-head"><a href="/" class="tb-nav-header-logo tb-nav-header-drawer-logo">برند</a><button type="button" class="tb-nav-header-menu-close"~', $html);
+        $this->assertMatchesRegularExpression('~<div class="tb-nav-header-drawer-head"><a href="/" class="tb-nav-header-logo tb-nav-header-drawer-logo"[^>]*>برند</a><button type="button" class="tb-nav-header-menu-close"[^>]*~', $html);
         $this->assertStringContainsString('<form class="tb-nav-header-search tb-nav-header-drawer-search tb-nav-header-drawer-only" role="search"', $html);
         $this->assertStringContainsString('id="tb-dr-drawer-search"', $html);
         $this->assertSame(1, substr_count($html, 'id="tb-dr-drawer-search"'));
-        $this->assertMatchesRegularExpression('~<div class="tb-nav-header-drawer-ctas tb-nav-header-drawer-only"><a href="/login" [^>]*>ورود</a><a href="/register" class="tb-btn tb-btn-primary tb-nav-header-cta">ثبت‌نام</a></div></div></nav>~', $html);
+        $this->assertMatchesRegularExpression('~<div class="tb-nav-header-drawer-ctas tb-nav-header-drawer-only"[^>]*><a href="/login" [^>]*>ورود</a><a href="/register" class="tb-btn tb-btn-primary tb-nav-header-cta">ثبت‌نام</a></div></div></nav>~', $html);
         $this->assertStringContainsString('class="tb-nav-header tb-nav-header--drawer-search tb-nav-header--drawer-ctas"', $html);
         $this->assertSame(1, substr_count($html, 'data-widget-slot="logo"'), 'the drawer copy of the logo is not a second logo slot');
 
@@ -180,7 +187,16 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
         $this->assertStringContainsString('.tb-nav-header-root.tb-nav-header-root--drawer .tb-mega-menu-promos{display:none;}', $css);
         $start = strpos($css, 'ADR-084');
         $this->assertNotFalse($start);
-        $block = substr($css, $start);
+        // The scan is bounded to the ADR-084 capability region itself; later
+        // ADR-088/091 sections (the Glass Nimbus skin palette) own their own
+        // colour values and are audited by their own tests.
+        $next = [];
+        foreach (['-089', '-090', '-091', 'ADR-088', 'Scoped Skin'] as $sentinel) {
+            $p = strpos($css, $sentinel, $start);
+            if ($p !== false) { $next[] = $p; }
+        }
+        $end = $next ? min($next) : strlen($css);
+        $block = substr($css, $start, $end - $start);
         do {
             $block = preg_replace('/var\(--[a-z0-9-]+(?:,\s*[^()]*)?\)/i', 'TOKEN', $block, -1, $count);
         } while ($count > 0);

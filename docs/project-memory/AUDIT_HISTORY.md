@@ -1,7 +1,47 @@
 # AUDIT HISTORY
 > All findings recorded permanently. Resolved findings marked Fixed — never deleted.
 > Format: Finding ID | Severity | Status | Evidence | Resolution
-> Last Updated: 2026-10-02
+> Last Updated: 2026-11-30
+
+---
+
+## ADR-091 HEADER ASSET & CANVAS ASSET PAGE AUDIT — 2026-11-30
+
+- **AUD-2026-11-30-01 — CRITICAL | FIXED —** The canvas asset admin page's
+  extracted Alpine factory was emitted as `() => (` with the object literal's
+  opening brace missing (`() => ({ activeTab: …`), a JavaScript syntax error
+  that would have disabled every modal, grant/version picker and bulk action on
+  `/admin/canvas-assets` while the existing text-based test still passed.
+  Fixed in `resources/views/admin/canvas-assets/index.blade.php`;
+  `CanvasAssetsPageAlpineIntegrityTest` now asserts the `() => ({ … })`
+  factory shape, and the rendered page's six inline scripts were parsed with
+  Node to confirm zero syntax errors.
+- **AUD-2026-11-30-02 — MEDIUM | FIXED —** The new header-preset registration
+  migration re-activated disabled presets (`is_active ?: true`) and could
+  overwrite an owner price of `0` and `sort_order` 0. Now every
+  owner-controlled field is preserved verbatim on an existing row;
+  `CanvasHeaderPresetsRegisteredTest` re-runs the migration after an admin
+  edit and asserts all five fields plus edited blocks survive.
+- **AUD-2026-11-30-03 — LOW | FIXED —** `ThemeCanvasInstallToSiteHttpTest`
+  and `ThemeCanvasSyncPagesHttpTest` asserted a hard-coded 24-page wire
+  payload while the QA theme now ships 28 pages, leaving
+  `tests/Feature/Admin` red at HEAD independent of this unit. Both tests now
+  compare against `Theme::getPageList()`; the full Admin suite is green.
+- **AUD-2026-11-30-04 — MEDIUM | OPEN —** Eight `tests/Feature/ThemeBuilder`
+  failures reproduce unchanged on a clean HEAD with this unit's changes
+  stashed: `TemplateLibraryTest::test_every_template_conforms_to_the_registry_schema`
+  (`contact_split.image`/`image_url` absent from the schema),
+  `SleepShimanThemeLifecycleTest` (seeder idempotency + install contract),
+  `FleetThemeUpgradeAndIsolationTest::test_theme_distribution_model_scopes`,
+  `PublishedThemeAssignmentServiceTest::test_marketplace_acquisition_reuses_platform_license_without_switching_active_theme`,
+  `ThemeLegacyMetadataCleanupTest::test_purchase_eligibility_is_unaffected_by_ledger_state`,
+  `ThemeQualityPreviewUrlFactoryTest::test_falls_back_to_the_first_page_when_home_is_absent`,
+  `UniversalMultipurposeQaThemeSeederTest::test_it_seeds_a_complete_portable_structure_resolved_by_slug`
+  (174 blocks vs 173 expected). Not caused by, and not fixed in, this unit;
+  they block a clean `release-prepare check` until repaired.
+- Evidence: `tests/Unit/ThemeBuilder` 572/24,177 PASS, `tests/Feature/Admin`
+  96/466 PASS, header glass + theme-runtime integration tests PASS,
+  `git diff --check` clean, `php -l` clean on 19 changed PHP files.
 
 ---
 

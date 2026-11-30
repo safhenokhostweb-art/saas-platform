@@ -58,6 +58,13 @@
     ],
     "reviewed": [
       {
+        "path": "database/migrations/2026_11_30_000000_register_all_canvas_header_presets.php",
+        "sha256": "4646499a7792557cb11e9e051dde86f85a30327c33a938a511241197aef7398e",
+        "reviewed_by": "Owner (approved in session 2026-11-30 for ADR-091: full Canvas header preset registration + Inspector Style-tab relocation)",
+        "reviewed_at": "2026-11-30",
+        "reason": "Idempotent updateOrCreate migration: registers every shipped header skin (header-classic-default [default], header-modern [modern], header-glass-nimbus [glass_nimbus]) as nav_header presets in canvas_header_presets with exact Persian names, unique slugs and per-skin header_skin props, without overwriting admin-controlled access_type/price; also registers 1.3.0 version snapshots."
+      },
+      {
         "path": "database/migrations/2026_11_29_100000_mark_glass_nimbus_preset_identity.php",
         "sha256": "2075973032ce0a4e004fd1075a94e9ae70ecf327b59bccccf844dc5a68d3d2da",
         "reviewed_by": "Owner (approved in session 2026-11-29 for ADR-087/091 Glass Nimbus grant isolation)",

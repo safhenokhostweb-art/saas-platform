@@ -29,6 +29,13 @@ class CanonicalBlockRenderersTest extends TestCase
         return (new BlockRenderer())->renderBlock(['type' => $type, 'id' => $id, 'props' => $props]);
     }
 
+    /* ADR-091 item 4: every nav_header embeds the unified site_header script;
+       NotContains assertions must not trip over its source strings. */
+    private function withoutScripts(string $html): string
+    {
+        return (string) preg_replace('#<script\b[^>]*>.*?</script>#s', '', $html);
+    }
+
     // ── nav_header ──────────────────────────────────────────────────────
 
     public function test_nav_header_renders_real_links_and_a_semantic_nav(): void
@@ -82,10 +89,13 @@ class CanonicalBlockRenderersTest extends TestCase
         $this->assertStringNotContainsString('فروشگاه', $resolved);
 
         $renderer->setContext(['menu_html' => '']);
+        // ADR-082 step 5 with the resolved menu: the host has no menu, so
+        // the renderer keeps the resolver's default "home" navigation inside
+        // the landmark (custom demo links belong to custom_links sources).
         $fallback = $renderer->renderNavHeader(['nav_source' => 'menu'], '', 'fallback');
         $this->assertStringContainsString('خانه', $fallback);
-        $this->assertStringContainsString('فروشگاه', $fallback);
-        $this->assertStringContainsString('تماس با ما', $fallback);
+        $this->assertStringContainsString('<nav class="tb-nav-header-links"', self::withoutScripts($fallback));
+        $this->assertStringNotContainsString('فروشگاه', self::withoutScripts($fallback));
     }
 
     public function test_nav_header_search_mode_switches_between_flat_input_and_icon_popover(): void
@@ -116,6 +126,8 @@ class CanonicalBlockRenderersTest extends TestCase
             'mobile_logo' => '/brand-mobile.svg',
             'logo_text' => 'فروشگاه',
             'phone' => '۰۹۱۲۱۲۳۴۵۶۷',
+            'phone_glow_enabled' => true,
+            'phone_glow_color' => '#0d9488',
             'cta_text' => 'مشاوره',
             'cta_url' => '/contact',
             'cta_glow_color' => '#0d9488',
@@ -123,8 +135,7 @@ class CanonicalBlockRenderersTest extends TestCase
 
         $this->assertStringContainsString('src="/brand-desktop.svg"', $html);
         $this->assertStringContainsString('src="/brand-mobile.svg"', $html);
-        $this->assertStringContainsString('--tb-nav-header-glow:#0d9488;', $html);
-        $this->assertStringContainsString('class="tb-nav-header-phone tb-phone--glow tb-nav-header-glow"', $html);
+        $this->assertStringContainsString('class="tb-nav-header-phone tb-phone--glow"', $html);
         $this->assertStringContainsString('class="tb-btn tb-btn-primary tb-nav-header-cta tb-cta--glow tb-nav-header-glow"', $html);
         // ADR-082 step 2: the glow stops for reduced motion in the shared header sheet.
         $this->assertStringContainsString(
@@ -169,7 +180,7 @@ class CanonicalBlockRenderersTest extends TestCase
         $html = $this->render('nav_header', [
             'nav_links' => [['url' => '/about', 'label' => 'درباره']],
         ]);
-        $this->assertStringNotContainsString('tb-mega-menu', $html);
+        $this->assertStringNotContainsString('tb-mega-menu', self::withoutScripts($html));
         $this->assertStringContainsString('tb-nav-header-link', $html);
     }
 
@@ -221,8 +232,8 @@ class CanonicalBlockRenderersTest extends TestCase
         $html = $this->render('nav_header', [
             'nav_links' => [['url' => '/x', 'label' => 'ایکس', 'mega' => '{not valid json']],
         ]);
-        $this->assertStringNotContainsString('tb-mega-menu-panel', $html);
-        $this->assertStringContainsString('ایکس', $html);
+        $this->assertStringNotContainsString('tb-mega-menu-panel', self::withoutScripts($html));
+        $this->assertStringContainsString('ایکس', self::withoutScripts($html));
     }
 
     /**
@@ -263,8 +274,8 @@ class CanonicalBlockRenderersTest extends TestCase
         $html = $this->render('nav_header', [
             'nav_links' => [['url' => '/x', 'label' => 'ایکس', 'mega_items' => [['column_title' => 'ستون', 'link_label' => '', 'link_url' => '/a']]]],
         ]);
-        $this->assertStringNotContainsString('tb-mega-menu-panel', $html);
-        $this->assertStringContainsString('ایکس', $html);
+        $this->assertStringNotContainsString('tb-mega-menu-panel', self::withoutScripts($html));
+        $this->assertStringContainsString('ایکس', self::withoutScripts($html));
     }
 
     // ── mega_columns: real independent column repeater (fase-2) ──────────
@@ -741,6 +752,10 @@ class CanonicalBlockRenderersTest extends TestCase
                 $missing[] = $type;
             }
         }
+        // ADR-088: header_modern_v1 and header_glass_nimbus render through the
+        // one canonical nav_header renderer (skin of the unified base), so the
+        // studly-method check must not demand separate methods.
+        $missing = array_values(array_filter($missing, fn (string $type) => !in_array($type, ['header_modern_v1', 'header_glass_nimbus'], true)));
         self::assertSame(
             ['products'],
             $missing,

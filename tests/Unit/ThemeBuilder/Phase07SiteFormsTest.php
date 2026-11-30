@@ -124,7 +124,8 @@ class Phase07SiteFormsTest extends TestCase
         // stays hidden (it would sit under the dialog otherwise).
         $this->assertStringContainsString('class="tb-nav-header-search-toggle tb-nav-header-icon-link" aria-label="باز کردن جستجو" aria-haspopup="dialog" data-tb-search-open="tb-b1-search-form"', $html);
         $this->assertStringNotContainsString('aria-controls="tb-b1-search-form"', $html);
-        $this->assertStringContainsString('if(searchToggle.hasAttribute("data-tb-search-open")&&window.TbSiteForms)return;', $html);
+        // TBN-01: the toggle defers to the host dialog inside the shared site-header asset.
+        $this->assertStringContainsString("if (searchToggle.hasAttribute('data-tb-search-open') && window.TbSiteForms) return;", $html);
         $this->assertStringContainsString('class="tb-nav-header-search tb-nav-header-search-popover" role="search" hidden method="get" action="/search"', $html);
         $this->assertStringContainsString('data-tb-scope="posts"', $html);
         $this->assertStringContainsString('data-tb-block-asset="site_forms"', $html);

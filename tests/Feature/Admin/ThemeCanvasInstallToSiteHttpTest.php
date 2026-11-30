@@ -118,12 +118,11 @@ class ThemeCanvasInstallToSiteHttpTest extends TestCase
                 && $body['source_theme_id'] === (string) $theme->id
                 && $body['source_theme_version'] === '1.2.3'
                 && $body['source_release_id'] === $release->id
-                // Commercial Productization phase: +2 real pages ('saas',
-                // 'product_categories') — see UniversalMultipurposeQaThemeSeederTest's
-                // own matching page-count update (21 -> 23).
-                // Commercial Productization fase-4: +1 real 'service_detail'
-                // page — 23 -> 24.
-                && count($body['pages']) === 24
+                // The wire payload is the theme's complete page list, never
+                // a stale hard-coded count: the QA theme grows with the product
+                // (28 pages as of the ADR-091 header-preset work unit).
+                && count($body['pages']) === count($theme->getPageList())
+                && count($body['pages']) > 0
                 && !empty($body['header_blocks'])
                 && !empty($body['footer_blocks'])
                 // THEME-03: Theme-owned selectable variants — the

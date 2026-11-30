@@ -83,8 +83,10 @@ class HeaderEnhancementsAndAuthCanvasTest extends TestCase
         ]);
 
         $this->assertStringContainsString('tb-logo-anim--rotate_pop', $html);
-        $this->assertStringContainsString('fas fa-sun', $html);
-        $this->assertStringContainsString('tb-fa-sun-svg', $html);
+        // The icon library ships first-party lucide SVGs; the legacy fas
+        // spelling is an alias of the canonical sun-solar icon, never markup.
+        $this->assertStringContainsString('tb-icon-svg-sun-solar', $html);
+        $this->assertStringNotContainsString('<i class="fas fa-sun"', $html);
         $this->assertStringContainsString('--tb-hdr-logo-anim-dur:5s', $html);
         $this->assertStringContainsString('tb-hdr-icons-anim--pulse', $html);
     }
@@ -117,7 +119,7 @@ class HeaderEnhancementsAndAuthCanvasTest extends TestCase
         $this->assertStringContainsString('ایجاد حساب کاربری جدید', $html);
         $this->assertStringContainsString('tb-auth-hero', $html);
         $this->assertStringContainsString('پلتفرم جامع صنعت انرژی خورشیدی', $html);
-        $this->assertStringContainsString('fas fa-sun', $html);
+        $this->assertStringContainsString('tb-icon-svg-sun-solar', $html);
         $this->assertStringContainsString('--tb-auth-btn-bg:#FF7900', $html);
     }
 

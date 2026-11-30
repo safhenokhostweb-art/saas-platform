@@ -228,7 +228,16 @@ class CommercialWidgetResilienceTest extends TestCase
         $css = (string) file_get_contents(dirname(__DIR__, 3) . '/packages/saas-platform/modules/theme-runtime/resources/css/theme-runtime-blocks.css');
         $start = strpos($css, 'PLATFORM-THEME-SPEC-v1 commercial widgets');
         $this->assertNotFalse($start);
-        $block = substr($css, $start);
+        // Bounded to the commercial region itself: appended sections after it
+        // (scroll-to-top animation, the global dark-mode adaptive rules and
+        // the ADR-088 Glass Nimbus palette) own their own colour values.
+        $sentinels = ['Global Dynamic Dark Mode Adaptive Rules', 'Nimbus Glassmorphic'];
+        $ends = array_values(array_filter(
+            array_map(fn (string $s): int|false => strpos($css, $s, $start), $sentinels),
+            fn (int|false $p): bool => $p !== false,
+        ));
+        $end = $ends ? min($ends) : strlen($css);
+        $block = substr($css, $start, $end - $start);
 
         // Drop every `var(--x, fallback)`, innermost first; a colour left over is hardcoded.
         do {

@@ -253,6 +253,10 @@ class BlockRenderer
             }
         } elseif ($type === 'header_modern_v1') {
             $type = 'nav_header';
+            // ADR-088: legacy camelCase props stay authoritative for content
+            // authored before the migration. Map them onto the canonical keys
+            // the unified renderer reads; canonical values always win.
+            $props = $this->normalizeLegacyModernHeaderProps($props);
             if (!isset($props['header_skin']) || $props['header_skin'] === '') {
                 $props['header_skin'] = 'modern';
             }
@@ -4681,6 +4685,61 @@ class BlockRenderer
             . ($topbarStart !== '' ? '<div class="tb-topbar-start">' . $topbarStart . '</div>' : '')
             . ($topbarEnd !== '' ? '<div class="tb-topbar-end">' . $topbarEnd . '</div>' : '')
             . '</div></div>';
+    }
+
+    /**
+     * ADR-088 — the legacy header_modern_v1 editor stored camelCase props.
+     * Rendering now happens through the canonical nav_header base, so those
+     * keys are translated here once instead of every reader growing legacy
+     * branches. A canonical key that already carries a value is never
+     * overridden. Navigation/brand aliases are also handled by
+     * HeaderDataResolver; the duplicates are deliberate: this map keeps the
+     * direct render path (Canvas admin, tests) identical to the host path.
+     */
+    private const LEGACY_MODERN_HEADER_ALIASES = [
+        'bgColor' => 'bg_color',
+        'textColor' => 'text_color',
+        'ctaColor' => 'cta_color_start',
+        'ctaGlowColor' => 'cta_glow_color',
+        'ctaGlow' => 'cta_glow_enabled',
+        'phoneGlowColor' => 'phone_glow_color',
+        'phoneGlow' => 'phone_glow_enabled',
+        'brandName' => 'logo_text',
+        'logoUrl' => 'logo_image',
+        'homeUrl' => 'logo_url',
+        'mobileLogoUrl' => 'mobile_logo',
+        'menuItems' => 'nav_links',
+        'ctaText' => 'cta_text',
+        'ctaUrl' => 'cta_url',
+    ];
+
+    /** @param array<string, mixed> $props */
+    private function normalizeLegacyModernHeaderProps(array $props): array
+    {
+        foreach (self::LEGACY_MODERN_HEADER_ALIASES as $legacy => $canonical) {
+            // brandName is the legacy spelling of the canonical brand_name;
+            // either canonical key outranks it.
+            if ($legacy === 'brandName' && (isset($props['brand_name']) || isset($props['logo_text']))) {
+                continue;
+            }
+            $canonicalMissing = !array_key_exists($canonical, $props)
+                || $props[$canonical] === ''
+                || $props[$canonical] === null;
+            if (!$canonicalMissing) {
+                continue;
+            }
+            if (array_key_exists($legacy, $props) && $props[$legacy] !== '' && $props[$legacy] !== null) {
+                $props[$canonical] = $props[$legacy];
+            }
+        }
+
+        // The legacy schema named the search control `box`/`icon`; the
+        // canonical schema names the same states `input`/`icon`.
+        if (!isset($props['search_mode']) && isset($props['searchMode'])) {
+            $props['search_mode'] = $props['searchMode'] === 'icon' ? 'icon' : 'input';
+        }
+
+        return $props;
     }
 
     public function renderNavHeader(array $props, string $inner, string $id): string

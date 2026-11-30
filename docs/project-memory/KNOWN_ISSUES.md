@@ -2,7 +2,17 @@
 > Known bugs, technical debt, temporary workarounds, and future improvements.
 > Severity: CRITICAL | HIGH | MEDIUM | LOW
 > Status: OPEN | WORKAROUND | DEFERRED | RESOLVED
-> Last Updated: 2026-07-03
+> Last Updated: 2026-11-30
+
+---
+
+## OPEN TEST DEBT (2026-11-30)
+
+### TEST-2026-11-30-01 — MEDIUM | OPEN
+**Title:** Eight `tests/Feature/ThemeBuilder` tests fail on a clean HEAD
+**Evidence:** Reproduced with this work unit's changes stashed: `TemplateLibraryTest` (`contact_split.image`/`image_url` missing from the registry schema), `SleepShimanThemeLifecycleTest` (seeder idempotency and install-gateway contract), `FleetThemeUpgradeAndIsolationTest` (distribution model scopes), `PublishedThemeAssignmentServiceTest` (platform-license reuse), `ThemeLegacyMetadataCleanupTest` (purchase eligibility), `ThemeQualityPreviewUrlFactoryTest` (first-page fallback), `UniversalMultipurposeQaThemeSeederTest` (174 blocks vs 173).
+**Impact:** `tests/Feature/ThemeBuilder` is red independently of the ADR-091 header work; it blocks a clean `release-prepare check`.
+**Action:** Fix the template-library schema drift first (it removes two failures), then reconcile the remaining stale expectations; do not exempt them.
 
 ---
 

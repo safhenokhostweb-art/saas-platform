@@ -8,118 +8,7 @@
 @endphp
 
 @section('content')
-<div class="max-w-7xl mx-auto space-y-6" x-data="{
-    activeTab: '{{ $activeTab ?? 'buttons' }}',
-    grantSearch: '',
-    grantFilterKind: '',
-    selectedGrants: [],
-
-    // Per-tab selections for bulk delete
-    selectedButtons: [],
-    selectedIcons: [],
-    selectedHeaders: [],
-    selectedFooters: [],
-    selectedSections: [],
-    selectedMotions: [],
-    selectedTemplates: [],
-    allTemplateIds: @json($templates->pluck('key')->all()),
-
-    importModalOpen: false,
-    grantModalOpen: false,
-    grantAssets: [],
-    grantSites: @json($grantSites),
-    grantAssetCatalog: @json($grantAssetCatalog),
-    siteGrantsByAsset: @json($siteGrantsByAsset),
-    grantSiteSearch: '',
-    grantSelectedSites: [],
-    versionModalOpen: false,
-    versionAssetKind: '',
-    versionAssetKey: '',
-    versionActionUrl: '',
-    versionCurrent: '',
-
-    // Single Delete Confirmation Modal
-    singleDeleteModalOpen: false,
-    deleteModalTitle: '',
-    deleteModalType: '',
-    deleteModalActiveGrants: 0,
-    deleteModalActionUrl: '',
-
-    // Bulk Delete Confirmation Modal
-    bulkDeleteModalOpen: false,
-    bulkDeleteKind: '',
-    bulkDeleteTypeLabel: '',
-    bulkDeleteActionUrl: '',
-    bulkDeleteIds: [],
-    bulkDeleteCount: 0,
-
-    openGrantModal(kind, key, title, version) {
-        this.setGrantAssets([{ kind, key, title, version: version || '' }]);
-    },
-    openGrantModalFrom(button) {
-        this.openGrantModal(
-            button.dataset.grantKind,
-            button.dataset.grantKey,
-            button.dataset.grantTitle,
-            button.dataset.grantVersion,
-        );
-    },
-    openBulkGrantModal(kind, selectedIds) {
-        const selected = new Set(selectedIds.map(String));
-        const assets = (this.grantAssetCatalog[kind] || [])
-            .filter(asset => selected.has(String(asset.id)))
-            .map(asset => ({ kind, key: asset.key, title: asset.title, version: asset.version || '' }));
-        if (assets.length > 0) this.setGrantAssets(assets);
-    },
-    setGrantAssets(assets) {
-        this.grantAssets = assets;
-        this.grantSiteSearch = '';
-        this.grantSelectedSites = [];
-        this.grantModalOpen = true;
-    },
-    selectAllGrantSites() {
-        this.grantSelectedSites = this.grantSites.map(site => site.id);
-    },
-    grantSiteMatches(site) {
-        const term = this.grantSiteSearch.trim().toLowerCase();
-        return term === '' || site.search.includes(term);
-    },
-    siteGrantCount(siteId) {
-        return this.grantAssets.filter(asset =>
-            (this.siteGrantsByAsset[asset.kind + ':' + asset.key] || []).includes(siteId)
-        ).length;
-    },
-    openVersionModal(kind, key, actionUrl, current) {
-        this.versionAssetKind = kind;
-        this.versionAssetKey = key;
-        this.versionActionUrl = actionUrl;
-        this.versionCurrent = current || '1.0.0';
-        this.versionModalOpen = true;
-    },
-    openSingleDeleteModal(actionUrl, title, type, activeGrantsCount = 0) {
-        this.deleteModalActionUrl = actionUrl;
-        this.deleteModalTitle = title;
-        this.deleteModalType = type;
-        this.deleteModalActiveGrants = activeGrantsCount;
-        this.singleDeleteModalOpen = true;
-    },
-    openBulkDeleteModal(kind, typeLabel, ids, actionUrl) {
-        if (!ids || ids.length === 0) return;
-        this.bulkDeleteKind = kind;
-        this.bulkDeleteTypeLabel = typeLabel;
-        this.bulkDeleteIds = [...ids];
-        this.bulkDeleteCount = ids.length;
-        this.bulkDeleteActionUrl = actionUrl;
-        this.bulkDeleteModalOpen = true;
-    },
-    toggleSelectAll(listName, allIds) {
-        if (this[listName].length === allIds.length) {
-            this[listName] = [];
-        } else {
-            this[listName] = [...allIds];
-        }
-    }
-}">
+<div class="max-w-7xl mx-auto space-y-6" x-data="canvasAssetsManager">
 
     <!-- Alert Messages -->
     @if(session('success'))
@@ -1965,4 +1854,120 @@
     </div>
 
 </div>
+<script>
+document.addEventListener('alpine:init', () => {
+    Alpine.data('canvasAssetsManager', () => ({    activeTab: '{{ $activeTab ?? 'buttons' }}',
+    grantSearch: '',
+    grantFilterKind: '',
+    selectedGrants: [],
+
+    // Per-tab selections for bulk delete
+    selectedButtons: [],
+    selectedIcons: [],
+    selectedHeaders: [],
+    selectedFooters: [],
+    selectedSections: [],
+    selectedMotions: [],
+    selectedTemplates: [],
+    allTemplateIds: @json($templates->pluck('key')->all()),
+
+    importModalOpen: false,
+    grantModalOpen: false,
+    grantAssets: [],
+    grantSites: @json($grantSites),
+    grantAssetCatalog: @json($grantAssetCatalog),
+    siteGrantsByAsset: @json($siteGrantsByAsset),
+    grantSiteSearch: '',
+    grantSelectedSites: [],
+    versionModalOpen: false,
+    versionAssetKind: '',
+    versionAssetKey: '',
+    versionActionUrl: '',
+    versionCurrent: '',
+
+    // Single Delete Confirmation Modal
+    singleDeleteModalOpen: false,
+    deleteModalTitle: '',
+    deleteModalType: '',
+    deleteModalActiveGrants: 0,
+    deleteModalActionUrl: '',
+
+    // Bulk Delete Confirmation Modal
+    bulkDeleteModalOpen: false,
+    bulkDeleteKind: '',
+    bulkDeleteTypeLabel: '',
+    bulkDeleteActionUrl: '',
+    bulkDeleteIds: [],
+    bulkDeleteCount: 0,
+
+    openGrantModal(kind, key, title, version) {
+        this.setGrantAssets([{ kind, key, title, version: version || '' }]);
+    },
+    openGrantModalFrom(button) {
+        this.openGrantModal(
+            button.dataset.grantKind,
+            button.dataset.grantKey,
+            button.dataset.grantTitle,
+            button.dataset.grantVersion,
+        );
+    },
+    openBulkGrantModal(kind, selectedIds) {
+        const selected = new Set(selectedIds.map(String));
+        const assets = (this.grantAssetCatalog[kind] || [])
+            .filter(asset => selected.has(String(asset.id)))
+            .map(asset => ({ kind, key: asset.key, title: asset.title, version: asset.version || '' }));
+        if (assets.length > 0) this.setGrantAssets(assets);
+    },
+    setGrantAssets(assets) {
+        this.grantAssets = assets;
+        this.grantSiteSearch = '';
+        this.grantSelectedSites = [];
+        this.grantModalOpen = true;
+    },
+    selectAllGrantSites() {
+        this.grantSelectedSites = this.grantSites.map(site => site.id);
+    },
+    grantSiteMatches(site) {
+        const term = this.grantSiteSearch.trim().toLowerCase();
+        return term === '' || site.search.includes(term);
+    },
+    siteGrantCount(siteId) {
+        return this.grantAssets.filter(asset =>
+            (this.siteGrantsByAsset[asset.kind + ':' + asset.key] || []).includes(siteId)
+        ).length;
+    },
+    openVersionModal(kind, key, actionUrl, current) {
+        this.versionAssetKind = kind;
+        this.versionAssetKey = key;
+        this.versionActionUrl = actionUrl;
+        this.versionCurrent = current || '1.0.0';
+        this.versionModalOpen = true;
+    },
+    openSingleDeleteModal(actionUrl, title, type, activeGrantsCount = 0) {
+        this.deleteModalActionUrl = actionUrl;
+        this.deleteModalTitle = title;
+        this.deleteModalType = type;
+        this.deleteModalActiveGrants = activeGrantsCount;
+        this.singleDeleteModalOpen = true;
+    },
+    openBulkDeleteModal(kind, typeLabel, ids, actionUrl) {
+        if (!ids || ids.length === 0) return;
+        this.bulkDeleteKind = kind;
+        this.bulkDeleteTypeLabel = typeLabel;
+        this.bulkDeleteIds = [...ids];
+        this.bulkDeleteCount = ids.length;
+        this.bulkDeleteActionUrl = actionUrl;
+        this.bulkDeleteModalOpen = true;
+    },
+    toggleSelectAll(listName, allIds) {
+        if (this[listName].length === allIds.length) {
+            this[listName] = [];
+        } else {
+            this[listName] = [...allIds];
+        }
+    }
+}));
+});
+</script>
+
 @endsection

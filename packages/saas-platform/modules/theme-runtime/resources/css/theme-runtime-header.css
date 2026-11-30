@@ -47,7 +47,11 @@
 .tb-nav-header-root .tb-nav-header-phone{display:inline-flex;align-items:center;min-height:var(--tb-hdr-phone-h, 2.5rem);padding-inline:var(--tb-hdr-phone-pad-inline, .35rem);color:inherit;font-weight:var(--tb-hdr-phone-weight, 700);text-decoration:none;white-space:nowrap;transition:box-shadow .25s ease,filter .25s ease;}
 .tb-nav-header-root .tb-nav-header-social .tb-social-icon-svg,
 .tb-nav-header-root .tb-nav-header-social svg,
-.tb-nav-header-root .tb-nav-header-social-item svg{display:block;width:var(--tb-social-icon-size, var(--tb-hdr-social-icon-h, 1.2rem));height:var(--tb-social-icon-size, var(--tb-hdr-social-icon-h, 1.2rem));max-width:100%;object-fit:contain;}
+.tb-nav-header-root .tb-topbar-social svg,
+.tb-nav-header-root .tb-topbar-social img{display:block;width:var(--tb-hdr-social-icon-h, 1.2rem);height:var(--tb-hdr-social-icon-h, 1.2rem);max-width:100%;object-fit:contain;}
+/* The chip carrying the icon follows the icon size so the whole control
+   (main header, top bar and mobile drawer) grows with social_icon_size. */
+.tb-nav-header-root .tb-nav-header-social .tb-social-icon{width:calc(var(--tb-hdr-social-icon-h, 1.2rem) + 1.05rem);height:calc(var(--tb-hdr-social-icon-h, 1.2rem) + 1.05rem);}
 .tb-nav-header-root .tb-nav-header-social:not(.tb-social-icons--brand) .tb-social-icon--eitaa,.tb-nav-header-root .tb-nav-header-social:not(.tb-social-icons--brand) .tb-social-icon--bale,.tb-nav-header-root .tb-nav-header-social:not(.tb-social-icons--brand) .tb-social-icon--rubika,.tb-nav-header-root .tb-nav-header-social:not(.tb-social-icons--brand) .tb-social-icon--soroush{background:var(--tb-hdr-social-chip-bg, var(--tb-surface,#fff));color:inherit;border:1px solid var(--tb-hdr-social-chip-border, var(--tb-border,#d1d5db));}
 /* Rubika's wordmark geometry, not a design value. */
 .tb-nav-header-root .tb-nav-header-social .tb-social-icon--rubika{width:3.75rem;border-radius:.375rem;}
@@ -494,7 +498,7 @@
 
 /* Mega panel as a floating card (desktop pointer devices; the drawer keeps its accordion). */
 @media(min-width:1024px) and (hover:hover){
-.tb-nav-header--mega-card .tb-nav-header-root:not(.tb-nav-header-root--drawer) .tb-mega-menu-panel{inset-inline:0;top:calc(100% + var(--tb-hdr-mega-offset, .25rem));width:min(var(--tb-hdr-mega-max-w, 57.5rem),calc(100vw - 2rem));margin-inline:auto;padding:var(--tb-hdr-mega-pad, 1.75rem);border:1px solid var(--tb-border,#e5e7eb);border-radius:var(--tb-hdr-mega-radius, 1rem);box-shadow:0 24px 64px rgb(15 23 42 / 28%);}
+.tb-nav-header--mega-card .tb-nav-header-root:not(.tb-nav-header-root--drawer) .tb-mega-menu-panel{inset-inline:0;top:calc(100% + var(--tb-hdr-mega-offset, .25rem));width:min(var(--tb-hdr-mega-max-w, 57.5rem),calc(100vw - 2rem));margin-inline:auto;padding:var(--tb-hdr-mega-pad, 1.75rem);border:1px solid var(--tb-border,#e5e7eb);border-radius:var(--tb-hdr-mega-radius, 1rem);box-shadow:var(--tb-shadow-lg, 0 24px 64px rgb(15 23 42 / 28%));}
 .tb-nav-header--mega-card .tb-nav-header-root:not(.tb-nav-header-root--drawer) .tb-mega-menu-panel::before{content:"";position:absolute;inset-inline:0;bottom:100%;height:calc(var(--tb-hdr-mega-offset, .25rem) + .75rem);}
 .tb-nav-header--mega-card .tb-nav-header-root:not(.tb-nav-header-root--drawer) .tb-mega-menu-item:is(:hover,:focus-within,.tb-mega-open)>.tb-mega-menu-panel{animation:tb-mega-card-in .2s cubic-bezier(.16,1,.3,1);}
 }
@@ -998,9 +1002,21 @@ header.tb-hdr-sticky,
    transition: opacity .2s;
 }
 .tb-topbar-link:hover { opacity: 1; }
-/* Social icons inside the topbar share the topbar size, not the header icon size. */
-.tb-nav-header-topbar .tb-nav-header-social .tb-social-icon-svg {
-   height: 1.05rem;
+/* Social icons inside the topbar follow the same social_icon_size value
+   as the main header and mobile drawer — never a fixed height. The
+   topbar container carries only tb-topbar-social, so it needs its own
+   selectors (tb-nav-header-social does not match here). */
+.tb-nav-header-topbar .tb-topbar-social .tb-social-icon-svg,
+.tb-nav-header-topbar .tb-topbar-social svg {
+   display: block;
+   width: var(--tb-hdr-social-icon-h, 1.2rem);
+   height: var(--tb-hdr-social-icon-h, 1.2rem);
+   max-width: 100%;
+   object-fit: contain;
+}
+.tb-nav-header-topbar .tb-topbar-social .tb-social-icon {
+   width: calc(var(--tb-hdr-social-icon-h, 1.2rem) + .75rem);
+   height: calc(var(--tb-hdr-social-icon-h, 1.2rem) + .75rem);
 }
 /* Divider between links group and social icons in the topbar end slot. */
 .tb-topbar-divider {
@@ -1343,5 +1359,5 @@ html.dark .tb-nav-header.tb-header-skin--glass-nimbus .tb-nav-header-links,
 }
 .tb-dark-mode .tb-nav-header-root .tb-theme-toggle:hover,
 html.dark .tb-nav-header-root .tb-theme-toggle:hover {
-   background: rgba(255, 255, 255, 0.12);
+   background: color-mix(in srgb, currentColor 14%, transparent);
 }
