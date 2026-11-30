@@ -18,7 +18,7 @@
 
 **Open follow-ups (pre-existing, outside this unit):** eight `tests/Feature/ThemeBuilder` failures reproduce unchanged at HEAD — `TemplateLibraryTest` registry/schema mismatch, `SleepShimanThemeLifecycleTest` (2), `FleetThemeUpgradeAndIsolationTest`, `PublishedThemeAssignmentServiceTest`, `ThemeLegacyMetadataCleanupTest`, `ThemeQualityPreviewUrlFactoryTest`, `UniversalMultipurposeQaThemeSeederTest` (block count 174 vs 173). Recorded in `AUDIT_HISTORY.md` / `KNOWN_ISSUES.md`; do not attribute them to this work unit.
 
-**Not yet authorized:** commit/push and release preparation await explicit owner authorization (governance §9.4).
+**Delivered:** commit `333f0a22` pushed to `origin/main` on 2026-11-30 (owner-authorized). `release-prepare check` → `NO RELEASE CANDIDATE` (the unit is already pushed); release remains a separate owner decision and P6 is `BLOCKED`.
 
 ---
 

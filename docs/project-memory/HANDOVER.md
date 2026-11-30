@@ -7,7 +7,7 @@
 
 ## CURRENT TASK (2026-11-30 — ADR-091 HEADER SKIN PRESETS, INSPECTOR STYLE TAB & CANVAS ASSET PAGE INTEGRITY — READY FOR FINAL REVIEW)
 
-State: implementation complete and validated; **not committed yet** — commit/push and release preparation still need explicit owner authorization (governance §9.4).
+State: implementation complete, validated, **committed and pushed** to `origin/main` as `333f0a22` (owner authorized 2026-11-30). `release-prepare check` returns `NO RELEASE CANDIDATE`: the preparer consumes only an uncommitted owned worktree delta and the unit is already on the remote. Release preparation remains a separate owner decision.
 
 ### What changed (saas-platform)
 - `database/migrations/2026_11_30_000000_register_all_canvas_header_presets.php` (new): registers every shipped header skin as a `nav_header` preset in `canvas_header_presets` — `header-classic-default` (default, free), `header-modern` (modern, free), `header-glass-nimbus` (glass_nimbus, paid 490,000) — with exact Persian names, unique slugs, `header_skin` props and 1.3.0 snapshots. Re-runs keep admin `access_type`/`price`/`is_active`/`sort_order`/edited `blocks`; `down()` deletes only the two rows it creates. SHA-256 `4646499a…` pinned in `.deployment/release-policy.json`.
@@ -25,9 +25,9 @@ State: implementation complete and validated; **not committed yet** — commit/p
 - `tests/Feature/ThemeBuilder` (670 tests): 8 failures reproduce unchanged at HEAD (TemplateLibrary schema, SleepShiman lifecycle ×2, Fleet upgrade scopes, PublishedThemeAssignment, legacy ledger eligibility, preview fallback, QA seeder block count 174 vs 173). One deadlock error in the first run was caused by running two DB suites concurrently, not by the code; run suites serially.
 
 ### Next step
-1. Ask the owner for commit/push authorization (and release authorization separately).
-2. Commit with e.g. `feat(canvas): register all header skins and finish header style bundle`.
-3. Update `.deployment/release-task.json` for this unit, then run `php ../deployment-system/deployment/release-prepare.php check` in an isolated `main` worktree; `prepare` only after owner approval.
+1. Release is not certified: the policy checks themselves are green (`tests/Unit/ThemeBuilder` 572 tests and `tests/Feature/ThemeCanvas/DefaultHomepagePersistenceTest` 2 tests), but `release-prepare check` cannot see an already-pushed unit.
+2. To ship, the owner must decide between re-opening this delta on top of `333f0a22` under a release task, or running the standard prepare flow for the next unit; `.deployment/release-task.json` still names the previous unit (`WU-PACKAGE-UPGRADE-WEBROOT-FIX`).
+3. The eight pre-existing `tests/Feature/ThemeBuilder` failures are deferred to an independent repair unit; they are not part of the release policy's checks.
 
 ---
 
