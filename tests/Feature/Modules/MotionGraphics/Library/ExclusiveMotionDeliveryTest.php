@@ -271,12 +271,13 @@ final class ExclusiveMotionDeliveryTest extends TestCase
             'active_version' => 1, 'status' => MotionBespokeAssignment::STATUS_ACTIVE, 'assigned_at' => now(),
         ]);
 
-        // ADR-086: once the runtime is open for the site, the explicitly free
-        // public library motion rides along; paid public motions require a grant.
+        // ADR-087/ADR-091: no default catalog any more. Opening the runtime
+        // through a bespoke assignment delivers exactly that assignment; a
+        // public library motion still needs its package or an explicit grant.
         $manifest = $this->fetchManifest($siteA)->assertOk()
             ->assertJsonPath('available', true)
             ->assertJsonPath('template_reference', MotionCustomerRuntimeService::BESPOKE_ONLY_TEMPLATE_REFERENCE);
-        $this->assertSame(['hero-motion', 'site-a-exclusive-motion'], MotionGraphic::query()
+        $this->assertSame(['site-a-exclusive-motion'], MotionGraphic::query()
             ->whereIn('uuid', array_column($manifest->json('assets'), 'asset_id'))->orderBy('slug')->pluck('slug')->all());
         $entry = $this->exclusiveEntry($manifest);
         $this->assertNotNull($entry);

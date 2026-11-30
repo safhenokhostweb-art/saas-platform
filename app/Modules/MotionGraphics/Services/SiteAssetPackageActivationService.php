@@ -193,7 +193,10 @@ final class SiteAssetPackageActivationService extends AbstractMotionAdapter
                 throw new MotionAdapterFailClosedException('compatibility_rejected', $compatibility->reason);
             }
 
-            $license = $this->licensePolicy->decide($site, $assetDto->compatibility, $assetId);
+            // Activation of a package IS the admin's explicit assignment of
+            // these assets to this site, so the package-bound item does not
+            // additionally need a site_asset_grant row.
+            $license = $this->licensePolicy->decide($site, $assetDto->compatibility, $assetId, true);
             if (! $license->allowed) {
                 throw new MotionAdapterFailClosedException($license->code, $license->reason);
             }
@@ -236,7 +239,7 @@ final class SiteAssetPackageActivationService extends AbstractMotionAdapter
             if ($reason === null) {
                 $assetDto = ReadModelMapper::toAssetReferenceDTO($projection->assetReference);
                 $compatibility = $this->assetResolver->validateCompatibility($assetDto, $templatePackage->compatibility_rules ?? [], []);
-                $license = $this->licensePolicy->decide($site, $assetDto->compatibility, $assetId);
+                $license = $this->licensePolicy->decide($site, $assetDto->compatibility, $assetId, true);
                 $reason = ! $compatibility->compatible ? 'compatibility_rejected' : (! $license->allowed ? $license->code : null);
             }
 

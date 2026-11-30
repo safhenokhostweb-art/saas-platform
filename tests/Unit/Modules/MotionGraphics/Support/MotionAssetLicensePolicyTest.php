@@ -30,19 +30,27 @@ final class MotionAssetLicensePolicyTest extends TestCase
         return new MotionAssetLicensePolicy($licenses);
     }
 
-    public function test_a_free_asset_is_allowed_without_consulting_the_license_service(): void
+    public function test_a_package_bound_free_asset_is_allowed_without_consulting_the_license_service(): void
     {
-        $decision = $this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free']);
+        $decision = $this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free'], null, true);
 
         $this->assertTrue($decision->allowed);
         $this->assertSame('license_free_tier', $decision->code);
     }
 
+    public function test_a_free_public_asset_still_requires_a_grant_when_it_is_not_package_bound(): void
+    {
+        $decision = $this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public']);
+
+        $this->assertFalse($decision->allowed);
+        $this->assertSame(MotionAssetLicensePolicy::GRANT_REQUIRED, $decision->code);
+    }
+
     public function test_a_premium_asset_needs_the_premium_module_license(): void
     {
-        $this->assertTrue($this->policy(true)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free'])->allowed);
+        $this->assertTrue($this->policy(true)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free'], null, true)->allowed);
 
-        $denied = $this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free']);
+        $denied = $this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free'], null, true);
         $this->assertFalse($denied->allowed);
         $this->assertSame('premium_license_required', $denied->code);
     }
@@ -107,9 +115,9 @@ final class MotionAssetLicensePolicyTest extends TestCase
         $this->assertSame('private', MotionAssetLicensePolicy::visibilityOf(['visibility' => 'Public ']));
         $this->assertSame('private', MotionAssetLicensePolicy::visibilityOf(['visibility' => null]));
 
-        // Explicitly free public assets keep the ADR-078 tier rules.
-        $this->assertTrue($this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'])->allowed);
-        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free', 'visibility' => 'public'])->allowed);
+        // A package-bound public asset keeps the ADR-078 tier rules.
+        $this->assertTrue($this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], null, true)->allowed);
+        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free', 'visibility' => 'public'], null, true)->allowed);
     }
 
     public function test_runtime_enabled_is_false_only_when_explicitly_switched_off(): void

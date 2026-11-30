@@ -188,6 +188,12 @@ class CanvasAssetBulkGrantModalTest extends TestCase
         $response->assertViewHas('siteGrantsByAsset', fn ($map) => in_array($site->id, $map['header:grant-test-header'] ?? [], true));
         $response->assertSee('انتخاب همه سایت‌ها');
         $response->assertSee('grantSiteSearch');
+        $response->assertSee('data-testid="grant-select-all-sites"', false);
+        $response->assertSee('data-testid="grant-clear-sites"', false);
+        $response->assertSee('data-testid="grant-site-counter"', false);
+        $response->assertSee('x-effect="$el.indeterminate = grantSomeFilteredSelected"', false);
+        $response->assertSee('grantAllFilteredSelected', false);
+        $response->assertSee('grantFilteredSites', false);
         $response->assertSee('قالب‌های کتابخانه');
         $response->assertSee('role="dialog"', false);
         $response->assertSee('aria-modal="true"', false);

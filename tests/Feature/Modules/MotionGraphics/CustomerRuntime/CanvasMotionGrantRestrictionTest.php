@@ -142,36 +142,33 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         ], $this->lockedAssets($afterRevoke));
     }
 
-    public function test_only_explicitly_free_motions_are_public_and_uuid_grants_unlock_paid_motions(): void
+    public function test_a_free_access_type_never_makes_a_motion_default_and_uuid_grants_unlock_it(): void
     {
         $this->seed(MotionGraphicsDefaultSeeder::class);
         $hero = MotionGraphic::query()->where('slug', 'hero-motion')->firstOrFail();
-        $business = MotionGraphic::query()->where('slug', 'business-growth-motion')->firstOrFail();
         $hero->update(['access_type' => 'free']);
 
         $site = $this->enabledSite();
-        $this->activePackageFor($site, [$hero->uuid, $business->uuid]);
 
-        $publicOnly = $this->manifest($site);
-        $publicOnly->assertOk();
-        $this->assertSame([$hero->uuid], $this->assetIds($publicOnly));
-        $this->assertSame([
-            ['asset_id' => $business->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-        ], $publicOnly->json('locked_assets'));
+        // A free/public motion is metadata, not an entitlement: with no
+        // active package and no grant the runtime stays closed, so nothing
+        // is delivered (and nothing is even listed as available).
+        $this->manifest($site)->assertOk()->assertJson([
+            'available' => false,
+            'reason' => 'no_active_package',
+        ]);
 
         SiteAssetGrant::query()->create([
             'site_id' => $site->id,
             'asset_kind' => 'motion',
-            'asset_key' => $business->uuid,
+            'asset_key' => $hero->uuid,
             'status' => SiteAssetGrant::STATUS_ACTIVE,
             'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
         ]);
+
         $withGrant = $this->manifest($site);
-        $withGrant->assertOk();
-        $expectedIds = [$hero->uuid, $business->uuid];
-        sort($expectedIds);
-        $this->assertSame($expectedIds, $this->assetIds($withGrant));
-        $this->assertSame([], $withGrant->json('locked_assets'));
+        $withGrant->assertOk()->assertJsonPath('available', true);
+        $this->assertSame([$hero->uuid], $this->assetIds($withGrant));
     }
 
     public function test_paid_motion_files_are_never_public_and_signed_delivery_rechecks_the_grant(): void
@@ -275,5 +272,80 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $this->assertSame([
             ['asset_id' => $hero->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
         ], $this->lockedAssets($response));
+    }
+
+    public function test_a_granted_motion_without_a_static_projection_is_delivered_and_renders(): void
+    {
+        $groupId = \Illuminate\Support\Facades\DB::table('motion_groups')->insertGetId([
+            'name' => 'Hero',
+            'slug' => 'hero-test',
+            'ownership_type' => 'global',
+            'sort_order' => 0,
+            'is_active' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $motion = MotionGraphic::query()->create([
+            'uuid' => 'dba55d37-627a-4a6f-981d-659c5127b999',
+            'name' => 'موشن وکتوری هیرو ۴ فاز',
+            'slug' => 'hero_motion_test',
+            'ownership_type' => MotionGraphic::OWNERSHIP_GLOBAL,
+            'group_id' => $groupId,
+            'category_id' => null,
+            'engine' => 'svg',
+            'asset_type' => 'svg',
+            'created_by_actor_identifier' => 'test',
+            'source_definition_json' => [],
+            'editable_schema_json' => [],
+            'visibility' => MotionGraphic::VISIBILITY_PUBLIC,
+            'runtime_enabled' => true,
+            'access_type' => 'free',
+            'price' => 0,
+            'status' => 'published',
+            'current_version' => 1,
+            'published_version' => 1,
+            'runtime_configuration' => ['loop' => true, 'phases' => 4, 'duration' => 10],
+        ]);
+        // Published version with no compiled asset at all: the exact shape of
+        // the reported 4-phase hero, which previously vanished from the canvas.
+        $motion->versions()->create([
+            'version' => 1,
+            'status' => 'published',
+            'compiled_assets' => [],
+            'source_snapshot' => [],
+            'editable_schema_snapshot' => [],
+            'source_checksum' => str_repeat('a', 64),
+            'change_description' => 'test',
+            'created_by_actor_identifier' => 'test',
+            'published_at' => now(),
+        ]);
+
+        $site = $this->enabledSite();
+
+        $withoutGrant = $this->manifest($site);
+        $withoutGrant->assertOk();
+        $this->assertSame([], $this->assetIds($withoutGrant), 'a free motion is not granted by default');
+
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => 'motion:' . $motion->slug,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
+
+        $withGrant = $this->manifest($site);
+        $withGrant->assertOk();
+        $this->assertSame([$motion->uuid], $this->assetIds($withGrant));
+        $this->assertSame(
+            '/motion/' . $motion->slug . '/v1/animation.svg',
+            $withGrant->json('assets.0.optimized_reference')
+        );
+        $this->assertSame('موشن وکتوری هیرو ۴ فاز', $withGrant->json('assets.0.name'));
+
+        $this->get('/motion/' . $motion->slug . '/v1/animation.svg')
+            ->assertOk()
+            ->assertHeader('Content-Type', 'image/svg+xml; charset=utf-8')
+            ->assertSee('<svg', false);
     }
 }

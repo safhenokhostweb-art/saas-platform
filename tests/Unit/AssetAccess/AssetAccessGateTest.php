@@ -26,23 +26,23 @@ class AssetAccessGateTest extends TestCase
         return array_column($cards, 'id');
     }
 
-    public function test_template_cards_hide_the_kit_from_other_verticals_and_tease_it_inside_the_vertical(): void
+    public function test_template_cards_hide_every_ungranted_library_template_and_show_granted_ones(): void
     {
         $cards = array_merge(TemplateLibrary::list('header'), [['id' => 12, 'source' => 'saved', 'name' => 'mine']]);
 
         $none = AssetAccessGate::annotateTemplateCards($cards, SiteAssetEntitlements::none());
         $this->assertNotContains('lib:solar-header', $this->ids($none));
-        $this->assertContains('lib:header-glass', $this->ids($none));
+        $this->assertNotContains('lib:header-glass', $this->ids($none), 'no library template is public by default');
         $this->assertContains(12, $this->ids($none), 'saved templates are not platform assets');
         $this->assertArrayNotHasKey('access', $none[array_search(12, $this->ids($none), true)]);
 
-        $solarNoKit = AssetAccessGate::annotateTemplateCards($cards, SiteAssetEntitlements::make('solar_energy', []));
-        $card = $solarNoKit[array_search('lib:solar-header', $this->ids($solarNoKit), true)];
-        $this->assertTrue($card['access']['locked']);
-        $this->assertSame('نیازمند خرید', $card['access']['badge']);
+        // A licence vertical/kit no longer opens a template; only the grant does.
+        $solarKit = AssetAccessGate::annotateTemplateCards($cards, SiteAssetEntitlements::make('solar_energy', ['solar_industry_kit']));
+        $this->assertNotContains('lib:solar-header', $this->ids($solarKit));
 
-        $licensed = AssetAccessGate::annotateTemplateCards($cards, SiteAssetEntitlements::make('solar_energy', ['solar_industry_kit']));
-        $card = $licensed[array_search('lib:solar-header', $this->ids($licensed), true)];
+        $granted = AssetAccessGate::annotateTemplateCards($cards, SiteAssetEntitlements::make(null, [], ['template:header-glass']));
+        $this->assertContains('lib:header-glass', $this->ids($granted));
+        $card = $granted[array_search('lib:header-glass', $this->ids($granted), true)];
         $this->assertFalse($card['access']['locked']);
         $this->assertSame('available', $card['access']['state']);
     }

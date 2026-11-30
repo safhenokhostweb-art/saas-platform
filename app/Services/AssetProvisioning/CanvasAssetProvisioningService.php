@@ -65,6 +65,10 @@ class CanvasAssetProvisioningService
             'admin_id' => $adminId,
         ]);
 
+        // ADR-087/ADR-091: a grant is visible to the site on its next read,
+        // never after the cache TTL.
+        SiteAssetEntitlementService::bustSiteCache((int) $site->id);
+
         return $grant;
     }
 
@@ -195,6 +199,10 @@ class CanvasAssetProvisioningService
             'admin_id' => $adminId,
         ]);
 
+        // ADR-087/ADR-091: every grant change immediately invalidates the
+        // platform entitlement caches the customer site reads.
+        SiteAssetEntitlementService::bustSiteCache((int) $site->id);
+
         return true;
     }
 
@@ -209,7 +217,7 @@ class CanvasAssetProvisioningService
         string $assetKey,
         ?int $adminId = null,
     ): int {
-        return DB::transaction(function () use ($siteIds, $assetKind, $assetKey, $adminId) {
+        $count = DB::transaction(function () use ($siteIds, $assetKind, $assetKey, $adminId) {
             $count = 0;
             $sites = Site::query()->whereIn('id', $siteIds)->get();
             foreach ($sites as $site) {
@@ -219,6 +227,12 @@ class CanvasAssetProvisioningService
             }
             return $count;
         });
+
+        foreach ($siteIds as $siteId) {
+            SiteAssetEntitlementService::bustSiteCache((int) $siteId);
+        }
+
+        return $count;
     }
 
     /**

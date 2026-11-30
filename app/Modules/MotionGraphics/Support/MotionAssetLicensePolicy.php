@@ -56,7 +56,14 @@ final class MotionAssetLicensePolicy
      * @param array<string, mixed> $compatibility the asset's read-model compatibility map
      * @param string|null $assetId the asset's canonical id; required to admit a private asset
      */
-    public function decide(Site $site, array $compatibility, ?string $assetId = null): LicenseCompatibilityDecision
+    /**
+     * @param bool $packageBound true only for an item of the site's active
+     *   package: that package activation is itself the admin's explicit
+     *   assignment, so it replaces the per-site grant. Every other motion
+     *   (catalog, free public, premium) is delivered only through
+     *   site_asset_grants / motion_site_asset_grants, never as a default.
+     */
+    public function decide(Site $site, array $compatibility, ?string $assetId = null, bool $packageBound = false): LicenseCompatibilityDecision
     {
         if ($assetId !== null && MotionSiteAssetGrant::isGranted((int) $site->id, $assetId)) {
             return LicenseCompatibilityDecision::allow('license_asset_granted', 'The site holds a grant for this motion asset.');
@@ -68,6 +75,13 @@ final class MotionAssetLicensePolicy
 
         if (self::visibilityOf($compatibility) === MotionGraphic::VISIBILITY_PRIVATE) {
             return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This private motion asset has not been granted to this site.');
+        }
+
+        // ADR-087/ADR-091: no default motion list. Without a grant (or a
+        // package item, whose activation is the assignment) nothing reaches
+        // the site, not even a free public motion.
+        if (! $packageBound) {
+            return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This motion asset requires an explicit site grant.');
         }
 
         $accessType = $compatibility['access_type'] ?? null;

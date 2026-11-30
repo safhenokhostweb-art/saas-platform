@@ -82,18 +82,21 @@ class AssetAccessCatalogContractTest extends TestCase
         }
     }
 
-    public function test_the_solar_kit_is_restricted_and_generic_assets_stay_public(): void
+    public function test_every_library_template_is_grant_only_by_default(): void
     {
-        $solar = array_filter($this->libraryKeys(), fn (string $k) => str_starts_with($k, 'solar-'));
-        $this->assertNotEmpty($solar);
-
         $nobody = SiteAssetEntitlements::none();
-        foreach ($solar as $key) {
+        foreach ($this->libraryKeys() as $key) {
             $decision = AssetAccessCatalog::decide(AssetRef::KIND_TEMPLATE, $key, $nobody);
+            $this->assertFalse($decision->allowed(), $key);
             $this->assertSame(AssetAccessDecision::STATE_HIDDEN, $decision->state, $key);
         }
+        $this->assertNotEmpty($this->libraryKeys());
+
+        // Only the explicit per-site assignment opens a library template, even
+        // for the former "generic public" set.
         foreach (['header-glass', 'footer-minimal-light', 'page-store-home', 'hero-panorama'] as $key) {
-            $this->assertTrue(AssetAccessCatalog::decide(AssetRef::KIND_TEMPLATE, $key, $nobody)->allowed(), $key);
+            $granted = SiteAssetEntitlements::make(null, [], ['template:' . $key]);
+            $this->assertTrue(AssetAccessCatalog::decide(AssetRef::KIND_TEMPLATE, $key, $granted)->allowed(), $key);
         }
         foreach (array_keys(BlockRegistry::all()) as $type) {
             if ($type === 'header_glass_nimbus') {

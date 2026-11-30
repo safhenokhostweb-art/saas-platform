@@ -3,6 +3,7 @@
 namespace Tests\Feature\Modules\MotionGraphics\Library;
 
 use App\Models\Site;
+use App\Models\SiteAssetGrant;
 use App\Models\User;
 use App\Modules\MotionGraphics\Exceptions\MotionAdapterFailClosedException;
 use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
@@ -280,14 +281,27 @@ final class PrivateMotionLicensingTest extends TestCase
         $this->fetchManifest($site)->assertOk()->assertJsonPath('available', true)->assertJsonCount(0, 'assets');
     }
 
-    public function test_a_public_library_motion_reaches_a_site_whose_package_predates_it(): void
+    public function test_a_public_library_motion_outside_the_package_needs_an_explicit_grant(): void
     {
         $admin = $this->admin();
         $site = $this->createSite('A');
         $this->provision($site, $admin);
 
-        // Simulate a package activated before business-growth-motion existed.
+        // Simulate a package activated before business-growth-motion existed:
+        // the motion is public/free, but package membership is what authorizes
+        // delivery, so it must not appear through a default catalog any more.
         SiteAssetPackageItem::query()->where('asset_id', $this->uuid('business-growth-motion'))->delete();
+
+        $without = $this->fetchManifest($site)->assertOk();
+        $this->assertSame(['hero-motion'], $this->slugs($without));
+
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => 'business-growth-motion',
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
 
         $manifest = $this->fetchManifest($site)->assertOk();
         $this->assertSame(['business-growth-motion', 'hero-motion'], $this->slugs($manifest));

@@ -45,7 +45,7 @@ class RouteServiceProvider extends ServiceProvider
             // the Motion Graphics runtime manifest. Deliberately outside the
             // `web` group: a static, immutable asset gets no session or cookie.
             Route::get('motion/{slug}/{version}/animation.svg', \App\Http\Controllers\MotionLibraryAssetController::class)
-                ->where(['slug' => '[a-z0-9-]+', 'version' => 'v[0-9]+'])
+                ->where(['slug' => '[a-z0-9_-]+', 'version' => 'v[0-9]+'])
                 ->name('motion.library.asset');
 
             // ADR-081 — exclusive (customer_specific) library motions, only at

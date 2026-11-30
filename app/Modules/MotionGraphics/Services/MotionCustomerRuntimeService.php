@@ -137,7 +137,11 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
             // ADR-086: the same call enforces visibility, so a private item
             // whose grant was revoked leaves too (its lock reason is not a
             // published one, so it is dropped from `locked_assets`).
-            $license = $this->licensePolicy->decide($site, $projectionDto->assetReference->compatibility, $item->asset_id);
+            // ADR-087/091: the active package is the admin's explicit
+            // assignment of these items to this site, so a package item is not
+            // a default; it replaces the per-asset site_asset_grant. Motions
+            // outside the package are delivered only through a grant.
+            $license = $this->licensePolicy->decide($site, $projectionDto->assetReference->compatibility, $item->asset_id, true);
             if (! $license->allowed) {
                 $this->recordSkipped($site, $item->asset_id, (int) $item->active_version, $license->code, $context);
                 if (MotionAssetLicensePolicy::visibilityOf($projectionDto->assetReference->compatibility) === MotionGraphic::VISIBILITY_PUBLIC) {
@@ -171,18 +175,19 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
             );
         }
 
-        // ADR-086: after the package items, every public library motion the
-        // package does not bind (so a motion added to the catalog later
-        // reaches every runtime-enabled site without re-activation), then the
-        // granted private ones. Package items, even skipped ones, are never
-        // re-added here, so a bound version is never overridden.
+        // ADR-087/091: after the package items, only the motions this site
+        // holds an explicit grant for (canonical panel assignment). There is
+        // deliberately no "public catalog" list any more: a motion appears in
+        // a tenant's canvas only when it was assigned to that site, so an
+        // ungranted free/public motion can never leak into a customer runtime.
+        // Package items and bespoke assignments are never re-added here.
         $packageIds = [];
         foreach ($sitePackage?->items ?? [] as $item) {
             $packageIds[] = (string) $item->asset_id;
         }
         $bespokeIds = array_map(fn (CustomerRuntimeAssetEntry $a): string => $a->assetId, $bespoke);
         $seen = array_fill_keys([...$packageIds, ...$bespokeIds], true);
-        foreach ([...$this->publicCatalogAssetIds(), ...$grantedIds] as $assetId) {
+        foreach ($grantedIds as $assetId) {
             if (isset($seen[$assetId])) {
                 continue;
             }
@@ -273,27 +278,6 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
         }
 
         return $entries->fromProjection($projectionDto, (int) $site->id);
-    }
-
-    /**
-     * ADR-086: the public, enabled, published platform library motions, in
-     * catalog (publish) order. Only the curated library catalog is "public
-     * for everyone"; motions authored elsewhere reach a site through its
-     * package as before.
-     *
-     * @return list<string>
-     */
-    private function publicCatalogAssetIds(): array
-    {
-        return MotionGraphic::query()
-            ->where('access_type', 'free')
-            ->where('visibility', MotionGraphic::VISIBILITY_PUBLIC)
-            ->where('ownership_type', MotionGraphic::OWNERSHIP_GLOBAL)
-            ->where('runtime_enabled', true)
-            ->whereNotNull('published_version')
-            ->orderBy('id')
-            ->pluck('uuid')
-            ->all();
     }
 
     private function recordSkipped(Site $site, string $assetId, int $version, string $reason, MotionAdapterContext $context): void

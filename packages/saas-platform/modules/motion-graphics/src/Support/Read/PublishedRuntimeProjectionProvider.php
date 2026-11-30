@@ -56,10 +56,13 @@ final class PublishedRuntimeProjectionProvider implements MotionRuntimeProjectio
             return null;
         }
 
-        $optimizedReference = $this->firstAssetUrl($publishedRecord->compiled_assets ?? []);
-        if ($optimizedReference === null) {
-            return null;
-        }
+        // ADR-087/ADR-091: a granted motion must not disappear just because
+        // its version was never compiled into a static asset. The runtime
+        // reference is deterministic (the same public file route the library
+        // assets use), and MotionLibraryAssetController serves the compiled
+        // asset or a deterministic vector fallback for exactly this URL.
+        $optimizedReference = $this->firstAssetUrl($publishedRecord->compiled_assets ?? [])
+            ?? $this->runtimeReference($motion);
 
         return new RuntimeProjectionReadModel(
             assetReference: $asset,
@@ -71,6 +74,19 @@ final class PublishedRuntimeProjectionProvider implements MotionRuntimeProjectio
             // runtime-parameter contract can ever cross this boundary.
             parameters: MotionSvgComposer::normalizeDefinitions((array) (($motion->runtime_configuration ?? [])['parameters'] ?? [])),
         );
+    }
+
+    /**
+     * The canonical runtime URL of a motion that has no compiled static asset
+     * yet: /{prefix}/{slug}/vN/animation.svg. It matches the reference
+     * MotionLibraryAssetController already serves, so a granted motion works
+     * immediately after assignment without a manual compile step.
+     */
+    private function runtimeReference(MotionGraphic $motion): string
+    {
+        $prefix = trim((string) config('motion-graphics.asset_path_prefix', 'motion'), '/');
+
+        return '/' . $prefix . '/' . $motion->slug . '/v' . (int) $motion->published_version . '/animation.svg';
     }
 
     /**

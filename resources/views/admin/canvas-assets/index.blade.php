@@ -1620,18 +1620,27 @@
                            aria-label="جستجوی سایت"
                            class="w-full text-sm rounded-xl border-gray-200 px-3 py-2 focus:ring-2 focus:ring-indigo-300">
 
-                    <div class="flex items-center justify-between mt-3 mb-1.5">
-                        <label class="block text-xs font-medium text-gray-700">انتخاب سایت‌های مشتری</label>
+                    <div class="flex flex-wrap items-center justify-between gap-2 mt-3 mb-1.5">
                         <div class="flex items-center gap-2">
+                            <label class="flex items-center gap-1.5 text-xs font-medium text-gray-700 cursor-pointer select-none">
+                                <input type="checkbox"
+                                       data-testid="grant-select-all-sites"
+                                       :checked="grantAllFilteredSelected"
+                                       x-effect="$el.indeterminate = grantSomeFilteredSelected"
+                                       @change="toggleGrantSitesSelection()"
+                                       :disabled="grantFilteredSites.length === 0"
+                                       class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 disabled:opacity-40">
+                                <span>انتخاب همه سایت‌ها</span>
+                            </label>
                             <button type="button"
-                                    @click="selectAllGrantSites()"
-                                    :disabled="grantSites.length === 0"
-                                    class="text-[11px] text-indigo-600 hover:underline disabled:text-gray-400">انتخاب همه سایت‌ها</button>
-                            <span class="text-gray-300">|</span>
-                            <button type="button"
-                                    @click="grantSelectedSites = []"
-                                    class="text-[11px] text-gray-500 hover:underline">لغو انتخاب همه</button>
+                                    data-testid="grant-clear-sites"
+                                    @click="clearGrantSelection()"
+                                    :disabled="grantSelectedSites.length === 0"
+                                    class="text-[11px] text-gray-500 hover:underline disabled:text-gray-300 disabled:no-underline">لغو انتخاب همه</button>
                         </div>
+                        <span class="text-[11px] text-indigo-700 font-semibold" data-testid="grant-site-counter">
+                            <span x-text="grantSelectedSites.length"></span> از <span x-text="grantSites.length"></span> سایت انتخاب شده
+                        </span>
                     </div>
 
                     <div class="max-h-60 overflow-y-auto border border-gray-200 rounded-xl p-2 space-y-1 bg-gray-50/50">
@@ -1654,7 +1663,9 @@
                     </div>
                     <p class="text-[11px] text-gray-400 mt-1">
                         <span x-text="grantSites.length"></span> سایت موجود |
+                        <span x-text="grantFilteredSites.length"></span> سایت منطبق با جستجو |
                         <span x-text="grantSelectedSites.length"></span> سایت انتخاب شده
+                        <span x-show="grantSiteSearch.trim() !== ''">(انتخاب همه فقط سایت‌های منطبق را انتخاب می‌کند)</span>
                     </p>
                 </div>
 
@@ -1924,8 +1935,38 @@ document.addEventListener('alpine:init', () => {
         this.grantSelectedSites = [];
         this.grantModalOpen = true;
     },
+    // Every site that matches the current search (all sites when the search
+    // is empty). "Select all" never reaches beyond the filter the admin sees.
+    get grantFilteredSites() {
+        return this.grantSites.filter(site => this.grantSiteMatches(site));
+    },
+    // Checkbox `checked`: every visible site is selected.
+    get grantAllFilteredSelected() {
+        const visible = this.grantFilteredSites;
+        return visible.length > 0 && visible.every(site => this.grantSelectedSites.includes(site.id));
+    },
+    // Checkbox `indeterminate`: some, but not all, visible sites are selected.
+    get grantSomeFilteredSelected() {
+        const visible = this.grantFilteredSites;
+        const selected = visible.filter(site => this.grantSelectedSites.includes(site.id)).length;
+        return selected > 0 && selected < visible.length;
+    },
+    toggleGrantSitesSelection() {
+        const visible = this.grantFilteredSites.map(site => site.id);
+        if (visible.length === 0) return;
+        if (this.grantAllFilteredSelected) {
+            const visibleSet = new Set(visible);
+            this.grantSelectedSites = this.grantSelectedSites.filter(id => !visibleSet.has(id));
+            return;
+        }
+        this.grantSelectedSites = Array.from(new Set([...this.grantSelectedSites, ...visible]));
+    },
+    // Kept for the older plain link; now identical to the checkbox action.
     selectAllGrantSites() {
-        this.grantSelectedSites = this.grantSites.map(site => site.id);
+        this.toggleGrantSitesSelection();
+    },
+    clearGrantSelection() {
+        this.grantSelectedSites = [];
     },
     grantSiteMatches(site) {
         const term = this.grantSiteSearch.trim().toLowerCase();
