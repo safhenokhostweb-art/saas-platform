@@ -562,6 +562,12 @@ Route::prefix('admin')
             Route::post('/', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'storeAsset'])->name('assets.store');
             Route::post('convert', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'convertPayload'])->name('convert');
 
+            // Live Asset Studio (ADR-091): isolated real-runtime preview, loading
+            // a stored asset, and persisting/Applying the editor's latest state.
+            Route::post('live-preview', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'livePreview'])->name('live-preview');
+            Route::get('live-asset', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'liveAsset'])->name('live-asset.load');
+            Route::post('live-asset/save', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'saveLiveAsset'])->name('live-asset.save');
+
             // Buttons
             Route::post('button-packs', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'storeButtonPack'])->name('button-packs.store');
             Route::put('button-packs/{pack}', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'updateButtonPack'])->name('button-packs.update');

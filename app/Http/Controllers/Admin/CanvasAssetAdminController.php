@@ -17,6 +17,7 @@ use App\Services\AssetProvisioning\CanvasAssetAiBlueprintGenerator;
 use App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer;
 use App\Services\AssetProvisioning\CanvasAssetProvisioningService;
 use App\Services\AssetProvisioning\SiteAssetEntitlementService;
+use App\Services\ThemeBuilder\BlockRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,9 @@ use Illuminate\View\View;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 use SaaSPlatform\ThemeRuntime\Access\AssetAccessCatalog;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
+use SaaSPlatform\ThemeRuntime\BlockRegistry;
 use SaaSPlatform\ThemeRuntime\Contracts\AssetVersionMetadata;
+use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 use SaaSPlatform\ThemeRuntime\TemplateLibrary;
 
 /**
@@ -1849,6 +1852,550 @@ class CanvasAssetAdminController extends Controller
     /**
      * @return array{0: string, 1: class-string, 2: string}
      */
+    // ─────────────────────────────────────────────────────────────
+    // LIVE ASSET STUDIO (ADR-091)
+    // One isolated, real-runtime preview + two-way editor + apply path for
+    // every Canvas asset family. The preview never invents a second renderer:
+    // it calls the shared BlockRenderer with the real theme-runtime CSS/JS,
+    // exactly like customer-site's Canvas editor does.
+    // ─────────────────────────────────────────────────────────────
+
+    private const STUDIO_KINDS = ['header', 'footer', 'section', 'button', 'icon', 'motion'];
+
+    /**
+     * POST /admin/canvas-assets/live-preview
+     *
+     * Renders the current editor state of an asset as a complete, isolated
+     * HTML document for an <iframe srcdoc>. Every failure is a Persian 422
+     * (never a 500), so a half-typed JSON payload cannot take down the studio.
+     */
+    public function livePreview(Request $request, CanvasAssetPayloadNormalizer $normalizer): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['nullable', Rule::in(self::STUDIO_KINDS)],
+            'blocks' => ['nullable'],
+            'props' => ['nullable'],
+            'payload' => ['nullable'],
+            'description' => ['nullable', 'string', 'max:4000'],
+            'preview_html' => ['nullable', 'string', 'max:200000'],
+            'theme' => ['nullable', Rule::in(['light', 'dark'])],
+            'viewport' => ['nullable', Rule::in(['desktop', 'tablet', 'mobile'])],
+        ]);
+
+        $kind = (string) ($data['kind'] ?? 'header');
+        $theme = ($data['theme'] ?? 'light') === 'dark' ? 'dark' : 'light';
+        $viewport = (string) ($data['viewport'] ?? 'desktop');
+
+        try {
+            [$blocks, $source, $warnings] = $this->studioBlocks($normalizer, $data, $kind);
+
+            $body = match ($kind) {
+                'button', 'icon', 'motion' => $this->studioAssetBody($kind, (string) ($data['preview_html'] ?? '')),
+                default => $this->renderStudioBlocks($blocks),
+            };
+
+            $html = view('admin.canvas-assets.live-preview', [
+                'kind' => $kind,
+                'body' => $body,
+                'theme' => $theme,
+                'viewport' => $viewport,
+                'blocks' => $blocks,
+                'warnings' => $warnings,
+                'source' => $source,
+            ])->render();
+        } catch (ValidationException $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $this->firstValidationMessage($e),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Throwable $e) {
+            Log::warning('Canvas live preview failed', [
+                'kind' => $kind,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => 'پیش‌نمایش زنده ساخته نشد: '.$e->getMessage(),
+            ], 422);
+        }
+
+        return response()->json([
+            'ok' => true,
+            'kind' => $kind,
+            'source' => $source,
+            'warnings' => $warnings,
+            'blocks' => $blocks,
+            'html' => $html,
+            'meta' => [
+                'kind' => $kind,
+                'theme' => $theme,
+                'viewport' => $viewport,
+                'block_count' => count($blocks),
+            ],
+        ]);
+    }
+
+    /**
+     * GET /admin/canvas-assets/live-asset
+     *
+     * Loads one stored asset (header/footer/section/button pack/icon pack/
+     * motion) into the studio, including its current blocks and a safe
+     * preview body for the non-block families.
+     */
+    public function liveAsset(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(self::STUDIO_KINDS)],
+            'id' => ['required', 'integer', 'min:1'],
+        ]);
+
+        $kind = (string) $data['kind'];
+        $id = (int) $data['id'];
+
+        try {
+            if ($kind === 'header') {
+                $preset = CanvasHeaderPreset::query()->find($id);
+            } elseif ($kind === 'footer') {
+                $preset = CanvasFooterPreset::query()->find($id);
+            } elseif ($kind === 'section') {
+                $preset = CanvasSectionPreset::query()->find($id);
+            } else {
+                $preset = null;
+            }
+
+            if (in_array($kind, ['header', 'footer', 'section'], true)) {
+                if (! $preset) {
+                    return response()->json(['ok' => false, 'message' => 'دارایی موردنظر پیدا نشد.'], 422);
+                }
+
+                $blocks = is_array($preset->blocks) ? $preset->blocks : [];
+                if ($blocks === []) {
+                    $blocks = [$this->studioDefaultBlock($kind)];
+                }
+
+                return response()->json([
+                    'ok' => true,
+                    'kind' => $kind,
+                    'id' => (int) $preset->id,
+                    'title' => $preset->title,
+                    'slug' => $preset->slug,
+                    'version' => $preset->current_version ?: '1.0.0',
+                    'blocks' => $blocks,
+                    'preview_html' => '',
+                ]);
+            }
+
+            if ($kind === 'button') {
+                $pack = CanvasButtonPack::query()->with('presets')->find($id);
+                if (! $pack) {
+                    return response()->json(['ok' => false, 'message' => 'پکیج دکمه پیدا نشد.'], 422);
+                }
+
+                return response()->json([
+                    'ok' => true,
+                    'kind' => $kind,
+                    'id' => (int) $pack->id,
+                    'title' => $pack->title,
+                    'slug' => $pack->slug,
+                    'version' => $pack->current_version ?: '1.0.0',
+                    'blocks' => [],
+                    'preview_html' => $this->buttonPackPreview($pack),
+                ]);
+            }
+
+            if ($kind === 'icon') {
+                $pack = CanvasIconPack::query()->with('items')->find($id);
+                if (! $pack) {
+                    return response()->json(['ok' => false, 'message' => 'پکیج آیکن پیدا نشد.'], 422);
+                }
+
+                return response()->json([
+                    'ok' => true,
+                    'kind' => $kind,
+                    'id' => (int) $pack->id,
+                    'title' => $pack->title,
+                    'slug' => $pack->slug,
+                    'version' => $pack->current_version ?: '1.0.0',
+                    'blocks' => [],
+                    'preview_html' => $this->iconPackPreview($pack),
+                ]);
+            }
+
+            $motion = MotionGraphic::query()->find($id);
+            if (! $motion) {
+                return response()->json(['ok' => false, 'message' => 'موشن گرافیک پیدا نشد.'], 422);
+            }
+
+            return response()->json([
+                'ok' => true,
+                'kind' => 'motion',
+                'id' => (int) $motion->id,
+                'title' => $motion->name,
+                'slug' => $motion->slug,
+                'version' => $motion->current_version ?: ('1.0.'.(int) ($motion->published_version ?: 0)),
+                'blocks' => [],
+                'preview_html' => $this->motionPreview($motion),
+            ]);
+        } catch (\Throwable $e) {
+            Log::warning('Canvas live asset load failed', ['kind' => $kind, 'id' => $id, 'error' => $e->getMessage()]);
+
+            return response()->json(['ok' => false, 'message' => 'بارگذاری دارایی در استودیو ناموفق بود.'], 422);
+        }
+    }
+
+    /**
+     * POST /admin/canvas-assets/live-asset/save
+     *
+     * Persists the studio's latest state, bumps the SemVer (patch by default),
+     * writes the version row, busts the grant cache and optionally applies the
+     * new version to the chosen customer sites.
+     */
+    public function saveLiveAsset(Request $request, CanvasAssetPayloadNormalizer $normalizer): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['header', 'footer', 'section'])],
+            'id' => ['required', 'integer', 'min:1'],
+            'title' => ['nullable', 'string', 'max:191'],
+            'blocks' => ['required'],
+            'changelog' => ['nullable', 'string', 'max:2000'],
+            'version' => ['nullable', 'string', 'max:20'],
+            'apply_site_ids' => ['nullable', 'array'],
+            'apply_site_ids.*' => ['integer', 'exists:sites,id'],
+        ]);
+
+        $kind = (string) $data['kind'];
+        [, $modelClass, $assetKind] = $this->presetTarget($kind);
+
+        $preset = $modelClass::query()->find((int) $data['id']);
+        if (! $preset) {
+            return response()->json(['ok' => false, 'message' => 'دارایی موردنظر پیدا نشد.'], 422);
+        }
+
+        try {
+            $raw = $data['blocks'];
+            if (is_string($raw)) {
+                try {
+                    $raw = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
+                } catch (\JsonException $jsonError) {
+                    throw ValidationException::withMessages([
+                        'blocks' => 'JSON نامعتبر است: '.$jsonError->getMessage(),
+                    ]);
+                }
+            }
+
+            $normalized = $normalizer->normalize(['blocks' => $raw], $kind, $preset->slug);
+            if (($normalized['blocks'] ?? []) === []) {
+                throw ValidationException::withMessages([
+                    'blocks' => 'هیچ بلوک معتبری برای ذخیره وجود ندارد.',
+                ]);
+            }
+
+            $nextVersion = $this->nextStudioVersion((string) ($preset->current_version ?: '1.0.0'), $data['version'] ?? null);
+
+            DB::transaction(function () use ($preset, $normalized, $nextVersion, $data, $assetKind, $kind): void {
+                $attributes = [
+                    'blocks' => $normalized['blocks'],
+                    'current_version' => $nextVersion,
+                ];
+
+                if (trim((string) ($data['title'] ?? '')) !== '') {
+                    $attributes['title'] = trim((string) $data['title']);
+                }
+
+                $preset->update($attributes);
+
+                CanvasAssetVersion::create([
+                    'asset_kind' => $assetKind,
+                    'asset_slug' => $preset->slug,
+                    'version' => $nextVersion,
+                    'changelog' => trim((string) ($data['changelog'] ?? '')) !== ''
+                        ? trim((string) $data['changelog'])
+                        : 'ذخیره آخرین تغییرات از استودیوی زنده دارایی',
+                    'snapshot_summary' => [
+                        'name' => $preset->title,
+                        'block_type' => $normalized['blocks'][0]['type'] ?? null,
+                        'blocks' => count($normalized['blocks']),
+                        'source' => 'live_studio',
+                        'kind' => $kind,
+                        'studio' => true,
+                    ],
+                    'published_by_admin_id' => Auth::id(),
+                    'published_at' => now(),
+                ]);
+            });
+
+            SiteAssetEntitlementService::bustAssetCache($assetKind, $preset->slug);
+
+            $applied = [];
+            $siteIds = array_values(array_unique(array_map('intval', $data['apply_site_ids'] ?? [])));
+            foreach ($siteIds as $siteId) {
+                $site = Site::query()->find($siteId);
+                if (! $site) {
+                    continue;
+                }
+
+                $this->provisioningService->grantToSite(
+                    $site,
+                    $assetKind,
+                    $preset->slug,
+                    $nextVersion,
+                    SiteAssetGrant::SOURCE_ADMIN_GRANT,
+                    'live-studio',
+                    Auth::id(),
+                );
+                $applied[] = (int) $site->id;
+            }
+
+            return response()->json([
+                'ok' => true,
+                'message' => $applied === []
+                    ? "آخرین تغییرات ذخیره شد؛ نسخه {$nextVersion} ثبت شد."
+                    : "آخرین تغییرات ذخیره و نسخه {$nextVersion} روی ".count($applied).' سایت اعمال شد.',
+                'kind' => $kind,
+                'id' => (int) $preset->id,
+                'slug' => $preset->slug,
+                'version' => $nextVersion,
+                'blocks' => $normalized['blocks'],
+                'applied_site_ids' => $applied,
+            ]);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'ok' => false,
+                'message' => $this->firstValidationMessage($e),
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (\Throwable $e) {
+            Log::warning('Canvas live asset save failed', ['kind' => $kind, 'id' => $data['id'] ?? null, 'error' => $e->getMessage()]);
+
+            return response()->json([
+                'ok' => false,
+                'message' => 'ذخیره آخرین تغییرات ناموفق بود: '.$e->getMessage(),
+            ], 422);
+        }
+    }
+
+    /**
+     * @return array{0: array<int, array>, 1: string, 2: array<int, string>}
+     */
+    private function studioBlocks(CanvasAssetPayloadNormalizer $normalizer, array $data, string $kind): array
+    {
+        if ($kind === 'motion') {
+            return [[], 'motion', []];
+        }
+
+        if (in_array($kind, ['button', 'icon'], true)) {
+            return [[], 'studio', []];
+        }
+
+        $raw = null;
+        foreach (['blocks', 'props', 'payload'] as $key) {
+            if (! empty($data[$key])) {
+                $raw = $data[$key];
+                break;
+            }
+        }
+
+        if ($raw === null && trim((string) ($data['description'] ?? '')) !== '') {
+            $built = $normalizer->fromDescription((string) $data['description'], $kind);
+
+            return [$built['blocks'], $built['source'], $built['warnings']];
+        }
+
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            if (json_last_error() !== JSON_ERROR_NONE) {
+                throw ValidationException::withMessages([
+                    'blocks' => 'JSON نامعتبر است: '.json_last_error_msg(),
+                ]);
+            }
+            $raw = $decoded;
+        }
+
+        if ($raw === null) {
+            $raw = [$this->studioDefaultBlock($kind)];
+        }
+
+        if (is_array($raw) && isset($raw['type'])) {
+            $raw = [$raw];
+        }
+
+        $normalized = $normalizer->normalize(['blocks' => $raw], $kind);
+
+        return [$normalized['blocks'], $normalized['source'], $normalized['warnings']];
+    }
+
+    /**
+     * @return array{id: string, type: string, props: array<string, mixed>}
+     */
+    private function studioDefaultBlock(string $kind): array
+    {
+        $type = match ($kind) {
+            'footer' => 'nav_footer',
+            'section' => 'section',
+            'button' => 'button',
+            'icon' => 'icon',
+            default => 'nav_header',
+        };
+
+        $props = $type === 'nav_header'
+            ? SharedHeaderSchema::defaultProps('default')
+            : BlockRegistry::defaultProps($type);
+
+        if ($props === []) {
+            $props = ['text' => 'نمونهٔ پیش‌نمایش زنده'];
+        }
+
+        return [
+            'id' => 'studio_'.substr(md5($kind.(string) json_encode($props)), 0, 10),
+            'type' => $type,
+            'props' => $props,
+        ];
+    }
+
+    /**
+     * Render blocks through the one shared runtime renderer, with editor-only
+     * bridges off so the output matches customer-site's public page.
+     */
+    private function renderStudioBlocks(array $blocks): string
+    {
+        /** @var BlockRenderer $renderer */
+        $renderer = app(BlockRenderer::class);
+        $renderer->setContext([
+            'editor_mode' => false,
+            'preview_mode' => true,
+            'canvas_preview' => true,
+        ]);
+
+        return $renderer->renderBlocks($blocks);
+    }
+
+    private function studioAssetBody(string $kind, string $previewHtml): string
+    {
+        $previewHtml = $this->sanitizeStudioHtml($previewHtml);
+
+        if ($previewHtml !== '') {
+            return '<div class="tb-live-asset-stage" data-tb-live-asset="'.$kind.'">'.$previewHtml.'</div>';
+        }
+
+        if ($kind === 'motion') {
+            return '<div class="tb-live-asset-stage" data-tb-live-asset="motion">'
+                .'<div class="tb-live-motion-demo"><span class="tb-live-motion-orb"></span>'
+                .'<strong>پیش‌نمایش موشن گرافیک</strong>'
+                .'<p>کد موشن برای این دارایی ثبت نشده است؛ این نمونهٔ حرکت را در استودیو ببینید.</p>'
+                .'</div></div>';
+        }
+
+        return '<div class="tb-live-asset-stage" data-tb-live-asset="'.$kind.'">'
+            .'<div class="tb-live-motion-demo"><strong>پیش‌نمایش '.($kind === 'button' ? 'دکمه‌ها' : 'آیکن‌ها').'</strong>'
+            .'<p>نمونه‌ای برای این دارایی ذخیره نشده است.</p></div></div>';
+    }
+
+    private function sanitizeStudioHtml(string $html): string
+    {
+        $html = trim($html);
+        if ($html === '') {
+            return '';
+        }
+
+        $html = (string) preg_replace('#<\s*(script|iframe|object|embed|link|meta|base)\b[^>]*>.*?<\s*/\s*\1\s*>#is', '', $html);
+        $html = (string) preg_replace('#<\s*(script|iframe|object|embed|link|meta|base)\b[^>]*/?>#is', '', $html);
+        $html = (string) preg_replace('#\son[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)#i', '', $html);
+        $html = (string) preg_replace('#(javascript|vbscript)\s*:#i', '', $html);
+
+        return $html;
+    }
+
+    private function buttonPackPreview(CanvasButtonPack $pack): string
+    {
+        $items = [];
+        foreach ($pack->presets as $preset) {
+            $custom = $this->sanitizeStudioHtml((string) ($preset->preview_html ?? ''));
+            if ($custom !== '') {
+                $items[] = '<div class="tb-live-button-sample">'.$custom.'</div>';
+                continue;
+            }
+
+            $tokens = is_array($preset->css_tokens) ? $preset->css_tokens : [];
+            $style = [];
+            foreach ($tokens as $key => $value) {
+                if (is_string($key) && is_scalar($value) && preg_match('/^[a-z0-9-]+$/i', (string) $key)) {
+                    $style[] = $key.': '.$value;
+                }
+            }
+
+            $items[] = '<div class="tb-live-button-sample">'
+                .'<button type="button" class="tb-live-sample-button" style="'.e(implode('; ', $style)).'">'
+                .e((string) $preset->title).'</button></div>';
+        }
+
+        return '<div class="tb-live-button-gallery">'.implode('', $items).'</div>';
+    }
+
+    private function iconPackPreview(CanvasIconPack $pack): string
+    {
+        $items = [];
+        foreach ($pack->items as $item) {
+            $svg = $this->sanitizeSvg((string) ($item->svg_content ?? ''));
+            $items[] = '<figure class="tb-live-icon-sample">'
+                .'<div class="tb-live-icon-svg">'.($svg ?: '<span>◆</span>').'</div>'
+                .'<figcaption>'.e((string) $item->title).'</figcaption></figure>';
+        }
+
+        return '<div class="tb-live-icon-gallery">'.implode('', $items).'</div>';
+    }
+
+    private function motionPreview(MotionGraphic $motion): string
+    {
+        $definition = $motion->source_definition_json;
+        $html = is_array($definition) ? (string) ($definition['html'] ?? '') : '';
+        $html = $this->sanitizeStudioHtml($html);
+
+        if ($html !== '') {
+            return $html;
+        }
+
+        return '<div class="tb-live-motion-demo"><span class="tb-live-motion-orb"></span>'
+            .'<strong>'.e((string) $motion->name).'</strong>'
+            .'<p>'.e(trim((string) ($motion->description ?? '')) ?: 'نمونهٔ حرکت این موشن گرافیک در محیط ایزوله.').'</p></div>';
+    }
+
+    private function nextStudioVersion(string $current, ?string $requested): string
+    {
+        $current = trim($current) !== '' ? trim($current) : '1.0.0';
+        $next = $this->bumpPatchVersion($current);
+
+        $requested = trim((string) $requested);
+        if ($requested === '') {
+            return $next;
+        }
+
+        if (! preg_match('/^\d+\.\d+\.\d+$/', $requested)) {
+            throw ValidationException::withMessages([
+                'version' => 'شماره نسخه باید در قالب SemVer باشد؛ مثلاً 1.0.2.',
+            ]);
+        }
+
+        if (version_compare($requested, $current, '<=')) {
+            throw ValidationException::withMessages([
+                'version' => "نسخه جدید ({$requested}) باید بزرگ‌تر از نسخه فعلی ({$current}) باشد.",
+            ]);
+        }
+
+        return $requested;
+    }
+
+    private function bumpPatchVersion(string $current): string
+    {
+        $parts = explode('.', $current);
+        if (count($parts) !== 3 || ! ctype_digit($parts[0]) || ! ctype_digit($parts[1]) || ! ctype_digit($parts[2])) {
+            return '1.0.1';
+        }
+
+        return $parts[0].'.'.$parts[1].'.'.((int) $parts[2] + 1);
+    }
+
     private function presetTarget(string $kind): array
     {
         return match ($kind) {

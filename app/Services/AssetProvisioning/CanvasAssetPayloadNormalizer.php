@@ -61,6 +61,7 @@ class CanvasAssetPayloadNormalizer
     public function __construct(
         private readonly CanvasAssetContentSanitizer $sanitizer,
         private readonly ElementorToCanvasAdapter $elementor,
+        private readonly HtmlTailwindToCanvasAdapter $html,
         private readonly CanvasAssetAiBlueprintGenerator $generator,
     ) {}
 
@@ -74,7 +75,15 @@ class CanvasAssetPayloadNormalizer
         $kind = in_array($kind, self::KINDS, true) ? $kind : 'header';
 
         if (is_string($raw)) {
-            $raw = $this->decode($raw);
+            // The admin HTML/Tailwind tab and the bulk "payload" box both send
+            // markup as a plain string; detect it before the JSON decoder so a
+            // pasted <header> is converted instead of rejected as broken JSON.
+            $trimmed = ltrim($raw);
+            if (str_starts_with($trimmed, '<') && $this->html->supports(['html' => $trimmed])) {
+                $raw = ['html' => $trimmed, 'kind' => $kind];
+            } else {
+                $raw = $this->decode($raw);
+            }
         }
 
         if (! is_array($raw) || $raw === []) {
@@ -87,7 +96,25 @@ class CanvasAssetPayloadNormalizer
         $source = 'canvas';
         $meta = [];
 
-        // 1) Raw Elementor document.
+        // 1) Authored HTML / Tailwind markup (ADR-091): map structure and
+        // utilities onto canonical Canvas props; keep sections' inner HTML.
+        if ($this->html->supports($raw)) {
+            $converted = $this->html->convert($raw);
+
+            // The payload's explicit kind still wins, so the same markup can be
+            // imported as a footer when the owner selected the footer tab.
+            $blocks = $this->normalizeBlocks($converted['blocks'], $kind, $presetSlug, $warnings);
+
+            return [
+                'blocks' => $blocks,
+                'kind' => $kind,
+                'source' => 'html',
+                'warnings' => array_values(array_unique(array_merge($converted['warnings'] ?? [], $warnings))),
+                'meta' => $converted['meta'] ?? [],
+            ];
+        }
+
+        // 2) Raw Elementor document.
         if ($this->elementor->supports($raw)) {
             if ($kind !== 'header') {
                 throw ValidationException::withMessages([
@@ -110,7 +137,7 @@ class CanvasAssetPayloadNormalizer
             ];
         }
 
-        // 2) Blocks wrapper / list / single editor block / canonical preset.
+        // 3) Blocks wrapper / list / single editor block / canonical preset.
         $blocks = $this->extractBlocks($raw, $kind, $warnings);
         $blocks = $this->normalizeBlocks($blocks, $kind, $presetSlug, $warnings);
 
@@ -480,6 +507,19 @@ class CanvasAssetPayloadNormalizer
             }
 
             if (is_string($value)) {
+                // Authored CSS and rich HTML are code, not prose: cleaning or
+                // truncating them at the text limit would silently break the
+                // 1:1 fidelity the HTML adapter promised. Both still pass the
+                // HTML/CSS scrubbers before they reach this point.
+                if ($key === 'custom_css') {
+                    $clean[$key] = mb_substr($value, 0, 200000);
+                    continue;
+                }
+                if ($key === 'content' && $depth > 0) {
+                    $clean[$key] = mb_substr($value, 0, 400000);
+                    continue;
+                }
+
                 $clean[$key] = $this->sanitizer->cleanText($value, 1000);
                 continue;
             }

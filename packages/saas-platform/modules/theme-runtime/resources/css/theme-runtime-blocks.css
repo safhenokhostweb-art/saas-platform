@@ -671,8 +671,8 @@ html.tb-search-open { overflow: hidden; }
 /* ─── Phase 1 (ADR-067): commercial header (blocks/site-header.js) ─────
  * The classes sit on the page's banner element (the host's <header>), so
  * sticking and the overlay work whatever wraps the block. */
-.tb-nav-header-inner { transition: min-height 0.25s ease, padding 0.25s ease; }
-.tb-nav-header-logo { transition: font-size 0.25s ease; }
+.tb-nav-header-inner { transition: min-height var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out), padding var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out); }
+.tb-nav-header-logo { transition: font-size var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out); }
 .tb-hdr-sticky { position: sticky; top: 0; z-index: 900; transition: box-shadow 0.25s ease, background-color 0.25s ease, transform 0.3s ease; }
 .tb-hdr-sticky.is-scrolled { box-shadow: 0 10px 30px -16px rgba(15, 23, 42, 0.35); }
 /* ADR-082 step 4: the shrink is optional (.tb-hdr-no-shrink) and sized by the header (--tb-hdr-shrink-h, --tb-hdr-logo-scale). */
@@ -1167,7 +1167,7 @@ a.tb-slide-link { display: block; color: inherit; text-decoration: none; width: 
    now shrinks to the row, the image keeps its size and the name wraps, at
    most two lines on phones. */
 .tb-nav-header-logo--image { display: inline-flex; align-items: center; gap: 0.6rem; flex: 0 1 auto; min-width: 0; max-width: 100%; }
-.tb-nav-header-logo-img { display: block; flex-shrink: 0; height: var(--tb-logo-h, 40px); width: auto; max-width: min(14rem, 45vw); object-fit: contain; transition: height 0.25s ease; }
+.tb-nav-header-logo-img { display: block; flex-shrink: 0; height: var(--tb-logo-h, 40px); width: auto; max-width: min(14rem, 45vw); object-fit: contain; transition: height var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out); }
 .tb-nav-header-logo-text { line-height: 1.2; min-width: 0; overflow-wrap: anywhere; }
 @media (max-width: 767.98px) { .tb-nav-header-logo-text { font-size: 1.05rem; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; } }
 .tb-hdr-sticky.is-scrolled:not(.tb-hdr-no-shrink) .tb-nav-header-logo-img { height: calc(var(--tb-logo-h, 40px) * var(--tb-hdr-logo-scale, 0.8)); }

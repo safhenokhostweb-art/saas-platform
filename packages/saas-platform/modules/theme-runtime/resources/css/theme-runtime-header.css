@@ -155,7 +155,11 @@
 :is(.tb-hdr-sticky.is-scrolled .tb-nav-header,.tb-nav-header.tb-hdr-sticky.is-scrolled)[data-tb-hdr-set~="scrolled-text"]{color:var(--tb-hdr-scrolled-text)!important;}
 :is(.tb-hdr-sticky.is-scrolled .tb-nav-header,.tb-nav-header.tb-hdr-sticky.is-scrolled)[data-tb-hdr-set~="scrolled-shadow"]{box-shadow:var(--tb-hdr-scrolled-shadow);}
 .tb-hdr-sticky.is-scrolled.tb-hdr-own-shadow{box-shadow:none;}
-.tb-nav-header:is([data-tb-hdr-set~="scrolled-bg"],[data-tb-hdr-set~="scrolled-text"]){transition:background-color .25s ease,color .25s ease,box-shadow .25s ease;}
+/* ADR-091: one duration/easing pair for every header transition. The
+   fallbacks equal HeaderStyleVars::VARS defaults; authored values win. */
+.tb-nav-header:is([data-tb-hdr-set~="scrolled-bg"],[data-tb-hdr-set~="scrolled-text"]){transition:background-color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),box-shadow var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out);}
+.tb-nav-header :is(.tb-nav-header-cta,.tb-nav-header-icon-link,.tb-nav-header-toggle,.tb-nav-header-search-input,.tb-nav-header-menu-panel .tb-nav-header-link,.tb-nav-header-menu-panel .nav-link){transition:background-color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),border-color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),box-shadow var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),transform var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out);}
+@media(prefers-reduced-motion:reduce){.tb-nav-header,.tb-nav-header *{transition-duration:0ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important;}}
 .tb-nav-header[data-tb-hdr-set~="burger-color"] .tb-nav-header-toggle{color:var(--tb-hdr-burger-color);}
 .tb-nav-header[data-tb-hdr-set~="burger-size"] .tb-nav-header-toggle .tb-icon-svg{width:var(--tb-hdr-burger-size);height:var(--tb-hdr-burger-size);}
 

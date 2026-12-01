@@ -1149,7 +1149,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 @include('theme-runtime::canvas.control-field')
 
                                 {{-- image (TB3-07) --}}
-                                <template x-if="schemaDef.type === 'image'">
+                                <template x-if="schemaDef.type === 'image' || schemaDef.type === 'media'">
                                     <div>
                                         <div x-show="selectedBlock.props[propKey] && schemaDef.media_kind !== 'video'" class="mb-2 relative rounded-lg overflow-hidden border border-slate-200 bg-slate-50" style="height:80px;">
                                             <img :src="selectedBlock.props[propKey]" class="w-full h-full object-cover">
@@ -2721,6 +2721,10 @@ function themeCanvas() {
                 'curved_badge': { content: 'curved_badge_text', style: 'curved_topbar_social_bg', advanced: 'curved_badge_url' },
                 'curved_menu_start': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
                 'curved_menu_end': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
+                // ADR-091: the header's own surface opens Transitions & Scroll
+                // Motion directly; the blockDblClicked handler selects the
+                // Style tab for this target so the transition field resolves.
+                'motion': { content: 'shrink_on_scroll', style: 'transition_duration', advanced: 'shrink_on_scroll' },
             };
             const mapping = targetMap[targetKey];
             let targetField = explicit || targetKey;
@@ -4035,7 +4039,10 @@ function themeCanvas() {
                 }
 
                 case 'blockDblClicked': {
-                    const activeTab = this.selectedTab || 'content';
+                    // ADR-091: the motion target lives on the Advanced tab
+                    // (shrink, duration/easing); a double-click on the header
+                    // surface must open that accordion, not the Content tab.
+                    const activeTab = d.inspectorTarget === 'motion' ? 'advanced' : (this.selectedTab || 'content');
                     const explicitTargets = {
                         content: d.targetContent,
                         style: d.targetStyle,

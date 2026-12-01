@@ -17,7 +17,7 @@ class Phase02cCanonicalHarmonizationTest extends TestCase
 {
     /** Top-level field types the platform Canvas content tab has a control for. */
     private const EDITABLE_TYPES = [
-        'string', 'text', 'textarea', 'rich_text', 'link', 'image', 'repeater', 'array',
+        'string', 'text', 'textarea', 'rich_text', 'link', 'image', 'media', 'repeater', 'array',
         'number', 'motion', 'boolean', 'select', 'color',
         'motion_params', // ADR-079: per-asset runtime parameters (site Canvas renders them; platform shows a hint)
         'icon', // Phase 0.6 (ADR-065): the shared icon picker

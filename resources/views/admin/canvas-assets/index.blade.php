@@ -120,6 +120,11 @@
                     <span>پاک‌سازی گرنت‌های یتیم</span>
                 </button>
             </form>
+            <button type="button" onclick="window.TBStudio && TBStudio.openNew('header')"
+                    class="px-3.5 py-2 bg-violet-600 hover:bg-violet-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
+                <span>استودیوی زندهٔ دارایی</span>
+            </button>
             <button type="button" @click="openAiModal()"
                     class="px-3.5 py-2 bg-gradient-to-l from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
@@ -259,6 +264,10 @@
                             <button type="button" @click="openVersionModal('{{ AssetRef::KIND_BUTTON_PACK }}', '{{ $pack->slug }}', '{{ route('admin.canvas-assets.button-packs.publish-version', $pack) }}', '{{ $pack->current_version }}')"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                 انتشار نسخه
+                            </button>
+                            <button type="button" onclick="window.TBStudio && TBStudio.openAsset('button', {{ $pack->id }})"
+                                    class="text-xs px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-medium transition">
+                                ویرایش زنده و پیش‌نمایش
                             </button>
                         </div>
                         <div class="flex items-center gap-1">
@@ -557,6 +566,10 @@
                                     class="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                 انتشار نسخه
                             </button>
+                            <button type="button" onclick="window.TBStudio && TBStudio.openAsset('icon', {{ $pack->id }})"
+                                    class="text-xs px-3 py-1.5 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-medium transition">
+                                ویرایش زنده و پیش‌نمایش
+                            </button>
                         </div>
                         <div class="flex items-center gap-1">
                             <button type="button" onclick="document.getElementById('modal-edit-iconpack-{{ $pack->id }}').showModal()"
@@ -822,6 +835,10 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
                                     </button>
+                                    <button type="button" onclick="window.TBStudio && TBStudio.openAsset('header', {{ $header->id }})"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-medium transition">
+                                        ویرایش زنده و پیش‌نمایش
+                                    </button>
                                     <button type="button"
                                             data-price-kind="{{ AssetRef::KIND_HEADER }}"
                                             data-price-key="{{ $header->slug }}"
@@ -905,6 +922,8 @@
             </div>
             <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
                 <button type="button" onclick="document.getElementById('modal-create-header').close()" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl">انصراف</button>
+                <button type="button" onclick="(function(btn){ var form = btn.closest('form'); var area = form ? form.querySelector('textarea[name=blocks]') : null; if (window.TBStudio) { TBStudio.openNew('header', area ? area.value : ''); } })(this)"
+                        class="px-4 py-2 text-xs font-medium bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 rounded-xl">پیش‌نمایش زنده</button>
                 <button type="submit" class="px-4 py-2 text-xs font-medium bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl">ایجاد قالب هدر</button>
             </div>
         </form>
@@ -1006,6 +1025,10 @@
                                             @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
+                                    </button>
+                                    <button type="button" onclick="window.TBStudio && TBStudio.openAsset('footer', {{ $footer->id }})"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-medium transition">
+                                        ویرایش زنده و پیش‌نمایش
                                     </button>
                                     <button type="button"
                                             data-price-kind="{{ AssetRef::KIND_FOOTER }}"
@@ -1192,6 +1215,10 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
                                     </button>
+                                    <button type="button" onclick="window.TBStudio && TBStudio.openAsset('section', {{ $section->id }})"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-medium transition">
+                                        ویرایش زنده و پیش‌نمایش
+                                    </button>
                                     <button type="button"
                                             data-price-kind="{{ AssetRef::KIND_SECTION }}"
                                             data-price-key="{{ $section->slug }}"
@@ -1377,6 +1404,10 @@
                                             @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
+                                    </button>
+                                    <button type="button" onclick="window.TBStudio && TBStudio.openAsset('motion', {{ $motion->id }})"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-violet-50 hover:bg-violet-100 text-violet-700 border border-violet-200 font-medium transition">
+                                        ویرایش زنده و پیش‌نمایش
                                     </button>
                                     <button type="button" onclick="document.getElementById('modal-edit-motion-{{ $motion->id }}').showModal()"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -1911,13 +1942,16 @@
                 <button type="button" @click="aiModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg">✕</button>
             </div>
 
-            <div class="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl text-xs font-semibold">
+            <div class="grid grid-cols-3 gap-2 p-1 bg-gray-100 rounded-xl text-xs font-semibold">
                 <button type="button" @click="aiTab = 'elementor'"
                         :class="aiTab === 'elementor' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'"
-                        class="py-2 rounded-lg transition">۱) تبدیل کد المنتور</button>
+                        class="py-2 rounded-lg transition">۱) کد المنتور</button>
                 <button type="button" @click="aiTab = 'assistant'"
                         :class="aiTab === 'assistant' ? 'bg-white text-fuchsia-700 shadow-sm' : 'text-gray-500'"
-                        class="py-2 rounded-lg transition">۲) ساخت سریع با توضیح فارسی</button>
+                        class="py-2 rounded-lg transition">۲) ساخت با توضیح فارسی</button>
+                <button type="button" @click="aiTab = 'html'"
+                        :class="aiTab === 'html' ? 'bg-white text-emerald-700 shadow-sm' : 'text-gray-500'"
+                        class="py-2 rounded-lg transition">۳) کد HTML / Tailwind</button>
             </div>
 
             <form method="POST" action="{{ route('admin.canvas-assets.assets.store') }}" class="space-y-4" @submit="aiError = ''">
@@ -1985,6 +2019,18 @@
                     </div>
                 </div>
 
+                <div x-show="aiTab === 'html'" class="space-y-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">کد کامل HTML / Tailwind دارایی</label>
+                        <textarea x-model="aiHtml" rows="7" dir="ltr"
+                                  class="w-full text-[11px] font-mono rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                                  placeholder='<header class="sticky top-0 bg-white/90 backdrop-blur-md"> ... </header>'></textarea>
+                    </div>
+                    <span class="text-[11px] text-gray-400 block">
+                        ساختار (لوگو، منو، دکمه‌ها، جستجو)، رنگ‌ها، فاصله‌ها، گردی، سایه و ترانزیشن‌های Tailwind به فیلدهای اینسپکتور Canvas نگاشت می‌شوند؛ اسکریپت‌ها حذف و استایل‌های تگ style به‌صورت ایزوله حفظ می‌شوند.
+                    </span>
+                </div>
+
                 <div x-show="aiTab === 'assistant'" class="space-y-2">
                     <label class="block text-xs font-semibold text-gray-700 mb-1">توضیح فارسی قالب</label>
                     <textarea x-model="aiDescription" rows="5"
@@ -2003,6 +2049,15 @@
                 </div>
 
                 <div x-show="aiError" style="display: none;" class="bg-rose-50 border border-rose-200 text-rose-800 px-3 py-2 rounded-xl text-xs" x-text="aiError"></div>
+
+                <div x-show="aiMeta && aiMeta.features && aiFeatureLabels().length > 0" style="display: none;" class="bg-emerald-50 border border-emerald-200 text-emerald-900 px-3 py-2 rounded-xl text-xs space-y-1">
+                    <div class="font-bold">قابلیت‌های شناسایی‌شده در کد:</div>
+                    <div class="flex flex-wrap gap-1.5">
+                        <template x-for="label in aiFeatureLabels()" :key="label">
+                            <span class="px-2 py-0.5 rounded-full bg-white border border-emerald-200 text-emerald-700 text-[10px] font-semibold" x-text="label"></span>
+                        </template>
+                    </div>
+                </div>
 
                 <div x-show="aiWarnings.length > 0" style="display: none;" class="bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-xl text-xs space-y-1">
                     <div class="font-bold">گزارش تبدیل:</div>
@@ -2220,6 +2275,7 @@ document.addEventListener('alpine:init', () => {
     aiIsActive: true,
     aiSource: '',
     aiDescription: '',
+    aiHtml: '',
     aiJson: '',
     aiBusy: false,
     aiError: '',
@@ -2365,6 +2421,21 @@ document.addEventListener('alpine:init', () => {
         };
         reader.readAsText(file, 'utf-8');
     },
+    aiFeatureLabels() {
+        const features = (this.aiMeta && this.aiMeta.features) ? this.aiMeta.features : {};
+        const labels = {
+            sticky: 'چسبان هنگام اسکرول',
+            search: 'جستجو',
+            mobile_menu: 'منوی موبایل',
+            topbar: 'نوار بالایی',
+            dropdown: 'منوی کشویی',
+            social: 'شبکه‌های اجتماعی',
+            grid: 'چیدمان گرید',
+            animation: 'انیمیشن/ترانزیشن',
+            forms: 'فرم',
+        };
+        return Object.keys(labels).filter((key) => !!features[key]).map((key) => labels[key]);
+    },
     aiErrorMessage(data) {
         if (data && data.errors) {
             const keys = Object.keys(data.errors);
@@ -2389,6 +2460,8 @@ document.addEventListener('alpine:init', () => {
 
         if (this.aiTab === 'assistant') {
             body.append('description', this.aiDescription || '');
+        } else if (this.aiTab === 'html') {
+            body.append('payload', this.aiHtml || '');
         } else {
             body.append('payload', this.aiSource || '');
         }
@@ -2432,5 +2505,7 @@ document.addEventListener('alpine:init', () => {
 }));
 });
 </script>
+
+@include('admin.canvas-assets.partials.live-studio')
 
 @endsection

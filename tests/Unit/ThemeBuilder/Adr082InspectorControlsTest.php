@@ -198,10 +198,15 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame([
             'topbar_hide_mobile', 'search_scope',
             'sticky', 'sticky_hide_on_scroll',
-            'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink', 'scrolled_bg_color', 'scrolled_text_color',
+            'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink',
             'z_index', 'transparent_over_hero', 'transparent_text_color',
+            // ADR-091: Transitions & Scroll Motion (one consolidated section).
+            'shrink_on_scroll', 'shrink_height', 'shrink_logo_scale', 'transition_duration', 'transition_easing',
+            'scrolled_bg_color', 'scrolled_text_color', 'scrolled_box_shadow',
             'burger_breakpoint', 'drawer_style', 'drawer_side',
             'compact_below', 'menu_aria_label',
+            // ADR-091: authored CSS, scoped to this header only.
+            'custom_css',
         ], $byPanel['advanced']);
 
         // ADR-091: the two independent social visibility switches are Content

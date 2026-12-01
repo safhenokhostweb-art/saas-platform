@@ -354,12 +354,32 @@ final class SharedHeaderSchema
             'sticky_devices'        => ['type' => 'select', 'label' => 'چسبان در دستگاه‌های', 'options' => ['all' => 'همه دستگاه‌ها', 'desktop_tablet' => 'دسکتاپ و تبلت', 'desktop' => 'فقط دسکتاپ'], 'default' => 'all', 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
             'sticky_offset'         => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله از بالای صفحه هنگام چسبیدن', 'default' => 12, 'min' => 0, 'max' => 300, 'step' => 1, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
             'scroll_threshold'      => ['type' => 'range', 'unit' => 'px', 'label' => 'میزان اسکرول تا تغییر حالت', 'default' => 8, 'min' => 0, 'max' => 600, 'step' => 1, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
-            'sticky_shrink'         => ['type' => 'boolean', 'label' => 'کوچک‌شدن هدر هنگام اسکرول', 'default' => false, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
-            'scrolled_bg_color'     => ['type' => 'color', 'label' => 'رنگ پس‌زمینه پس از اسکرول', 'default' => '', 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
-            'scrolled_text_color'   => ['type' => 'color', 'label' => 'رنگ متن پس از اسکرول', 'default' => '', 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
+            // Legacy shrink switch: kept so pre-existing presets keep rendering.
+            // New work uses shrink_on_scroll below; the renderer treats either
+            // explicit false as `noshrink`.
+            'sticky_shrink'         => ['type' => 'boolean', 'label' => 'کوچک‌شدن هدر هنگام اسکرول (قدیمی)', 'default' => false, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
             'z_index'               => ['type' => 'number', 'label' => 'ترتیب لایه (z-index)', 'default' => 900, 'min' => 1, 'max' => 9999, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['sticky' => true]],
             'transparent_over_hero' => ['type' => 'boolean', 'label' => 'شفاف روی بنر بالای صفحه', 'default' => false, 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول'],
             'transparent_text_color' => ['type' => 'color', 'label' => 'رنگ متن روی پس‌زمینه شفاف', 'default' => '', 'panel' => 'advanced', 'group' => 'هدر چسبان و اسکرول', 'condition' => ['transparent_over_hero' => true]],
+
+            // ─── Advanced: Transitions & Scroll Motion (ADR-091) ──────────────
+            // One consolidated section for the shrink behaviour, its geometry
+            // and the duration/easing every header transition shares. Every
+            // value is read by HeaderStyleVars::forHeader() and consumed by
+            // theme-runtime-header.css / theme-runtime-blocks.css; nothing is
+            // hardcoded per header. The initial height is the existing
+            // `min_height` field (--tb-hdr-min-h), so there is one control per
+            // variable, not two writing the same property.
+            'shrink_on_scroll'      => ['type' => 'boolean', 'label' => 'فعال‌سازی کوچک‌شدن هدر هنگام اسکرول (Shrink on Scroll)', 'default' => false, 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
+            'shrink_height'         => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع هدر پس از اسکرول (Shrink Height)', 'default' => 56, 'min' => 32, 'max' => 160, 'step' => 1, 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true, 'shrink_on_scroll' => true]],
+            'shrink_logo_scale'     => ['type' => 'range', 'unit' => '%', 'label' => 'مقیاس لوگو پس از اسکرول (Shrink Logo Scale)', 'default' => 80, 'min' => 30, 'max' => 100, 'step' => 1, 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true, 'shrink_on_scroll' => true]],
+            // Stored in milliseconds; `number` because the shared Inspector
+            // unit vocabulary has no `ms` unit and the label carries it.
+            'transition_duration'   => ['type' => 'number', 'label' => 'مدت ترانزیشن (میلی‌ثانیه)', 'default' => 300, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
+            'transition_easing'     => ['type' => 'select', 'label' => 'نوع حرکت (Transition Easing)', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
+            'scrolled_bg_color'     => ['type' => 'color', 'label' => 'رنگ پس‌زمینه پس از اسکرول', 'default' => '', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
+            'scrolled_text_color'   => ['type' => 'color', 'label' => 'رنگ متن پس از اسکرول', 'default' => '', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
+            'scrolled_box_shadow'   => ['type' => 'shadow', 'label' => 'سایه پس از اسکرول', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
 
             // Advanced: Mobile Menu (Drawer / Popover)
             'burger_breakpoint'     => ['type' => 'select', 'label' => 'نمایش منوی همبرگری', 'options' => ['mobile' => 'موبایل (کمتر از ۷۶۸ پیکسل)', 'tablet' => 'تبلت و موبایل (کمتر از ۱۰۲۴ پیکسل)', 'always' => 'همیشه', 'never' => 'هرگز'], 'default' => 'mobile', 'panel' => 'advanced', 'group' => 'منوی موبایل'],
@@ -374,6 +394,14 @@ final class SharedHeaderSchema
             // Advanced: Order & A11y
             'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'], 'group' => 'چیدمان'],
             'menu_aria_label'       => ['type' => 'string', 'label' => 'نام منو برای صفحه‌خوان', 'default' => 'منوی اصلی', 'panel' => 'advanced', 'group' => 'دسترس‌پذیری'],
+
+            // ─── Advanced: authored CSS (ADR-091 skin-scoped isolation) ───────
+            // The importer keeps the source stylesheet here instead of
+            // dropping it. BlockRenderer scopes every selector under this
+            // header's #id and strips page-level selectors, so one imported
+            // header can never restyle another header or block. Editable in
+            // the Canvas inspector like any other field.
+            'custom_css'            => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین هدر)', 'default' => '', 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)'],
             'asset_version'         => ['type' => 'string', 'label' => 'نسخه هدر', 'default' => '1.2.0', 'group' => 'پیشرفته'],
             '_preset_slug'          => ['type' => 'string', 'label' => 'شناسه preset هدر', 'default' => '', 'group' => 'پیشرفته', 'hidden' => true],
 

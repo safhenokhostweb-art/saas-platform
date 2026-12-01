@@ -5206,8 +5206,14 @@ class BlockRenderer
             if ($this->flag($props['sticky_hide_on_scroll'] ?? false)) {
                 $headerFlags[] = 'smart';
             }
-            // ADR-082 step 4: the scroll shrink can be turned off.
-            if (array_key_exists('sticky_shrink', $props) && !$this->flag($props['sticky_shrink'])) {
+            // ADR-082 step 4 / ADR-091: the scroll shrink can be turned off.
+            // The canonical shrink_on_scroll wins when set; an absent key
+            // falls back to the legacy sticky_shrink, and when both are
+            // absent the stylesheet default (shrink on) is untouched.
+            $shrinkSwitch = array_key_exists('shrink_on_scroll', $props)
+                ? $this->flag($props['shrink_on_scroll'])
+                : (array_key_exists('sticky_shrink', $props) ? $this->flag($props['sticky_shrink']) : null);
+            if ($shrinkSwitch === false) {
                 $headerFlags[] = 'noshrink';
             }
         }
@@ -5287,6 +5293,12 @@ class BlockRenderer
             $headerClass .= ' ' . implode(' ', $headerStyle['classes']);
         }
         $headerSetAttr = $headerStyle['set'] !== [] ? ' data-tb-hdr-set="' . implode(' ', $headerStyle['set']) . '"' : '';
+        // ADR-091: the authored stylesheet is scoped to this header only.
+        $customCssStyle = Header\HeaderCustomCss::render($rootId, $props['custom_css'] ?? '');
+        // Double-clicking the header's own (non-part) surface opens the
+        // Transitions & Scroll Motion accordion; the Canvas handler switches
+        // to the Style tab for this target, so the transition field resolves.
+        $motionInspectorAttrs = $this->inspectorTargetAttrs('motion', 'transition_duration', 'shrink_on_scroll');
 
         $topbarHtml = $isCurved
             ? ''
@@ -5442,7 +5454,8 @@ class BlockRenderer
             );
 
             return $headerStyle['style']
-                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . '>'
+                . $customCssStyle
+                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
                 . '<div class="' . $rootClass . '">'
                 . $curvedBody
                 . '</div></div>'
@@ -5451,7 +5464,8 @@ class BlockRenderer
         }
 
         return $headerStyle['style']
-            . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . '>'
+            . $customCssStyle
+            . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
             . '<div class="' . $rootClass . '">'
             . $topbarHtml
             . '<div class="tb-nav-header-inner">'

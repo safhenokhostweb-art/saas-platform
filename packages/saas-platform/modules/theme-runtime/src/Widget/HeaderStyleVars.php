@@ -135,6 +135,11 @@ final class HeaderStyleVars
         'scrolled-bg' => ['color', null],
         'scrolled-text' => ['color', null],
         'scrolled-shadow' => ['shadow', null],
+        // ADR-091: one duration/easing pair drives every header transition
+        // (background, colour, shadow, shrink height, logo scale). The
+        // defaults equal the stylesheet fallbacks in theme-runtime-header.css.
+        'transition-dur' => ['time', '300ms'],
+        'transition-ease' => ['string', 'ease-in-out'],
         'burger-color' => ['color', null],
         'burger-size' => ['length', null],
         'drawer-shadow-end' => ['shadow', '12px 0 32px rgb(15 23 42 / 18%)'],
@@ -243,11 +248,17 @@ final class HeaderStyleVars
         'menu_bg_active' => ['menu-bg-active', null],
         'pointer_color' => ['pointer-color', null],
         'pointer_thickness' => ['pointer-h', null],
-        // step 4
+        // step 4 — legacy aliases first, canonical keys last: the loop in
+        // forHeader() overwrites, so the Inspector's own field wins when a
+        // preset carries both.
         'sticky_shrink_height' => ['shrink-h', null],
+        'scrolled_shadow' => ['scrolled-shadow', null],
+        'shrink_height' => ['shrink-h', null],
         'scrolled_bg_color' => ['scrolled-bg', null],
         'scrolled_text_color' => ['scrolled-text', null],
-        'scrolled_shadow' => ['scrolled-shadow', null],
+        'scrolled_box_shadow' => ['scrolled-shadow', null],
+        'transition_duration' => ['transition-dur', null],
+        'transition_easing' => ['transition-ease', null],
         'drawer_bg' => ['drawer-bg', null],
         'drawer_text' => ['drawer-text', null],
         'drawer_width' => ['drawer-w', null],
@@ -360,6 +371,11 @@ final class HeaderStyleVars
                 if (in_array($base, ['border-w', 'blur'], true) && (float) (is_array($raw) ? ($raw['size'] ?? 0) : $raw) <= 0) {
                     continue; // 0 = off: no border / no blur layer
                 }
+                // ADR-091: transitions are authored in milliseconds; `time`
+                // would read a bare 300 as 300s, so the unit is made explicit.
+                if ($base === 'transition-dur' && is_numeric($raw)) {
+                    $raw = (0 + $raw) . 'ms';
+                }
                 $devices[$device][$device === 'mobile' && $mobile !== null ? $mobile : $base] = $raw;
             }
         }
@@ -384,9 +400,11 @@ final class HeaderStyleVars
             }
         }
 
-        // Logo size once scrolled: a percentage of its height.
-        if (isset($props['sticky_logo_scale']) && is_numeric($props['sticky_logo_scale'])) {
-            $pct = (float) $props['sticky_logo_scale'];
+        // Logo size once scrolled: a percentage of its height. The canonical
+        // shrink_logo_scale wins over the legacy sticky_logo_scale.
+        $logScale = $props['shrink_logo_scale'] ?? $props['sticky_logo_scale'] ?? null;
+        if (is_numeric($logScale)) {
+            $pct = (float) $logScale;
             if ($pct >= 30 && $pct <= 100) {
                 $devices['desktop']['logo-scale'] = round($pct / 100, 3);
             }

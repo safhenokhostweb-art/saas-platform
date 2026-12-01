@@ -278,15 +278,18 @@ test('ADR-082 step 4: the header Advanced tab shows sticky and drawer options on
   try {
     await tab(page, 'پیشرفته').click();
     const advanced = page.getByTestId('tb-panel-fields-advanced');
-    for (const key of ['sticky_devices', 'scroll_threshold', 'scrolled_bg_color', 'sticky_shrink_height']) {
+    for (const key of ['sticky_devices', 'scroll_threshold', 'scrolled_bg_color', 'shrink_height', 'transition_duration']) {
       await expect(advanced.getByTestId(`tb-field-${key}`), `${key} needs sticky`).toHaveCount(0);
     }
     await advanced.getByTestId('tb-field-sticky').locator('label').last().click();
-    for (const key of ['sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink', 'sticky_shrink_height', 'sticky_logo_scale', 'scrolled_bg_color', 'scrolled_shadow']) {
+    for (const key of ['sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink', 'shrink_on_scroll', 'scrolled_bg_color', 'transition_duration', 'transition_easing', 'custom_css']) {
       await expect(advanced.getByTestId(`tb-field-${key}`), key).toBeVisible();
     }
-    await advanced.getByTestId('tb-field-sticky_shrink').locator('label').last().click();
-    await expect(advanced.getByTestId('tb-field-sticky_shrink_height'), 'no shrink: no shrink height').toHaveCount(0);
+    await advanced.getByTestId('tb-field-shrink_on_scroll').locator('label').last().click();
+    await expect(advanced.getByTestId('tb-field-shrink_height'), 'shrink on: shrink height').toBeVisible();
+    await expect(advanced.getByTestId('tb-field-shrink_logo_scale'), 'shrink on: logo scale').toBeVisible();
+    await advanced.getByTestId('tb-field-shrink_on_scroll').locator('label').last().click();
+    await expect(advanced.getByTestId('tb-field-shrink_height'), 'no shrink: no shrink height').toHaveCount(0);
 
     await expect(advanced.getByTestId('tb-field-group-burger_breakpoint')).toHaveText('منوی موبایل');
     await expect(advanced.getByTestId('tb-field-drawer_side')).toBeVisible();
@@ -294,7 +297,7 @@ test('ADR-082 step 4: the header Advanced tab shows sticky and drawer options on
     await expect(advanced.getByTestId('tb-field-drawer_side'), 'a full-screen menu has no side').toHaveCount(0);
     await advanced.getByTestId('tb-field-burger_breakpoint').locator('select').selectOption('never');
     await expect(advanced.getByTestId('tb-field-drawer_style'), 'never: no drawer').toHaveCount(0);
-    expect(await state(page, (s) => [s.selectedBlock.props.sticky, s.selectedBlock.props.sticky_shrink, s.selectedBlock.props.drawer_style, s.selectedBlock.props.burger_breakpoint]))
+    expect(await state(page, (s) => [s.selectedBlock.props.sticky, s.selectedBlock.props.shrink_on_scroll, s.selectedBlock.props.drawer_style, s.selectedBlock.props.burger_breakpoint]))
       .toEqual([true, false, 'full', 'never']);
 
     const frame = page.frameLocator('#tb-live-iframe');
