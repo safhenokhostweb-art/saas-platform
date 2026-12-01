@@ -111,6 +111,7 @@ class SiteResourceGovernanceController extends Controller
         $calculator = app(SiteResourceCalculatorService::class);
         $metrics    = $calculator->calculate($site);
         $calculator->pushSummaryToCustomerSite($site, $metrics);
+        app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncResourceAllocation($site);
 
         return back()->with('success', "منابع سایت {$site->title} محاسبه و به‌روزرسانی شد.");
     }
@@ -148,6 +149,8 @@ class SiteResourceGovernanceController extends Controller
                 'restore_fee'                  => $data['restore_fee'],
             ]
         );
+
+        app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncResourceAllocation($site);
 
         return back()->with('success', "محدودیت‌های منابع سایت {$site->title} ذخیره شد.");
     }

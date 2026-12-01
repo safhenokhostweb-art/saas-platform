@@ -228,6 +228,17 @@ class SiteDomainProvisioner
             'last_error'         => null,
             'last_job_at'        => now(),
         ]);
+
+        if ($row->site) {
+            app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncSslStatus(
+                site: $row->site,
+                domain: $row->domain,
+                sslEnabled: true,
+                sslProvider: ($sslOutput['ssl_managed_by'] ?? null) === 'arvan_cdn' ? 'ArvanCloud CDN' : 'Let\'s Encrypt',
+                sslExpiresAt: $expires,
+                sslStatus: 'valid',
+            );
+        }
     }
 
     /** @param array<string, mixed> $output */

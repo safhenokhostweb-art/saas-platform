@@ -3,12 +3,23 @@
 namespace App\Http\Controllers\Admin\Infrastructure;
 
 use App\Http\Controllers\Controller;
+use App\Models\ActivityLog;
 use App\Models\CustomerRemoteServer;
+use App\Models\RemoteAgent;
+use App\Models\Setting;
 use App\Models\SshKey;
+use App\Models\User;
+use App\Services\ActivityLogger;
 use App\Services\CustomerInstallation\CredentialVault;
 use App\Services\CustomerInstallation\SshKeyManager;
 use App\Services\CustomerInstallation\ApiTokenManager;
+use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class AuthenticationCenterController extends Controller
 {
@@ -32,11 +43,156 @@ class AuthenticationCenterController extends Controller
 
         $securityScore = $this->computeSecurityScore();
 
+        $platformTokens = Schema::hasTable('personal_access_tokens')
+            ? PersonalAccessToken::with('tokenable')->latest()->take(20)->get()
+            : collect();
+
+        $remoteAgents = RemoteAgent::orderBy('name')->get();
+
+        $activeSessions = collect();
+        if (Schema::hasTable('sessions')) {
+            $userIds = DB::table('sessions')->whereNotNull('user_id')->pluck('user_id')->unique()->all();
+            $users = User::whereIn('id', $userIds)->get()->keyBy('id');
+            $activeSessions = DB::table('sessions')
+                ->orderByDesc('last_activity')
+                ->limit(25)
+                ->get()
+                ->map(function ($row) use ($users) {
+                    $user = $row->user_id ? $users->get($row->user_id) : null;
+                    return [
+                        'id'            => $row->id,
+                        'user_id'       => $row->user_id,
+                        'user_label'    => $user ? ($user->mobile ?? 'کاربر #' . $user->id) : 'مهمان',
+                        'is_admin'      => (bool) ($user?->is_admin ?? false),
+                        'ip_address'    => $row->ip_address ?? '—',
+                        'user_agent'    => Str::limit((string) ($row->user_agent ?? '—'), 65),
+                        'last_activity' => Carbon::createFromTimestamp((int) $row->last_activity),
+                        'is_current'    => $row->id === session()->getId(),
+                    ];
+                });
+        }
+
+        $securityLogs = Schema::hasTable('activity_logs')
+            ? ActivityLog::with('user')
+                ->where(function ($q) {
+                    $q->where('action', 'like', 'auth.%')
+                      ->orWhere('action', 'like', 'auth_center.%')
+                      ->orWhere('action', 'like', 'site_agent.%')
+                      ->orWhere('action', 'installation.credential_viewed')
+                      ->orWhere('action', 'user.toggled');
+                })
+                ->latest()
+                ->limit(25)
+                ->get()
+            : collect();
+
+        $authSettings = [
+            'auth_require_captcha_on_login' => Setting::get('auth_require_captcha_on_login', '1') === '1',
+            'auth_session_lifetime_minutes' => (int) Setting::get('auth_session_lifetime_minutes', (string) config('session.lifetime', 120)),
+            'auth_max_login_attempts'       => (int) Setting::get('auth_max_login_attempts', '5'),
+            'auth_api_token_ttl_days'       => (int) Setting::get('auth_api_token_ttl_days', '90'),
+            'auth_agent_hmac_window_sec'    => (int) Setting::get('auth_agent_hmac_window_sec', '300'),
+        ];
+
         return view('admin.infrastructure.auth-center.index', compact(
             'sshKeyCount', 'apiTokenCount', 'passwordOnly',
             'fingerprintOk', 'totalTargets', 'sshActiveKeys',
-            'recentKeys', 'securityScore'
+            'recentKeys', 'securityScore',
+            'platformTokens', 'remoteAgents', 'activeSessions',
+            'securityLogs', 'authSettings'
         ));
+    }
+
+    public function createPlatformToken(Request $request)
+    {
+        $data = $request->validate([
+            'name'       => 'required|string|max:100',
+            'expires_days' => 'nullable|integer|min:1|max:3650',
+        ]);
+
+        /** @var User $user */
+        $user = Auth::user();
+        $expiresAt = !empty($data['expires_days']) ? now()->addDays((int) $data['expires_days']) : null;
+        $tokenResult = $user->createToken($data['name'], ['*'], $expiresAt);
+
+        ActivityLogger::log('auth_center.token_created', "توکن API جدید «{$data['name']}» صادر شد.", $user);
+
+        return redirect()
+            ->route('admin.infrastructure.auth-center.index')
+            ->with('new_plain_token', $tokenResult->plainTextToken)
+            ->with('success', "توکن API «{$data['name']}» با موفقیت صادر شد.");
+    }
+
+    public function revokePlatformToken(int $tokenId)
+    {
+        $deleted = PersonalAccessToken::where('id', $tokenId)->delete();
+
+        if ($deleted) {
+            ActivityLogger::log('auth_center.token_revoked', "توکن API #{$tokenId} ابطال شد.");
+        }
+
+        return redirect()
+            ->route('admin.infrastructure.auth-center.index')
+            ->with('success', 'توکن API با موفقیت ابطال شد.');
+    }
+
+    public function rotateAgentKey(RemoteAgent $remoteAgent)
+    {
+        $newSecret = Str::random(64);
+        $remoteAgent->update(['secret_key' => $newSecret]);
+
+        ActivityLogger::log('auth_center.agent_key_rotated', "کلید اتصال ایجنت «{$remoteAgent->name}» چرخش (Rotate) یافت.", $remoteAgent);
+
+        return redirect()
+            ->route('admin.infrastructure.auth-center.index')
+            ->with('rotated_agent_secret', $newSecret)
+            ->with('rotated_agent_name', $remoteAgent->name)
+            ->with('success', "کلید جدید ایجنت «{$remoteAgent->name}» صادر شد.");
+    }
+
+    public function revokeSession(string $sessionId)
+    {
+        if ($sessionId === session()->getId()) {
+            return redirect()
+                ->route('admin.infrastructure.auth-center.index')
+                ->with('error', 'نمی‌توانید نشست فعلی خودتان را قطع کنید.');
+        }
+
+        if (Schema::hasTable('sessions')) {
+            DB::table('sessions')->where('id', $sessionId)->delete();
+            ActivityLogger::log('auth_center.session_revoked', 'نشست کاربری توسط ادمین خاتمه داده شد.');
+        }
+
+        return redirect()
+            ->route('admin.infrastructure.auth-center.index')
+            ->with('success', 'نشست انتخاب‌شده با موفقیت خاتمه یافت.');
+    }
+
+    public function updateSettings(Request $request)
+    {
+        $data = $request->validate([
+            'auth_session_lifetime_minutes' => 'required|integer|min:5|max:43200',
+            'auth_max_login_attempts'       => 'required|integer|min:1|max:50',
+            'auth_api_token_ttl_days'       => 'required|integer|min:1|max:3650',
+            'auth_agent_hmac_window_sec'    => 'required|integer|min:30|max:3600',
+        ]);
+
+        $settings = [
+            'auth_require_captcha_on_login' => $request->boolean('auth_require_captcha_on_login') ? '1' : '0',
+            'auth_session_lifetime_minutes' => (string) $data['auth_session_lifetime_minutes'],
+            'auth_max_login_attempts'       => (string) $data['auth_max_login_attempts'],
+            'auth_api_token_ttl_days'       => (string) $data['auth_api_token_ttl_days'],
+            'auth_agent_hmac_window_sec'    => (string) $data['auth_agent_hmac_window_sec'],
+        ];
+        foreach ($settings as $key => $val) {
+            Setting::updateOrCreate(['key' => $key], ['value' => $val]);
+        }
+
+        ActivityLogger::log('auth_center.settings_updated', 'تنظیمات امنیتی و احراز هویت پلتفرم بروزرسانی شد.');
+
+        return redirect()
+            ->route('admin.infrastructure.auth-center.index')
+            ->with('success', 'تنظیمات احراز هویت پلتفرم ذخیره شد.');
     }
 
     // ─── SSH Keys ─────────────────────────────────────────────────────────────

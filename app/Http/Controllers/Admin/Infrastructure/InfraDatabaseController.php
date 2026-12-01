@@ -2,17 +2,20 @@
 namespace App\Http\Controllers\Admin\Infrastructure;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Admin\Infrastructure\Concerns\HandlesInfraCrud;
 use App\Models\Infrastructure\InfraDatabaseServer;
 use App\Models\Infrastructure\InfraServer;
 use Illuminate\Http\Request;
 
 class InfraDatabaseController extends Controller
 {
+    use HandlesInfraCrud;
     public function index()
     {
         $databases = InfraDatabaseServer::with('server')->orderBy('engine')->orderBy('name')->get();
+        $servers = InfraServer::where('is_active', true)->orderBy('name')->get(['id', 'name']);
 
-        return view('admin.infrastructure.databases.index', compact('databases'));
+        return view('admin.infrastructure.databases.index', compact('databases', 'servers'));
     }
 
     public function create()
@@ -26,53 +29,39 @@ class InfraDatabaseController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['last_backup_at']);
-        InfraDatabaseServer::create($data);
+        $data = $this->normalizeInfraDates($this->validated($request), ['last_backup_at'], withTime: true);
+        $data['is_active'] = $request->boolean('is_active');
+        $data['replication_enabled'] = $request->boolean('replication_enabled');
+        $database = InfraDatabaseServer::create($data);
 
-        return redirect()->route('admin.infrastructure.databases.index')
-            ->with('success', 'سرور دیتابیس با موفقیت ثبت شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.databases.index', 'سرور دیتابیس با موفقیت ثبت شد.', $database->load('server'));
     }
 
     public function edit(InfraDatabaseServer $database)
     {
+        if (request()->expectsJson() && request()->header('X-Infra-Tab') !== '1') {
+            return response()->json(['ok' => true, 'item' => $database]);
+        }
+
         $servers = InfraServer::where('is_active', true)->orderBy('name')->get();
         return view('admin.infrastructure.databases.form', compact('database', 'servers'));
     }
 
     public function update(Request $request, InfraDatabaseServer $database)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['last_backup_at']);
+        $data = $this->normalizeInfraDates($this->validated($request), ['last_backup_at'], withTime: true);
+        $data['is_active'] = $request->boolean('is_active');
+        $data['replication_enabled'] = $request->boolean('replication_enabled');
         $database->update($data);
 
-        return redirect()->route('admin.infrastructure.databases.index')
-            ->with('success', 'سرور دیتابیس با موفقیت بروزرسانی شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.databases.index', 'سرور دیتابیس با موفقیت بروزرسانی شد.', $database->fresh('server'));
     }
 
-    public function destroy(InfraDatabaseServer $database)
+    public function destroy(Request $request, InfraDatabaseServer $database)
     {
         $database->delete();
-        return back()->with('success', 'سرور دیتابیس حذف شد.');
-    }
 
-    private function convertJalaliDates(array $data, array $fields): array
-    {
-        foreach ($fields as $field) {
-            if (!empty($data[$field])) {
-                // support both date-only "1403/01/01" and datetime "1403/01/01 14:30"
-                $parts  = explode(' ', trim($data[$field]), 2);
-                $carbon = \App\Helpers\Jalali::toCarbon($parts[0]);
-                if ($carbon) {
-                    if (isset($parts[1])) {
-                        [$h, $m] = array_pad(explode(':', $parts[1]), 2, '00');
-                        $carbon->setTime((int) $h, (int) $m);
-                    }
-                    $data[$field] = $carbon->format('Y-m-d H:i:s');
-                } else {
-                    $data[$field] = null;
-                }
-            }
-        }
-        return $data;
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.databases.index', 'سرور دیتابیس حذف شد.');
     }
 
     private function validated(Request $request): array

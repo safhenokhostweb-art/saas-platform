@@ -1,0 +1,770 @@
+<?php
+
+namespace App\Services\Infrastructure;
+
+use App\Models\CustomerInstallation;
+use App\Models\CustomerRemoteServer;
+use App\Models\Infrastructure\InfraServer;
+use App\Models\RemoteAgent;
+use App\Models\Site;
+use App\Models\SiteResourceLimit;
+use App\Models\SiteResourceUsage;
+use App\Models\TenantPruneAuditLog;
+use App\Services\CustomerInstallation\Env\RemoteEnvFile;
+use App\Services\DevOps\PrunePathGuard;
+use App\Services\DevOps\TenantResourceGovernor;
+use App\Services\DevOps\TenantTargetResolver;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
+
+/**
+ * Per-Site Hardware Quota Manager + Server Agent Unused-File Audit & Safe Cleanup (Band 5).
+ *
+ * Bridges DB resource quotas (disk soft/hard, CPU cores, RAM, database size limit,
+ * bandwidth) with the live site environment via active RemoteAgent HTTP endpoints
+ * or TenantTargetResolver SSH drivers, while enforcing PrunePathGuard boundaries.
+ */
+class SiteResourceAgentService
+{
+    public const AUDIT_TOKEN_PREFIX = 'infra:site-audit:';
+
+    /** Safe audit subdirectories keyed by category => [relative dirs, max_age_days, safety_level]. */
+    private const AUDIT_CATEGORIES = [
+        'temp' => [
+            'dirs'         => ['storage/app/temp', 'storage/app/tmp', 'storage/app/livewire-tmp', 'tmp'],
+            'min_age_days' => 1,
+            'safety_level' => 'safe',
+            'safety_label' => 'کاملاً ایمن',
+            'label'        => 'فایل موقت',
+        ],
+        'expired_cache' => [
+            'dirs'         => ['storage/framework/cache/data', 'storage/framework/views', 'storage/framework/sessions'],
+            'min_age_days' => 2,
+            'safety_level' => 'safe',
+            'safety_label' => 'کاملاً ایمن',
+            'label'        => 'کش / سشن منقضی',
+        ],
+        'old_logs' => [
+            'dirs'         => ['storage/logs'],
+            'min_age_days' => 7,
+            'safety_level' => 'caution',
+            'safety_label' => 'نیازمند بررسی (لاگ قدیمی)',
+            'label'        => 'لاگ حجیم / قدیمی',
+        ],
+        'abandoned_backups' => [
+            'dirs'         => ['storage/app/backups', 'storage/backups', 'backups'],
+            'min_age_days' => 14,
+            'safety_level' => 'review',
+            'safety_label' => 'بکاپ رهاشده (با تایید)',
+            'label'        => 'بکاپ رهاشده',
+        ],
+        'orphan_files' => [
+            'dirs'         => ['storage/app/exports', 'storage/app/chunks', 'storage/debugbar'],
+            'min_age_days' => 3,
+            'safety_level' => 'safe',
+            'safety_label' => 'کاملاً ایمن',
+            'label'        => 'فایل یتیم / خروجی قدیمی',
+        ],
+    ];
+
+    /** Directories and patterns that must NEVER be flagged or deleted. */
+    private const FORBIDDEN_PREFIXES = [
+        'app/', 'bootstrap/', 'config/', 'database/', 'resources/',
+        'routes/', 'vendor/', 'node_modules/', '.git/',
+        'public/', 'storage/app/public/', 'storage/app/uploads/',
+        'storage/app/media/', 'storage/app/private/', 'storage/app/theme-assets/',
+    ];
+
+    public function __construct(
+        private readonly TenantTargetResolver $targets,
+        private readonly PrunePathGuard $guard,
+        private readonly RemoteAgentClient $agentClient,
+        private readonly TenantResourceGovernor $governor,
+        private readonly InfrastructureSyncService $sync,
+    ) {}
+
+    /**
+     * Build the per-site matrix showing live usage, hardware limits, server binding, and agent availability.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function listSitesMatrix(?string $search = null): array
+    {
+        $query = Site::query()
+            ->where(function ($q) {
+                $q->whereNull('lifecycle_status')
+                    ->orWhere('lifecycle_status', '!=', Site::LIFECYCLE_DELETED);
+            })
+            ->orderByDesc('id');
+
+        if ($search !== null && trim($search) !== '') {
+            $term = '%' . trim($search) . '%';
+            $query->where(function ($q) use ($term) {
+                $q->where('title', 'like', $term)
+                    ->orWhere('domain', 'like', $term);
+            });
+        }
+
+        $sites = $query->get();
+        if ($sites->isEmpty()) {
+            return [];
+        }
+
+        $siteIds = $sites->pluck('id')->all();
+        $usages = SiteResourceUsage::whereIn('site_id', $siteIds)->get()->keyBy('site_id');
+        $limits = SiteResourceLimit::whereIn('site_id', $siteIds)->get()->keyBy('site_id');
+
+        $installations = CustomerInstallation::with('remoteServer')
+            ->whereIn('site_id', $siteIds)
+            ->orderByDesc('id')
+            ->get()
+            ->groupBy('site_id')
+            ->map(fn ($group) => $group->first());
+
+        $lastPrunes = Schema::hasTable('tenant_prune_audit_logs')
+            ? TenantPruneAuditLog::whereIn('site_id', $siteIds)
+                ->where('mode', TenantPruneAuditLog::MODE_EXECUTE)
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy('site_id')
+                ->map(fn ($g) => $g->first())
+            : collect();
+
+        $agents = Schema::hasTable('remote_agents')
+            ? RemoteAgent::where('is_active', true)->get()
+            : collect();
+
+        $infraServers = Schema::hasTable('infra_servers')
+            ? InfraServer::all()
+            : collect();
+
+        return $sites->map(function (Site $site) use ($usages, $limits, $installations, $lastPrunes, $agents, $infraServers) {
+            $usage = $usages->get($site->id);
+            $limit = $limits->get($site->id) ?? SiteResourceLimit::defaultForSite($site);
+            $installation = $installations->get($site->id);
+            $remoteServer = $installation?->remoteServer;
+
+            $matchedAgent = $this->resolveAgentForServer($remoteServer, $agents, $infraServers);
+            $diskUsedBytes = (int) ($usage?->disk_usage_bytes ?? $usage?->storage_bytes ?? 0);
+            $softBytes = (int) $limit->effectiveDiskSoftLimit();
+            $hardBytes = (int) $limit->effectiveDiskHardLimit();
+            $ramBytes = (int) ($limit->memory_limit_bytes ?: 1073741824);
+            $dbLimitBytes = (int) ($limit->db_limit_bytes ?: 0);
+            $bwLimitBytes = (int) ($limit->bandwidth_limit_bytes ?: 10737418240);
+            $cpuCores = (float) ($limit->cpu_cores_limit ?: 1.0);
+            $prune = $lastPrunes->get($site->id);
+
+            $diskPercent = $softBytes > 0 ? round(($diskUsedBytes / $softBytes) * 100, 1) : 0;
+
+            return [
+                'site_id'          => $site->id,
+                'title'            => $site->title ?: $site->domain,
+                'domain'           => $site->domain,
+                'lifecycle_status' => $site->lifecycle_status ?: Site::LIFECYCLE_ACTIVE,
+                'is_active'        => (bool) $site->is_active,
+                'server_label'     => $remoteServer?->label,
+                'server_host'      => $remoteServer?->host,
+                'has_installation' => $installation !== null && $installation->isComplete(),
+                'agent' => $matchedAgent ? [
+                    'id'     => $matchedAgent->id,
+                    'name'   => $matchedAgent->name,
+                    'status' => $matchedAgent->last_health_status ?? 'unknown',
+                ] : null,
+                'usage' => [
+                    'disk_bytes'      => $diskUsedBytes,
+                    'disk_human'      => SiteResourceUsage::formatBytes($diskUsedBytes),
+                    'db_bytes'        => (int) ($usage?->db_bytes ?? 0),
+                    'db_human'        => SiteResourceUsage::formatBytes((int) ($usage?->db_bytes ?? 0)),
+                    'backup_bytes'    => (int) ($usage?->backup_bytes ?? 0),
+                    'bandwidth_bytes' => (int) ($usage?->bandwidth_bytes_monthly ?? 0),
+                    'bandwidth_human' => SiteResourceUsage::formatBytes((int) ($usage?->bandwidth_bytes_monthly ?? 0)),
+                    'file_count'      => (int) ($usage?->file_count ?? 0),
+                    'disk_percent'    => $diskPercent,
+                    'danger_level'    => $usage?->danger_level ?? 'unknown',
+                    'audited_at'      => $usage?->disk_audited_at?->diffForHumans(),
+                ],
+                'limits' => [
+                    'plan_name'         => $limit->plan_name ?? 'custom',
+                    'disk_soft_mb'      => (int) round($softBytes / 1048576),
+                    'disk_hard_mb'      => $hardBytes > 0 ? (int) round($hardBytes / 1048576) : null,
+                    'cpu_cores'         => $cpuCores,
+                    'ram_mb'            => (int) round($ramBytes / 1048576),
+                    'db_limit_mb'       => $dbLimitBytes > 0 ? (int) round($dbLimitBytes / 1048576) : null,
+                    'bandwidth_gb'      => round($bwLimitBytes / 1073741824, 2),
+                ],
+                'last_prune' => $prune ? [
+                    'reclaimed_human' => SiteResourceUsage::formatBytes((int) $prune->reclaimed_bytes),
+                    'items_count'     => (int) $prune->pruned_items_count,
+                    'finished_at'     => $prune->finished_at?->diffForHumans(),
+                ] : null,
+            ];
+        })->values()->all();
+    }
+
+    /**
+     * Save per-site hardware quotas to DB and enforce them via RemoteAgent / SSH driver.
+     *
+     * @param array<string, mixed> $input
+     * @return array<string, mixed>
+     */
+    public function updateSiteQuotas(Site $site, array $input): array
+    {
+        $diskSoftMb = (int) $input['disk_limit_mb'];
+        $diskHardMb = !empty($input['disk_hard_limit_mb']) ? (int) $input['disk_hard_limit_mb'] : null;
+        $cpuCores   = (float) $input['cpu_cores_limit'];
+        $ramMb      = (int) $input['ram_limit_mb'];
+        $dbMb       = !empty($input['db_limit_mb']) ? (int) $input['db_limit_mb'] : null;
+        $bwGb       = (float) $input['bandwidth_limit_gb'];
+
+        $limit = SiteResourceLimit::updateOrCreate(
+            ['site_id' => $site->id],
+            [
+                'plan_name'             => 'custom',
+                'storage_limit_bytes'   => $diskSoftMb * 1048576,
+                'disk_soft_limit_bytes' => $diskSoftMb * 1048576,
+                'disk_hard_limit_bytes' => $diskHardMb !== null ? $diskHardMb * 1048576 : null,
+                'cpu_cores_limit'       => $cpuCores,
+                'memory_limit_bytes'    => $ramMb * 1048576,
+                'db_limit_bytes'        => $dbMb !== null ? $dbMb * 1048576 : null,
+                'bandwidth_limit_bytes' => (int) round($bwGb * 1073741824),
+            ]
+        );
+
+        $quotaPayload = [
+            'site_id'            => $site->id,
+            'domain'             => $site->domain,
+            'disk_limit_mb'      => $diskSoftMb,
+            'disk_hard_limit_mb' => $diskHardMb,
+            'cpu_cores_limit'    => $cpuCores,
+            'ram_limit_mb'       => $ramMb,
+            'db_limit_mb'        => $dbMb,
+            'bandwidth_limit_gb' => $bwGb,
+        ];
+
+        $pushResult = $this->pushQuotasToEnvironment($site, $quotaPayload);
+        $this->sync->syncResourceAllocation($site);
+
+        return [
+            'ok'            => true,
+            'limit'         => $limit->fresh(),
+            'agent_synced'  => $pushResult['synced'],
+            'agent_channel' => $pushResult['channel'],
+            'agent_message' => $pushResult['message'],
+        ];
+    }
+
+    /**
+     * Ask the server agent (or SSH deployment driver) to scan unused files for a site.
+     * Strictly filters paths through PrunePathGuard + core/media/.env exclusions.
+     *
+     * @return array<string, mixed>
+     */
+    public function auditUnusedFiles(Site $site, int $userId): array
+    {
+        $installation = CustomerInstallation::with('remoteServer')
+            ->where('site_id', $site->id)
+            ->where('status', 'complete')
+            ->orderByDesc('id')
+            ->first();
+
+        $agent = $this->resolveAgentForServer($installation?->remoteServer);
+        $target = null;
+
+        try {
+            $target = $this->targets->resolve($site);
+        } catch (\Throwable $e) {
+            if ($agent === null) {
+                return [
+                    'ok'      => false,
+                    'message' => 'امکان اتصال به سرور یا ایجنت برای این سایت برقرار نشد: ' . $e->getMessage(),
+                ];
+            }
+        }
+
+        $webRoot = $target
+            ? $this->guard->assertSafeWebRoot($target->webRoot)
+            : ($installation?->remoteServer?->path
+                ? rtrim((string) $installation->remoteServer->path, '/')
+                : "/var/www/{$site->domain}");
+
+        $items = [];
+        $source = 'ssh_driver';
+
+        if ($agent !== null) {
+            $resp = $this->agentClient->auditSiteFiles($agent, [
+                'site_id'  => $site->id,
+                'domain'   => $site->domain,
+                'web_root' => $webRoot,
+            ]);
+
+            if (!empty($resp['success']) && isset($resp['data']['items']) && is_array($resp['data']['items'])) {
+                $source = 'remote_agent';
+                $items = $this->sanitizeScannedItems($resp['data']['items'], $webRoot);
+            }
+        }
+
+        if ($source !== 'remote_agent') {
+            if ($target === null) {
+                return [
+                    'ok'      => false,
+                    'message' => 'ایجنت HTTP در دسترس نبود و مقصد SSH کامل‌شده برای این سایت یافت نشد.',
+                ];
+            }
+
+            try {
+                $rawItems = $this->scanViaDriver($target->driver, $webRoot);
+                $items = $this->sanitizeScannedItems($rawItems, $webRoot);
+            } catch (\Throwable $e) {
+                return [
+                    'ok'      => false,
+                    'message' => 'خطا در اسکن فایل‌های سایت روی سرور: ' . $e->getMessage(),
+                ];
+            }
+        }
+
+        usort($items, fn (array $a, array $b) => $b['size_bytes'] <=> $a['size_bytes']);
+
+        $token = Str::random(48);
+        $indexedMap = [];
+        foreach ($items as $item) {
+            $indexedMap[$item['id']] = $item;
+        }
+
+        Cache::put(self::AUDIT_TOKEN_PREFIX . $token, [
+            'site_id'  => $site->id,
+            'user_id'  => $userId,
+            'web_root' => $webRoot,
+            'source'   => $source,
+            'agent_id' => $agent?->id,
+            'items'    => $indexedMap,
+        ], now()->addMinutes(15));
+
+        $totalBytes = array_sum(array_column($items, 'size_bytes'));
+
+        return [
+            'ok'                      => true,
+            'site_id'                 => $site->id,
+            'domain'                  => $site->domain,
+            'web_root'                => $webRoot,
+            'source'                  => $source,
+            'audit_token'             => $token,
+            'items_count'             => count($items),
+            'total_reclaimable_bytes' => $totalBytes,
+            'total_reclaimable_human' => SiteResourceUsage::formatBytes($totalBytes),
+            'items'                   => $items,
+        ];
+    }
+
+    /**
+     * Delete ONLY admin-selected approved paths verified against a single-use audit token
+     * and re-checked through PrunePathGuard.
+     *
+     * @param list<string> $selectedIds
+     * @return array<string, mixed>
+     */
+    public function cleanupApprovedFiles(Site $site, string $auditToken, array $selectedIds, int $userId): array
+    {
+        $grant = Cache::pull(self::AUDIT_TOKEN_PREFIX . $auditToken);
+
+        if (!is_array($grant) || (int) $grant['site_id'] !== $site->id || (int) $grant['user_id'] !== $userId) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => 'توکن ممیزی نامعتبر یا منقضی شده است. لطفاً مجدداً «ممیزی فایل‌های بلااستفاده» را اجرا کنید.',
+            ];
+        }
+
+        $webRoot = (string) ($grant['web_root'] ?? '');
+        $itemsMap = (array) ($grant['items'] ?? []);
+
+        $approvedItems = [];
+        foreach ($selectedIds as $id) {
+            if (!is_string($id) || !isset($itemsMap[$id])) {
+                continue;
+            }
+            $item = $itemsMap[$id];
+            if ($this->isSafeAuditPath((string) ($item['path'] ?? ''), $webRoot, (string) ($item['category'] ?? ''))) {
+                $approvedItems[] = $item;
+            }
+        }
+
+        if ($approvedItems === []) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => 'هیچ فایل معتبر و مجاز برای پاک‌سازی انتخاب نشده است.',
+            ];
+        }
+
+        $startedAt = now();
+        $paths = array_values(array_map(fn ($i) => $i['path'], $approvedItems));
+        $deletedCount = 0;
+        $reclaimedBytes = 0;
+        $errorMsg = null;
+
+        try {
+            if (($grant['source'] ?? '') === 'remote_agent' && !empty($grant['agent_id'])) {
+                $agent = RemoteAgent::find($grant['agent_id']);
+                if ($agent === null) {
+                    throw new \RuntimeException('ایجنت سرور مرتبط یافت نشد.');
+                }
+
+                $resp = $this->agentClient->cleanupSiteFiles($agent, [
+                    'site_id'  => $site->id,
+                    'domain'   => $site->domain,
+                    'web_root' => $webRoot,
+                    'paths'    => $paths,
+                ]);
+
+                if (empty($resp['success'])) {
+                    throw new \RuntimeException($resp['data']['message'] ?? $resp['error'] ?? 'ایجنت درخواست پاک‌سازی را رد کرد.');
+                }
+
+                $deletedCount = (int) ($resp['data']['deleted_count'] ?? count($approvedItems));
+                $reclaimedBytes = (int) ($resp['data']['reclaimed_bytes'] ?? array_sum(array_column($approvedItems, 'size_bytes')));
+            } else {
+                $target = $this->targets->resolve($site);
+                $target->driver->connect();
+                try {
+                    foreach (array_chunk($approvedItems, 25) as $chunk) {
+                        $escaped = implode(' ', array_map(fn ($i) => escapeshellarg($i['path']), $chunk));
+                        $cmdResult = $target->driver->execute("rm -f -- {$escaped}");
+                        if ($cmdResult->succeeded()) {
+                            $deletedCount += count($chunk);
+                            $reclaimedBytes += (int) array_sum(array_column($chunk, 'size_bytes'));
+                        }
+                    }
+                } finally {
+                    try {
+                        $target->driver->disconnect();
+                    } catch (\Throwable) {
+                    }
+                }
+            }
+        } catch (\Throwable $e) {
+            $errorMsg = $e->getMessage();
+        }
+
+        $status = $errorMsg === null
+            ? TenantPruneAuditLog::STATUS_COMPLETED
+            : ($deletedCount > 0 ? TenantPruneAuditLog::STATUS_PARTIAL : TenantPruneAuditLog::STATUS_FAILED);
+
+        $log = TenantPruneAuditLog::create([
+            'site_id'            => $site->id,
+            'triggered_by'       => TenantPruneAuditLog::TRIGGER_ADMIN,
+            'user_id'            => $userId,
+            'mode'               => TenantPruneAuditLog::MODE_EXECUTE,
+            'profile'            => 'agent_cleanup',
+            'status'             => $status,
+            'reclaimed_bytes'    => $reclaimedBytes,
+            'pruned_items_count' => $deletedCount,
+            'details'            => ['paths' => array_slice($paths, 0, 100)],
+            'error'              => $errorMsg,
+            'started_at'         => $startedAt,
+            'finished_at'        => now(),
+        ]);
+
+        // Refresh site disk usage immediately after cleanup
+        $auditRefresh = null;
+        if ($deletedCount > 0) {
+            try {
+                $auditRefresh = $this->governor->audit($site, true);
+            } catch (\Throwable) {
+            }
+            $this->sync->syncResourceAllocation($site);
+        }
+
+        if ($status === TenantPruneAuditLog::STATUS_FAILED) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => 'پاک‌سازی ناموفق بود: ' . $errorMsg,
+                'log'     => $log,
+            ];
+        }
+
+        return [
+            'ok'              => true,
+            'status'          => 200,
+            'message'         => "تعداد {$deletedCount} فایل پاک‌سازی شد و " . SiteResourceUsage::formatBytes($reclaimedBytes) . ' فضا آزاد گردید.',
+            'deleted_count'   => $deletedCount,
+            'reclaimed_bytes' => $reclaimedBytes,
+            'reclaimed_human' => SiteResourceUsage::formatBytes($reclaimedBytes),
+            'disk_refresh'    => $auditRefresh,
+            'log_id'          => $log->id,
+        ];
+    }
+
+    /**
+     * Validate that a candidate path is strictly within safe audit paths and never hits protected/core/.env files.
+     */
+    public function isSafeAuditPath(string $path, string $webRoot, string $category = ''): bool
+    {
+        $root = rtrim($webRoot, '/');
+        if ($root === '' || $path === '' || !str_starts_with($path, $root . '/')) {
+            return false;
+        }
+
+        $relative = ltrim(substr($path, strlen($root)), '/');
+        if ($relative === '' || str_contains($relative, '..')) {
+            return false;
+        }
+
+        $base = basename($relative);
+        if ($base === '.env' || str_starts_with($base, '.env.') || $base === '.htaccess' || $base === '.gitignore') {
+            return false;
+        }
+
+        // Never delete database binaries or SQLite files; SQL dumps only allowed inside explicit backup dirs
+        $ext = strtolower((string) pathinfo($base, PATHINFO_EXTENSION));
+        if (in_array($ext, ['sqlite', 'sqlite3', 'db', 'ibd', 'frm'], true)) {
+            return false;
+        }
+        if ($ext === 'sql' && $category !== 'abandoned_backups') {
+            return false;
+        }
+
+        foreach (self::FORBIDDEN_PREFIXES as $prefix) {
+            if (str_starts_with($relative, $prefix) || $relative === rtrim($prefix, '/')) {
+                return false;
+            }
+        }
+
+        // Verify via canonical PrunePathGuard against an explicitly matched category target dir
+        $matchedTarget = null;
+        foreach (self::AUDIT_CATEGORIES as $catKey => $meta) {
+            if ($category !== '' && $category !== $catKey) {
+                continue;
+            }
+            foreach ($meta['dirs'] as $dir) {
+                if (str_starts_with($relative, $dir . '/')) {
+                    try {
+                        $matchedTarget = $this->guard->targetDirectory($root, $dir);
+                    } catch (\Throwable) {
+                        return false;
+                    }
+                    break 2;
+                }
+            }
+        }
+
+        if ($matchedTarget === null) {
+            return false;
+        }
+
+        return $this->guard->rejectionReason($path, $matchedTarget, $root) === null;
+    }
+
+    // ─── Internals ───────────────────────────────────────────────────────────
+
+    private function pushQuotasToEnvironment(Site $site, array $payload): array
+    {
+        $installation = CustomerInstallation::with('remoteServer')
+            ->where('site_id', $site->id)
+            ->where('status', 'complete')
+            ->orderByDesc('id')
+            ->first();
+
+        $agent = $this->resolveAgentForServer($installation?->remoteServer);
+
+        if ($agent !== null) {
+            $resp = $this->agentClient->pushQuotas($agent, $payload);
+            if (!empty($resp['success'])) {
+                return [
+                    'synced'  => true,
+                    'channel' => 'remote_agent',
+                    'message' => 'سهمیه در دیتابیس ذخیره شد و از طریق ایجنت سرور روی محیط سایت اعمال گردید.',
+                ];
+            }
+        }
+
+        try {
+            $target = $this->targets->resolve($site);
+            $envPath = rtrim($target->webRoot, '/') . '/.env';
+
+            $target->driver->connect();
+            try {
+                $vars = [
+                    'SITE_DISK_LIMIT_MB'      => (string) $payload['disk_limit_mb'],
+                    'SITE_DISK_HARD_LIMIT_MB' => (string) ($payload['disk_hard_limit_mb'] ?? 0),
+                    'SITE_CPU_CORES'          => (string) $payload['cpu_cores_limit'],
+                    'SITE_RAM_LIMIT_MB'       => (string) $payload['ram_limit_mb'],
+                    'SITE_DB_LIMIT_MB'        => (string) ($payload['db_limit_mb'] ?? 0),
+                    'SITE_BANDWIDTH_LIMIT_GB' => (string) $payload['bandwidth_limit_gb'],
+                ];
+
+                foreach ($vars as $key => $value) {
+                    $res = $target->driver->execute(RemoteEnvFile::set($envPath, $key, $value));
+                    if ($res->failed() || str_contains((string) $res->stdout, RemoteEnvFile::SET_FAILED)) {
+                        return [
+                            'synced'  => false,
+                            'channel' => 'ssh_driver',
+                            'message' => 'در دیتابیس ثبت شد، اما اعمال روی فایل .env سایت ناموفق بود.',
+                        ];
+                    }
+                }
+            } finally {
+                try {
+                    $target->driver->disconnect();
+                } catch (\Throwable) {
+                }
+            }
+
+            return [
+                'synced'  => true,
+                'channel' => 'ssh_driver',
+                'message' => 'سهمیه در دیتابیس ذخیره شد و مستقیماً در تنظیمات محیط سایت روی سرور اعمال گردید.',
+            ];
+        } catch (\Throwable $e) {
+            Log::info('SiteResourceAgentService quota push skipped (remote unreachable or not installed)', [
+                'site_id' => $site->id,
+                'error'   => $e->getMessage(),
+            ]);
+
+            return [
+                'synced'  => false,
+                'channel' => 'database_only',
+                'message' => 'در دیتابیس پلتفرم ذخیره شد (اتصال زنده به سرور/ایجنت در دسترس نبود: ' . $e->getMessage() . ').',
+            ];
+        }
+    }
+
+    /**
+     * Execute a read-only scan across SAFE_CATEGORIES using find on the remote server.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function scanViaDriver($driver, string $webRoot): array
+    {
+        $items = [];
+        $driver->connect();
+        try {
+            foreach (self::AUDIT_CATEGORIES as $category => $meta) {
+                $minAge = max(0, (int) $meta['min_age_days']);
+                foreach ($meta['dirs'] as $relDir) {
+                    $absDir = rtrim($webRoot, '/') . '/' . $relDir;
+                    $cmd = sprintf(
+                        'test -d %1$s && find %1$s -type f -mtime +%2$d -printf "%%s\t%%T@\t%%p\n" 2>/dev/null | head -n 100 || true',
+                        escapeshellarg($absDir),
+                        $minAge
+                    );
+                    $res = $driver->execute($cmd);
+                    if (!$res->succeeded() || trim((string) $res->stdout) === '') {
+                        continue;
+                    }
+
+                    foreach (preg_split('/\r?\n/', trim((string) $res->stdout)) as $line) {
+                        $parts = explode("\t", $line, 3);
+                        if (count($parts) !== 3) {
+                            continue;
+                        }
+                        $sizeBytes = max(0, (int) $parts[0]);
+                        $mtime = (int) floor((float) $parts[1]);
+                        $path = trim($parts[2]);
+                        $items[] = [
+                            'path'       => $path,
+                            'size_bytes' => $sizeBytes,
+                            'category'   => $category,
+                            'mtime'      => $mtime > 0 ? date('Y-m-d H:i', $mtime) : null,
+                        ];
+                    }
+                }
+            }
+        } finally {
+            try {
+                $driver->disconnect();
+            } catch (\Throwable) {
+            }
+        }
+
+        return $items;
+    }
+
+    /**
+     * Filter and enrich raw scanned rows into safe UI-ready items.
+     *
+     * @param list<array<string, mixed>> $rawItems
+     * @return list<array<string, mixed>>
+     */
+    private function sanitizeScannedItems(array $rawItems, string $webRoot): array
+    {
+        $root = rtrim($webRoot, '/');
+        $seen = [];
+        $clean = [];
+
+        foreach ($rawItems as $raw) {
+            $path = (string) ($raw['path'] ?? '');
+            $category = (string) ($raw['category'] ?? 'temp');
+            if (!isset(self::AUDIT_CATEGORIES[$category])) {
+                $category = $this->inferCategory($path, $root);
+            }
+
+            if (isset($seen[$path]) || !$this->isSafeAuditPath($path, $root, $category)) {
+                continue;
+            }
+            $seen[$path] = true;
+
+            $sizeBytes = max(0, (int) ($raw['size_bytes'] ?? 0));
+            $meta = self::AUDIT_CATEGORIES[$category] ?? self::AUDIT_CATEGORIES['temp'];
+
+            $clean[] = [
+                'id'             => substr(sha1($path), 0, 16),
+                'path'           => $path,
+                'relative_path'  => ltrim(substr($path, strlen($root)), '/'),
+                'size_bytes'     => $sizeBytes,
+                'size_human'     => SiteResourceUsage::formatBytes($sizeBytes),
+                'category'       => $category,
+                'category_label' => $meta['label'],
+                'safety_level'   => $meta['safety_level'],
+                'safety_label'   => $meta['safety_label'],
+                'modified_at'    => $raw['mtime'] ?? null,
+            ];
+        }
+
+        return $clean;
+    }
+
+    private function inferCategory(string $path, string $root): string
+    {
+        $rel = ltrim(substr($path, strlen($root)), '/');
+        foreach (self::AUDIT_CATEGORIES as $key => $meta) {
+            foreach ($meta['dirs'] as $dir) {
+                if (str_starts_with($rel, $dir . '/')) {
+                    return $key;
+                }
+            }
+        }
+
+        return 'temp';
+    }
+
+    private function resolveAgentForServer(?CustomerRemoteServer $remote, $agents = null, $infraServers = null): ?RemoteAgent
+    {
+        if ($remote === null || !Schema::hasTable('remote_agents')) {
+            return null;
+        }
+
+        $agents ??= RemoteAgent::where('is_active', true)->get();
+        if ($agents->isEmpty()) {
+            return null;
+        }
+
+        $host = trim((string) $remote->host);
+        if ($host !== '') {
+            $byUrl = $agents->first(fn (RemoteAgent $a) => str_contains((string) $a->base_url, $host));
+            if ($byUrl) {
+                return $byUrl;
+            }
+        }
+
+        $infraServers ??= Schema::hasTable('infra_servers') ? InfraServer::all() : collect();
+        $matchedInfra = $infraServers->first(fn (InfraServer $s) => $s->ip_address === $host || $s->hostname === $host);
+        if ($matchedInfra) {
+            return $agents->firstWhere('server_id', $matchedInfra->id);
+        }
+
+        return null;
+    }
+}

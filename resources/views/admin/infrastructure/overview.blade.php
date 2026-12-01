@@ -38,20 +38,25 @@
         ['slug' => 'hosting',             'label' => 'هاستینگ',           'url' => route('admin.infrastructure.hosting.index')],
         ['slug' => 'storage',             'label' => 'فضای ذخیره‌سازی',   'url' => route('admin.infrastructure.storage.index')],
         ['slug' => 'databases',           'label' => 'دیتابیس‌ها',        'url' => route('admin.infrastructure.databases.index')],
+        ['slug' => 'site-resources',      'label' => 'منابع سایت‌ها و پاکسازی', 'url' => route('admin.infrastructure.site-resources.index')],
         ['slug' => 'sms',                 'label' => 'آمار پیامک',        'url' => route('admin.infrastructure.sms')],
         ['slug' => 'remote-agents',       'label' => 'Remote Agents',     'url' => route('admin.infrastructure.remote-agents.index')],
         ['slug' => 'monitoring',          'label' => 'مرکز سلامت',        'url' => route('admin.infrastructure.monitoring.index')],
         ['slug' => 'customer-deployment', 'label' => 'استقرار مشتریان',   'url' => route('admin.infrastructure.customer-deployment.dashboard')],
-        ['slug' => 'auth-center',         'label' => 'مرکز احراز هویت',   'url' => route('admin.infrastructure.customer-deployment.auth-center.index')],
+        ['slug' => 'auth-center',         'label' => 'مرکز احراز هویت',   'url' => route('admin.infrastructure.auth-center.index')],
         ['slug' => 'dns-provider',        'label' => 'DNS آروان',         'url' => route('admin.infrastructure.dns-provider.index')],
         ['slug' => 'recovery-repository', 'label' => 'خزانه بازیابی',     'url' => route('admin.infrastructure.recovery-repository.index')],
     ];
 @endphp
 
+@include('admin.infrastructure.partials.crud-modal-js')
+
 <div id="infra-tabs-root"
-     x-data="infraTabsWorkspace(@js($infraTabs))"
+     x-data="infraTabsWorkspace(@js($infraTabs), @js($liveSnapshot ?? []), @js(route('admin.infrastructure.live-snapshot')))"
      x-init="init()"
      data-testid="infra-tabs-root">
+
+    <div id="infra-tab-head" class="hidden"></div>
 
     {{-- Tab Bar --}}
     <div class="bg-white border border-gray-200 rounded-xl p-2 mb-5 shadow-sm overflow-x-auto">
@@ -98,15 +103,66 @@
 <div class="flex items-center justify-between mb-6">
     <div>
         <h1 class="text-2xl font-bold text-gray-900">زیرساخت پلتفرم</h1>
-        <p class="text-gray-500 text-sm mt-1">نمای کلی از سرورها، دامنه‌ها، هاستینگ، استوریج و دیتابیس‌ها</p>
+        <p class="text-gray-500 text-sm mt-1">نمای کلی و برخط از سرورها، دامنه‌ها، SSL، منابع سایت‌ها و ایجنت‌ها</p>
     </div>
-    <div class="flex gap-2">
+    <div class="flex items-center gap-2">
+        <button type="button" @click="refreshLive(true)" :disabled="liveLoading"
+                class="px-3 py-2 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500" :class="liveLoading && 'animate-ping'"></span>
+            <span x-text="liveLoading ? 'در حال بروزرسانی...' : 'همگام‌سازی برخط'"></span>
+        </button>
+        <a href="{{ route('admin.infrastructure.site-resources.index') }}"
+           @click.prevent="switchTab('site-resources')"
+           class="px-3 py-2 text-xs font-medium rounded-lg border border-indigo-200 bg-indigo-50 text-indigo-700 hover:bg-indigo-100">
+            منابع سایت‌ها و پاک‌سازی
+        </a>
         <a href="{{ route('admin.infrastructure.servers.create') }}"
            @click.prevent="openTabUrl('servers', '{{ route('admin.infrastructure.servers.create') }}')"
            class="btn btn-primary text-sm">
             <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
             افزودن سرور
         </a>
+    </div>
+</div>
+
+{{-- Live Hardware & SSL Strip --}}
+<div class="infra-card mb-6 bg-slate-900 text-white border-slate-800">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <div class="text-sm font-bold flex items-center gap-2">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+            <span>وضعیت سخت‌افزار و سلامت شبکه (بروزرسانی خودکار هر ۲۵ ثانیه)</span>
+        </div>
+        <div class="text-xs text-slate-400">
+            <span x-show="live.uptime">آپتایم: <span class="text-slate-200" x-text="live.uptime"></span> • </span>
+            آخرین نمونه: <span class="text-slate-200 font-mono" dir="ltr" x-text="live.metrics?.collected_at ? new Date(live.metrics.collected_at).toLocaleTimeString('fa-IR') : '—'"></span>
+        </div>
+    </div>
+    <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+        <div class="bg-slate-800/80 rounded-lg p-3">
+            <div class="text-slate-400">مصرف CPU</div>
+            <div class="text-lg font-bold mt-1" x-text="live.metrics?.cpu_percent !== null && live.metrics?.cpu_percent !== undefined ? live.metrics.cpu_percent + '%' : (live.metrics?.cpu_load_1m ?? '—')"></div>
+            <div class="text-[11px] text-slate-400" x-text="live.metrics?.cpu_cores ? live.metrics.cpu_cores + ' هسته' : 'بار سیستم'"></div>
+        </div>
+        <div class="bg-slate-800/80 rounded-lg p-3">
+            <div class="text-slate-400">حافظه RAM</div>
+            <div class="text-lg font-bold mt-1" x-text="live.metrics?.ram_percent !== null && live.metrics?.ram_percent !== undefined ? live.metrics.ram_percent + '%' : '—'"></div>
+            <div class="text-[11px] text-slate-400" x-text="formatBytes(live.metrics?.ram_used_bytes) + ' / ' + formatBytes(live.metrics?.ram_total_bytes)"></div>
+        </div>
+        <div class="bg-slate-800/80 rounded-lg p-3">
+            <div class="text-slate-400">فضای دیسک میزبان</div>
+            <div class="text-lg font-bold mt-1" x-text="live.metrics?.disk_percent !== null && live.metrics?.disk_percent !== undefined ? live.metrics.disk_percent + '%' : '—'"></div>
+            <div class="text-[11px] text-slate-400" x-text="'آزاد: ' + formatBytes(live.metrics?.disk_free_bytes)"></div>
+        </div>
+        <div class="bg-slate-800/80 rounded-lg p-3">
+            <div class="text-slate-400">گواهی‌های SSL معتبر</div>
+            <div class="text-lg font-bold text-emerald-400 mt-1" x-text="live.counters?.ssl_valid ?? {{ $domains }}"></div>
+            <div class="text-[11px] text-slate-400" x-text="'در حال انقضا: ' + (live.counters?.ssl_expiring ?? {{ $sslExpiring }})"></div>
+        </div>
+        <div class="bg-slate-800/80 rounded-lg p-3">
+            <div class="text-slate-400">سرورهای آنلاین</div>
+            <div class="text-lg font-bold text-sky-400 mt-1" x-text="(live.counters?.online_servers ?? {{ $onlineServers }}) + ' / ' + (live.counters?.servers ?? {{ $servers }})"></div>
+            <div class="text-[11px] text-slate-400" x-text="'دامنه‌های فعال: ' + (live.counters?.domains ?? {{ $domains }})"></div>
+        </div>
     </div>
 </div>
 
@@ -150,32 +206,32 @@
 
 {{-- Stats Grid --}}
 <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mb-8">
-    <a href="{{ route('admin.infrastructure.servers.index') }}" class="infra-stat infra-stat--blue">
+    <a href="{{ route('admin.infrastructure.servers.index') }}" @click.prevent="switchTab('servers')" class="infra-stat infra-stat--blue">
         <div class="infra-stat__label">سرورها</div>
-        <div class="infra-stat__value">{{ \App\Helpers\NumberHelper::formatFa($servers) }}</div>
-        <div class="infra-stat__sub">{{ \App\Helpers\NumberHelper::formatFa($onlineServers) }} آنلاین</div>
+        <div class="infra-stat__value" x-text="live.counters?.servers ?? {{ $servers }}"></div>
+        <div class="infra-stat__sub"><span x-text="live.counters?.online_servers ?? {{ $onlineServers }}"></span> آنلاین</div>
     </a>
-    <a href="{{ route('admin.infrastructure.domains.index') }}" class="infra-stat infra-stat--violet">
+    <a href="{{ route('admin.infrastructure.domains.index') }}" @click.prevent="switchTab('domains')" class="infra-stat infra-stat--violet">
         <div class="infra-stat__label">دامنه‌ها</div>
-        <div class="infra-stat__value">{{ \App\Helpers\NumberHelper::formatFa($domains) }}</div>
-        <div class="infra-stat__sub">{{ \App\Helpers\NumberHelper::formatFa($expiringDomains) }} رو به انقضا</div>
+        <div class="infra-stat__value" x-text="live.counters?.domains ?? {{ $domains }}"></div>
+        <div class="infra-stat__sub"><span x-text="live.counters?.expiring_domains ?? {{ $expiringDomains }}"></span> رو به انقضا</div>
     </a>
-    <a href="{{ route('admin.infrastructure.domains.index', ['ssl_expiring' => 1]) }}" class="infra-stat {{ $sslExpiring > 0 ? 'infra-stat--amber' : 'infra-stat--green' }}">
+    <a href="{{ route('admin.infrastructure.domains.index', ['ssl_expiring' => 1]) }}" @click.prevent="openTabUrl('domains', '{{ route('admin.infrastructure.domains.index', ['ssl_expiring' => 1]) }}')" class="infra-stat {{ $sslExpiring > 0 ? 'infra-stat--amber' : 'infra-stat--green' }}">
         <div class="infra-stat__label">SSL</div>
-        <div class="infra-stat__value">{{ \App\Helpers\NumberHelper::formatFa($sslExpiring) }}</div>
+        <div class="infra-stat__value" x-text="live.counters?.ssl_expiring ?? {{ $sslExpiring }}"></div>
         <div class="infra-stat__sub">رو به انقضا</div>
     </a>
-    <a href="{{ route('admin.infrastructure.hosting.index') }}" class="infra-stat infra-stat--sky">
+    <a href="{{ route('admin.infrastructure.hosting.index') }}" @click.prevent="switchTab('hosting')" class="infra-stat infra-stat--sky">
         <div class="infra-stat__label">هاستینگ</div>
         <div class="infra-stat__value">—</div>
         <div class="infra-stat__sub">مشاهده جزئیات</div>
     </a>
-    <a href="{{ route('admin.infrastructure.storage.index') }}" class="infra-stat infra-stat--green">
+    <a href="{{ route('admin.infrastructure.storage.index') }}" @click.prevent="switchTab('storage')" class="infra-stat infra-stat--green">
         <div class="infra-stat__label">استوریج</div>
         <div class="infra-stat__value">{{ \App\Helpers\NumberHelper::formatFa($storageProviders) }}</div>
         <div class="infra-stat__sub">سرویس فعال</div>
     </a>
-    <a href="{{ route('admin.infrastructure.databases.index') }}" class="infra-stat infra-stat--red">
+    <a href="{{ route('admin.infrastructure.databases.index') }}" @click.prevent="switchTab('databases')" class="infra-stat infra-stat--red">
         <div class="infra-stat__label">دیتابیس</div>
         <div class="infra-stat__value">{{ \App\Helpers\NumberHelper::formatFa($dbServers) }}</div>
         <div class="infra-stat__sub">سرور فعال</div>
@@ -185,7 +241,7 @@
 {{-- Navigation Cards --}}
 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-8">
 
-    <a href="{{ route('admin.infrastructure.servers.index') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.servers.index') }}" @click.prevent="switchTab('servers')" class="infra-section-btn">
         <div class="infra-section-btn__icon bg-blue-50">
             <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/>
@@ -198,7 +254,7 @@
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
 
-    <a href="{{ route('admin.infrastructure.domains.index') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.domains.index') }}" @click.prevent="switchTab('domains')" class="infra-section-btn">
         <div class="infra-section-btn__icon bg-violet-50">
             <svg class="w-6 h-6 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9"/>
@@ -211,7 +267,7 @@
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
 
-    <a href="{{ route('admin.infrastructure.hosting.index') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.hosting.index') }}" @click.prevent="switchTab('hosting')" class="infra-section-btn">
         <div class="infra-section-btn__icon bg-sky-50">
             <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999 5.002 5.002 0 10-9.78 2.096A4.001 4.001 0 003 15z"/>
@@ -224,7 +280,7 @@
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
 
-    <a href="{{ route('admin.infrastructure.storage.index') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.storage.index') }}" @click.prevent="switchTab('storage')" class="infra-section-btn">
         <div class="infra-section-btn__icon bg-emerald-50">
             <svg class="w-6 h-6 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4"/>
@@ -237,7 +293,7 @@
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
 
-    <a href="{{ route('admin.infrastructure.databases.index') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.databases.index') }}" @click.prevent="switchTab('databases')" class="infra-section-btn">
         <div class="infra-section-btn__icon bg-rose-50">
             <svg class="w-6 h-6 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4"/>
@@ -250,7 +306,7 @@
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
 
-    <a href="{{ route('admin.infrastructure.sms') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.sms') }}" @click.prevent="switchTab('sms')" class="infra-section-btn">
         <div class="infra-section-btn__icon bg-sky-50">
             <svg class="w-6 h-6 text-sky-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/>
@@ -263,7 +319,7 @@
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
 
-    <a href="{{ route('admin.infrastructure.remote-agents.index') }}" class="infra-section-btn">
+    <a href="{{ route('admin.infrastructure.remote-agents.index') }}" @click.prevent="switchTab('remote-agents')" class="infra-section-btn">
         <div class="infra-section-btn__icon" style="background:#f5f3ff">
             <svg class="w-6 h-6" style="color:#7c3aed" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M8 9l3 3-3 3m5 0h3M5 20h14a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -272,6 +328,19 @@
         <div>
             <div class="font-semibold text-sm">Remote Agents</div>
             <div class="text-xs text-gray-500 mt-0.5">اجرای command روی سرورهای مشتری</div>
+        </div>
+        <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
+    </a>
+
+    <a href="{{ route('admin.infrastructure.site-resources.index') }}" @click.prevent="switchTab('site-resources')" class="infra-section-btn">
+        <div class="infra-section-btn__icon bg-amber-50">
+            <svg class="w-6 h-6 text-amber-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 3v2m6-2v2M9 19v2m6-2v2M5 9H3m2 6H3m18-6h-2m2 6h-2M7 19h10a2 2 0 002-2V7a2 2 0 00-2-2H7a2 2 0 00-2 2v10a2 2 0 002 2z"/>
+            </svg>
+        </div>
+        <div>
+            <div class="font-semibold text-sm">منابع سایت‌ها و پاک‌سازی ایجنت</div>
+            <div class="text-xs text-gray-500 mt-0.5">سهمیه CPU/RAM/دیسک/DB و ممیزی فایل‌ها</div>
         </div>
         <svg class="w-4 h-4 text-gray-400 mr-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7"/></svg>
     </a>
@@ -345,11 +414,15 @@
 </div>
 
 <script>
-function infraTabsWorkspace(tabs) {
+function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
     return {
         tabs: tabs,
         activeTab: 'overview',
         loading: false,
+        liveLoading: false,
+        live: initialLive || { metrics: {}, counters: {}, agents: [], site_health: [] },
+        liveTimer: null,
+        liveAbort: null,
         cache: {},
         flashSuccess: '',
         flashError: '',
@@ -367,6 +440,63 @@ function infraTabsWorkspace(tabs) {
                     this.switchTab(next, false);
                 }
             });
+            window.addEventListener('infra:tab-refresh', (ev) => {
+                const slug = ev?.detail?.slug || this.activeTab;
+                if (slug && slug !== 'overview') {
+                    delete this.cache[slug];
+                    const tab = this.tabs.find(t => t.slug === slug);
+                    if (tab) {
+                        this.loadUrl(tab.url, slug, true);
+                    }
+                }
+                this.refreshLive(false);
+            });
+
+            if (liveSnapshotUrl) {
+                this.liveTimer = setInterval(() => {
+                    if (document.visibilityState === 'visible' && this.activeTab === 'overview') {
+                        this.refreshLive(false);
+                    }
+                }, 25000);
+            }
+        },
+
+        async refreshLive(fresh = false) {
+            if (!liveSnapshotUrl || this.liveLoading) return;
+            if (this.liveAbort) {
+                try { this.liveAbort.abort(); } catch (_) {}
+            }
+            this.liveAbort = new AbortController();
+            this.liveLoading = true;
+            try {
+                const url = fresh ? (liveSnapshotUrl + '?fresh=1') : liveSnapshotUrl;
+                const res = await fetch(url, {
+                    headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+                    credentials: 'same-origin',
+                    signal: this.liveAbort.signal,
+                });
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.metrics) {
+                        this.live = data;
+                    }
+                }
+            } catch (_) {
+                // Silent fail on aborted/transient polls so UI never blocks
+            } finally {
+                this.liveLoading = false;
+            }
+        },
+
+        formatBytes(bytes) {
+            if (bytes === null || bytes === undefined) return '—';
+            const n = Number(bytes);
+            if (!Number.isFinite(n) || n <= 0) return '0 B';
+            const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+            let i = 0;
+            let v = n;
+            while (v >= 1024 && i < units.length - 1) { v /= 1024; i++; }
+            return (v >= 10 || i === 0 ? v.toFixed(0) : v.toFixed(1)) + ' ' + units[i];
         },
 
         parseHash() {
@@ -383,23 +513,26 @@ function infraTabsWorkspace(tabs) {
             if (updateHash) {
                 window.location.hash = 'tab=' + slug;
             }
-            if (slug === 'overview') return;
+            if (slug === 'overview') {
+                this.refreshLive(false);
+                return;
+            }
 
             if (this.cache[slug]) {
                 this.renderPanel(this.cache[slug]);
                 return;
             }
-            this.loadUrl(tab.url, slug);
+            this.loadUrl(tab.url, slug, true);
         },
 
         openTabUrl(slug, url) {
             this.activeTab = slug;
             this.validationErrors = [];
             window.location.hash = 'tab=' + slug;
-            this.loadUrl(url, slug);
+            this.loadUrl(url, slug, false);
         },
 
-        async loadUrl(url, slug) {
+        async loadUrl(url, slug, storeCache = true) {
             this.loading = true;
             try {
                 const res = await fetch(url, {
@@ -407,16 +540,31 @@ function infraTabsWorkspace(tabs) {
                     credentials: 'same-origin',
                 });
                 const ct = res.headers.get('content-type') || '';
+                const tab = this.tabs.find(t => t.slug === slug);
+                const isRootTabUrl = tab && (url === tab.url || url.split('?')[0] === tab.url.split('?')[0]);
+
                 if (ct.includes('application/json')) {
                     const data = await res.json();
                     if (data.html !== undefined) {
-                        this.cache[slug] = data.html;
-                        this.renderPanel(data.html);
+                        if (data.html.includes('data-testid="infra-tabs-root"')) {
+                            this.switchTab('overview', false);
+                            return;
+                        }
+                        if (storeCache && isRootTabUrl) {
+                            this.cache[slug] = { html: data.html, head: data.head || '', scripts: data.scripts || '' };
+                        }
+                        this.renderPanel({ html: data.html, head: data.head || '', scripts: data.scripts || '' });
                     }
                 } else {
                     const html = await res.text();
-                    this.cache[slug] = html;
-                    this.renderPanel(html);
+                    if (html.includes('data-testid="infra-tabs-root"')) {
+                        this.switchTab('overview', false);
+                        return;
+                    }
+                    if (storeCache && isRootTabUrl) {
+                        this.cache[slug] = { html, head: '', scripts: '' };
+                    }
+                    this.renderPanel({ html, head: '', scripts: '' });
                 }
             } catch (e) {
                 this.flashError = 'خطا در بارگذاری محتوای تب.';
@@ -425,16 +573,43 @@ function infraTabsWorkspace(tabs) {
             }
         },
 
-        renderPanel(html) {
+        renderPanel(payload) {
             const panel = document.getElementById('infra-tab-panel');
+            const headBox = document.getElementById('infra-tab-head');
             if (!panel) return;
+
+            const html = typeof payload === 'string' ? payload : (payload?.html || '');
+            const head = typeof payload === 'object' ? (payload?.head || '') : '';
+            const extraScripts = typeof payload === 'object' ? (payload?.scripts || '') : '';
+
+            // Guard against nesting the overview root shell inside itself
+            if (html.includes('data-testid="infra-tabs-root"')) {
+                return;
+            }
+
+            if (headBox) {
+                headBox.innerHTML = head;
+            }
+
             panel.innerHTML = html;
+
             panel.querySelectorAll('script').forEach((oldScript) => {
                 const s = document.createElement('script');
                 if (oldScript.src) s.src = oldScript.src;
                 else s.textContent = oldScript.textContent;
                 oldScript.replaceWith(s);
             });
+
+            if (extraScripts && extraScripts.trim() !== '') {
+                const tmp = document.createElement('div');
+                tmp.innerHTML = extraScripts;
+                tmp.querySelectorAll('script').forEach((scr) => {
+                    const s = document.createElement('script');
+                    if (scr.src) s.src = scr.src;
+                    else s.textContent = scr.textContent;
+                    panel.appendChild(s);
+                });
+            }
         },
 
         handlePanelClick(e) {
@@ -450,12 +625,13 @@ function infraTabsWorkspace(tabs) {
                     this.flashSuccess = '';
                     this.flashError = '';
                     this.validationErrors = [];
-                    this.loadUrl(u.toString(), this.activeTab);
+                    this.loadUrl(u.toString(), this.activeTab, false);
                 }
             } catch (_) {}
         },
 
         async handlePanelSubmit(e) {
+            if (e.defaultPrevented) return;
             const form = e.target.closest('form');
             if (!form) return;
             const action = form.getAttribute('action') || window.location.href;
@@ -502,11 +678,11 @@ function infraTabsWorkspace(tabs) {
                 if (data.flash_error) this.flashError = data.flash_error;
 
                 if (data.html !== undefined) {
-                    this.cache[this.activeTab] = data.html;
-                    this.renderPanel(data.html);
+                    this.cache[this.activeTab] = { html: data.html, head: data.head || '', scripts: data.scripts || '' };
+                    this.renderPanel(this.cache[this.activeTab]);
                 } else if (data.redirect_url) {
                     delete this.cache[this.activeTab];
-                    await this.loadUrl(data.redirect_url, this.activeTab);
+                    await this.loadUrl(data.redirect_url, this.activeTab, true);
                 } else if (data.message && !data.flash_success && !data.flash_error) {
                     if (data.ok === false) this.flashError = data.message;
                     else this.flashSuccess = data.message;

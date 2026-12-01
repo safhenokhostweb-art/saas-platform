@@ -2,19 +2,22 @@
 namespace App\Http\Controllers\Admin\Infrastructure;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Admin\Infrastructure\Concerns\HandlesInfraCrud;
 use App\Models\Infrastructure\InfraHosting;
 use App\Models\Infrastructure\InfraServer;
 use Illuminate\Http\Request;
 
 class InfraHostingController extends Controller
 {
+    use HandlesInfraCrud;
     public function index(Request $request)
     {
         $hosting = InfraHosting::with('server')
             ->orderBy('next_renewal_at')
             ->paginate(20);
+        $servers = InfraServer::where('is_active', true)->orderBy('name')->get(['id', 'name']);
 
-        return view('admin.infrastructure.hosting.index', compact('hosting'));
+        return view('admin.infrastructure.hosting.index', compact('hosting', 'servers'));
     }
 
     public function create()
@@ -28,43 +31,35 @@ class InfraHostingController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['billing_cycle_start', 'billing_cycle_end', 'next_renewal_at']);
-        InfraHosting::create($data);
+        $data = $this->normalizeInfraDates($this->validated($request), ['billing_cycle_start', 'billing_cycle_end', 'next_renewal_at']);
+        $hosting = InfraHosting::create($data);
 
-        return redirect()->route('admin.infrastructure.hosting.index')
-            ->with('success', 'هاستینگ با موفقیت ثبت شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.hosting.index', 'هاستینگ با موفقیت ثبت شد.', $hosting->load('server'));
     }
 
     public function edit(InfraHosting $hosting)
     {
+        if (request()->expectsJson() && request()->header('X-Infra-Tab') !== '1') {
+            return response()->json(['ok' => true, 'item' => $hosting]);
+        }
+
         $servers = InfraServer::where('is_active', true)->orderBy('name')->get();
         return view('admin.infrastructure.hosting.form', compact('hosting', 'servers'));
     }
 
     public function update(Request $request, InfraHosting $hosting)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['billing_cycle_start', 'billing_cycle_end', 'next_renewal_at']);
+        $data = $this->normalizeInfraDates($this->validated($request), ['billing_cycle_start', 'billing_cycle_end', 'next_renewal_at']);
         $hosting->update($data);
 
-        return redirect()->route('admin.infrastructure.hosting.index')
-            ->with('success', 'هاستینگ با موفقیت بروزرسانی شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.hosting.index', 'هاستینگ با موفقیت بروزرسانی شد.', $hosting->fresh('server'));
     }
 
-    public function destroy(InfraHosting $hosting)
+    public function destroy(Request $request, InfraHosting $hosting)
     {
         $hosting->delete();
-        return back()->with('success', 'هاستینگ حذف شد.');
-    }
 
-    private function convertJalaliDates(array $data, array $fields): array
-    {
-        foreach ($fields as $field) {
-            if (!empty($data[$field])) {
-                $carbon = \App\Helpers\Jalali::toCarbon($data[$field]);
-                $data[$field] = $carbon ? $carbon->format('Y-m-d') : null;
-            }
-        }
-        return $data;
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.hosting.index', 'هاستینگ حذف شد.');
     }
 
     private function validated(Request $request): array

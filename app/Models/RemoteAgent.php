@@ -8,7 +8,7 @@ use Illuminate\Support\Facades\Crypt;
 class RemoteAgent extends Model
 {
     protected $fillable = [
-        'name', 'base_url', 'secret_key', 'environment',
+        'name', 'base_url', 'secret_key', 'secret_key_ciphertext', 'environment',
         'is_active', 'last_health_status', 'last_health_checked_at',
         'last_health_data', 'server_id', 'notes',
     ];
@@ -19,7 +19,7 @@ class RemoteAgent extends Model
         'last_health_data'       => 'array',
     ];
 
-    protected $hidden = ['secret_key'];
+    protected $hidden = ['secret_key', 'secret_key_ciphertext'];
 
     public function scopeActive(Builder $q): Builder
     {
@@ -28,12 +28,17 @@ class RemoteAgent extends Model
 
     public function getDecryptedSecret(): string
     {
-        return Crypt::decryptString($this->secret_key);
+        $cipher = $this->secret_key_ciphertext ?: $this->secret_key;
+
+        return Crypt::decryptString((string) $cipher);
     }
 
     public function setSecretKeyAttribute(string $value): void
     {
-        $this->attributes['secret_key'] = Crypt::encryptString($value);
+        $encrypted = Crypt::encryptString($value);
+        $this->attributes['secret_key_ciphertext'] = $encrypted;
+        // Legacy secret_key column is varchar(128); store fixed-length digest marker so writes never truncate
+        $this->attributes['secret_key'] = 'cipher:' . hash('sha256', $encrypted);
     }
 
     public function isHealthy(): bool

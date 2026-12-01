@@ -20,12 +20,12 @@ class ArvanDnsProvider implements DnsProviderInterface
 
     public function __construct(DnsProviderSetting $setting)
     {
-        if (!$setting->isReady()) {
-            throw new RuntimeException('Arvan DNS provider is not configured or not active.');
+        if (!$setting->hasToken()) {
+            throw new RuntimeException('کلید API آروان‌کلاد در تنظیمات پنل یا فایل .env (ARVANCLOUD_API_KEY) تعریف نشده است.');
         }
         $this->token      = $setting->getDecryptedToken();
-        $this->rootDomain = $setting->root_domain;
-        $this->baseUrl    = rtrim($setting->api_base_url ?? self::DEFAULT_BASE_URL, '/');
+        $this->rootDomain = trim((string) ($setting->root_domain ?: config('services.arvancloud.root_domain', '')), '. ');
+        $this->baseUrl    = rtrim($setting->api_base_url ?: (string) config('services.arvancloud.base_url', self::DEFAULT_BASE_URL), '/');
         $this->cloudProxy = (bool) $setting->cloud_proxy;
         $this->defaultTtl = (int) ($setting->default_ttl ?: 120);
     }
@@ -38,6 +38,261 @@ class ArvanDnsProvider implements DnsProviderInterface
             'Accept'        => 'application/json',
             'Content-Type'  => 'application/json',
         ])->timeout(30);
+    }
+
+    /**
+     * List all domains registered in the ArvanCloud account.
+     *
+     * @return array{ok: bool, domains: list<array<string, mixed>>, message: string}
+     */
+    public function listDomains(): array
+    {
+        try {
+            $response = $this->http()->get($this->baseUrl);
+
+            if ($response->successful()) {
+                $domains = $response->json('data', []);
+                return [
+                    'ok'      => true,
+                    'domains' => is_array($domains) ? $domains : [],
+                    'message' => 'لیست دامنه‌ها با موفقیت دریافت شد.',
+                ];
+            }
+
+            return [
+                'ok'      => false,
+                'domains' => [],
+                'message' => $this->friendlyApiError($response),
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'ok'      => false,
+                'domains' => [],
+                'message' => 'خطای شبکه در ارتباط با آروان‌کلاد: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * List all DNS records for a domain across pages.
+     *
+     * @return array{ok: bool, domain: string, records: list<array<string, mixed>>, message: string}
+     */
+    public function listRecords(?string $domain = null): array
+    {
+        $targetDomain = trim((string) ($domain ?: $this->rootDomain), '. ');
+        if ($targetDomain === '') {
+            return [
+                'ok'      => false,
+                'domain'  => '',
+                'records' => [],
+                'message' => 'دامنه ریشه مشخص نشده است.',
+            ];
+        }
+
+        try {
+            $all = [];
+            $page = 1;
+            do {
+                $response = $this->http()->get("{$this->baseUrl}/{$targetDomain}/dns-records", [
+                    'page'     => $page,
+                    'per_page' => 100,
+                ]);
+
+                if (!$response->successful()) {
+                    return [
+                        'ok'      => false,
+                        'domain'  => $targetDomain,
+                        'records' => [],
+                        'message' => $this->friendlyApiError($response),
+                    ];
+                }
+
+                $rows = $response->json('data', []);
+                if (!is_array($rows) || empty($rows)) {
+                    break;
+                }
+
+                foreach ($rows as $row) {
+                    $all[] = $this->normalizeRecordRow((array) $row);
+                }
+
+                $meta = $response->json('meta', []);
+                $lastPage = (int) ($meta['last_page'] ?? ($response->json('links.next') ? $page + 1 : $page));
+                $page++;
+            } while ($page <= $lastPage && $page <= 20);
+
+            return [
+                'ok'      => true,
+                'domain'  => $targetDomain,
+                'records' => $all,
+                'message' => count($all) . ' رکورد دریافت شد.',
+            ];
+        } catch (\Throwable $e) {
+            return [
+                'ok'      => false,
+                'domain'  => $targetDomain,
+                'records' => [],
+                'message' => 'خطای شبکه در دریافت رکوردهای DNS: ' . $e->getMessage(),
+            ];
+        }
+    }
+
+    /**
+     * Create a generic DNS record (A, AAAA, CNAME, MX, TXT, NS, SRV) for a domain.
+     *
+     * @return array{ok: bool, record: array<string, mixed>|null, message: string}
+     */
+    public function createRecord(string $domain, array $input): array
+    {
+        $targetDomain = trim($domain, '. ');
+        $payload = $this->buildRecordPayload($targetDomain, $input);
+
+        try {
+            $response = $this->http()->post("{$this->baseUrl}/{$targetDomain}/dns-records", $payload);
+
+            if ($response->successful()) {
+                $record = $this->normalizeRecordRow((array) $response->json('data', []));
+                return ['ok' => true, 'record' => $record, 'message' => 'رکورد DNS با موفقیت ایجاد شد.'];
+            }
+
+            return ['ok' => false, 'record' => null, 'message' => $this->friendlyApiError($response)];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'record' => null, 'message' => 'خطای شبکه در ایجاد رکورد DNS: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Update an existing DNS record on a domain.
+     *
+     * @return array{ok: bool, record: array<string, mixed>|null, message: string}
+     */
+    public function updateRecord(string $domain, string $recordId, array $input): array
+    {
+        $targetDomain = trim($domain, '. ');
+        $payload = $this->buildRecordPayload($targetDomain, $input);
+
+        try {
+            $response = $this->http()->put("{$this->baseUrl}/{$targetDomain}/dns-records/{$recordId}", $payload);
+
+            if ($response->successful()) {
+                $record = $this->normalizeRecordRow((array) $response->json('data', []));
+                return ['ok' => true, 'record' => $record, 'message' => 'رکورد DNS با موفقیت بروزرسانی شد.'];
+            }
+
+            return ['ok' => false, 'record' => null, 'message' => $this->friendlyApiError($response)];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'record' => null, 'message' => 'خطای شبکه در ویرایش رکورد DNS: ' . $e->getMessage()];
+        }
+    }
+
+    /**
+     * Delete a DNS record on a specific domain.
+     *
+     * @return array{ok: bool, message: string}
+     */
+    public function deleteRecordForDomain(string $domain, string $recordId): array
+    {
+        $targetDomain = trim($domain, '. ');
+
+        try {
+            $response = $this->http()->delete("{$this->baseUrl}/{$targetDomain}/dns-records/{$recordId}");
+
+            if ($response->successful() || $response->status() === 404) {
+                return ['ok' => true, 'message' => 'رکورد DNS با موفقیت حذف شد.'];
+            }
+
+            return ['ok' => false, 'message' => $this->friendlyApiError($response)];
+        } catch (\Throwable $e) {
+            return ['ok' => false, 'message' => 'خطای شبکه در حذف رکورد DNS: ' . $e->getMessage()];
+        }
+    }
+
+    private function buildRecordPayload(string $domain, array $input): array
+    {
+        $type = strtoupper(trim((string) ($input['type'] ?? 'A')));
+        $name = strtolower(trim((string) ($input['name'] ?? '@'), " \t\n\r\0\x0B."));
+        if ($name === '' || $name === strtolower($domain)) {
+            $name = '@';
+        } elseif (str_ends_with($name, '.' . strtolower($domain))) {
+            $name = substr($name, 0, -strlen('.' . strtolower($domain)));
+        }
+
+        $rawValue = trim((string) ($input['value'] ?? ''));
+        $ttl = (int) ($input['ttl'] ?? $this->defaultTtl ?: 120);
+        $cloud = (bool) ($input['cloud'] ?? false);
+
+        $valuePayload = match ($type) {
+            'A', 'AAAA' => [['ip' => $rawValue]],
+            'CNAME', 'NS' => ['host' => rtrim($rawValue, '.')],
+            'MX' => ['host' => rtrim($rawValue, '.'), 'priority' => (int) ($input['priority'] ?? 10)],
+            'TXT' => ['text' => $rawValue],
+            default => [['text' => $rawValue]],
+        };
+
+        $payload = [
+            'type'  => $type,
+            'name'  => $name,
+            'value' => $valuePayload,
+            'ttl'   => max(60, min(86400, $ttl)),
+        ];
+
+        if (in_array($type, ['A', 'AAAA', 'CNAME'], true)) {
+            $payload['cloud'] = $cloud;
+        }
+
+        return $payload;
+    }
+
+    private function normalizeRecordRow(array $record): array
+    {
+        $val = $record['value'] ?? '';
+        $display = '';
+        if (is_array($val)) {
+            if (isset($val['ip'])) {
+                $display = (string) $val['ip'];
+            } elseif (isset($val['host'])) {
+                $display = (string) $val['host'] . (isset($val['priority']) ? ' (prio: ' . $val['priority'] . ')' : '');
+            } elseif (isset($val['text'])) {
+                $display = (string) $val['text'];
+            } else {
+                $parts = [];
+                foreach ($val as $v) {
+                    if (is_array($v)) {
+                        $parts[] = $v['ip'] ?? $v['host'] ?? $v['text'] ?? json_encode($v, JSON_UNESCAPED_UNICODE);
+                    } else {
+                        $parts[] = (string) $v;
+                    }
+                }
+                $display = implode(', ', array_filter($parts, fn ($x) => $x !== ''));
+            }
+        } else {
+            $display = (string) $val;
+        }
+
+        return [
+            'id'            => (string) ($record['id'] ?? ''),
+            'type'          => strtoupper((string) ($record['type'] ?? 'A')),
+            'name'          => (string) ($record['name'] ?? '@'),
+            'value'         => $val,
+            'value_display' => $display,
+            'ttl'           => (int) ($record['ttl'] ?? 120),
+            'cloud'         => (bool) ($record['cloud'] ?? false),
+        ];
+    }
+
+    private function friendlyApiError(\Illuminate\Http\Client\Response $response): string
+    {
+        $status = $response->status();
+        $detail = $this->extractError($response);
+
+        return match ($status) {
+            401     => 'توکن آروان‌کلاد نامعتبر یا منقضی است (HTTP 401). ' . $detail,
+            403     => 'دسترسی توکن آروان‌کلاد به این دامنه یا عملیات مجاز نیست (HTTP 403). ' . $detail,
+            404     => 'دامنه یا رکورد در حساب آروان‌کلاد یافت نشد (HTTP 404). ' . $detail,
+            422     => 'خطای اعتبارسنجی آروان‌کلاد (HTTP 422): ' . $detail,
+            default => "خطای API آروان‌کلاد (HTTP {$status}): {$detail}",
+        };
     }
 
     /**

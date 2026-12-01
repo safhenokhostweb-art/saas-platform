@@ -16,6 +16,7 @@ class SiteResourceLimit extends Model
         'bandwidth_limit_bytes',
         'disk_soft_limit_bytes',
         'disk_hard_limit_bytes',
+        'db_limit_bytes',
         'archive_retention_days',
         'backup_retention_days',
         'cpu_weight',

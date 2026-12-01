@@ -108,4 +108,11 @@ return [
         'name'     => env('CUSTOMER_DB_NAME', 'customer_site'),
     ],
 
+    // ArvanCloud DNS API (panel setting takes precedence; .env fallback supported)
+    'arvancloud' => [
+        'api_key'     => env('ARVANCLOUD_API_KEY', env('ARVAN_API_KEY', '')),
+        'base_url'    => env('ARVANCLOUD_API_BASE_URL', 'https://napi.arvancloud.ir/cdn/4.0/domains'),
+        'root_domain' => env('ARVANCLOUD_ROOT_DOMAIN', ''),
+    ],
+
 ];

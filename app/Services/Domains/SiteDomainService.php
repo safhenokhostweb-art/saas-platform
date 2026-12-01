@@ -90,7 +90,7 @@ class SiteDomainService
                 => [SiteDomain::STATUS_CONNECTED, $ssl['message'] ?? null],
         };
 
-        return SiteDomain::query()->updateOrCreate(['domain' => $domain], [
+        $saved = SiteDomain::query()->updateOrCreate(['domain' => $domain], [
             'site_id'            => $site->id,
             'role'               => SiteDomain::ROLE_PRIMARY,
             'status'             => $status,
@@ -98,6 +98,10 @@ class SiteDomainService
             'dns_report'         => $validate !== [] ? ['installation' => $validate] : null,
             'last_error'         => $error,
         ]);
+
+        app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncSite($site);
+
+        return $saved;
     }
 
     /** A theme push needs the live domain; hold it while DNS is pending. */

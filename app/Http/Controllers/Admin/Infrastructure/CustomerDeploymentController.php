@@ -10,8 +10,11 @@ use App\Models\CustomerDeletion;
 use App\Models\CustomerInstallation;
 use App\Models\CustomerInstallationPackage;
 use App\Models\CustomerRemoteServer;
+use App\Models\Infrastructure\InfraSiteHealthLog;
 use App\Models\InstallationCredential;
 use App\Models\Site;
+use App\Models\ThemeAssignment;
+use App\Models\ThemeFleetUpdate;
 use App\Services\ActivityLogger;
 use App\Services\AuthorizationService;
 use App\Services\CustomerInstallation\CredentialVault;
@@ -20,6 +23,7 @@ use App\Services\CustomerInstallation\CustomerInstallationOrchestrator;
 use App\Services\CustomerInstallation\InstallationTargetGuard;
 use App\Services\Onboarding\SiteTemplateBinder;
 use App\Services\CustomerInstallation\RemoteConnectionService;
+use App\Services\ThemeBuilder\ComponentVersionRegistry;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -74,8 +78,77 @@ class CustomerDeploymentController extends Controller
             ->take(10)
             ->get();
 
+        // Per-site deployment & version matrix
+        $sites = Site::query()
+            ->where(fn ($q) => $q->whereNull('lifecycle_status')->orWhere('lifecycle_status', '!=', Site::LIFECYCLE_DELETED))
+            ->orderByDesc('id')
+            ->get();
+
+        $siteIds = $sites->pluck('id')->all();
+        $latestHealthBySite = InfraSiteHealthLog::latestPerSite()->get()->keyBy('site_id');
+        $latestInstallBySite = CustomerInstallation::whereIn('site_id', $siteIds)
+            ->with('remoteServer')
+            ->orderByDesc('id')
+            ->get()
+            ->unique('site_id')
+            ->keyBy('site_id');
+        $activeThemesBySite = ThemeAssignment::whereIn('site_id', $siteIds)
+            ->where('status', ThemeAssignment::STATUS_ASSIGNED)
+            ->with(['theme', 'release'])
+            ->orderByDesc('id')
+            ->get()
+            ->unique('site_id')
+            ->keyBy('site_id');
+        $latestPkgUpdateBySite = ThemeFleetUpdate::whereIn('site_id', $siteIds)
+            ->where('update_type', ThemeFleetUpdate::TYPE_PACKAGE)
+            ->where('status', ThemeFleetUpdate::STATUS_COMPLETED)
+            ->orderByDesc('id')
+            ->get()
+            ->unique('site_id')
+            ->keyBy('site_id');
+
+        $activePackageVersion = CustomerInstallationPackage::active()?->version ?? ComponentVersionRegistry::CUSTOMER_CORE_VERSION;
+
+        $siteDeployments = $sites->map(function (Site $site) use (
+            $latestHealthBySite,
+            $latestInstallBySite,
+            $activeThemesBySite,
+            $latestPkgUpdateBySite,
+            $activePackageVersion
+        ) {
+            $health = $latestHealthBySite->get($site->id);
+            $inst = $latestInstallBySite->get($site->id);
+            $themeAssign = $activeThemesBySite->get($site->id);
+            $pkgUpdate = $latestPkgUpdateBySite->get($site->id);
+            $matrix = $pkgUpdate?->version_matrix ?? [];
+
+            return [
+                'site'            => $site,
+                'installation'    => $inst,
+                'health'          => $health,
+                'is_online'       => $health ? $health->status === 'healthy' : (bool) $site->is_active,
+                'health_status'   => $health?->status ?? ($site->is_active ? 'unknown' : 'critical'),
+                'response_ms'     => $health?->response_time_ms,
+                'core_version'    => $pkgUpdate?->to_version ?? ($inst?->package_version ?? $activePackageVersion),
+                'canvas_version'  => $matrix['canvas']['to'] ?? ComponentVersionRegistry::CANVAS_VERSION,
+                'widgets_version' => $matrix['widgets']['to'] ?? ComponentVersionRegistry::WIDGETS_VERSION,
+                'theme_name'      => $themeAssign?->theme?->name ?? '—',
+                'theme_version'   => $themeAssign?->release?->version ?? ($themeAssign?->theme?->version ?? '—'),
+                'deploy_status'   => $inst?->status ?? ($site->is_active ? 'complete' : 'pending'),
+                'server_label'    => $inst?->remoteServer?->label ?? ($site->hosting_company ?: '—'),
+            ];
+        });
+
+        $upgradeHistory = ThemeFleetUpdate::with(['site', 'theme', 'fromRelease', 'toRelease'])
+            ->latest('id')
+            ->limit(15)
+            ->get();
+
+        $componentRegistry = ComponentVersionRegistry::all();
+
         return view('admin.infrastructure.customer-deployment.dashboard', compact(
-            'active', 'failed', 'complete', 'queued', 'servers', 'packages', 'recent'
+            'active', 'failed', 'complete', 'queued', 'servers', 'packages', 'recent',
+            'siteDeployments', 'upgradeHistory', 'componentRegistry', 'activePackageVersion'
         ));
     }
 

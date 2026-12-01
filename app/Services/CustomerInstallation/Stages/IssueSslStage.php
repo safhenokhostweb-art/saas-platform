@@ -107,6 +107,11 @@ class IssueSslStage extends AbstractStage
             }
 
             if ($this->arvanDecider->isManagedByArvan($domain)) {
+                if ($ctx->installation->site_id && ($site = \App\Models\Site::find($ctx->installation->site_id))) {
+                    app(\App\Services\Infrastructure\InfrastructureSyncService::class)
+                        ->syncSslStatus($site, $domain, true, 'ArvanCloud CDN', null, 'valid');
+                }
+
                 return StageResult::success($this->name(), [
                     'ssl_managed_by' => 'arvan_cdn',
                     'status'         => 'skipped_success',
@@ -192,6 +197,12 @@ class IssueSslStage extends AbstractStage
 
             if ($ctx->connection->capabilities()->supportsWebServerConfiguration) {
                 $vhostReconfigured = $this->vhostWriter->write($ctx)->success;
+            }
+
+            if ($ctx->installation->site_id && ($site = \App\Models\Site::find($ctx->installation->site_id))) {
+                $providerLabel = $driverType->isVpsFamily() ? "Let's Encrypt" : strtoupper($driverType->value);
+                app(\App\Services\Infrastructure\InfrastructureSyncService::class)
+                    ->syncSslStatus($site, $domain, true, $providerLabel, null, 'valid');
             }
 
             return StageResult::success($this->name(), [

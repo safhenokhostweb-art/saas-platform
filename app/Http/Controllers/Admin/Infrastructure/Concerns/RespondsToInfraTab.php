@@ -19,12 +19,16 @@ trait RespondsToInfraTab
     protected function infraTabViewResponse(View $view): JsonResponse
     {
         $sections = $view->renderSections();
+        $factory = $view->getFactory();
+        $pushedHead = trim($factory->yieldPushContent('head'));
+        $pushedScripts = trim($factory->yieldPushContent('scripts'));
 
         return response()->json([
             'ok' => true,
+            'view' => $view->name(),
             'html' => $sections['content'] ?? $view->render(),
-            'head' => $sections['head'] ?? '',
-            'scripts' => $sections['scripts'] ?? '',
+            'head' => trim(($sections['head'] ?? '') . "\n" . $pushedHead),
+            'scripts' => trim(($sections['scripts'] ?? '') . "\n" . $pushedScripts),
         ]);
     }
 

@@ -89,7 +89,8 @@ class CustomerRemoteServerAdminController extends Controller
             $data['api_token_encrypted'] = $this->vault->encrypt($validated['api_token']);
         }
 
-        CustomerRemoteServer::create($data);
+        $created = CustomerRemoteServer::create($data);
+        app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncRemoteServer($created);
 
         return redirect()
             ->route('admin.infrastructure.customer-deployment.servers.index')
@@ -143,6 +144,7 @@ class CustomerRemoteServerAdminController extends Controller
         }
 
         $server->update($data);
+        app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncRemoteServer($server->fresh());
 
         return redirect()
             ->route('admin.infrastructure.customer-deployment.servers.index')
@@ -188,6 +190,7 @@ class CustomerRemoteServerAdminController extends Controller
     {
         try {
             $result = $this->connectionService->testAndRecord($server);
+            app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncRemoteServer($server->fresh());
 
             if ($result->connected) {
                 return response()->json([

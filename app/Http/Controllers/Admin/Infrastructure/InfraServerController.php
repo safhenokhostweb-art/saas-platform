@@ -2,11 +2,13 @@
 namespace App\Http\Controllers\Admin\Infrastructure;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Admin\Infrastructure\Concerns\HandlesInfraCrud;
 use App\Models\Infrastructure\InfraServer;
 use Illuminate\Http\Request;
 
 class InfraServerController extends Controller
 {
+    use HandlesInfraCrud;
     public function index(Request $request)
     {
         $query = InfraServer::query();
@@ -39,42 +41,38 @@ class InfraServerController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['last_backup_at', 'last_deployment_at']);
-        InfraServer::create($data);
+        $data = $this->normalizeInfraDates($this->validated($request), ['last_backup_at', 'last_deployment_at']);
+        $data['is_active'] = $request->boolean('is_active');
+        $data['roles'] = $data['roles'] ?? [];
+        $server = InfraServer::create($data);
 
-        return redirect()->route('admin.infrastructure.servers.index')
-            ->with('success', 'سرور با موفقیت ثبت شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.servers.index', 'سرور با موفقیت ثبت شد.', $server);
     }
 
     public function edit(InfraServer $server)
     {
+        if (request()->expectsJson() && request()->header('X-Infra-Tab') !== '1') {
+            return response()->json(['ok' => true, 'item' => $server]);
+        }
+
         return view('admin.infrastructure.servers.form', compact('server'));
     }
 
     public function update(Request $request, InfraServer $server)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['last_backup_at', 'last_deployment_at']);
+        $data = $this->normalizeInfraDates($this->validated($request), ['last_backup_at', 'last_deployment_at']);
+        $data['is_active'] = $request->boolean('is_active');
+        $data['roles'] = $data['roles'] ?? [];
         $server->update($data);
 
-        return redirect()->route('admin.infrastructure.servers.index')
-            ->with('success', 'سرور با موفقیت بروزرسانی شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.servers.index', 'سرور با موفقیت بروزرسانی شد.', $server->fresh());
     }
 
-    public function destroy(InfraServer $server)
+    public function destroy(Request $request, InfraServer $server)
     {
         $server->delete();
-        return back()->with('success', 'سرور حذف شد.');
-    }
 
-    private function convertJalaliDates(array $data, array $fields): array
-    {
-        foreach ($fields as $field) {
-            if (!empty($data[$field])) {
-                $carbon = \App\Helpers\Jalali::toCarbon($data[$field]);
-                $data[$field] = $carbon ? $carbon->format('Y-m-d') : null;
-            }
-        }
-        return $data;
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.servers.index', 'سرور حذف شد.');
     }
 
     private function validated(Request $request): array

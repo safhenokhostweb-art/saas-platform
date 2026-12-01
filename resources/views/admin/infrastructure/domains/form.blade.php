@@ -41,7 +41,7 @@
                         <select name="site_id" class="form-select">
                             <option value="">— بدون تِننت —</option>
                             @foreach($sites as $site)
-                            <option value="{{ $site->id }}" {{ old('site_id', $domain->site_id) == $site->id ? 'selected' : '' }}>{{ $site->title }} ({{ $site->domain ?? $site->slug }})</option>
+                            <option value="{{ $site->id }}" {{ old('site_id', $domain->site_id) == $site->id ? 'selected' : '' }}>{{ $site->title }} ({{ $site->domain }})</option>
                             @endforeach
                         </select>
                     </div>

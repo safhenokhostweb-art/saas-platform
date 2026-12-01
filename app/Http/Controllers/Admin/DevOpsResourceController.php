@@ -178,6 +178,8 @@ class DevOpsResourceController extends Controller
             'memory_limit_bytes'    => isset($data['memory_limit_mb']) ? (int) $data['memory_limit_mb'] * 1048576 : null,
         ]);
 
+        app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncResourceAllocation($site);
+
         $row = collect($this->governor->tenantMatrix())->firstWhere('site_id', $site->id);
 
         return response()->json([

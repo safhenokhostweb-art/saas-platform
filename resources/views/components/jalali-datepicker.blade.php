@@ -272,7 +272,7 @@ window.jalaliDatepicker = function(initialValue, withTime){
          style="display:none">
 
         {{-- ── Year grid (fixed 1405–1425, no pagination) ── --}}
-        <template x-if="showYearGrid">
+        <template x-if="isOpen && showYearGrid">
             <div>
                 <div class="jdp-header" style="margin-bottom:.5rem">
                     <button type="button" class="jdp-nav" @click.prevent="showYearGrid=false">&#x2715;</button>
@@ -291,7 +291,7 @@ window.jalaliDatepicker = function(initialValue, withTime){
         </template>
 
         {{-- ── Month calendar ──────────────────────────── --}}
-        <template x-if="!showYearGrid">
+        <template x-if="isOpen && !showYearGrid">
             <div>
                 {{-- Header: month nav --}}
                 <div class="jdp-header">

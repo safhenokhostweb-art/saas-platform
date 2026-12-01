@@ -154,6 +154,8 @@ class ProvisionLicenseStage extends AbstractStage
                 );
             }
 
+            app(\App\Services\Infrastructure\InfrastructureSyncService::class)->syncFromInstallation($ctx->installation->fresh());
+
             return StageResult::success($this->name(), [
                 'site_id'            => $site->id,
                 'license_key_prefix' => substr($licenseKey, 0, 8),

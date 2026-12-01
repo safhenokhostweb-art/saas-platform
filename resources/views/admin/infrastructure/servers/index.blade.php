@@ -3,20 +3,50 @@
 @section('header', 'سرورها')
 
 @section('content')
+@include('admin.infrastructure.partials.crud-modal-js')
+
+<div x-data="infraResourceCrud({
+    storeUrl: @js(route('admin.infrastructure.servers.store')),
+    updateUrlTemplate: @js(route('admin.infrastructure.servers.update', '__ID__')),
+    defaults: {
+        id: null,
+        name: '',
+        hostname: '',
+        ip_address: '',
+        ipv6_address: '',
+        provider: '',
+        datacenter: '',
+        os: '',
+        environment: 'production',
+        roles: [],
+        cpu_cores: '',
+        ram_gb: '',
+        disk_gb: '',
+        monthly_cost: '',
+        status: 'online',
+        uptime_percent: '',
+        last_backup_at: '',
+        last_deployment_at: '',
+        notes: '',
+        is_active: true,
+    }
+})" @keydown.escape.window="closeModal()">
 
 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
     <div>
         <h1 class="text-xl font-bold text-gray-900">مدیریت سرورها</h1>
         <p class="text-sm text-gray-500">موجودی سرورها، نقش‌ها، وضعیت و منابع</p>
     </div>
-    <a href="{{ route('admin.infrastructure.servers.create') }}" class="btn btn-primary text-sm whitespace-nowrap">
+    <a href="{{ route('admin.infrastructure.servers.create') }}"
+       @click.prevent="openCreate()"
+       class="btn btn-primary text-sm whitespace-nowrap">
         <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
         افزودن سرور
     </a>
 </div>
 
 {{-- Filters --}}
-<form method="GET" class="bg-white rounded-xl border border-gray-200 p-4 mb-6 flex flex-wrap gap-3 items-end">
+<form method="GET" action="{{ route('admin.infrastructure.servers.index') }}" class="bg-white rounded-xl border border-gray-200 p-4 mb-6 flex flex-wrap gap-3 items-end">
     <div>
         <label class="form-label text-xs">جستجو</label>
         <input type="text" name="search" value="{{ request('search') }}" placeholder="نام، IP، هاست..." class="form-control text-sm" style="min-width:200px">
@@ -47,7 +77,7 @@
 </form>
 
 {{-- Table --}}
-<div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
+<div class="bg-white rounded-xl border border-gray-200 overflow-x-auto shadow-sm">
     <table class="w-full text-sm">
         <thead class="bg-gray-50 border-b border-gray-200">
             <tr>
@@ -62,6 +92,30 @@
         </thead>
         <tbody class="divide-y divide-gray-100">
             @forelse($servers as $server)
+            @php
+                $rowPayload = [
+                    'id' => $server->id,
+                    'name' => $server->name,
+                    'hostname' => $server->hostname ?? '',
+                    'ip_address' => $server->ip_address ?? '',
+                    'ipv6_address' => $server->ipv6_address ?? '',
+                    'provider' => $server->provider ?? '',
+                    'datacenter' => $server->datacenter ?? '',
+                    'os' => $server->os ?? '',
+                    'environment' => $server->environment ?? 'production',
+                    'roles' => $server->roles ?? [],
+                    'cpu_cores' => $server->cpu_cores ?? '',
+                    'ram_gb' => $server->ram_gb ?? '',
+                    'disk_gb' => $server->disk_gb ?? '',
+                    'monthly_cost' => $server->monthly_cost ?? '',
+                    'status' => $server->status ?? 'unknown',
+                    'uptime_percent' => $server->uptime_percent ?? '',
+                    'last_backup_at' => $server->last_backup_at ? \App\Helpers\Jalali::format($server->last_backup_at, 'Y/m/d') : '',
+                    'last_deployment_at' => $server->last_deployment_at ? \App\Helpers\Jalali::format($server->last_deployment_at, 'Y/m/d') : '',
+                    'notes' => $server->notes ?? '',
+                    'is_active' => (bool) $server->is_active,
+                ];
+            @endphp
             <tr class="hover:bg-gray-50/50 transition-colors">
                 <td class="py-3 px-4">
                     <div class="font-semibold text-gray-800">{{ $server->name }}</div>
@@ -104,7 +158,9 @@
                 </td>
                 <td class="py-3 px-4">
                     <div class="flex items-center gap-2">
-                        <a href="{{ route('admin.infrastructure.servers.edit', $server) }}" class="text-indigo-600 hover:text-indigo-800 text-xs font-medium">ویرایش</a>
+                        <a href="{{ route('admin.infrastructure.servers.edit', $server) }}"
+                           @click.prevent="openEdit(@js($rowPayload))"
+                           class="text-indigo-600 hover:text-indigo-800 text-xs font-medium">ویرایش</a>
                         <form method="POST" action="{{ route('admin.infrastructure.servers.destroy', $server) }}" onsubmit="return confirm('حذف این سرور؟')">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-500 hover:text-red-700 text-xs font-medium">حذف</button>
@@ -123,4 +179,133 @@
 
 <div class="mt-4">{{ $servers->appends(request()->query())->links() }}</div>
 
+{{-- Edit / Create Modal --}}
+<div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-xs" @click.self="closeModal()">
+    <div class="bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden" @click.stop>
+        <div class="px-6 py-4 border-b border-gray-100 flex items-center justify-between bg-gray-50">
+            <h3 class="font-bold text-gray-900" x-text="modalMode === 'edit' ? 'ویرایش سرور: ' + form.name : 'افزودن سرور جدید'"></h3>
+            <button type="button" @click="closeModal()" class="text-gray-400 hover:text-gray-600 p-1 rounded-lg">✕</button>
+        </div>
+
+        <form @submit.prevent="submitForm()" class="flex-1 overflow-y-auto p-6 space-y-5">
+            <div x-show="formError" class="alert alert-danger text-sm mb-0" x-text="formError"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                    <label class="form-label text-xs">نام سرور <span class="text-red-500">*</span></label>
+                    <input type="text" x-model="form.name" required class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">هاست‌نیم</label>
+                    <input type="text" x-model="form.hostname" class="form-control text-sm" dir="ltr">
+                </div>
+                <div>
+                    <label class="form-label text-xs">آدرس IPv4</label>
+                    <input type="text" x-model="form.ip_address" class="form-control text-sm" dir="ltr" placeholder="1.2.3.4">
+                </div>
+                <div>
+                    <label class="form-label text-xs">محیط <span class="text-red-500">*</span></label>
+                    <select x-model="form.environment" class="form-select text-sm">
+                        <option value="production">پروداکشن</option>
+                        <option value="staging">استیجینگ</option>
+                        <option value="development">دولاپمنت</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="form-label text-xs">پروایدر</label>
+                    <input type="text" x-model="form.provider" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">دیتاسنتر</label>
+                    <input type="text" x-model="form.datacenter" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">سیستم‌عامل</label>
+                    <input type="text" x-model="form.os" class="form-control text-sm" placeholder="Ubuntu 22.04 LTS">
+                </div>
+                <div>
+                    <label class="form-label text-xs">وضعیت فعلی <span class="text-red-500">*</span></label>
+                    <select x-model="form.status" class="form-select text-sm">
+                        <option value="online">آنلاین</option>
+                        <option value="offline">آفلاین</option>
+                        <option value="degraded">ضعیف</option>
+                        <option value="maintenance">تعمیرات</option>
+                        <option value="unknown">نامشخص</option>
+                    </select>
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label text-xs">نقش‌ها</label>
+                <div class="flex flex-wrap gap-3">
+                    @foreach(['application' => 'اپلیکیشن', 'database' => 'دیتابیس', 'storage' => 'استوریج', 'cache' => 'کش / Redis', 'queue' => 'صف پیام'] as $val => $label)
+                    <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+                        <input type="checkbox"
+                               :checked="Array.isArray(form.roles) && form.roles.includes('{{ $val }}')"
+                               @change="toggleArrayValue('roles', '{{ $val }}')"
+                               class="rounded border-gray-300 text-indigo-600">
+                        <span>{{ $label }}</span>
+                    </label>
+                    @endforeach
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                    <label class="form-label text-xs">هسته CPU</label>
+                    <input type="number" x-model="form.cpu_cores" min="1" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">RAM (GB)</label>
+                    <input type="number" x-model="form.ram_gb" min="1" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">دیسک (GB)</label>
+                    <input type="number" x-model="form.disk_gb" min="1" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">آپتایم (%)</label>
+                    <input type="number" x-model="form.uptime_percent" min="0" max="100" class="form-control text-sm">
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="form-label text-xs">هزینه ماهانه</label>
+                    <input type="number" x-model="form.monthly_cost" min="0" step="0.01" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">آخرین بکاپ (شمسی/میلادی)</label>
+                    <input type="text" x-model="form.last_backup_at" placeholder="1405/09/10" dir="ltr" class="form-control text-sm">
+                </div>
+                <div>
+                    <label class="form-label text-xs">آخرین دیپلوی</label>
+                    <input type="text" x-model="form.last_deployment_at" placeholder="1405/09/10" dir="ltr" class="form-control text-sm">
+                </div>
+            </div>
+
+            <div>
+                <label class="form-label text-xs">یادداشت</label>
+                <textarea x-model="form.notes" rows="2" class="form-control text-sm"></textarea>
+            </div>
+
+            <div>
+                <label class="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
+                    <input type="checkbox" x-model="form.is_active" class="rounded border-gray-300 text-indigo-600">
+                    <span>سرور فعال است</span>
+                </label>
+            </div>
+
+            <div class="flex items-center justify-end gap-2 pt-3 border-t border-gray-100">
+                <button type="button" @click="closeModal()" class="btn btn-outline-secondary text-sm">انصراف</button>
+                <button type="submit" :disabled="saving" class="btn btn-primary text-sm">
+                    <span x-show="saving">در حال ذخیره...</span>
+                    <span x-show="!saving" x-text="modalMode === 'edit' ? 'ذخیره تغییرات' : 'ثبت سرور'"></span>
+                </button>
+            </div>
+        </form>
+    </div>
+</div>
+
+</div>
 @endsection

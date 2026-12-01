@@ -5,6 +5,41 @@
 
 ---
 
+## CURRENT TASK (2026-12-01 — INFRASTRUCTURE MANAGEMENT OVERHAUL — BANDS 1–5)
+
+State: **IMPLEMENTED & VERIFIED LOCALLY** (all 5 Bands + Feature/Unit tests + `php -l` + `agents gate` 0 blockers). Committed & pushed to `origin/main` (owner-authorized). Note: pre-existing unrelated WIP (`theme-runtime` / `HeaderCurvedTest.php` / `2026_12_01_120000` / `.deployment/release-policy.json`) was preserved untouched in the working tree.
+
+### Summary of Changes (Bands 1–5)
+1. **Band 1 — Fix Browser Freeze & Activate Full CRUD Edit/Update (Servers, Domains, Hosting, Storage, Databases):**
+   - `InfraTabMiddleware.php` & `RespondsToInfraTab.php`: now capture `@push('head')` / `@push('scripts')` and return `'view'`, preventing `ReferenceError: jalaliDatepicker is not defined` inside AJAX tabs.
+   - `components/jalali-datepicker.blade.php`: guarded calendar `<template x-if>` on `isOpen` so closed pickers avoid cloning heavy calendar DOM grids.
+   - `HandlesInfraCrud.php`, `crud-modal-js.blade.php` (`window.infraResourceCrud`), `InfraServerController`, `InfraDomainController` (also fixed non-existent `sites.slug` column bug), `InfraHostingController`, `InfraStorageController`, `InfraDatabaseController`, and their 5 `index.blade.php` views: activated fast single-modal Edit/Create (`PUT`/`POST`) with explicit unchecked boolean handling and Jalali/ISO date normalization.
+   - `overview.blade.php`: guarded against `#infra-tabs-root` self-nesting inside `#infra-tab-panel`, preserved list `cache[slug]` on sub-URLs, honored `e.defaultPrevented`, and wired tab cards + `@include('admin.infrastructure.partials.crud-modal-js')`.
+2. **Band 2 — Tailwind v4 Layout Unification & Separation of Customer Deployments vs Authentication Center:**
+   - Rewrote `sms/index.blade.php`, `monitoring/index.blade.php`, `remote-agents/index.blade.php`, `customer-deployment/dashboard.blade.php`, and `auth-center/index.blade.php` to pure RTL Tailwind v4.
+   - Added standalone `admin.infrastructure.auth-center.*` routes in `routes/web.php` and updated `AdminMenu::MENU_KEYS['auth_center']` so «استقرار مشتریان» and «مرکز احراز هویت» no longer collide or share active state.
+   - `CustomerDeploymentController::dashboard()` (fixed `ThemeAssignment::where('status', STATUS_ASSIGNED)` instead of non-existent `is_active`): strictly scoped to per-site online status, core/Canvas/widgets/theme versions, upgrade history, and installations.
+   - `AuthenticationCenterController`: implemented Sanctum API token management, `RemoteAgent` HMAC key rotation (+ additive `2026_12_01_210000_add_secret_key_ciphertext_to_remote_agents.php` fixing `varchar(128)` truncation of encrypted secrets), active sessions revocation, `ActivityLog` auth logs, and `Setting::updateOrCreate` auth policy persistence.
+3. **Band 3 — ArvanCloud DNS Provider Fix:**
+   - Added `config/services.php` `arvancloud` section (`ARVANCLOUD_API_KEY`, `ARVANCLOUD_BASE_URL`, `ARVANCLOUD_ROOT_DOMAIN`).
+   - Updated `DnsProviderSetting` (`resolveFallbackToken()`, `normalizeToken()`, `hasToken()`) to seamlessly support `.env` OR encrypted DB token.
+   - Expanded `ArvanDnsProvider` and `DnsProviderController` (`listDomains`, `listRecords`, `storeRecord`, `updateRecord`, `destroyRecord`) with transparent error responses and rewrote `dns-provider/index.blade.php` to pure Tailwind v4 + Alpine.
+4. **Band 4 — Real-Time / Live Synchronization & Telemetry Polling:**
+   - Created `InfrastructureSyncService` (`syncSite`, `deactivateSite`, `syncRemoteServer`, `syncFromInstallation`, `syncSslStatus`, `syncResourceAllocation`, `liveSnapshot`) wired into `SiteObserver`, `ProvisionLicenseStage`, `IssueSslStage`, `SiteDomainProvisioner`, `SiteDomainService`, `CustomerRemoteServerAdminController`, `SiteResourceGovernanceController`, `DevOpsResourceController`, and `InfrastructureOverviewController::liveSnapshot()`.
+   - Added non-blocking 25s polling (`AbortController`, paused when tab inactive/hidden) to `overview.blade.php`.
+5. **Band 5 — Per-Site Hardware Quotas & Server Agent Unused-File Audit/Cleanup:**
+   - Added forward additive migration `2026_12_01_200000_add_db_limit_bytes_to_site_resource_limits.php` + `SiteResourceLimit` fillable `db_limit_bytes`.
+   - Added `pushQuotas`, `auditSiteFiles`, `cleanupSiteFiles` HMAC endpoints to `RemoteAgentClient`, with `TenantTargetResolver`/`RemoteEnvFile` SSH fallback in `SiteResourceAgentService` + `PrunePathGuard` strict path exclusions (protecting core, `.env*`, DB files, active media).
+   - Added `SiteResourceAgentController`, `admin.infrastructure.site-resources.*` routes, `site-resources/index.blade.php` UI, and registered the `site-resources` tab in `overview.blade.php`.
+
+### Validation Evidence (2026-12-01)
+- `php -l` across all modified/added PHP files & `git diff --check`: **PASS (0 errors)**.
+- `tests/Feature/Admin/Infrastructure/InfrastructureOverhaulTest.php`: **5 tests, 136 assertions PASS** (covering all 5 Bands).
+- Combined Infrastructure + DevOps + Consolidation suites (`tests/Feature/Admin/Infrastructure`, `tests/Feature/DevOps`, `tests/Feature/PlatformWorkspaceConsolidationTest.php`, `tests/Unit/DevOps`): **125 tests, 597 assertions PASS**.
+- `C:\laragon\www\agents\bin\pre-push-gate`: **0 blocker(s), 3 warning(s)** (exit code 0; warnings stem from pre-existing uncommitted `theme-runtime` WIP and `config/services.php` outside `.deployment/release-policy.json`).
+
+---
+
 ## CURRENT TASK (2026-12-01 — CANVAS ASSET COMMERCIALIZATION, TAB DISTRIBUTION, PAID CATALOG & PRODUCT STRICT-MODE FIX — BANDS 1–6)
 
 State: implementation complete and verified locally across both `saas-platform` and `customer-site`; prepared for push to `origin/main` (owner-authorized in request).

@@ -7,9 +7,16 @@ use App\Models\Infrastructure\InfraDomain;
 use App\Models\Infrastructure\InfraHosting;
 use App\Models\Infrastructure\InfraStorageProvider;
 use App\Models\Infrastructure\InfraDatabaseServer;
+use App\Services\Infrastructure\InfrastructureSyncService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 
 class InfrastructureOverviewController extends Controller
 {
+    public function __construct(
+        private readonly InfrastructureSyncService $syncService,
+    ) {}
+
     public function index()
     {
         $servers        = InfraServer::where('is_active', true)->count();
@@ -38,11 +45,20 @@ class InfrastructureOverviewController extends Controller
             ->take(5)
             ->get();
 
+        $liveSnapshot = $this->syncService->liveSnapshot(false);
+
         return view('admin.infrastructure.overview', compact(
             'servers', 'onlineServers', 'offlineServers',
             'domains', 'expiringDomains', 'expiredDomains',
             'sslExpiring', 'storageProviders', 'dbServers',
-            'recentServers', 'criticalDomains'
+            'recentServers', 'criticalDomains', 'liveSnapshot'
         ));
+    }
+
+    public function liveSnapshot(Request $request): JsonResponse
+    {
+        return response()->json(
+            $this->syncService->liveSnapshot($request->boolean('fresh'))
+        );
     }
 }

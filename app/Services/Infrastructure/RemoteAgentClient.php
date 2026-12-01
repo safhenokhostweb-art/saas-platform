@@ -46,6 +46,21 @@ class RemoteAgentClient
         return $this->send($agent, 'POST', '/agent/restart', ['service' => $service]);
     }
 
+    public function pushQuotas(RemoteAgent $agent, array $payload): array
+    {
+        return $this->send($agent, 'POST', '/agent/site-quotas', $payload);
+    }
+
+    public function auditSiteFiles(RemoteAgent $agent, array $payload): array
+    {
+        return $this->send($agent, 'POST', '/agent/site-audit', $payload);
+    }
+
+    public function cleanupSiteFiles(RemoteAgent $agent, array $payload): array
+    {
+        return $this->send($agent, 'POST', '/agent/site-cleanup', $payload);
+    }
+
     private function send(RemoteAgent $agent, string $method, string $path, array $body = []): array
     {
         $timestamp = (string) time();

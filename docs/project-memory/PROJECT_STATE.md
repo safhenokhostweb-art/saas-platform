@@ -4,6 +4,18 @@
 
 ---
 
+## Infrastructure Management Overhaul (Bands 1–5)
+
+**IMPLEMENTED & VERIFIED LOCALLY — 2026-12-01.**
+- **Band 1 (Browser Hang Fix & 5-Section Modal Edit/Update):** Fixed `InfraTabMiddleware`/`RespondsToInfraTab` `@push` capture, closed `jalali-datepicker` lazy DOM rendering, `HandlesInfraCrud` shared normalization/JSON responses, `crud-modal-js` (`window.infraResourceCrud`) single-modal Edit/Create for `servers`, `domains` (also fixed invalid `sites.slug` query), `hosting`, `storage`, and `databases`, plus `#infra-tabs-root` self-nesting/cache/defaultPrevented guards in `overview.blade.php`.
+- **Band 2 (Tailwind Unification & Auth Center Separation):** Rewrote `sms`, `monitoring`, `remote-agents`, `customer-deployment/dashboard` (fixed `ThemeAssignment::STATUS_ASSIGNED` filter), and `auth-center/index` in Tailwind v4; separated `admin.infrastructure.auth-center.*` routes + `AdminMenu::MENU_KEYS['auth_center']`; added Sanctum tokens, `RemoteAgent` HMAC key rotation (plus `2026_12_01_210000_add_secret_key_ciphertext_to_remote_agents.php` fixing 128-char truncation), active sessions, security login logs, and `Setting::updateOrCreate` auth settings.
+- **Band 3 (ArvanCloud DNS Repair):** Added `config/services.php` `arvancloud` config + `DnsProviderSetting` `.env` fallback; added Arvan domain listing and full DNS record CRUD (`A`/`AAAA`/`CNAME`/`MX`/`TXT`/`NS`, proxy/TTL, explicit 422/network errors) with pure Tailwind UI in `dns-provider/index.blade.php`.
+- **Band 4 (Real-Time Sync & Live Metrics):** Added `InfrastructureSyncService` + `liveSnapshot()` endpoint hooked into `SiteObserver`, installation/SSL/domain provisioners, remote server controller, and quota/resource controllers, with 25s non-blocking `AbortController` polling in `overview.blade.php`.
+- **Band 5 (Per-Site Hardware Quotas & Agent Unused-File Audit/Cleanup):** Added `2026_12_01_200000_add_db_limit_bytes_to_site_resource_limits.php`, `RemoteAgentClient` HMAC quota/audit/cleanup methods, `SiteResourceAgentService` + `SiteResourceAgentController` (`PrunePathGuard`-enforced safe audit & single-use token approved cleanup), and `site-resources/index.blade.php` tab.
+- **Validation:** `php -l` PASS; `git diff --check` clean; `InfrastructureOverhaulTest` **5/5 (136 assertions) PASS**; `tests/Feature/Admin/Infrastructure` + `tests/Feature/DevOps` + `PlatformWorkspaceConsolidationTest` + `tests/Unit/DevOps` **125/125 (597 assertions) PASS**; `pre-push-gate` **0 blocker(s)**.
+
+---
+
 ## Canvas Asset Commercialization, Tab Distribution, Paid Catalog & Product Strict-Mode Fix (Bands 1–6)
 
 **IMPLEMENTED & TESTED — 2026-12-01.**

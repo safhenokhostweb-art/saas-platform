@@ -118,7 +118,7 @@ class AdminMenu
         'platform_installer'     => 'installer.index',
         'installer_status'       => 'admin.installer.index',
         'customer_deployment'    => 'admin.infrastructure.customer-deployment.dashboard',
-        'auth_center'            => 'admin.infrastructure.customer-deployment.auth-center.index',
+        'auth_center'            => 'admin.infrastructure.auth-center.index',
         'recovery_repository'    => 'admin.infrastructure.recovery-repository.index',
         'dns_provider'           => 'admin.infrastructure.dns-provider.index',
     ];
@@ -176,7 +176,7 @@ class AdminMenu
         'platform_installer'     => 'installer.*',
         'installer_status'       => 'admin.installer.*',
         'customer_deployment'    => 'admin.infrastructure.customer-deployment.*',
-        'auth_center'            => 'admin.infrastructure.customer-deployment.auth-center.*',
+        'auth_center'            => 'admin.infrastructure.auth-center.*',
         'recovery_repository'    => 'admin.infrastructure.recovery-repository.*',
         'dns_provider'           => 'admin.infrastructure.dns-provider.*',
     ];

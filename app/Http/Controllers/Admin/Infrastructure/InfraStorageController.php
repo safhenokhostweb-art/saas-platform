@@ -2,11 +2,13 @@
 namespace App\Http\Controllers\Admin\Infrastructure;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Admin\Infrastructure\Concerns\HandlesInfraCrud;
 use App\Models\Infrastructure\InfraStorageProvider;
 use Illuminate\Http\Request;
 
 class InfraStorageController extends Controller
 {
+    use HandlesInfraCrud;
     public function index()
     {
         $providers = InfraStorageProvider::orderBy('purpose')->orderBy('name')->get();
@@ -24,42 +26,36 @@ class InfraStorageController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['last_measured_at']);
-        InfraStorageProvider::create($data);
+        $data = $this->normalizeInfraDates($this->validated($request), ['last_measured_at']);
+        $data['is_active'] = $request->boolean('is_active');
+        $storage = InfraStorageProvider::create($data);
 
-        return redirect()->route('admin.infrastructure.storage.index')
-            ->with('success', 'سرویس استوریج با موفقیت ثبت شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.storage.index', 'سرویس استوریج با موفقیت ثبت شد.', $storage);
     }
 
     public function edit(InfraStorageProvider $storage)
     {
+        if (request()->expectsJson() && request()->header('X-Infra-Tab') !== '1') {
+            return response()->json(['ok' => true, 'item' => $storage]);
+        }
+
         return view('admin.infrastructure.storage.form', ['provider' => $storage]);
     }
 
     public function update(Request $request, InfraStorageProvider $storage)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['last_measured_at']);
+        $data = $this->normalizeInfraDates($this->validated($request), ['last_measured_at']);
+        $data['is_active'] = $request->boolean('is_active');
         $storage->update($data);
 
-        return redirect()->route('admin.infrastructure.storage.index')
-            ->with('success', 'سرویس استوریج با موفقیت بروزرسانی شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.storage.index', 'سرویس استوریج با موفقیت بروزرسانی شد.', $storage->fresh());
     }
 
-    public function destroy(InfraStorageProvider $storage)
+    public function destroy(Request $request, InfraStorageProvider $storage)
     {
         $storage->delete();
-        return back()->with('success', 'سرویس استوریج حذف شد.');
-    }
 
-    private function convertJalaliDates(array $data, array $fields): array
-    {
-        foreach ($fields as $field) {
-            if (!empty($data[$field])) {
-                $carbon = \App\Helpers\Jalali::toCarbon($data[$field]);
-                $data[$field] = $carbon ? $carbon->format('Y-m-d') : null;
-            }
-        }
-        return $data;
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.storage.index', 'سرویس استوریج حذف شد.');
     }
 
     private function validated(Request $request): array

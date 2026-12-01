@@ -2,6 +2,7 @@
 namespace App\Http\Controllers\Admin\Infrastructure;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Admin\Infrastructure\Concerns\HandlesInfraCrud;
 use App\Models\Infrastructure\InfraDomain;
 use App\Models\Infrastructure\InfraServer;
 use App\Models\Site;
@@ -9,6 +10,7 @@ use Illuminate\Http\Request;
 
 class InfraDomainController extends Controller
 {
+    use HandlesInfraCrud;
     public function index(Request $request)
     {
         $query = InfraDomain::with(['site', 'server']);
@@ -33,8 +35,10 @@ class InfraDomainController extends Controller
         }
 
         $domains = $query->orderBy('expires_at')->paginate(20);
+        $servers = InfraServer::where('is_active', true)->orderBy('name')->get(['id', 'name']);
+        $sites   = Site::orderBy('title')->get(['id', 'title', 'domain']);
 
-        return view('admin.infrastructure.domains.index', compact('domains'));
+        return view('admin.infrastructure.domains.index', compact('domains', 'servers', 'sites'));
     }
 
     public function create()
@@ -50,15 +54,20 @@ class InfraDomainController extends Controller
 
     public function store(Request $request)
     {
-        $data = $this->convertJalaliDates($this->validated($request), ['registered_at', 'expires_at', 'ssl_expires_at']);
-        InfraDomain::create($data);
+        $data = $this->normalizeInfraDates($this->validated($request), ['registered_at', 'expires_at', 'ssl_expires_at']);
+        $data['ssl_enabled'] = $request->boolean('ssl_enabled');
+        $data['redirects_to_https'] = $request->boolean('redirects_to_https');
+        $domain = InfraDomain::create($data);
 
-        return redirect()->route('admin.infrastructure.domains.index')
-            ->with('success', 'دامنه با موفقیت ثبت شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.domains.index', 'دامنه با موفقیت ثبت شد.', $domain->load(['site', 'server']));
     }
 
     public function edit(InfraDomain $domain)
     {
+        if (request()->expectsJson() && request()->header('X-Infra-Tab') !== '1') {
+            return response()->json(['ok' => true, 'item' => $domain]);
+        }
+
         $servers = InfraServer::where('is_active', true)->orderBy('name')->get();
         $sites   = Site::orderBy('title')->get();
         return view('admin.infrastructure.domains.form', compact('domain', 'servers', 'sites'));
@@ -66,28 +75,19 @@ class InfraDomainController extends Controller
 
     public function update(Request $request, InfraDomain $domain)
     {
-        $data = $this->convertJalaliDates($this->validated($request, $domain->id), ['registered_at', 'expires_at', 'ssl_expires_at']);
+        $data = $this->normalizeInfraDates($this->validated($request, $domain->id), ['registered_at', 'expires_at', 'ssl_expires_at']);
+        $data['ssl_enabled'] = $request->boolean('ssl_enabled');
+        $data['redirects_to_https'] = $request->boolean('redirects_to_https');
         $domain->update($data);
 
-        return redirect()->route('admin.infrastructure.domains.index')
-            ->with('success', 'دامنه با موفقیت بروزرسانی شد.');
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.domains.index', 'دامنه با موفقیت بروزرسانی شد.', $domain->fresh(['site', 'server']));
     }
 
-    public function destroy(InfraDomain $domain)
+    public function destroy(Request $request, InfraDomain $domain)
     {
         $domain->delete();
-        return back()->with('success', 'دامنه حذف شد.');
-    }
 
-    private function convertJalaliDates(array $data, array $fields): array
-    {
-        foreach ($fields as $field) {
-            if (!empty($data[$field])) {
-                $carbon = \App\Helpers\Jalali::toCarbon($data[$field]);
-                $data[$field] = $carbon ? $carbon->format('Y-m-d') : null;
-            }
-        }
-        return $data;
+        return $this->infraCrudSuccess($request, 'admin.infrastructure.domains.index', 'دامنه حذف شد.');
     }
 
     private function validated(Request $request, ?int $excludeId = null): array
