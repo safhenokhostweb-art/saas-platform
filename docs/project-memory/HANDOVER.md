@@ -5,6 +5,26 @@
 
 ---
 
+## CURRENT TASK (2026-12-01 — PERSIAN CURVED HEADER SKIN `header-curved` / ADR-091)
+
+State: **IMPLEMENTED, VERIFIED & COMMITTED/PUSHED TO `origin/main`** (owner-authorized).
+
+### Summary of Changes
+1. **ADR-091 Base + Scoped Skin (`nav_header` + `header_skin = 'curved'`):**
+   - `HeaderSkinPolicy.php`, `AssetAccessGate.php`, `AssetAccessCatalog.php`, and `resources/access/policy.json`: registered `header-curved` restricted family/header (`header:header-curved`), fixed `AssetAccessCatalog::manifest()` to load `motions`, `headers`, `button_packs`, and `icon_packs` sections cleanly, and enforced fail-closed grant checks without breaking Classic, Modern, or Glass Nimbus.
+   - `InspectorFieldRegistry.php` & `SharedHeaderSchema.php`: added `option_grants` support so `header_skin = 'curved'` («هدر منحنی») and all 14 curved Content/Style inspector controls (contiguous Content group «نشانگر ویژه هدر منحنی» + Style group «هدر منحنی») only appear when the site holds `header:header-curved` and `header_skin === 'curved'`.
+   - `resources/icons/catalog.json` & `BlockRenderer.php`: added inline SVG `delivery-scooter` (`41×24px`) + 3-row curved header DOM (`tb-curved-topbar`, `tb-hdr-curved-main` with 40%/20%/40% capsule wings, auth/badge/logo/search/cart, and `tb-hdr-curved-ribbon` 90% auto-split dual wings), 100% Persian defaults, zero external URLs or FontAwesome icons.
+   - `theme-runtime-header.css` & `site-header.js`: added scoped `.tb-header-skin--curved` CSS with canonical breakpoints (`min-width: 1024px`, `max-width: 1023.98px`, `max-width: 479.98px` per `BreakpointScaleTest`), `114px` topbar, SVG-masked `364×325` medallion (`::before`), `239×239` `#F5F5F5` inner circle (`::after`), sticky scroll fade + `0.8` logo shrink, dark-mode support, and synced byte-identically to `customer-site/vendor/saas-platform/modules-theme-runtime`.
+   - `database/migrations/2026_12_01_120000_register_curved_canvas_header_preset.php` & `.deployment/release-policy.json`: idempotent migration registering `header-curved` («هدر منحنی», `paid`, `490000`, `nav_header`, `1.3.0`) in `canvas_header_presets` and `canvas_asset_versions` with SHA-256 registered in `release-policy.json`.
+   - `customer-site`: updated `ThemeDesignController::lockedWidgetRefusal()` via `skinBlockCounts()` to refuse introducing/switching to `curved` (`403`, `locked_skin: 'curved'`) without grant; added `tests/Feature/ThemeCanvas/HeaderCurvedRuntimeTest.php`.
+
+### Validation Evidence (2026-12-01)
+- `saas-platform`: `HeaderCurvedTest` (**4/4, 124 assertions PASS**), `CanvasHeaderPresetsRegisteredTest` (**3/3, 27 assertions PASS**), `BreakpointScaleTest` + `HeaderCurvedTest` (**15/15, 155 assertions PASS**), targeted `Unit/ThemeBuilder` + `Unit/AssetAccess` + `Feature/AssetAccess` + `HeaderGlassNimbus*` + `CanvasAssetAdminGrantTest` (**634/637 PASS** prior to CSS breakpoint alignment; the only non-matching baseline failures are pre-existing `SafheHeaderAccessTest` ×2 on `safhe-header` `canvas-library` mapping).
+- `customer-site`: `HeaderCurvedRuntimeTest` (**3/3, 27 assertions PASS**), `PlatformAssetAccessTest` (**8/8, 57 assertions PASS**), `scripts/ci-lint.php` (**991/991 PASS**). Pre-existing unrelated baseline divergence in `CanonicalStructuralParityTest` (`malltina-international/nav_header` `/shop/cart` host route override) reproduced unchanged.
+- `php -l` & `git diff --check`: **0 errors** in both repos. `agents` `deployment.readiness`: **PASS (0 blockers)** in both repos.
+
+---
+
 ## CURRENT TASK (2026-12-01 — INFRASTRUCTURE MANAGEMENT OVERHAUL — BANDS 1–5)
 
 State: **IMPLEMENTED & VERIFIED LOCALLY** (all 5 Bands + Feature/Unit tests + `php -l` + `agents gate` 0 blockers). Committed & pushed to `origin/main` (owner-authorized). Note: pre-existing unrelated WIP (`theme-runtime` / `HeaderCurvedTest.php` / `2026_12_01_120000` / `.deployment/release-policy.json`) was preserved untouched in the working tree.

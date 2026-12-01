@@ -25,7 +25,7 @@ final class AssetAccessCatalog
 {
     public const PUBLIC = 'public';
 
-    /** @var array{families: array<string, array>, templates: array<string, string>, widgets: array<string, string>}|null */
+    /** @var array{families: array<string, array>, templates: array<string, string>, widgets: array<string, string>, motions: array<string, string>, headers: array<string, string>, button_packs: array<string, string>, icon_packs: array<string, string>}|null */
     private static ?array $manifest = null;
 
     public static function path(): string
@@ -189,6 +189,10 @@ final class AssetAccessCatalog
             'families' => $ok && is_array($raw['families'] ?? null) ? $raw['families'] : [],
             'templates' => $ok ? self::entries($raw['templates'] ?? null) : [],
             'widgets' => $ok ? self::entries($raw['widgets'] ?? null) : [],
+            'motions' => $ok ? self::entries($raw['motions'] ?? null) : [],
+            'headers' => $ok ? self::entries($raw['headers'] ?? null) : [],
+            'button_packs' => $ok ? self::entries($raw['button_packs'] ?? null) : [],
+            'icon_packs' => $ok ? self::entries($raw['icon_packs'] ?? null) : [],
         ];
     }
 

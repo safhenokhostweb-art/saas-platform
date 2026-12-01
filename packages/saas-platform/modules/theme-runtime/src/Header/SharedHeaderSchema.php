@@ -242,6 +242,12 @@ final class SharedHeaderSchema
             // (افکت‌های نورانی و مقادیر ظاهری دیگر منوی موبایل به تب استایل
             // منتقل شدند — گروه «استایل منوی موبایل» در انتهای همین اسکیما.)
 
+            // ─── Curved Skin Scoped Content (ADR-091) ─────────────────────────────────
+            'curved_show_badge'  => ['type' => 'boolean', 'label' => 'نمایش نشانگر ویژه هدر', 'default' => true, 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_badge_text'  => ['type' => 'string', 'label' => 'متن نشانگر ویژه', 'default' => 'ارسال روز', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_badge_icon'  => ['type' => 'icon', 'label' => 'آیکن SVG نشانگر ویژه', 'default' => 'delivery-scooter', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_badge_url'   => ['type' => 'link', 'label' => 'لینک اختیاری نشانگر ویژه', 'default' => '', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+
             // ─── Style: Colors, Spacing & Container ──────────────────────────────────
             'header_skin'        => [
                 'type' => 'select',
@@ -249,6 +255,12 @@ final class SharedHeaderSchema
                 'options' => [
                     'default' => 'کلاسیک / استاندارد',
                     'modern' => 'مدرن مینیمال',
+                ],
+                'option_grants' => [
+                    'curved' => [
+                        'label' => 'هدر منحنی',
+                        'required_grant' => HeaderSkinPolicy::CURVED_GRANT,
+                    ],
                 ],
                 'default' => 'default',
                 'panel' => 'style',
@@ -272,6 +284,18 @@ final class SharedHeaderSchema
             'glass_bg_opacity'    => ['type' => 'range', 'unit' => '%', 'label' => 'شفافیت پس‌زمینه شیشه‌ای', 'default' => 52, 'min' => 10, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
             'glass_floating_top'  => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله شناور هدر از بالا', 'default' => 12, 'min' => 0, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
             'glass_shadow'        => ['type' => 'shadow', 'label' => 'سایه هدر شیشه‌ای', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+
+            // ─── Curved Skin Scoped Properties (ADR-091) ─────────────────────────────
+            'curved_capsule_bg'           => ['type' => 'color', 'label' => 'رنگ پس‌زمینه بال‌های کپسولی اصلی', 'default' => '#FFFFFF', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_medallion_bg'         => ['type' => 'color', 'label' => 'رنگ مدالیون منحنی بیرونی', 'default' => '#FFFFFF', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_inner_circle_bg'      => ['type' => 'color', 'label' => 'رنگ دایره مرکزی داخلی', 'default' => '#F5F5F5', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_ribbon_bg'            => ['type' => 'color', 'label' => 'رنگ نوار منوی پایین', 'default' => '#3060CB', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_ribbon_text_color'    => ['type' => 'color', 'label' => 'رنگ متن لینک‌های نوار منو', 'default' => '#FFFFFF', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_topbar_accent_color'  => ['type' => 'color', 'label' => 'رنگ آیکن‌ها و لینک‌های نوار بالایی', 'default' => '#3060CB', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_topbar_social_bg'     => ['type' => 'color', 'label' => 'پس‌زمینه دایره‌ای شبکه‌های اجتماعی', 'default' => 'rgba(4, 60, 204, 0.13)', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_pill_radius'          => ['type' => 'range', 'unit' => 'px', 'label' => 'میزان گردی گوشه‌های بال‌ها و نوار منو', 'default' => 50, 'min' => 0, 'max' => 80, 'step' => 1, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_hide_circle_on_scroll'=> ['type' => 'boolean', 'label' => 'مخفی‌سازی دایره مرکزی هنگام اسکرول', 'default' => true, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_sticky_logo_scale'    => ['type' => 'number', 'label' => 'مقیاس لوگو در حالت چسبان', 'default' => 0.8, 'min' => 0.4, 'max' => 1.0, 'step' => 0.05, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
 
             // Style: Menu Navigation Typography & Interaction
             'menu_typography'     => ['type' => 'typography', 'label' => 'تایپوگرافی منو', 'responsive' => true, 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
@@ -426,6 +450,66 @@ final class SharedHeaderSchema
                 'backdrop_blur' => 0,
                 'drawer_style' => 'side',
                 'sticky_offset' => 0,
+            ]);
+        }
+
+        if ($skin === 'header_curved' || $skin === 'curved' || $skin === 'header-curved') {
+            return array_merge($base, [
+                '_preset_slug' => HeaderSkinPolicy::CURVED_PRESET,
+                'header_skin' => 'curved',
+                'bg_color' => 'transparent',
+                'text_color' => '#1e293b',
+                'topbar_enable' => true,
+                'topbar_hide_mobile' => true,
+                'topbar_social_links' => true,
+                'topbar_links' => [
+                    ['label' => 'فروشگاه', 'url' => '/shop'],
+                    ['label' => 'پیگیری سفارش', 'url' => '/track-order'],
+                    ['label' => 'وبلاگ', 'url' => '/blog'],
+                    ['label' => 'تماس با ما', 'url' => '/contact'],
+                ],
+                'social_links' => [
+                    ['network' => 'instagram', 'url' => 'https://instagram.com/example', 'label' => 'اینستاگرام'],
+                    ['network' => 'telegram', 'url' => 'https://t.me/example', 'label' => 'تلگرام'],
+                    ['network' => 'eitaa', 'url' => 'https://eitaa.com/example', 'label' => 'ایتا'],
+                ],
+                'social_icon_size' => 24,
+                'nav_links' => [
+                    ['label' => 'صفحه اصلی', 'url' => '/', 'icon' => 'home'],
+                    ['label' => 'محصولات', 'url' => '/shop', 'icon' => 'shopping-bag'],
+                    ['label' => 'تخفیف‌ها', 'url' => '/offers', 'icon' => 'tag'],
+                    ['label' => 'پیگیری سفارش', 'url' => '/track-order', 'icon' => 'package'],
+                    ['label' => 'وبلاگ', 'url' => '/blog', 'icon' => 'book-open'],
+                    ['label' => 'تماس با ما', 'url' => '/contact', 'icon' => 'phone'],
+                ],
+                'show_search' => true,
+                'search_mode' => 'icon',
+                'search_placeholder' => 'جستجو کردن...',
+                'show_cart' => true,
+                'show_account' => true,
+                'show_login_btn' => true,
+                'cta_text' => '',
+                'cta2_text' => 'ورود / ثبت نام',
+                'cta2_url' => '/login',
+                'burger_breakpoint' => 'tablet',
+                'drawer_style' => 'side',
+                'drawer_side' => 'start',
+                'sticky' => true,
+                'sticky_offset' => 0,
+                'curved_capsule_bg' => '#FFFFFF',
+                'curved_medallion_bg' => '#FFFFFF',
+                'curved_inner_circle_bg' => '#F5F5F5',
+                'curved_ribbon_bg' => '#3060CB',
+                'curved_ribbon_text_color' => '#FFFFFF',
+                'curved_topbar_accent_color' => '#3060CB',
+                'curved_topbar_social_bg' => 'rgba(4, 60, 204, 0.13)',
+                'curved_pill_radius' => 50,
+                'curved_hide_circle_on_scroll' => true,
+                'curved_sticky_logo_scale' => 0.8,
+                'curved_show_badge' => true,
+                'curved_badge_text' => 'ارسال روز',
+                'curved_badge_icon' => 'delivery-scooter',
+                'curved_badge_url' => '',
             ]);
         }
 

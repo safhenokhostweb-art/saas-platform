@@ -35,6 +35,11 @@
             ],
             "locked_display": "hidden"
         },
+        "header-curved": {
+            "label": "هدر منحنی",
+            "visibility": "restricted",
+            "locked_display": "hidden"
+        },
         "canvas-library": {
             "label": "کتابخانه قالب‌های اختصاصی",
             "visibility": "restricted",
@@ -222,6 +227,7 @@
         "solar_calculator": "solar-calculator"
     },
     "headers": {
-        "header-glass-nimbus": "header-glass-nimbus"
+        "header-glass-nimbus": "header-glass-nimbus",
+        "header-curved": "header-curved"
     }
 }

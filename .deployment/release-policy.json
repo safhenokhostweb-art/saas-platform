@@ -58,6 +58,13 @@
     ],
     "reviewed": [
       {
+        "path": "database/migrations/2026_12_01_120000_register_curved_canvas_header_preset.php",
+        "sha256": "7c62385d0db551a75c96027f3aeffd693660c0cb8d05eda66e3141c81bdaafa4",
+        "reviewed_by": "Owner (approved in session 2026-12-01 for ADR-091 Persian Curved Header preset header-curved)",
+        "reviewed_at": "2026-12-01",
+        "reason": "Idempotent firstOrNew migration: registers Persian Curved Header (header-curved, header_skin = curved, block_type = nav_header, paid 490,000) in canvas_header_presets and 1.3.0 version snapshot in canvas_asset_versions without overwriting existing admin values."
+      },
+      {
         "path": "database/migrations/2026_12_01_100000_distribute_template_library_assets_to_tabs.php",
         "sha256": "9ce876c451968c022976b9630812d0a4dc6c13c5f6811729508292ba57ad5645",
         "reviewed_by": "Owner (approved in session 2026-12-01 for Canvas Asset Tab Distribution & Commercial Pricing)",

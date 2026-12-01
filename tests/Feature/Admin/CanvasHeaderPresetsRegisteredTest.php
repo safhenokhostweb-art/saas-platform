@@ -26,6 +26,7 @@ class CanvasHeaderPresetsRegisteredTest extends TestCase
             'header-classic-default' => ['title' => 'هدر کلاسیک (پیش‌فرض)', 'skin' => 'default', 'access' => 'free'],
             'header-modern' => ['title' => 'هدر مدرن', 'skin' => 'modern', 'access' => 'free'],
             'header-glass-nimbus' => ['title' => 'هدر شیشه‌ای مدرن', 'skin' => 'glass_nimbus', 'access' => null],
+            'header-curved' => ['title' => 'هدر منحنی', 'skin' => 'curved', 'access' => null],
         ];
 
         foreach ($expected as $slug => $meta) {

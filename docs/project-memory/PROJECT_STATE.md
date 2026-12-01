@@ -4,6 +4,15 @@
 
 ---
 
+## Persian Curved Header Skin (`header-curved` / ADR-091)
+
+**IMPLEMENTED & VERIFIED — 2026-12-01.**
+- Added grant-gated `header_skin = 'curved'` («هدر منحنی», preset `header-curved`, grant `header:header-curved`) on unified `nav_header` (`HeaderSkinPolicy`, `AssetAccessGate`, `AssetAccessCatalog`, `InspectorFieldRegistry::normalizeDefinition()` `option_grants`, `SharedHeaderSchema`, `BlockRenderer`, `theme-runtime-header.css`, `site-header.js`) with zero leakage into default/modern/glass skins, 100% Persian defaults, inline SVG delivery scooter (`41×24px`) & medallion mask (`364×325px` outer curve + `239px` inner `#F5F5F5` circle + `90%` auto-split nav ribbon), and canonical breakpoints (`1024px` / `1023.98px` / `479.98px`).
+- Registered idempotent migration `2026_12_01_120000_register_curved_canvas_header_preset.php` (`canvas_header_presets` + `canvas_asset_versions`, SHA-256 in `.deployment/release-policy.json`), byte-synced `theme-runtime` to `customer-site`, and updated `customer-site`'s `ThemeDesignController::lockedWidgetRefusal()` (`403` `locked_skin: 'curved'` without grant).
+- Validation: `HeaderCurvedTest` (4/4, 124 assertions PASS), `BreakpointScaleTest` + `HeaderCurvedTest` (15/15, 155 assertions PASS), `CanvasHeaderPresetsRegisteredTest` (3/3, 27 assertions PASS); `customer-site` `HeaderCurvedRuntimeTest` (3/3, 27 assertions PASS), `PlatformAssetAccessTest` (8/8, 57 assertions PASS), `scripts/ci-lint.php` (991/991 PASS), `deployment.readiness` 0 blockers.
+
+---
+
 ## Infrastructure Management Overhaul (Bands 1–5)
 
 **IMPLEMENTED & VERIFIED LOCALLY — 2026-12-01.**

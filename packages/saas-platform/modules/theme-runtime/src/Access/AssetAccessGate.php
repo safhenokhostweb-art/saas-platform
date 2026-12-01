@@ -67,6 +67,9 @@ final class AssetAccessGate
         if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
             return HeaderSkinPolicy::hasGlassGrant($site);
         }
+        if ($skin === 'curved' || $skin === 'header_curved' || $skin === 'header-curved') {
+            return HeaderSkinPolicy::hasCurvedGrant($site);
+        }
 
         return true;
     }

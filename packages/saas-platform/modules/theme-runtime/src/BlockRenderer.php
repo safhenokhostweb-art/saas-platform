@@ -4749,6 +4749,7 @@ class BlockRenderer
         $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
         $isGlass = $skin === 'glass_nimbus';
         $isModern = $skin === 'modern';
+        $isCurved = $skin === 'curved';
 
         $safeId = preg_replace('/[^A-Za-z0-9_-]/', '-', $id) ?: 'header';
         $rootId = 'tb-' . $safeId;
@@ -4862,6 +4863,7 @@ class BlockRenderer
         }
 
         $menuHtml = '';
+        $menuItemHtmls = [];
         $hasMegaMenu = false;
         if (trim($inner) !== '') {
             $menuHtml = $inner;
@@ -4887,14 +4889,18 @@ class BlockRenderer
                 $linkIconHtml = $linkIcon !== '' ? '<span class="tb-nav-header-link-icon tb-header-icon-slot" aria-hidden="true">' . $this->iconHtml($linkIcon) . '</span>' : '';
                 $mega = $this->normalizeMegaMenuData($link);
                 if ($mega !== null) {
-                    $menuHtml .= $this->renderMegaMenuItem($safeId, $url, $label, $mega, $linkIconHtml);
+                    $itemHtml = $this->renderMegaMenuItem($safeId, $url, $label, $mega, $linkIconHtml);
+                    $menuHtml .= $itemHtml;
+                    $menuItemHtmls[] = $itemHtml;
                     $hasMegaMenu = true;
                 } else {
                     $currentUrl = trim($this->stringify($this->context['current_url'] ?? ''));
-                $isCurrentPage = !empty($link['is_active']) || ($currentUrl !== '' && rtrim($url, '/') === rtrim($currentUrl, '/'));
-                $ariaCurrent = $isCurrentPage ? ' aria-current="page"' : '';
-                $activeClass = $isCurrentPage ? ' is-active' : '';
-                $menuHtml .= '<a href="' . $url . '" class="tb-nav-header-link' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . '>' . $linkIconHtml . '<span>' . $label . '</span></a>';
+                    $isCurrentPage = !empty($link['is_active']) || ($currentUrl !== '' && rtrim($url, '/') === rtrim($currentUrl, '/'));
+                    $ariaCurrent = $isCurrentPage ? ' aria-current="page"' : '';
+                    $activeClass = $isCurrentPage ? ' is-active' : '';
+                    $itemHtml = '<a href="' . $url . '" class="tb-nav-header-link' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . '>' . $linkIconHtml . '<span>' . $label . '</span></a>';
+                    $menuHtml .= $itemHtml;
+                    $menuItemHtmls[] = $itemHtml;
                 }
             }
         }
@@ -4918,16 +4924,21 @@ class BlockRenderer
         $actions = '';
         $searchHtml = '';
         $searchAssets = '';
-        if ($this->flag($props['show_search'] ?? false)) {
+        $showSearchFlag = $isCurved
+            ? $this->flag($props['show_search'] ?? true)
+            : $this->flag($props['show_search'] ?? false);
+        if ($showSearchFlag) {
             $requestedScope = $props['search_scope'] ?? 'all';
             $scope = in_array($requestedScope, ['all', 'products', 'posts'], true) ? $requestedScope : 'all';
             [$searchAttrs, $hiddenSearchInputs, $searchAssets, $searchParam] = $this->searchForm($scope);
-            $placeholder = $this->escapeAttr($props['search_placeholder'] ?? 'جستجو...');
+            $defaultSearchPlaceholder = $isCurved ? 'جستجو کردن...' : 'جستجو...';
+            $rawPlaceholder = trim($this->stringify($props['search_placeholder'] ?? ''));
+            $placeholder = $this->escapeAttr($rawPlaceholder !== '' ? $rawPlaceholder : $defaultSearchPlaceholder);
             $searchInput = '<label class="tb-nav-header-visually-hidden" for="' . $this->escapeAttr($searchInputId) . '">' . $placeholder . '</label>'
                 . '<input id="' . $this->escapeAttr($searchInputId) . '" type="search" name="' . $this->escapeAttr($searchParam) . '" class="tb-nav-header-search-input" placeholder="' . $placeholder . '" autocomplete="off" enterkeyhint="search">'
                 . $hiddenSearchInputs;
-            $searchMode = ($props['search_mode'] ?? 'input') === 'icon' ? 'icon' : 'input';
-            if ($searchMode === 'icon') {
+            $searchMode = ($props['search_mode'] ?? ($isCurved ? 'icon' : 'input')) === 'icon' ? 'icon' : 'input';
+            if ($searchMode === 'icon' || $isCurved) {
                 // With host routes the icon opens the one search dialog
                 // (site-forms.js, data-tb-search-open) and nothing else. The
                 // local popover is only the fallback where that script is
@@ -4937,8 +4948,12 @@ class BlockRenderer
                 $toggleAttrs = str_contains($searchAttrs, ' data-tb-search=')
                     ? ' aria-haspopup="dialog" data-tb-search-open="' . $this->escapeAttr($searchFormId) . '"'
                     : ' aria-expanded="false" aria-controls="' . $this->escapeAttr($searchFormId) . '"';
+                $curvedTriggerInner = $isCurved
+                    ? '<span class="tb-hdr-curved-search-text">' . $placeholder . '</span><span class="tb-hdr-curved-search-icon" aria-hidden="true">' . $this->iconHtml('search') . '</span>'
+                    : $this->iconHtml('search');
+                $searchBtnClass = 'tb-nav-header-search-toggle ' . ($isCurved ? 'tb-hdr-curved-search-btn' : 'tb-nav-header-icon-link');
                 $searchHtml = '<div class="tb-nav-header-search-wrap tb-nav-header-search-wrap--icon"' . $this->inspectorTargetAttrs('search', 'action_icon_bg', 'search_scope') . '>'
-                    . '<button type="button" class="tb-nav-header-search-toggle tb-nav-header-icon-link" aria-label="باز کردن جستجو"' . $toggleAttrs . '>' . $this->iconHtml('search') . '</button>'
+                    . '<button type="button" class="' . $searchBtnClass . '" aria-label="باز کردن جستجو"' . $toggleAttrs . '>' . $curvedTriggerInner . '</button>'
                     . '<form id="' . $this->escapeAttr($searchFormId) . '" class="tb-nav-header-search tb-nav-header-search-popover" role="search" hidden' . $searchAttrs . '>' . $searchInput . '<button type="submit" class="tb-nav-header-search-submit" aria-label="جستجو">' . $this->iconHtml('search') . '</button></form>'
                     . '</div>';
             } else {
@@ -4973,8 +4988,12 @@ class BlockRenderer
         }
 
         $cartHtml = '';
-        if ($this->flag($props['show_cart'] ?? false)) {
-            $cartHtml = '<span' . $this->inspectorTargetAttrs('cart', 'action_icon_bg', 'sticky') . '>' . $this->cartTriggerHtml('tb-nav-header-icon-link tb-nav-header-cart', $this->iconHtml('shopping-cart')) . '</span>';
+        $showCartFlag = $isCurved
+            ? $this->flag($props['show_cart'] ?? true)
+            : $this->flag($props['show_cart'] ?? false);
+        if ($showCartFlag) {
+            $cartClass = 'tb-nav-header-icon-link tb-nav-header-cart' . ($isCurved ? ' tb-hdr-curved-cart-btn' : '');
+            $cartHtml = '<span' . $this->inspectorTargetAttrs('cart', 'action_icon_bg', 'sticky') . '>' . $this->cartTriggerHtml($cartClass, $this->iconHtml('shopping-cart')) . '</span>';
         }
         $accountHtml = '';
         if ($this->flag($props['show_account'] ?? false)) {
@@ -5217,10 +5236,13 @@ class BlockRenderer
         // css.header), driven by --tb-hdr-* properties; no per-header <style>.
 
         $skinClass = '';
+        $curvedHideCircle = $isCurved && $this->flag($props['curved_hide_circle_on_scroll'] ?? true);
         if ($isGlass) {
             $skinClass = ' tb-header-skin--glass-nimbus tb-header-nimbus';
         } elseif ($isModern) {
             $skinClass = ' tb-header-skin--modern tb-header-modern';
+        } elseif ($isCurved) {
+            $skinClass = ' tb-header-skin--curved' . ($curvedHideCircle ? ' tb-hdr-curved--hide-circle-scroll' : '');
         }
 
         $rootClass = 'tb-nav-header-root' . ($mobileLogo !== '' ? ' tb-nav-header-root--has-mobile-logo' : '');
@@ -5237,18 +5259,20 @@ class BlockRenderer
         }
         $headerSetAttr = $headerStyle['set'] !== [] ? ' data-tb-hdr-set="' . implode(' ', $headerStyle['set']) . '"' : '';
 
-        $topbarHtml = $this->renderTopBarHtml([
-            'enabled' => $this->flag($props['topbar_enable'] ?? ($props['show_topbar'] ?? false)),
-            'hide_mobile' => $this->flag($props['topbar_hide_mobile'] ?? false),
-            'bg' => $props['topbar_bg'] ?? '',
-            'color' => $props['topbar_color'] ?? '',
-            'phone' => $props['topbar_phone'] ?? '',
-            'email' => $props['topbar_email'] ?? '',
-            'address' => $props['topbar_address'] ?? '',
-            'text' => $props['topbar_text'] ?? '',
-            'links' => is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [],
-            'social_links_enabled' => $this->flag($props['topbar_social_links'] ?? true),
-        ], $socialLinks);
+        $topbarHtml = $isCurved
+            ? ''
+            : $this->renderTopBarHtml([
+                'enabled' => $this->flag($props['topbar_enable'] ?? ($props['show_topbar'] ?? false)),
+                'hide_mobile' => $this->flag($props['topbar_hide_mobile'] ?? false),
+                'bg' => $props['topbar_bg'] ?? '',
+                'color' => $props['topbar_color'] ?? '',
+                'phone' => $props['topbar_phone'] ?? '',
+                'email' => $props['topbar_email'] ?? '',
+                'address' => $props['topbar_address'] ?? '',
+                'text' => $props['topbar_text'] ?? '',
+                'links' => is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [],
+                'social_links_enabled' => $this->flag($props['topbar_social_links'] ?? true),
+            ], $socialLinks);
 
         $animStyleVar = $logoAnimClass !== '' ? ';--tb-hdr-logo-anim-dur:' . $logoAnimDur : '';
         $colorVars = '';
@@ -5274,7 +5298,38 @@ class BlockRenderer
             $colorVars .= ";--tb-drawer-height:{$drawerHeight};";
         }
 
-        if ($isGlass) {
+        if ($isCurved) {
+            $background = 'transparent';
+            $capsuleBg = $this->escapeAttr($this->cssColor($props['curved_capsule_bg'] ?? null, '#FFFFFF'));
+            $medallionBg = $this->escapeAttr($this->cssColor($props['curved_medallion_bg'] ?? null, '#FFFFFF'));
+            $innerCircleBg = $this->escapeAttr($this->cssColor($props['curved_inner_circle_bg'] ?? null, '#F5F5F5'));
+            $ribbonBg = $this->escapeAttr($this->cssColor($props['curved_ribbon_bg'] ?? null, '#3060CB'));
+            $ribbonText = $this->escapeAttr($this->cssColor($props['curved_ribbon_text_color'] ?? null, '#FFFFFF'));
+            $topbarAccent = $this->escapeAttr($this->cssColor($props['curved_topbar_accent_color'] ?? null, '#3060CB'));
+            $topbarSocialBg = $this->escapeAttr($this->cssColor($props['curved_topbar_social_bg'] ?? null, 'rgba(4, 60, 204, 0.13)'));
+            $pillRadius = isset($props['curved_pill_radius']) && is_numeric($props['curved_pill_radius'])
+                ? max(0, min(80, (int) $props['curved_pill_radius']))
+                : 50;
+            $stickyLogoScale = isset($props['curved_sticky_logo_scale']) && is_numeric($props['curved_sticky_logo_scale'])
+                ? max(0.4, min(1.0, (float) $props['curved_sticky_logo_scale']))
+                : 0.8;
+            $curvedSocialSize = isset($props['social_icon_size']) && is_numeric($props['social_icon_size'])
+                ? max(14, min(32, (int) $props['social_icon_size']))
+                : 24;
+
+            $customVars = '';
+            if (strtoupper(trim((string) ($props['curved_capsule_bg'] ?? ''))) !== '' && strtoupper(trim((string) ($props['curved_capsule_bg'] ?? ''))) !== '#FFFFFF') {
+                $customVars .= "--tb-curved-capsule-bg-custom:{$capsuleBg};";
+            }
+            if (strtoupper(trim((string) ($props['curved_medallion_bg'] ?? ''))) !== '' && strtoupper(trim((string) ($props['curved_medallion_bg'] ?? ''))) !== '#FFFFFF') {
+                $customVars .= "--tb-curved-medallion-bg-custom:{$medallionBg};";
+            }
+            if (strtoupper(trim((string) ($props['curved_inner_circle_bg'] ?? ''))) !== '' && strtoupper(trim((string) ($props['curved_inner_circle_bg'] ?? ''))) !== '#F5F5F5') {
+                $customVars .= "--tb-curved-circle-bg-custom:{$innerCircleBg};";
+            }
+
+            $colorVars .= ";--tb-curved-topbar-h:114px;--tb-curved-capsule-bg:{$capsuleBg};--tb-curved-medallion-bg:{$medallionBg};--tb-curved-circle-bg:{$innerCircleBg};--tb-curved-ribbon-bg:{$ribbonBg};--tb-curved-ribbon-text:{$ribbonText};--tb-curved-topbar-accent:{$topbarAccent};--tb-curved-topbar-social-bg:{$topbarSocialBg};--tb-curved-pill-radius:{$pillRadius}px;--tb-curved-sticky-logo-scale:{$stickyLogoScale};--tb-curved-social-size:{$curvedSocialSize}px;{$customVars}";
+        } elseif ($isGlass) {
             $cta1 = $this->escapeAttr($props['cta_color_start'] ?? '#e20c35');
             $cta2 = $this->escapeAttr($props['cta_color_end'] ?? '#c4008d');
             $ink = $this->escapeAttr($props['ink_color'] ?? '#211c48');
@@ -5304,6 +5359,37 @@ class BlockRenderer
             $colorVars .= ";--color-tgn01-cta1:{$cta1};--color-tgn01-cta2:{$cta2};--color-tgn01-ink:{$ink};--tgn01-glass-blur:{$blurVal}px;--tgn01-glass-top:{$offsetVal}px;--tgn01-glass-bg:{$background};--tgn01-glass-shadow:{$glassShadow};--tgn01-glass-z:{$zIndex};--tgn01-glass-radius:{$radius};--tgn01-glass-min-h:{$minHeight};--tgn01-glass-border-w:{$borderWidth};--tgn01-glass-border-c:{$borderColor};--tgn01-glass-text:{$textColor};{$scrolledBgVar}";
         }
 
+        if ($isCurved) {
+            $curvedBody = $this->renderCurvedNavHeaderBody(
+                $props,
+                $safeId,
+                $menuLabel,
+                $menuItemHtmls,
+                $menuHtml,
+                $desktopLogo . $mobileLogo,
+                $searchHtml,
+                $cartHtml,
+                $burger,
+                $cta2Url,
+                $cta2Text,
+                $phoneHtml,
+                $ctaHtml,
+                $accountHtml,
+                $darkToggleHtml,
+                $socialHtml,
+                $socialLinks,
+                $hasMenu
+            );
+
+            return $headerStyle['style']
+                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . '>'
+                . '<div class="' . $rootClass . '">'
+                . $curvedBody
+                . '</div></div>'
+                . $searchAssets
+                . $scripts;
+        }
+
         return $headerStyle['style']
             . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . '>'
             . '<div class="' . $rootClass . '">'
@@ -5315,6 +5401,181 @@ class BlockRenderer
             . '</div></div></div>'
             . $searchAssets
             . $scripts;
+    }
+
+    /**
+     * ADR-091: Render the 3-row Persian Curved Header ("هدر منحنی") layout on top of
+     * the unified nav_header engine.
+     *
+     * @param list<string> $menuItemHtmls
+     */
+    private function renderCurvedNavHeaderBody(
+        array $props,
+        string $safeId,
+        string $menuLabel,
+        array $menuItemHtmls,
+        string $drawerMenuHtml,
+        string $logoHtml,
+        string $searchHtml,
+        string $cartHtml,
+        string $burgerHtml,
+        string $cta2Url,
+        string $cta2Text,
+        string $phoneHtml,
+        string $ctaHtml,
+        string $accountHtml,
+        string $darkToggleHtml,
+        string $socialHtml,
+        array $socialLinks,
+        bool $hasMenu
+    ): string {
+        // 1. Topbar (114px desktop, flex-end aligned, hidden <= 1024px)
+        $topbarLinks = is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : null;
+        if ($topbarLinks === null) {
+            $topbarLinks = [
+                ['label' => 'فروشگاه', 'url' => '/shop'],
+                ['label' => 'پیگیری سفارش', 'url' => '/track-order'],
+                ['label' => 'وبلاگ', 'url' => '/blog'],
+                ['label' => 'تماس با ما', 'url' => '/contact'],
+            ];
+        }
+        $topbarEnabled = !array_key_exists('topbar_enable', $props) || $this->flag($props['topbar_enable']);
+        $topbarLinksHtml = '';
+        if ($topbarEnabled) {
+            foreach ($topbarLinks as $tbLink) {
+                if (!is_array($tbLink)) {
+                    continue;
+                }
+                $lbl = trim($this->stringify($tbLink['label'] ?? ''));
+                if ($lbl === '') {
+                    continue;
+                }
+                $url = $this->linkHref($tbLink['url'] ?? '/shop', '/shop');
+                $icn = trim($this->stringify($tbLink['icon'] ?? ''));
+                $icnHtml = $icn !== '' ? '<span class="tb-curved-topbar-link-icon" aria-hidden="true">' . $this->iconHtml($icn) . '</span>' : '';
+                $topbarLinksHtml .= '<a href="' . $url . '" class="tb-curved-topbar-link tb-topbar-link">' . $icnHtml . '<span>' . $this->escape($lbl) . '</span></a>';
+            }
+        }
+
+        $effectiveSocials = !empty($socialLinks) ? $socialLinks : (array_key_exists('social_links', $props) ? [] : [
+            ['network' => 'instagram', 'url' => 'https://instagram.com/example', 'label' => 'اینستاگرام'],
+            ['network' => 'telegram', 'url' => 'https://t.me/example', 'label' => 'تلگرام'],
+            ['network' => 'eitaa', 'url' => 'https://eitaa.com/example', 'label' => 'ایتا'],
+        ]);
+        $topbarSocialEnabled = !array_key_exists('topbar_social_links', $props) || $this->flag($props['topbar_social_links']);
+        $topbarSocialHtml = ($topbarEnabled && $topbarSocialEnabled && !empty($effectiveSocials))
+            ? $this->socialIconsHtml($effectiveSocials, $safeId . '-curved-topbar-social', 'topbar', false, 'tb-curved-topbar-social tb-topbar-social', false)
+            : '';
+
+        $topbarRow = '<div class="tb-curved-topbar tb-nav-header-topbar"' . $this->inspectorTargetAttrs('topbar', 'curved_topbar_accent_color', 'topbar_hide_mobile') . '>'
+            . '<div class="tb-curved-topbar-inner">'
+            . '<div class="tb-curved-topbar-start">' . ($topbarLinksHtml !== '' ? '<div class="tb-curved-topbar-links">' . $topbarLinksHtml . '</div>' : '') . '</div>'
+            . '<div class="tb-curved-topbar-end">' . $topbarSocialHtml . '</div>'
+            . '</div></div>';
+
+        // 2. Main White Capsule Bar + Central Curved Medallion (.tb-hdr-curved-main)
+        $authName = trim($this->stringify($this->context['auth_user_name'] ?? ''));
+        if ($authName === '' && !($this->context['editor_mode'] ?? false) && class_exists('\Illuminate\Support\Facades\Auth')) {
+            try {
+                if (\Illuminate\Support\Facades\Auth::check()) {
+                    $u = \Illuminate\Support\Facades\Auth::user();
+                    $authName = trim((string) ($u->name ?? $u->mobile ?? ''));
+                }
+            } catch (\Throwable) {
+                $authName = '';
+            }
+        }
+        $showAuth = $this->flag($props['show_login_btn'] ?? true) || $cta2Text !== '' || $authName !== '';
+        $authHtml = '';
+        if ($showAuth) {
+            $authLabel = $authName !== ''
+                ? 'خوش آمدید، ' . $authName
+                : ($cta2Text !== '' ? $cta2Text : 'ورود / ثبت نام');
+            $authTargetUrl = $authName !== ''
+                ? $this->linkHref($this->context['account_url'] ?? '/account', '/account')
+                : ($cta2Url !== '#' ? $cta2Url : '/login');
+            $authHtml = '<a href="' . $authTargetUrl . '" class="tb-hdr-curved-auth-btn"' . $this->inspectorTargetAttrs('login', 'cta2_style', 'sticky') . '>'
+                . '<span class="tb-hdr-curved-auth-icon" aria-hidden="true">' . $this->iconHtml('user') . '</span>'
+                . '<span class="tb-hdr-curved-auth-label">' . $this->escape($authLabel) . '</span>'
+                . '</a>';
+        }
+
+        $badgeHtml = '';
+        if ($this->flag($props['curved_show_badge'] ?? true)) {
+            $badgeText = trim($this->stringify($props['curved_badge_text'] ?? 'ارسال روز'));
+            if ($badgeText === '') {
+                $badgeText = 'ارسال روز';
+            }
+            $badgeIconName = trim($this->stringify($props['curved_badge_icon'] ?? 'delivery-scooter'));
+            $badgeIconSvg = ($badgeIconName === '' || $badgeIconName === 'delivery-scooter')
+                ? $this->curvedDeliveryScooterSvg()
+                : '<span class="tb-hdr-curved-badge-icon-std" aria-hidden="true">' . $this->iconHtml($badgeIconName) . '</span>';
+            $badgeUrlRaw = $props['curved_badge_url'] ?? '';
+            $badgeHref = $this->linkHref($badgeUrlRaw, '');
+            $badgeTargetAttrs = ' data-tb-inspector-target="curved_badge" data-tb-target-content="curved_badge_text" data-tb-target-style="curved_capsule_bg"';
+            $badgeInner = $badgeIconSvg . '<span class="tb-hdr-curved-badge-text">' . $this->escape($badgeText) . '</span>';
+            $badgeHtml = ($badgeHref !== '' && $badgeHref !== '#')
+                ? '<a href="' . $badgeHref . '" class="tb-hdr-curved-badge"' . $badgeTargetAttrs . '>' . $badgeInner . '</a>'
+                : '<div class="tb-hdr-curved-badge"' . $badgeTargetAttrs . '>' . $badgeInner . '</div>';
+        }
+
+        $startWing = '<div class="tb-hdr-curved-wing tb-hdr-curved-wing-start">'
+            . $burgerHtml
+            . $authHtml
+            . $badgeHtml
+            . '</div>';
+
+        $centerLogo = '<div class="tb-hdr-curved-center">' . $logoHtml . '</div>';
+
+        $endActionsInner = $searchHtml . $cartHtml . $phoneHtml . $ctaHtml . $darkToggleHtml . ($showAuth ? '' : $accountHtml) . $socialHtml;
+        $endWing = '<div class="tb-hdr-curved-wing tb-hdr-curved-wing-end">'
+            . '<div class="tb-nav-header-actions tb-hdr-curved-actions" data-widget-slot="actions">' . $endActionsInner . '</div>'
+            . '</div>';
+
+        $mainRow = '<div class="tb-hdr-curved-main">'
+            . $startWing
+            . $centerLogo
+            . $endWing
+            . '</div>';
+
+        // 3. Bottom Navigation Ribbon (90% centered, split into two 45% wings)
+        $ribbonRow = '';
+        if ($hasMenu && !empty($menuItemHtmls)) {
+            $splitIndex = (int) ceil(count($menuItemHtmls) / 2);
+            $rightItems = implode('', array_slice($menuItemHtmls, 0, $splitIndex));
+            $leftItems = implode('', array_slice($menuItemHtmls, $splitIndex));
+            $ribbonRow = '<nav class="tb-hdr-curved-ribbon" aria-label="' . $menuLabel . '" data-widget-slot="menu"' . $this->inspectorTargetAttrs('menu', 'curved_ribbon_bg', 'sticky') . '>'
+                . '<div class="tb-hdr-curved-ribbon-wing tb-hdr-curved-ribbon-wing--start">' . $rightItems . '</div>'
+                . '<div class="tb-hdr-curved-ribbon-wing tb-hdr-curved-ribbon-wing--end">' . $leftItems . '</div>'
+                . '</nav>';
+        } elseif ($hasMenu) {
+            $ribbonRow = '<nav class="tb-hdr-curved-ribbon" aria-label="' . $menuLabel . '" data-widget-slot="menu"' . $this->inspectorTargetAttrs('menu', 'curved_ribbon_bg', 'sticky') . '>'
+                . '<div class="tb-hdr-curved-ribbon-wing tb-hdr-curved-ribbon-wing--start"></div>'
+                . '<div class="tb-hdr-curved-ribbon-wing tb-hdr-curved-ribbon-wing--end"></div>'
+                . '</nav>';
+        }
+
+        $overlay = $hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>' : '';
+
+        return $topbarRow . $mainRow . $ribbonRow . $drawerMenuHtml . $overlay;
+    }
+
+    /**
+     * Dedicated 41x24 inline SVG delivery scooter for the Persian "ارسال روز" badge.
+     */
+    private function curvedDeliveryScooterSvg(): string
+    {
+        return '<svg class="tb-hdr-curved-scooter-svg" xmlns="http://www.w3.org/2000/svg" width="41" height="24" viewBox="0 0 41 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            . '<circle cx="10.5" cy="18.5" r="3.5"/>'
+            . '<circle cx="31.5" cy="18.5" r="3.5"/>'
+            . '<path d="M14 18.5h14"/>'
+            . '<path d="M6 14.5h15.5l3-6.5h4.5l3.5 6.5"/>'
+            . '<path d="M24.5 8V4.5h4.5"/>'
+            . '<rect x="7.5" y="7" width="9" height="5.5" rx="1.5"/>'
+            . '<line x1="2" y1="9" x2="5.5" y2="9"/>'
+            . '<line x1="1" y1="12.5" x2="4.5" y2="12.5"/>'
+            . '<line x1="2.5" y1="16" x2="5.5" y2="16"/>'
+            . '</svg>';
     }
 
     /** ADR-084: a header button's optional leading icon. */

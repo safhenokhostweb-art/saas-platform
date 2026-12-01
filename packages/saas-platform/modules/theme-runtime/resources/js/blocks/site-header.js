@@ -116,8 +116,11 @@
     const stickyOn = block.getAttribute('data-tb-sticky-on');
     const stickyQuery = stickyOn === 'desktop' ? '(min-width: 1024px)' : stickyOn === 'tablet' ? '(min-width: 768px)' : null;
 
+    const isCurved = block.classList.contains('tb-header-skin--curved');
+
     if (sticky) {
       if (host !== block) block.style.position = 'static'; // the banner sticks, not the block inside it
+      if (isCurved) host.classList.add('tb-hdr-sticky--curved');
       if (flags.includes('noshrink')) host.classList.add('tb-hdr-no-shrink');
       if (/(^|\s)scrolled-shadow(\s|$)/.test(block.getAttribute('data-tb-hdr-set') || '')) host.classList.add('tb-hdr-own-shadow');
       if (offset > 0) host.style.top = offset + 'px';
@@ -163,6 +166,7 @@
       const state = scrollState(prevY, y, host.offsetHeight, hidden, Number.isFinite(threshold) ? threshold : undefined);
       hidden = state.hidden && host.classList.contains('tb-hdr-smart') && !host.contains(document.activeElement);
       host.classList.toggle('is-scrolled', state.scrolled);
+      block.classList.toggle('tb-nav-header--scrolled', state.scrolled);
       host.classList.toggle('is-hidden', hidden);
       prevY = y;
     }

@@ -98,6 +98,20 @@ final class InspectorFieldRegistry
             ) {
                 continue;
             }
+            if (isset($field['option_grants']) && is_array($field['option_grants'])) {
+                $options = is_array($field['options'] ?? null) ? $field['options'] : [];
+                foreach ($field['option_grants'] as $optKey => $optMeta) {
+                    if (!is_array($optMeta)) {
+                        continue;
+                    }
+                    $grant = $optMeta['required_grant'] ?? null;
+                    if (is_string($grant) && $entitlements?->hasGrant($grant)) {
+                        $options[$optKey] = $optMeta['label'] ?? $optKey;
+                    }
+                }
+                $field['options'] = $options;
+                unset($field['option_grants']);
+            }
             $normalized['schema'][$key] = self::normalizeField($key, $field);
         }
 
