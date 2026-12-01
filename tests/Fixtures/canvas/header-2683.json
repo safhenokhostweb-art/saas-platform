@@ -1,0 +1,169 @@
+{
+  "id": "2683",
+  "elType": "container",
+  "settings": {
+    "background_background": "classic",
+    "background_color": "rgba(255, 255, 255, 0)",
+    "content_width": "full"
+  },
+  "elements": [
+    {
+      "id": "mh-container",
+      "elType": "container",
+      "settings": {
+        "css_classes": "mheader",
+        "background_background": "classic",
+        "background_color": "#00000099",
+        "backdrop_filter": {
+          "size": 7,
+          "unit": "px"
+        },
+        "border_radius": {
+          "top": 16,
+          "right": 16,
+          "bottom": 16,
+          "left": 16,
+          "unit": "px"
+        },
+        "sticky": "top",
+        "_position": "sticky",
+        "title_color": "#FFFFFF",
+        "menu_color": "#FFFFFF"
+      },
+      "elements": [
+        {
+          "id": "brand-2683",
+          "elType": "widget",
+          "widgetType": "heading",
+          "settings": {
+            "title": "مهرا",
+            "title_color": "#FFFFFF",
+            "header_size": "h2"
+          }
+        },
+        {
+          "id": "menu-2683",
+          "elType": "widget",
+          "widgetType": "mega-menu",
+          "settings": {
+            "menu_name": "هدر 2683",
+            "menu_items": [
+              {
+                "item_title": "[elementor-tag id=\"a1\" name=\"site-title\"]صفحه اصلی[/elementor-tag]",
+                "item_link": "https://shomastudio.ir/"
+              },
+              {
+                "item_title": "محصولات",
+                "item_link": "https://shomastudio.ir/shop",
+                "item_icon": "eicon-product"
+              },
+              {
+                "item_title": "تعرفه‌ها",
+                "item_link": "https://shomastudio.ir/pricing?ref=header"
+              },
+              {
+                "item_title": "وبلاگ",
+                "item_link": "https://shomastudio.ir/blog"
+              },
+              {
+                "item_title": "تماس با ما",
+                "item_link": "/contact"
+              }
+            ]
+          }
+        },
+        {
+          "id": "search-2683",
+          "elType": "widget",
+          "widgetType": "search-form",
+          "settings": {
+            "skin": "default",
+            "placeholder": "جستجو در محصولات"
+          }
+        },
+        {
+          "id": "cta-primary-2683",
+          "elType": "widget",
+          "widgetType": "button",
+          "settings": {
+            "text": "شروع خرید",
+            "link": {
+              "url": "https://shomastudio.ir/shop"
+            },
+            "background_background": "classic",
+            "button_background_color": "#FFFFFF",
+            "button_text_color": "#AF3B6E",
+            "border_border": "solid",
+            "border_color": "#AF3B6E",
+            "button_background_hover_color": "#D52273",
+            "icon_color": "#AF3B6E"
+          }
+        },
+        {
+          "id": "drawer-2683",
+          "elType": "container",
+          "widgetType": "off-canvas",
+          "settings": {
+            "css_classes": "off-canvas",
+            "background_color": "#111111"
+          },
+          "elements": [
+            {
+              "id": "drawer-close-2683",
+              "elType": "widget",
+              "widgetType": "button",
+              "settings": {
+                "text": "بستن",
+                "action": "close",
+                "link": {
+                  "url": "#"
+                },
+                "button_background_color": "transparent",
+                "button_text_color": "#FFFFFF"
+              }
+            }
+          ]
+        },
+        {
+          "id": "cta-secondary-2683",
+          "elType": "widget",
+          "widgetType": "button",
+          "settings": {
+            "text": "ورود",
+            "link": {
+              "url": "https://shomastudio.ir/login"
+            },
+            "background_background": "classic",
+            "button_background_color": "transparent",
+            "button_text_color": "#FFFFFF",
+            "border_border": "solid",
+            "border_color": "#D52273",
+            "button_background_hover_color": "#D52273",
+            "icon_color": "#D52273"
+          }
+        },
+        {
+          "id": "mobile-only-2683",
+          "elType": "container",
+          "settings": {
+            "hide_desktop": "hidden-desktop",
+            "css_classes": "hidden-desktop"
+          },
+          "elements": [
+            {
+              "id": "mobile-cta-2683",
+              "elType": "widget",
+              "widgetType": "button",
+              "settings": {
+                "text": "منوی موبایل",
+                "link": {
+                  "url": "/mobile"
+                }
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

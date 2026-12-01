@@ -2,10 +2,8 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\CanvasAssetVersion;
 use App\Models\CanvasHeaderPreset;
 use App\Models\User;
-use App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
@@ -194,7 +192,7 @@ class CanvasAssetFlexibleIntakeTest extends TestCase
         $props = $block['props'];
 
         $this->assertSame('nav_header', $block['type']);
-        $this->assertSame('glass_nimbus', $props['header_skin']);
+        $this->assertSame('modern', $props['header_skin']);
         $this->assertGreaterThanOrEqual(10, (int) $props['backdrop_blur']);
         $this->assertGreaterThanOrEqual(3, count($props['nav_links']));
         $this->assertTrue((bool) $props['show_search']);

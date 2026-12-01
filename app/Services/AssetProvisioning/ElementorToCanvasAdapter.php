@@ -24,16 +24,19 @@ use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 class ElementorToCanvasAdapter
 {
     private const MAX_NODES = 4000;
+
     private const MAX_DEPTH = 40;
 
-    /** @var array<int, array{depth: int, elType: string, widgetType: string, settings: array, trail: array}> */
+    /** @var array<int, array{depth: int, elType: string, widgetType: string, settings: array, trail: array, excluded: bool}> */
     private array $nodes = [];
 
     /** @var array<int, string> */
     private array $warnings = [];
 
     private int $shortcodesRemoved = 0;
+
     private int $blockedLinks = 0;
+
     private int $iconsMapped = 0;
 
     public function __construct(
@@ -99,12 +102,23 @@ class ElementorToCanvasAdapter
             throw new InvalidArgumentException('هیچ عنصر قابل تبدیل در فایل المنتور پیدا نشد.');
         }
 
-        $background = $this->firstColor(['background_color', '_background_color', 'bg_color', 'background_color_b', 'background_overlay_color']);
+        // Elementor headers often put a transparent wrapper around the real
+        // header container. The first background colour is then #FFFFFF00
+        // (alpha 0), while the visible glass background (#00000099 and the
+        // backdrop blur) lives on a child container such as .mheader. Pick the
+        // first background that is actually visible, not merely the first one
+        // in document order.
+        [$background, $alpha] = $this->firstVisibleBackground([
+            'background_color',
+            '_background_color',
+            'bg_color',
+            'background_color_b',
+            'background_overlay_color',
+        ]);
         $textColor = $this->firstColor(['title_color', 'text_color', '_text_color', 'menu_color', 'color']);
         $blur = $this->detectBlur();
         $radius = $this->detectRadius();
         $sticky = $this->detectSticky();
-        $alpha = $background !== null ? $this->sanitizer->colorAlpha($background) : 1.0;
 
         $links = $this->extractMenuLinks();
         $linksFromFile = $links !== [];
@@ -120,7 +134,11 @@ class ElementorToCanvasAdapter
         $searchPlaceholder = $this->firstText(['search_placeholder', 'placeholder', 'input_placeholder']);
         $mobileDetected = $this->detectMobile();
 
-        $skin = ($blur >= 4 && $alpha < 0.95) ? 'glass_nimbus' : 'default';
+        // A converted glass header must not claim the licensed glass_nimbus
+        // preset. Modern carries the same semi-transparent background and
+        // backdrop blur without a preset licence lock.
+        $hasGlassEffect = $blur >= 4 && $alpha > 0 && $alpha < 0.95;
+        $skin = $hasGlassEffect ? 'modern' : 'default';
         $props = SharedHeaderSchema::defaultProps($skin);
 
         // A converted asset is its own preset; it must never inherit the
@@ -130,13 +148,13 @@ class ElementorToCanvasAdapter
         $props['header_skin'] = $skin;
         $props['nav_links'] = $links;
         $props['sticky'] = $sticky;
-        $props['sticky_offset'] = $skin === 'glass_nimbus' ? 12 : 0;
+        $props['sticky_offset'] = $hasGlassEffect ? 12 : 0;
         $props['burger_breakpoint'] = count($links) > 5 ? 'tablet' : 'mobile';
-        $props['drawer_style'] = $skin === 'glass_nimbus' ? 'popover' : 'side';
+        $props['drawer_style'] = $hasGlassEffect ? 'popover' : 'side';
         $props['show_search'] = $hasSearch;
 
         if ($hasSearch) {
-            $props['search_mode'] = 'icon';
+            $props['search_mode'] = $this->detectSearchMode();
             $props['search_placeholder'] = $searchPlaceholder !== '' ? $searchPlaceholder : 'جستجو...';
         }
 
@@ -148,14 +166,14 @@ class ElementorToCanvasAdapter
             $props['text_color'] = $textColor;
         }
 
-        if ($skin === 'glass_nimbus') {
+        if ($hasGlassEffect) {
             $props['ink_color'] = $props['text_color'];
             $props['backdrop_blur'] = max(4, min(40, $blur));
             $props['glass_bg_opacity'] = max(0, min(100, (int) round($alpha * 100)));
             $props['header_radius'] = $radius > 0 ? max(4, min(40, $radius)) : 16;
             $props['glass_floating_top'] = 12;
             $this->warnings[] = sprintf(
-                'افکت شیشه‌ای شناسایی شد: بلور %d پیکسل، شفافیت %d%% و گردی گوشه %d پیکسل.',
+                'افکت شیشه‌ای شناسایی شد: بلور %d پیکسل، شفافیت %d%% و گردی گوشه %d پیکسل (پوسته مدرن).',
                 $props['backdrop_blur'],
                 $props['glass_bg_opacity'],
                 $props['header_radius']
@@ -188,13 +206,19 @@ class ElementorToCanvasAdapter
                 $props['ctaColor'] = $primary['color_start'];
             }
 
+            if ($primary['ink_color'] !== '') {
+                $props['ink_color'] = $primary['ink_color'];
+            } elseif (! empty($props['text_color'])) {
+                $props['ink_color'] = $props['text_color'];
+            }
+
             if (isset($buttons[1])) {
                 $props['cta2_text'] = $buttons[1]['text'];
                 $props['cta2_url'] = $buttons[1]['url'];
                 $props['cta2_style'] = $buttons[1]['style'] === 'gradient' ? 'primary' : $buttons[1]['style'];
             }
 
-            $this->warnings[] = 'دکمهٔ اقدام هدر از فایل استخراج شد: «' . $primary['text'] . '».';
+            $this->warnings[] = 'دکمهٔ اقدام هدر از فایل استخراج شد: «'.$primary['text'].'».';
         }
 
         if ($mobileDetected) {
@@ -206,7 +230,7 @@ class ElementorToCanvasAdapter
         }
 
         if ($this->blockedLinks > 0) {
-            $this->warnings[] = sprintf('لینک‌های دامنهٔ فروشگاه قالب به مسیر داخلی «/» تغییر کرد (%d مورد).', $this->blockedLinks);
+            $this->warnings[] = sprintf('دامنهٔ فروشگاه قالب حذف و مسیر داخلی امن جایگزین شد (%d مورد).', $this->blockedLinks);
         }
 
         if ($this->iconsMapped > 0) {
@@ -222,7 +246,7 @@ class ElementorToCanvasAdapter
         $slugSuffix = trim((string) $slugSuffix, '-');
 
         $block = [
-            'id' => 'hdr_' . ($slugSuffix !== '' ? $slugSuffix : 'elementor_' . substr(md5((string) json_encode($props)), 0, 8)),
+            'id' => 'hdr_'.($slugSuffix !== '' ? $slugSuffix : 'elementor_'.substr(md5((string) json_encode($props)), 0, 8)),
             'type' => 'nav_header',
             'props' => $props,
         ];
@@ -278,13 +302,14 @@ class ElementorToCanvasAdapter
         return [];
     }
 
-    private function collect(array $node, int $depth, array $trail = []): void
+    private function collect(array $node, int $depth, array $trail = [], bool $excluded = false): void
     {
         if (count($this->nodes) >= self::MAX_NODES || $depth > self::MAX_DEPTH) {
             return;
         }
 
         $settings = isset($node['settings']) && is_array($node['settings']) ? $node['settings'] : [];
+        $excluded = $excluded || $this->isExcludedNode($node);
 
         $this->nodes[] = [
             'depth' => $depth,
@@ -292,6 +317,7 @@ class ElementorToCanvasAdapter
             'widgetType' => strtolower((string) ($node['widgetType'] ?? '')),
             'settings' => $settings,
             'trail' => $trail,
+            'excluded' => $excluded,
         ];
 
         $children = [];
@@ -304,9 +330,44 @@ class ElementorToCanvasAdapter
         $id = (string) ($node['id'] ?? '');
         foreach ($children as $child) {
             if (is_array($child)) {
-                $this->collect($child, $depth + 1, array_merge($trail, [$id]));
+                $this->collect($child, $depth + 1, array_merge($trail, [$id]), $excluded);
             }
         }
+    }
+
+    /**
+     * Off-canvas drawers and desktop-hidden containers are separate from the
+     * main desktop header. Buttons inside them must never become cta_text or
+     * cta2_text, otherwise the drawer's "close" action wins the primary CTA.
+     */
+    private function isExcludedNode(array $node): bool
+    {
+        $type = strtolower((string) ($node['widgetType'] ?? ''));
+        if ($type !== '' && (str_contains($type, 'off-canvas') || str_contains($type, 'offcanvas'))) {
+            return true;
+        }
+
+        $settings = isset($node['settings']) && is_array($node['settings']) ? $node['settings'] : [];
+        $classes = [];
+        foreach (['css_classes', '_css_classes', 'classes', 'class'] as $key) {
+            if (is_string($settings[$key] ?? null)) {
+                $classes[] = $settings[$key];
+            }
+        }
+        $classString = strtolower(implode(' ', $classes));
+        if ($classString !== '' && preg_match('/(?:^|\s)(?:off-canvas|offcanvas|hidden-desktop)(?:\s|$)/', $classString)) {
+            return true;
+        }
+
+        $hideDesktop = $settings['hide_desktop'] ?? null;
+        if ($hideDesktop === true) {
+            return true;
+        }
+        if (is_string($hideDesktop) && ! in_array(strtolower(trim($hideDesktop)), ['', '0', 'false', 'no'], true)) {
+            return true;
+        }
+
+        return false;
     }
 
     /**
@@ -342,6 +403,10 @@ class ElementorToCanvasAdapter
     private function firstColor(array $keys): ?string
     {
         foreach ($this->nodes as $node) {
+            if (! empty($node['excluded'])) {
+                continue;
+            }
+
             foreach ($keys as $key) {
                 if (! array_key_exists($key, $node['settings'])) {
                     continue;
@@ -357,9 +422,48 @@ class ElementorToCanvasAdapter
         return null;
     }
 
+    /**
+     * Returns the first background with non-zero alpha. A transparent wrapper
+     * (for example #FFFFFF00) is not the header's visual background; the real
+     * glass container usually sits one level below it.
+     *
+     * @param  list<string>  $keys
+     * @return array{0: ?string, 1: float}
+     */
+    private function firstVisibleBackground(array $keys): array
+    {
+        foreach ($this->nodes as $node) {
+            if (! empty($node['excluded'])) {
+                continue;
+            }
+
+            foreach ($keys as $key) {
+                if (! array_key_exists($key, $node['settings'])) {
+                    continue;
+                }
+
+                $color = $this->sanitizer->cleanColor($node['settings'][$key]);
+                if ($color === null) {
+                    continue;
+                }
+
+                $alpha = $this->sanitizer->colorAlpha($color);
+                if ($alpha > 0.0) {
+                    return [$color, $alpha];
+                }
+            }
+        }
+
+        return [null, 1.0];
+    }
+
     private function firstText(array $keys): string
     {
         foreach ($this->nodes as $node) {
+            if (! empty($node['excluded'])) {
+                continue;
+            }
+
             foreach ($keys as $key) {
                 if (! isset($node['settings'][$key]) || is_array($node['settings'][$key])) {
                     continue;
@@ -380,11 +484,16 @@ class ElementorToCanvasAdapter
         $max = 0;
 
         foreach ($this->nodes as $node) {
+            if (! empty($node['excluded'])) {
+                continue;
+            }
+
             foreach ($this->flatten($node['settings']) as [$key, $value]) {
                 $lower = strtolower($key);
 
                 if (is_numeric($value) && str_contains($lower, 'blur')) {
                     $max = max($max, (int) round((float) $value));
+
                     continue;
                 }
 
@@ -415,6 +524,10 @@ class ElementorToCanvasAdapter
     private function detectRadius(): int
     {
         foreach ($this->nodes as $node) {
+            if (! empty($node['excluded'])) {
+                continue;
+            }
+
             foreach (['border_radius', '_border_radius', 'radius'] as $key) {
                 if (! array_key_exists($key, $node['settings'])) {
                     continue;
@@ -485,6 +598,10 @@ class ElementorToCanvasAdapter
     private function detectSearch(): bool
     {
         foreach ($this->nodes as $node) {
+            if (! empty($node['excluded'])) {
+                continue;
+            }
+
             if (str_contains($node['widgetType'], 'search')) {
                 return true;
             }
@@ -498,6 +615,28 @@ class ElementorToCanvasAdapter
     }
 
     /**
+     * Elementor's search-form skins: full_screen/minimal collapse to an icon,
+     * every other skin (default, custom_width, etc.) keeps an inline box.
+     */
+    private function detectSearchMode(): string
+    {
+        foreach ($this->nodes as $node) {
+            if (! empty($node['excluded']) || ! str_contains($node['widgetType'], 'search')) {
+                continue;
+            }
+
+            $skin = strtolower(trim((string) ($node['settings']['skin'] ?? '')));
+            if (in_array($skin, ['full_screen', 'full-screen', 'minimal'], true)) {
+                return 'icon';
+            }
+
+            return 'box';
+        }
+
+        return 'box';
+    }
+
+    /**
      * @return array<int, array{label: string, url: string, icon: string}>
      */
     private function extractMenuLinks(): array
@@ -505,7 +644,7 @@ class ElementorToCanvasAdapter
         $candidates = [];
 
         foreach ($this->nodes as $node) {
-            if (! in_array($node['widgetType'], ['nav-menu', 'mega-menu', 'menu', 'wp-menu', 'elementskit-megamenu', 'jet-mega-menu', 'nav-menu-widget'], true)) {
+            if (! empty($node['excluded']) || ! in_array($node['widgetType'], ['nav-menu', 'mega-menu', 'menu', 'wp-menu', 'elementskit-megamenu', 'jet-mega-menu', 'nav-menu-widget'], true)) {
                 continue;
             }
 
@@ -515,9 +654,26 @@ class ElementorToCanvasAdapter
                 }
 
                 foreach ($node['settings'][$key] as $item) {
-                    if (is_array($item)) {
-                        $candidates[] = $item;
+                    if (! is_array($item)) {
+                        continue;
                     }
+
+                    // Mega Menu Pro / ElementsKit store menu rows as
+                    // item_title + item_link (sometimes item_icon), while the
+                    // native nav-menu widget uses title + url. Accept both.
+                    $label = $item['item_title'] ?? $item['title'] ?? $item['menu_title'] ?? $item['label'] ?? $item['text'] ?? '';
+                    $link = $item['item_link'] ?? $item['url'] ?? $item['link'] ?? $item['href'] ?? '#';
+                    $icon = $item['item_icon'] ?? $item['icon'] ?? '';
+
+                    if (is_array($label) || is_array($icon)) {
+                        continue;
+                    }
+
+                    $candidates[] = [
+                        'title' => (string) $label,
+                        'url' => $this->url($link),
+                        'icon' => is_string($icon) ? $icon : '',
+                    ];
                 }
             }
         }
@@ -525,7 +681,7 @@ class ElementorToCanvasAdapter
         // Header kits often build their navigation from text-editor anchors
         // instead of the Pro nav widget.
         foreach ($this->nodes as $node) {
-            if ($node['depth'] > 4 || ! in_array($node['widgetType'], ['text-editor', 'heading', 'icon-list', 'button'], true)) {
+            if (! empty($node['excluded']) || $node['depth'] > 4 || ! in_array($node['widgetType'], ['text-editor', 'heading', 'icon-list', 'button'], true)) {
                 continue;
             }
 
@@ -560,7 +716,7 @@ class ElementorToCanvasAdapter
     private function extractLogo(): array
     {
         foreach ($this->nodes as $node) {
-            if (! in_array($node['widgetType'], ['image', 'site-logo', 'logo', 'theme-site-logo'], true)) {
+            if (! empty($node['excluded']) || ! in_array($node['widgetType'], ['image', 'site-logo', 'logo', 'theme-site-logo'], true)) {
                 continue;
             }
 
@@ -583,7 +739,7 @@ class ElementorToCanvasAdapter
     private function extractBrandText(): string
     {
         foreach ($this->nodes as $node) {
-            if ($node['depth'] > 3 || ! in_array($node['widgetType'], ['heading', 'text-editor', 'site-title'], true)) {
+            if (! empty($node['excluded']) || $node['depth'] > 3 || ! in_array($node['widgetType'], ['heading', 'text-editor', 'site-title'], true)) {
                 continue;
             }
 
@@ -602,14 +758,14 @@ class ElementorToCanvasAdapter
     }
 
     /**
-     * @return array<int, array{text: string, url: string, style: string, color_start: string, color_end: string}>
+     * @return array<int, array{text: string, url: string, style: string, color_start: string, color_end: string, ink_color: string}>
      */
     private function extractButtons(): array
     {
         $buttons = [];
 
         foreach ($this->nodes as $node) {
-            if ($node['widgetType'] !== 'button') {
+            if ($node['widgetType'] !== 'button' || ! empty($node['excluded'])) {
                 continue;
             }
 
@@ -618,25 +774,39 @@ class ElementorToCanvasAdapter
                 continue;
             }
 
-            $style = 'primary';
-            $bg = $node['settings']['button_background_color'] ?? $node['settings']['background_color'] ?? null;
-            $backgroundType = $node['settings']['background_background'] ?? null;
+            $settings = $node['settings'];
+            $bg = $settings['button_background_color'] ?? $settings['background_color'] ?? null;
+            $textColor = $this->sanitizer->cleanColor($settings['button_text_color'] ?? '') ?? '';
+            $border = $this->sanitizer->cleanColor($settings['border_color'] ?? '') ?? '';
+            $hover = $this->sanitizer->cleanColor($settings['button_background_hover_color'] ?? '') ?? '';
+            $gradientEnd = $this->sanitizer->cleanColor($settings['button_background_color_b'] ?? $settings['background_color_b'] ?? '') ?? '';
+            $iconColor = $this->sanitizer->cleanColor($settings['icon_color'] ?? '') ?? '';
+            $backgroundType = $settings['background_background'] ?? null;
 
+            $start = $this->sanitizer->cleanColor($bg) ?? '';
+            // A white/transparent fill would produce white text on white. The
+            // real brand colour then lives in the text, border or icon colour.
+            if (! $this->isUsableButtonFill($start) || ($textColor !== '' && $this->sameColor($start, $textColor))) {
+                $start = $border !== '' ? $border : ($textColor !== '' ? $textColor : $iconColor);
+            }
+
+            $end = $hover !== '' ? $hover : ($gradientEnd !== '' ? $gradientEnd : ($border !== '' ? $border : $start));
+            $ink = $iconColor !== '' ? $iconColor : $textColor;
+
+            $style = 'primary';
             if ($backgroundType === 'gradient') {
                 $style = 'gradient';
-            } elseif (($node['settings']['border_border'] ?? '') !== '' && ($bg === null || $bg === '')) {
+            } elseif (($settings['border_border'] ?? '') !== '' && $start === '') {
                 $style = 'outline';
             }
 
-            $start = $this->sanitizer->cleanColor($bg) ?? '';
-            $end = $this->sanitizer->cleanColor($node['settings']['button_background_color_b'] ?? '') ?? '';
-
             $buttons[] = [
                 'text' => $text,
-                'url' => $this->url($node['settings']['link'] ?? '#'),
+                'url' => $this->url($settings['link'] ?? '#'),
                 'style' => $style,
                 'color_start' => $start,
                 'color_end' => $end,
+                'ink_color' => $ink,
             ];
 
             if (count($buttons) >= 2) {
@@ -645,6 +815,38 @@ class ElementorToCanvasAdapter
         }
 
         return $buttons;
+    }
+
+    private function isUsableButtonFill(string $color): bool
+    {
+        if ($color === '') {
+            return false;
+        }
+
+        if ($this->sanitizer->colorAlpha($color) <= 0.05) {
+            return false;
+        }
+
+        $normalized = strtolower(ltrim($color));
+        if (in_array($normalized, ['#fff', '#ffffff', '#ffffffff', 'white'], true)) {
+            return false;
+        }
+
+        return true;
+    }
+
+    private function sameColor(string $a, string $b): bool
+    {
+        $a = strtolower($a);
+        $b = strtolower($b);
+        if (strlen($a) === 9) {
+            $a = substr($a, 0, 7);
+        }
+        if (strlen($b) === 9) {
+            $b = substr($b, 0, 7);
+        }
+
+        return $a !== '' && $a === $b;
     }
 
     private function deriveTitle(array $payload, string $brand): string
@@ -663,7 +865,7 @@ class ElementorToCanvasAdapter
         }
 
         if ($brand !== '') {
-            return 'هدر ' . $brand;
+            return 'هدر '.$brand;
         }
 
         return 'هدر تبدیل‌شده از المنتور';
@@ -686,6 +888,16 @@ class ElementorToCanvasAdapter
 
         if ($clean === '/' && $raw !== '' && preg_match('/proelement\.ir|shomastudio\.ir/i', $raw)) {
             $this->blockedLinks++;
+
+            // The shop domain is blocked, but its path is still the correct
+            // internal route (/shop, /blog, ...). Keep it instead of sending
+            // every menu item to the site root.
+            $path = parse_url($raw, PHP_URL_PATH);
+            if (is_string($path) && trim($path, '/') !== '') {
+                $query = parse_url($raw, PHP_URL_QUERY);
+
+                return '/'.ltrim($path, '/').(is_string($query) && $query !== '' ? '?'.$query : '');
+            }
         }
 
         return $clean;

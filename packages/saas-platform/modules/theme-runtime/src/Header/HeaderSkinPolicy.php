@@ -7,13 +7,28 @@ use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 final class HeaderSkinPolicy
 {
     public const GLASS_PRESET = 'header-glass-nimbus';
+
     public const GLASS_GRANT = 'header:header-glass-nimbus';
+
     public const CURVED_PRESET = 'header-curved';
+
     public const CURVED_GRANT = 'header:header-curved';
 
     private const GLASS_SKINS = ['glass_nimbus', 'header_glass_nimbus'];
+
     private const MODERN_SKINS = ['modern', 'header_modern_v1'];
+
     private const CURVED_SKINS = ['curved', 'header_curved', 'header-curved'];
+
+    private const BUILT_IN_PRESETS = [self::GLASS_PRESET, self::CURVED_PRESET, 'header-default'];
+
+    private const MODERN_RETAINED_GLASS_PROPS = [
+        'cta_color_start',
+        'cta_color_end',
+        'ink_color',
+        'backdrop_blur',
+    ];
+
     private const GLASS_PROPS = [
         'cta_color_start',
         'cta_color_end',
@@ -23,6 +38,7 @@ final class HeaderSkinPolicy
         'glass_floating_top',
         'glass_shadow',
     ];
+
     private const CURVED_PROPS = [
         'curved_capsule_bg',
         'curved_medallion_bg',
@@ -54,14 +70,37 @@ final class HeaderSkinPolicy
         return $site?->hasGrant(self::CURVED_GRANT) === true;
     }
 
+    /**
+     * A site can hold a grant for a header preset (header:<preset-slug>) whose
+     * skin is glass or curved. That preset grant is transitive: it unlocks the
+     * skin for the preset's own blocks without a second skin-wide grant.
+     */
+    public static function hasPresetGrant(array $props, ?SiteAssetEntitlements $site): bool
+    {
+        $slug = $props['_preset_slug'] ?? null;
+        if (! is_string($slug)) {
+            return false;
+        }
+        $slug = trim($slug);
+        // Built-in skins are unlocked by their own skin-wide grant only; a
+        // preset grant must never let one built-in skin cross-unlock another.
+        if ($slug === '' || in_array($slug, self::BUILT_IN_PRESETS, true)) {
+            return false;
+        }
+
+        return $site?->hasGrant('header:'.$slug) === true;
+    }
+
     public static function isGlassNimbus(array $props, ?SiteAssetEntitlements $site): bool
     {
         $rawSkin = $props['header_skin'] ?? 'default';
         $skin = is_scalar($rawSkin) ? trim((string) $rawSkin) : 'default';
 
-        return ($props['_preset_slug'] ?? null) === self::GLASS_PRESET
-            && in_array($skin, self::GLASS_SKINS, true)
+        $isBuiltInGlass = ($props['_preset_slug'] ?? null) === self::GLASS_PRESET
             && self::hasGlassGrant($site);
+
+        return in_array($skin, self::GLASS_SKINS, true)
+            && ($isBuiltInGlass || self::hasPresetGrant($props, $site));
     }
 
     public static function isCurved(array $props, ?SiteAssetEntitlements $site): bool
@@ -70,7 +109,7 @@ final class HeaderSkinPolicy
         $skin = is_scalar($rawSkin) ? trim((string) $rawSkin) : 'default';
 
         return in_array($skin, self::CURVED_SKINS, true)
-            && self::hasCurvedGrant($site);
+            && (self::hasCurvedGrant($site) || self::hasPresetGrant($props, $site));
     }
 
     public static function effectiveSkin(array $props, ?SiteAssetEntitlements $site): string
@@ -92,18 +131,24 @@ final class HeaderSkinPolicy
 
     public static function sanitizeProps(array $props, ?SiteAssetEntitlements $site): array
     {
-        if (!self::isGlassNimbus($props, $site)) {
+        $effectiveSkin = self::effectiveSkin($props, $site);
+        $isModern = $effectiveSkin === 'modern';
+
+        if ($effectiveSkin !== 'glass_nimbus') {
             foreach (self::GLASS_PROPS as $key) {
+                if ($isModern && in_array($key, self::MODERN_RETAINED_GLASS_PROPS, true)) {
+                    continue;
+                }
                 unset($props[$key]);
             }
         }
-        if (!self::isCurved($props, $site)) {
+        if ($effectiveSkin !== 'curved') {
             foreach (self::CURVED_PROPS as $key) {
                 unset($props[$key]);
             }
         }
 
-        $props['header_skin'] = self::effectiveSkin($props, $site);
+        $props['header_skin'] = $effectiveSkin;
 
         return $props;
     }

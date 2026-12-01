@@ -57,18 +57,21 @@ final class AssetAccessGate
     }
 
     /**
-     * Standard skins are public. Glass Nimbus requires the exact active
-     * header:header-glass-nimbus grant; designer and catalogue bypasses do not
-     * authorize a tenant's commercial skin.
+     * Standard skins are public. Glass Nimbus and the curved skin require the
+     * exact active skin grant; a grant for the block's own header preset
+     * (header:<_preset_slug>) is transitive and unlocks its skin too. Designer
+     * and catalogue bypasses do not authorize a tenant's commercial skin.
+     *
+     * @param  array<string, mixed>  $props  the block props, for _preset_slug
      */
-    public static function isSkinAllowed(string $skin, ?SiteAssetEntitlements $site = null): bool
+    public static function isSkinAllowed(string $skin, ?SiteAssetEntitlements $site = null, array $props = []): bool
     {
         $skin = trim($skin);
         if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
-            return HeaderSkinPolicy::hasGlassGrant($site);
+            return HeaderSkinPolicy::hasGlassGrant($site) || HeaderSkinPolicy::hasPresetGrant($props, $site);
         }
         if ($skin === 'curved' || $skin === 'header_curved' || $skin === 'header-curved') {
-            return HeaderSkinPolicy::hasCurvedGrant($site);
+            return HeaderSkinPolicy::hasCurvedGrant($site) || HeaderSkinPolicy::hasPresetGrant($props, $site);
         }
 
         return true;
@@ -96,7 +99,7 @@ final class AssetAccessGate
      * Template-modal cards: hidden library cards are dropped, every other
      * library card gains `access` (AssetAccessDecision::toArray()).
      *
-     * @param list<array<string, mixed>> $cards
+     * @param  list<array<string, mixed>>  $cards
      * @return list<array<string, mixed>>
      */
     public static function annotateTemplateCards(array $cards, SiteAssetEntitlements $site): array
@@ -104,7 +107,7 @@ final class AssetAccessGate
         $out = [];
         foreach ($cards as $card) {
             $decision = self::decideTemplate($card['id'] ?? null, $site);
-            if ($decision !== null && !$decision->visible()) {
+            if ($decision !== null && ! $decision->visible()) {
                 continue;
             }
             if ($decision !== null) {
@@ -122,7 +125,7 @@ final class AssetAccessGate
      * registry is left alone on purpose: an existing block of a type that
      * is now hidden must still open in the inspector.
      *
-     * @param array<string, array<string, array>> $byCategory
+     * @param  array<string, array<string, array>>  $byCategory
      * @return array{0: array<string, array<string, array>>, 1: array<string, array>}
      */
     public static function filterPalette(array $byCategory, SiteAssetEntitlements $site): array
@@ -134,8 +137,9 @@ final class AssetAccessGate
                 if ($decision === null) {
                     continue;
                 }
-                if (!$decision->visible()) {
+                if (! $decision->visible()) {
                     unset($byCategory[$category][$type]);
+
                     continue;
                 }
                 if ($decision->restricted) {
@@ -160,7 +164,7 @@ final class AssetAccessGate
         $locked = [];
         foreach (self::widgetTypes($blocks) as $type) {
             $decision = self::decideWidget($type, $site);
-            if ($decision !== null && !$decision->allowed()) {
+            if ($decision !== null && ! $decision->allowed()) {
                 $locked[] = $type;
             }
         }
@@ -181,7 +185,7 @@ final class AssetAccessGate
 
         return array_values(array_filter(
             self::lockedWidgetTypes($after, $site),
-            static fn (string $type): bool => !isset($existing[$type]),
+            static fn (string $type): bool => ! isset($existing[$type]),
         ));
     }
 
@@ -196,7 +200,7 @@ final class AssetAccessGate
         $types = [];
         $walk = function (array $list) use (&$walk, &$types): void {
             foreach ($list as $block) {
-                if (!is_array($block)) {
+                if (! is_array($block)) {
                     continue;
                 }
                 if (is_string($block['type'] ?? null) && $block['type'] !== '') {
