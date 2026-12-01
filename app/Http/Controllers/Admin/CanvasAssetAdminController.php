@@ -89,14 +89,29 @@ class CanvasAssetAdminController extends Controller
             ? MotionGraphic::query()->whereNull('archived_at')->orderBy('id')->get()
             : collect();
 
-        $templates = collect(TemplateLibrary::list())->map(function (array $template): array {
+        $presetsBySlug = [];
+        foreach ($headerPresets as $p) {
+            $presetsBySlug[$p->slug] = $p;
+        }
+        foreach ($footerPresets as $p) {
+            $presetsBySlug[$p->slug] = $p;
+        }
+        foreach ($sectionPresets as $p) {
+            $presetsBySlug[$p->slug] = $p;
+        }
+
+        $templates = collect(TemplateLibrary::list())->map(function (array $template) use ($presetsBySlug): array {
             $key = substr($template['id'], strlen(TemplateLibrary::ID_PREFIX));
             $rule = AssetAccessCatalog::declaredRule(AssetRef::KIND_TEMPLATE, $key);
+            $preset = $presetsBySlug[$key] ?? null;
 
             return [
                 ...$template,
                 'key' => $key,
                 'access_label' => $rule?->isPublic ? 'عمومی' : 'اختصاصی',
+                'access_type' => $preset?->access_type ?? 'free',
+                'price' => (int) ($preset?->price ?? 0),
+                'discount_price' => $preset?->discount_price !== null ? (int) $preset->discount_price : null,
             ];
         })->values();
 
@@ -108,12 +123,6 @@ class CanvasAssetAdminController extends Controller
             'search' => mb_strtolower($site->title . ' ' . $site->domain),
         ])->values();
 
-        $grantCounts = SiteAssetGrant::query()->active()
-            ->selectRaw('asset_kind, asset_key, COUNT(*) as aggregate')
-            ->groupBy('asset_kind', 'asset_key')
-            ->get()
-            ->mapWithKeys(fn ($row) => [$row->asset_kind . ':' . $row->asset_key => (int) $row->aggregate]);
-
         // Versions for quick lookup
         $versions = CanvasAssetVersion::query()
             ->orderByDesc('id')
@@ -124,6 +133,28 @@ class CanvasAssetAdminController extends Controller
             ->with('site:id,title,domain')
             ->orderByDesc('id')
             ->get();
+
+        // Build site-grant map and counts merging <kind>:<slug> with template:<slug>
+        // so existing template:* grants remain visible under headers/footers/sections.
+        $libraryDocs = TemplateLibrary::documents();
+        $siteGrantsByAsset = [];
+        foreach ($activeGrants as $grant) {
+            $ref = $grant->asset_kind . ':' . $grant->asset_key;
+            $siteGrantsByAsset[$ref][] = (int) $grant->site_id;
+            if ($grant->asset_kind === AssetRef::KIND_TEMPLATE && isset($libraryDocs[$grant->asset_key])) {
+                $docType = (string) ($libraryDocs[$grant->asset_key]['type'] ?? 'section');
+                $presetKind = match ($docType) {
+                    'header' => AssetRef::KIND_HEADER,
+                    'footer' => AssetRef::KIND_FOOTER,
+                    default => AssetRef::KIND_SECTION,
+                };
+                $siteGrantsByAsset[$presetKind . ':' . $grant->asset_key][] = (int) $grant->site_id;
+            } elseif (in_array($grant->asset_kind, [AssetRef::KIND_HEADER, AssetRef::KIND_FOOTER, AssetRef::KIND_SECTION], true) && isset($libraryDocs[$grant->asset_key])) {
+                $siteGrantsByAsset[AssetRef::KIND_TEMPLATE . ':' . $grant->asset_key][] = (int) $grant->site_id;
+            }
+        }
+        $siteGrantsByAsset = collect($siteGrantsByAsset)->map(fn (array $ids) => array_values(array_unique($ids)));
+        $grantCounts = $siteGrantsByAsset->map(fn (array $ids) => count($ids));
 
         $grantAssetCatalog = [
             AssetRef::KIND_BUTTON_PACK => $buttonPacks->map(fn (CanvasButtonPack $asset): array => [
@@ -169,11 +200,6 @@ class CanvasAssetAdminController extends Controller
                 'version' => '',
             ])->values(),
         ];
-
-        $siteGrantsByAsset = SiteAssetGrant::query()->active()
-            ->get(['asset_kind', 'asset_key', 'site_id'])
-            ->groupBy(fn ($g) => $g->asset_kind . ':' . $g->asset_key)
-            ->map(fn ($group) => $group->pluck('site_id')->all());
 
         return view('admin.canvas-assets.index', [
             'activeTab' => $activeTab,
@@ -1007,12 +1033,130 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $data['current_version'] = ($data['current_version'] ?? null) ?: ($motion->current_version ?: '1.0.0');
-        $data['price'] = $data['price'] ?? 0;
+        $data['price'] = $data['access_type'] === 'free' ? 0 : (int) ($data['price'] ?? 0);
+        if ($data['access_type'] === 'free') {
+            $data['discount_price'] = null;
+        }
 
         $motion->update($data);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'motions'])
             ->with('success', "تنظیمات تجاری موشن «{$motion->name}» ذخیره شد.");
+    }
+
+    /**
+     * Unified commercial pricing & free/paid toggle across ALL Canvas asset tabs:
+     * buttons, icons, headers, footers, sections, motions, and library templates.
+     */
+    public function updateCommercial(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'asset_kind' => ['required', Rule::in(self::GRANTABLE_KINDS)],
+            'asset_key' => 'required|string|max:120',
+            'access_type' => ['required', Rule::in(['free', 'paid'])],
+            'price' => 'nullable|numeric|min:0',
+            'discount_price' => 'nullable|numeric|min:0',
+            'tab' => 'nullable|string|max:40',
+        ]);
+
+        $kind = (string) $data['asset_kind'];
+        $key = (string) $data['asset_key'];
+        $accessType = (string) $data['access_type'];
+        $price = $accessType === 'free' ? 0 : (int) ($data['price'] ?? 0);
+        $discountPrice = ($accessType === 'paid' && isset($data['discount_price']) && $data['discount_price'] !== '' && $data['discount_price'] !== null)
+            ? (int) $data['discount_price']
+            : null;
+
+        if ($accessType === 'paid' && ($data['price'] === null || $data['price'] === '')) {
+            throw ValidationException::withMessages(['price' => 'برای دارایی پولی، وارد کردن مبلغ قیمت الزامی است.']);
+        }
+
+        $payload = [
+            'access_type' => $accessType,
+            'price' => $price,
+            'discount_price' => $discountPrice,
+        ];
+
+        $defaultTab = match ($kind) {
+            AssetRef::KIND_BUTTON_PACK => 'buttons',
+            AssetRef::KIND_ICON_PACK => 'icons',
+            AssetRef::KIND_HEADER => 'headers',
+            AssetRef::KIND_FOOTER => 'footers',
+            AssetRef::KIND_SECTION => 'sections',
+            AssetRef::KIND_MOTION => 'motions',
+            AssetRef::KIND_TEMPLATE => 'templates',
+            default => 'headers',
+        };
+        $tab = $data['tab'] ?: $defaultTab;
+
+        $title = $key;
+        if ($kind === AssetRef::KIND_BUTTON_PACK) {
+            $model = CanvasButtonPack::where('slug', $key)->firstOrFail();
+            $model->update($payload);
+            $title = $model->title;
+        } elseif ($kind === AssetRef::KIND_ICON_PACK) {
+            $model = CanvasIconPack::where('slug', $key)->firstOrFail();
+            $model->update($payload);
+            $title = $model->title;
+        } elseif ($kind === AssetRef::KIND_HEADER) {
+            $model = CanvasHeaderPreset::where('slug', $key)->firstOrFail();
+            $model->update($payload);
+            $title = $model->title;
+        } elseif ($kind === AssetRef::KIND_FOOTER) {
+            $model = CanvasFooterPreset::where('slug', $key)->firstOrFail();
+            $model->update($payload);
+            $title = $model->title;
+        } elseif ($kind === AssetRef::KIND_SECTION) {
+            $model = CanvasSectionPreset::where('slug', $key)->firstOrFail();
+            $model->update($payload);
+            $title = $model->title;
+        } elseif ($kind === AssetRef::KIND_MOTION) {
+            $model = MotionGraphic::where('slug', $key)->firstOrFail();
+            $model->update($payload);
+            $title = $model->name;
+        } elseif ($kind === AssetRef::KIND_TEMPLATE) {
+            $libId = TemplateLibrary::ID_PREFIX . $key;
+            if (! TemplateLibrary::isLibraryId($libId)) {
+                throw ValidationException::withMessages(['asset_key' => 'قالب کتابخانه یافت نشد.']);
+            }
+            $doc = TemplateLibrary::documents()[$key];
+            $docType = (string) ($doc['type'] ?? 'section');
+            $modelClass = match ($docType) {
+                'header' => CanvasHeaderPreset::class,
+                'footer' => CanvasFooterPreset::class,
+                default => CanvasSectionPreset::class,
+            };
+            $preset = $modelClass::query()->firstOrNew(['slug' => $key]);
+            if (! $preset->exists) {
+                $found = TemplateLibrary::find($libId);
+                $preset->fill([
+                    'title' => (string) ($doc['name'] ?? $key),
+                    'description' => (string) ($doc['description'] ?? ''),
+                    'category_label' => (string) ($doc['category'] ?? 'عمومی'),
+                    'preview_image' => isset($doc['thumbnail']) ? TemplateLibrary::mediaUrl($doc['thumbnail']) : null,
+                    'blocks' => $found['blocks'] ?? [],
+                    'current_version' => '1.0.0',
+                    'is_active' => true,
+                    'sort_order' => 50,
+                ]);
+            }
+            $preset->fill($payload)->save();
+            $title = $preset->title;
+        }
+
+        SiteAssetEntitlementService::bustAssetCache($kind, $key);
+        if ($kind === AssetRef::KIND_TEMPLATE) {
+            foreach ([AssetRef::KIND_HEADER, AssetRef::KIND_FOOTER, AssetRef::KIND_SECTION] as $presetKind) {
+                SiteAssetEntitlementService::bustAssetCache($presetKind, $key);
+            }
+        } else {
+            SiteAssetEntitlementService::bustAssetCache(AssetRef::KIND_TEMPLATE, $key);
+        }
+
+        $statusText = $accessType === 'free' ? 'رایگان' : ('پولی (' . number_format($price) . ' تومان)');
+
+        return redirect()->route('admin.canvas-assets.index', ['tab' => $tab])
+            ->with('success', "قیمت‌گذاری «{$title}» به حالت {$statusText} بروزرسانی شد.");
     }
 
     public function publishMotionVersion(Request $request, int $id): RedirectResponse

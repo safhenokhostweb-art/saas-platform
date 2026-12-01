@@ -127,9 +127,13 @@ Route::prefix('asset-entitlements')->middleware(['throttle:60,1', 'tenant.api'])
 */
 Route::prefix('canvas-marketplace')->middleware(['throttle:60,1', 'tenant.api'])->group(function () {
     Route::get('/', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'index'])->name('api.canvas-marketplace.index');
+    Route::get('/paid-templates', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'paidTemplates'])->name('api.canvas-marketplace.paid-templates');
     Route::post('/claim', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'claim'])->name('api.canvas-marketplace.claim');
     Route::post('/purchase', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'purchase'])->name('api.canvas-marketplace.purchase');
 });
+Route::get('/paid-templates', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'paidTemplatesPublic'])
+    ->middleware('throttle:60,1')
+    ->name('api.paid-templates.public');
 
 // Finance Ledger API — customer-site pushes payment events to platform ledger
 Route::prefix('ledger')->middleware(['throttle:60,1', 'tenant.api'])->group(function () {

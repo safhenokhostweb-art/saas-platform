@@ -116,7 +116,7 @@
                 <span>ورود گروهی با JSON</span>
             </button>
             <div class="text-xs text-gray-400 px-1 hidden md:block">
-                مرکز کنترل لایسنس، قیمت‌گذاری و نگارش ۴ دارایی Canvas
+                مرکز کنترل لایسنس، قیمت‌گذاری و نگارش دارایی‌های Canvas
             </div>
         </div>
     </div>
@@ -219,7 +219,7 @@
                     </div>
 
                     <div class="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 mt-4">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center flex-wrap gap-1.5">
                             <button type="button"
                                     data-grant-kind="{{ AssetRef::KIND_BUTTON_PACK }}"
                                     data-grant-key="{{ $pack->slug }}"
@@ -228,6 +228,18 @@
                                     @click="openGrantModalFrom($el)"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                 اختصاص به چند سایت
+                            </button>
+                            <button type="button"
+                                    data-price-kind="{{ AssetRef::KIND_BUTTON_PACK }}"
+                                    data-price-key="{{ $pack->slug }}"
+                                    data-price-title="{{ $pack->title }}"
+                                    data-price-access="{{ $pack->access_type ?? 'free' }}"
+                                    data-price-amount="{{ (int) ($pack->price ?? 0) }}"
+                                    data-price-discount="{{ $pack->discount_price !== null ? (int) $pack->discount_price : '' }}"
+                                    data-price-tab="buttons"
+                                    @click="openPriceModalFrom($el)"
+                                    class="text-xs px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition">
+                                تعیین قیمت
                             </button>
                             <button type="button" @click="openVersionModal('{{ AssetRef::KIND_BUTTON_PACK }}', '{{ $pack->slug }}', '{{ route('admin.canvas-assets.button-packs.publish-version', $pack) }}', '{{ $pack->current_version }}')"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -504,7 +516,7 @@
                     </div>
 
                     <div class="pt-4 border-t border-gray-100 flex items-center justify-between gap-2 mt-4">
-                        <div class="flex items-center gap-1.5">
+                        <div class="flex items-center flex-wrap gap-1.5">
                             <button type="button"
                                     data-grant-kind="{{ AssetRef::KIND_ICON_PACK }}"
                                     data-grant-key="{{ $pack->slug }}"
@@ -513,6 +525,18 @@
                                     @click="openGrantModalFrom($el)"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                 اختصاص به چند سایت
+                            </button>
+                            <button type="button"
+                                    data-price-kind="{{ AssetRef::KIND_ICON_PACK }}"
+                                    data-price-key="{{ $pack->slug }}"
+                                    data-price-title="{{ $pack->title }}"
+                                    data-price-access="{{ $pack->access_type ?? 'free' }}"
+                                    data-price-amount="{{ (int) ($pack->price ?? 0) }}"
+                                    data-price-discount="{{ $pack->discount_price !== null ? (int) $pack->discount_price : '' }}"
+                                    data-price-tab="icons"
+                                    @click="openPriceModalFrom($el)"
+                                    class="text-xs px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition">
+                                تعیین قیمت
                             </button>
                             <button type="button" @click="openVersionModal('{{ AssetRef::KIND_ICON_PACK }}', '{{ $pack->slug }}', '{{ route('admin.canvas-assets.icon-packs.publish-version', $pack) }}', '{{ $pack->current_version }}')"
                                     class="text-xs px-3 py-1.5 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -757,7 +781,7 @@
                                 <div class="text-xs text-gray-400 font-mono">{{ $header->slug }}</div>
                             </td>
                             <td class="py-3.5 px-4 text-xs font-mono text-gray-600">
-                                {{ $header->component_alias }}
+                                {{ $header->component_alias ?: ($header->category_label ?: 'nav_header') }}
                             </td>
                             <td class="py-3.5 px-4">
                                 @if($header->access_type === 'free')
@@ -782,6 +806,18 @@
                                             @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
+                                    </button>
+                                    <button type="button"
+                                            data-price-kind="{{ AssetRef::KIND_HEADER }}"
+                                            data-price-key="{{ $header->slug }}"
+                                            data-price-title="{{ $header->title }}"
+                                            data-price-access="{{ $header->access_type ?? 'free' }}"
+                                            data-price-amount="{{ (int) ($header->price ?? 0) }}"
+                                            data-price-discount="{{ $header->discount_price !== null ? (int) $header->discount_price : '' }}"
+                                            data-price-tab="headers"
+                                            @click="openPriceModalFrom($el)"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition">
+                                        تعیین قیمت
                                     </button>
                                     <button type="button" @click="openVersionModal('{{ AssetRef::KIND_HEADER }}', '{{ $header->slug }}', '{{ route('admin.canvas-assets.header-presets.publish-version', $header) }}', '{{ $header->current_version }}')"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -956,6 +992,18 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
                                     </button>
+                                    <button type="button"
+                                            data-price-kind="{{ AssetRef::KIND_FOOTER }}"
+                                            data-price-key="{{ $footer->slug }}"
+                                            data-price-title="{{ $footer->title }}"
+                                            data-price-access="{{ $footer->access_type ?? 'free' }}"
+                                            data-price-amount="{{ (int) ($footer->price ?? 0) }}"
+                                            data-price-discount="{{ $footer->discount_price !== null ? (int) $footer->discount_price : '' }}"
+                                            data-price-tab="footers"
+                                            @click="openPriceModalFrom($el)"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition">
+                                        تعیین قیمت
+                                    </button>
                                     <button type="button" @click="openVersionModal('{{ AssetRef::KIND_FOOTER }}', '{{ $footer->slug }}', '{{ route('admin.canvas-assets.footer-presets.publish-version', $footer) }}', '{{ $footer->current_version }}')"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
@@ -1128,6 +1176,18 @@
                                             @click="openGrantModalFrom($el)"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
                                         اختصاص به چند سایت
+                                    </button>
+                                    <button type="button"
+                                            data-price-kind="{{ AssetRef::KIND_SECTION }}"
+                                            data-price-key="{{ $section->slug }}"
+                                            data-price-title="{{ $section->title }}"
+                                            data-price-access="{{ $section->access_type ?? 'free' }}"
+                                            data-price-amount="{{ (int) ($section->price ?? 0) }}"
+                                            data-price-discount="{{ $section->discount_price !== null ? (int) $section->discount_price : '' }}"
+                                            data-price-tab="sections"
+                                            @click="openPriceModalFrom($el)"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition">
+                                        تعیین قیمت
                                     </button>
                                     <button type="button" @click="openVersionModal('{{ AssetRef::KIND_SECTION }}', '{{ $section->slug }}', '{{ route('admin.canvas-assets.section-presets.publish-version', $section) }}', '{{ $section->current_version }}')"
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
@@ -1415,7 +1475,7 @@
                         <th class="py-3.5 px-4 font-semibold">عنوان و شناسه قالب</th>
                         <th class="py-3.5 px-4 font-semibold">نوع قالب</th>
                         <th class="py-3.5 px-4 font-semibold">دسته‌بندی</th>
-                        <th class="py-3.5 px-4 font-semibold">نوع دسترسی</th>
+                        <th class="py-3.5 px-4 font-semibold">نوع دسترسی / قیمت</th>
                         <th class="py-3.5 px-4 font-semibold">اختصاص‌های فعال</th>
                         <th class="py-3.5 px-4 font-semibold text-left">عملیات</th>
                     </tr>
@@ -1424,6 +1484,9 @@
                     @forelse($templates as $template)
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_TEMPLATE . ':' . $template['key'], 0);
+                            $tplAccessType = $template['access_type'] ?? 'free';
+                            $tplPrice = (int) ($template['price'] ?? 0);
+                            $tplDiscount = $template['discount_price'] ?? null;
                         @endphp
                         <tr class="hover:bg-gray-50/60 transition" x-show="templateTypeFilter === '{{ $template['type'] }}' || (templateTypeFilter === 'section' && '{{ $template['type'] }}' === 'page')" :class="selectedTemplates.includes('{{ $template['key'] }}') ? 'bg-indigo-50/20' : ''">
                             <td class="py-3.5 px-4 text-center">
@@ -1436,19 +1499,40 @@
                             <td class="py-3.5 px-4 text-xs text-gray-600">{{ $template['type_label'] }}</td>
                             <td class="py-3.5 px-4 text-xs text-gray-600">{{ $template['category_label'] }}</td>
                             <td class="py-3.5 px-4">
-                                <span class="text-xs px-2.5 py-0.5 rounded-full border font-medium {{ $template['access_label'] === 'عمومی' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-purple-50 text-purple-700 border-purple-200' }}">{{ $template['access_label'] }}</span>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if($tplAccessType === 'free')
+                                        <span class="text-xs px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 font-medium">رایگان</span>
+                                    @else
+                                        <span class="text-xs px-2.5 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200 font-medium">{{ number_format($tplPrice) }} تومان</span>
+                                    @endif
+                                    <span class="text-[11px] px-2 py-0.5 rounded-full border font-medium {{ $template['access_label'] === 'عمومی' ? 'bg-slate-50 text-slate-600 border-slate-200' : 'bg-indigo-50 text-indigo-700 border-indigo-200' }}">{{ $template['access_label'] }}</span>
+                                </div>
                             </td>
                             <td class="py-3.5 px-4 text-xs text-gray-700 font-bold">{{ $grantCount }} سایت</td>
                             <td class="py-3.5 px-4 text-left">
-                                <button type="button"
-                                        data-grant-kind="{{ AssetRef::KIND_TEMPLATE }}"
-                                        data-grant-key="{{ $template['key'] }}"
-                                        data-grant-title="{{ $template['name'] }}"
-                                        data-grant-version=""
-                                        @click="openGrantModalFrom($el)"
-                                        class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
-                                    اختصاص به چند سایت
-                                </button>
+                                <div class="flex items-center justify-end gap-1.5">
+                                    <button type="button"
+                                            data-grant-kind="{{ AssetRef::KIND_TEMPLATE }}"
+                                            data-grant-key="{{ $template['key'] }}"
+                                            data-grant-title="{{ $template['name'] }}"
+                                            data-grant-version=""
+                                            @click="openGrantModalFrom($el)"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-medium transition">
+                                        اختصاص به چند سایت
+                                    </button>
+                                    <button type="button"
+                                            data-price-kind="{{ AssetRef::KIND_TEMPLATE }}"
+                                            data-price-key="{{ $template['key'] }}"
+                                            data-price-title="{{ $template['name'] }}"
+                                            data-price-access="{{ $tplAccessType }}"
+                                            data-price-amount="{{ $tplPrice }}"
+                                            data-price-discount="{{ $tplDiscount !== null ? (int) $tplDiscount : '' }}"
+                                            data-price-tab="templates"
+                                            @click="openPriceModalFrom($el)"
+                                            class="text-xs px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-medium transition">
+                                        تعیین قیمت
+                                    </button>
+                                </div>
                             </td>
                         </tr>
                     @empty
@@ -1696,6 +1780,68 @@
     </div>
 
     <!-- ===================================================================== -->
+    <!-- GLOBAL MODAL: COMMERCIAL PRICING (ALL ASSET TABS) -->
+    <!-- ===================================================================== -->
+    <div x-show="priceModalOpen"
+         @keydown.escape.window="priceModalOpen = false"
+         class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs"
+         style="display: none;">
+        <div @click.self="priceModalOpen = false"
+             role="dialog"
+             aria-modal="true"
+             aria-labelledby="price-modal-title"
+             class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-gray-100 space-y-4 text-right">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <div>
+                    <h3 id="price-modal-title" class="font-bold text-gray-900 text-base">تعیین قیمت و وضعیت تجاری</h3>
+                    <div class="text-xs text-gray-500 mt-0.5">
+                        دارایی: <span class="font-bold text-indigo-700" x-text="priceTitle"></span>
+                        <span class="font-mono text-gray-400 mr-1" dir="ltr" x-text="'(' + priceKind + ':' + priceKey + ')'"></span>
+                    </div>
+                </div>
+                <button type="button" @click="priceModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg" aria-label="بستن">✕</button>
+            </div>
+
+            <form method="POST" action="{{ route('admin.canvas-assets.commercial.update') }}" class="space-y-4">
+                @csrf
+                @method('PUT')
+                <input type="hidden" name="asset_kind" :value="priceKind">
+                <input type="hidden" name="asset_key" :value="priceKey">
+                <input type="hidden" name="tab" :value="priceTab">
+
+                <div>
+                    <label class="block text-xs font-medium text-gray-700 mb-1">وضعیت دسترسی (رایگان / پولی)</label>
+                    <select name="access_type" x-model="priceAccessType"
+                            @change="if (priceAccessType === 'free') { priceAmount = 0; priceDiscount = ''; }"
+                            class="w-full text-sm rounded-xl border-gray-200 focus:border-indigo-500 focus:ring-indigo-500">
+                        <option value="free">رایگان (free)</option>
+                        <option value="paid">پولی (paid)</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3" x-show="priceAccessType === 'paid'">
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">مبلغ قیمت (تومان)</label>
+                        <input type="number" name="price" min="0" x-model="priceAmount"
+                               :required="priceAccessType === 'paid'"
+                               class="w-full text-sm rounded-xl border-gray-200 focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-gray-700 mb-1">قیمت با تخفیف (اختیاری)</label>
+                        <input type="number" name="discount_price" min="0" x-model="priceDiscount"
+                               class="w-full text-sm rounded-xl border-gray-200 focus:border-indigo-500 focus:ring-indigo-500">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                    <button type="button" @click="priceModalOpen = false" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl">انصراف</button>
+                    <button type="submit" class="px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm">ذخیره قیمت</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
     <!-- GLOBAL MODAL: PUBLISH NEW VERSION -->
     <!-- ===================================================================== -->
     <div x-show="versionModalOpen" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/40 backdrop-blur-xs" style="display: none;">
@@ -1914,6 +2060,16 @@ document.addEventListener('alpine:init', () => {
     versionActionUrl: '',
     versionCurrent: '',
 
+    // Unified Commercial Pricing Modal
+    priceModalOpen: false,
+    priceKind: '',
+    priceKey: '',
+    priceTitle: '',
+    priceAccessType: 'free',
+    priceAmount: 0,
+    priceDiscount: '',
+    priceTab: 'headers',
+
     // Single Delete Confirmation Modal
     singleDeleteModalOpen: false,
     deleteModalTitle: '',
@@ -2001,6 +2157,16 @@ document.addEventListener('alpine:init', () => {
         this.versionActionUrl = actionUrl;
         this.versionCurrent = current || '1.0.0';
         this.versionModalOpen = true;
+    },
+    openPriceModalFrom(button) {
+        this.priceKind = button.dataset.priceKind || '';
+        this.priceKey = button.dataset.priceKey || '';
+        this.priceTitle = button.dataset.priceTitle || '';
+        this.priceAccessType = button.dataset.priceAccess || 'free';
+        this.priceAmount = button.dataset.priceAmount ?? 0;
+        this.priceDiscount = button.dataset.priceDiscount ?? '';
+        this.priceTab = button.dataset.priceTab || this.activeTab || 'headers';
+        this.priceModalOpen = true;
     },
     openSingleDeleteModal(actionUrl, title, type, activeGrantsCount = 0) {
         this.deleteModalActionUrl = actionUrl;

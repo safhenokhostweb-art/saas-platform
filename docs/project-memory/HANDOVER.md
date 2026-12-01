@@ -1,7 +1,36 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-11-30
+> Last Updated: 2026-12-01
+
+---
+
+## CURRENT TASK (2026-12-01 — CANVAS ASSET COMMERCIALIZATION, TAB DISTRIBUTION, PAID CATALOG & PRODUCT STRICT-MODE FIX — BANDS 1–6)
+
+State: implementation complete and verified locally across both `saas-platform` and `customer-site`; prepared for push to `origin/main` (owner-authorized in request).
+
+### Summary of Changes (Bands 1–6)
+1. **Band 1 (`customer-site` `POST /admin/products` 500 fix):**
+   - Live server `safhenokhost.ir` (`/var/www/cust_site_62`) had `2026_12_01_100000_add_product_short_description_focus_keyword_specifications` already `[3] Ran`; actual HTTP 500 cause in `storage/logs/laravel.log` was `SQLSTATE[23000]: Integrity constraint violation: 1048 Column 'stock' cannot be null` caused by MySQL strict mode receiving `null` from empty form inputs (`ConvertEmptyStringsToNull`).
+   - Updated `ProductController::validateProduct()`/`store()` and `Product::booted()` saving guard to coerce non-null numeric/boolean/status columns cleanly; added strict-mode regression test in `tests/Feature/Admin/ProductStoreTest.php`.
+2. **Band 2 (Disable customer-side Motion Graphics grant revoke):**
+   - Removed revoke UI (`tb-motion-revoke`, `revokeMotionGrant`) from `resources/views/admin/theme-design/canvas-editor.blade.php` and `PlatformApiService::revokeMotionGrant()`.
+   - Changed `ThemeDesignController::canvasRevokeMotionGrant()` and `MotionCustomerRuntimeApiController::revokeGrant()` to return fail-closed HTTP `403`.
+3. **Band 3 (Distribute 53 `TemplateLibrary` items across specialized Canvas tabs):**
+   - Added idempotent migration `database/migrations/2026_12_01_100000_distribute_template_library_assets_to_tabs.php` (SHA-256 `9ce876c451968c022976b9630812d0a4dc6c13c5f6811729508292ba57ad5645` recorded in `.deployment/release-policy.json`) distributing 6 headers (`canvas_header_presets`), 4 footers (`canvas_footer_presets`), and 43 sections/heroes/pages (`canvas_section_presets`) without overwriting existing prices/grants, and converting `platform_asset_policies` `template:*` `teaser` rows to `hidden`.
+   - `CanvasAssetAdminController::index()` merges `template:<slug>` grant counts into specialized tabs; `SiteAssetEntitlementService::forSite()` projects `header:/footer:/section:<slug>` grants onto `template:<slug>`.
+4. **Band 4 (Hide remaining locked card in Canvas template picker):**
+   - `ThemeDesignController::canvasTemplates()` filters out locked entries (`!empty($card['access']['locked'])`) so no «قفل است» card appears unless granted.
+5. **Band 5 (Paid Templates Catalog + Lock Enforcement):**
+   - `CanvasAssetMarketplaceApiController` exposes `GET /api/canvas-marketplace/paid-templates` (`tenant.api`) and `GET /api/paid-templates`, plus `paid_templates` in catalog response.
+   - `customer-site` (`CanvasMarketplaceController` + `ThemeMarketplaceController` + Blade views) displays paid templates catalog with preview modal, pricing, and «خرید / درخواست فعال‌سازی», keeps apply disabled until granted, and enforces HTTP `403` on `POST /admin/canvas-marketplace/apply-template` when ungranted.
+6. **Band 6 (Pricing Modal Across All Canvas Asset Tabs):**
+   - Added `PUT /admin/canvas-assets/commercial` (`CanvasAssetAdminController::updateCommercial()`) and universal «تعیین قیمت» modal/triggers across all 7 asset tabs in `resources/views/admin/canvas-assets/index.blade.php`, invalidating affected site caches via `SiteAssetEntitlementService::bustAssetCache()`.
+
+### Validation Results
+- `saas-platform`: `php -l` PASS on all changed PHP files; `tests/Unit/AssetAccess` + `tests/Feature/AssetAccess` + `CanvasAssetManagementTest` + `CanvasAssetBulkGrantModalTest` + `CanvasAssetAdminGrantTest` + `CanvasAssetsPageAlpineIntegrityTest` + `CanvasHeaderPresetsRegisteredTest` + `CanvasAssetMarketplaceApiTest` + `CanvasMotionGrantRestrictionTest`: **74 tests, 1,182 assertions PASS**. `DefaultHomepagePersistenceTest` + `Phase3C*` + `tests/Unit/ThemeBuilder`: 596/598 PASS (2 pre-existing `SafheHeaderAccessTest` failures from `policy.json` change in `f9fd44c1`).
+- `customer-site`: `ProductStoreTest`, `PaidTemplatesCatalogTest`, `MotionPickerTest`, `PlatformAssetAccessTest`, `TemplateLibraryInsertTest`, `CanvasRuntimeParityTest`: **44 tests, 433 assertions PASS**. `scripts/ci-lint.php`: 990 files PASS. `tests/ReleaseGate/*`: PASS. Full 627-test run has 3 pre-existing unrelated failures (`CanonicalListSchemaParityTest` ×2 on `header_modern_v1.homeUrl`, `DefaultHomepageTest` ×1).
+- `theme-runtime` sync: `BYTE_IDENTICAL_OK`; `git diff --check` clean in both repos.
 
 ---
 

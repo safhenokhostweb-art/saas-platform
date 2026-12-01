@@ -1,6 +1,19 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-11-30
+> Last Updated: 2026-12-01
+
+---
+
+## Canvas Asset Commercialization, Tab Distribution, Paid Catalog & Product Strict-Mode Fix (Bands 1–6)
+
+**IMPLEMENTED & TESTED — 2026-12-01.**
+- **Band 1 (`customer-site` `POST /admin/products` HTTP 500 fix):** Diagnosed live `safhenokhost.ir` (`/var/www/cust_site_62`) failure in `storage/logs/laravel.log` (`SQLSTATE[23000]: Integrity constraint violation: 1048 Column 'stock' cannot be null`; migration `2026_12_01_100000_add_product_short_description_focus_keyword_specifications` already `[3] Ran`). Normalized empty inputs (`stock`, `order`, `price`, `category_id`, `bundle_discount_percent`) in `ProductController::validateProduct()`/`store()` and added MySQL strict-mode `saving` defaults in `Product::booted()`.
+- **Band 2 (Motion Graphics tenant revoke removed):** Removed UI delete/revoke button and JS action in `canvas-editor.blade.php`, removed `PlatformApiService::revokeMotionGrant()`, and blocked tenant revoke endpoints (`ThemeDesignController::canvasRevokeMotionGrant()` & `MotionCustomerRuntimeApiController::revokeGrant()`) fail-closed with HTTP `403`.
+- **Band 3 (`TemplateLibrary` 53 items distributed into specialized tabs):** Added idempotent migration `2026_12_01_100000_distribute_template_library_assets_to_tabs.php` (SHA-256 registered in `.deployment/release-policy.json`) seeding the 53 items across `canvas_header_presets` (+6), `canvas_footer_presets` (+4), and `canvas_section_presets` (+43), preserving existing prices/grants, and converting `platform_asset_policies` `template:*` `teaser` rows to `hidden`. Merged `template:<slug>` grant counts in `CanvasAssetAdminController` and projected `header:/footer:/section:` grants to `template:<slug>` in `SiteAssetEntitlementService::forSite()`.
+- **Band 4 (Locked section removed from Canvas template picker):** Filtered out any locked card (`!empty($card['access']['locked'])`) in `ThemeDesignController::canvasTemplates()` alongside `platform_asset_policies` teaser-to-hidden cleanup.
+- **Band 5 (Paid templates catalog & ungranted apply block):** Added `GET /api/canvas-marketplace/paid-templates` (`tenant.api`) and `GET /api/paid-templates` in `CanvasAssetMarketplaceApiController`; rendered paid templates catalog with preview modal, price, and «خرید / درخواست فعال‌سازی» CTA in `customer-site` (`canvas-marketplace?tab=paid-templates` and `theme-marketplace`), with disabled locked button and backend HTTP `403` enforcement (`POST /admin/canvas-marketplace/apply-template`) until granted.
+- **Band 6 (Universal pricing modal across all 7 Canvas asset tabs):** Added `PUT /admin/canvas-assets/commercial` (`CanvasAssetAdminController::updateCommercial()`) and universal «تعیین قیمت» buttons/modal in `admin/canvas-assets/index.blade.php` across `buttons`, `icons`, `headers`, `footers`, `sections`, `templates`, and `motions`, with automatic cache busting via `SiteAssetEntitlementService::bustAssetCache()`.
+- Validation: `saas-platform` targeted asset/access/API/motion suite **74 tests, 1,182 assertions PASS**; `customer-site` targeted product/motion/access/paid-catalog/parity suite **44 tests, 433 assertions PASS**; `customer-site` PHP lint **990/990 PASS**; `customer-site` ReleaseGate checks (`known-issues`, `known-issue-groups`, `ReleaseGate/run.php`) **PASS**; `theme-runtime` byte-identical across both repos. Pre-existing baseline failures outside scope: `SafheHeaderAccessTest` (2 in `saas-platform` `Unit/ThemeBuilder` due to earlier `policy.json` change in `f9fd44c1`), and `CanonicalListSchemaParityTest` (`header_modern_v1.homeUrl` ×2) + `DefaultHomepageTest` (×1) in `customer-site`.
 
 ---
 

@@ -63,61 +63,15 @@ class MotionCustomerRuntimeApiController extends Controller
     /**
      * DELETE /api/motion-runtime/grants/{assetId}
      *
-     * ADR-091: a tenant may revoke a motion grant it owns from its canvas
-     * widget. The platform is authoritative: it disables BOTH grant tables
-     * and busts the site cache, so the next manifest fetch drops the asset.
+     * Customer-side grant revocation is strictly forbidden: site_asset_grants
+     * are managed exclusively by the SaaS platform admin panel.
      */
     public function revokeGrant(Request $request, string $assetId): JsonResponse
     {
-        /** @var Site $site */
-        $site = $this->currentSite();
-
-        if (! preg_match('/^[a-z0-9-]+$/', $assetId)) {
-            return response()->json(['success' => false, 'message' => 'شناسهٔ موشن نامعتبر است.'], 422);
-        }
-
-        $motion = MotionGraphic::query()->where('uuid', $assetId)->orWhere('slug', $assetId)->first(['uuid', 'slug']);
-        $keys = array_values(array_unique(array_filter([
-            $assetId,
-            $motion?->uuid,
-            $motion?->slug,
-            'motion:' . $assetId,
-            $motion?->slug ? 'motion:' . $motion->slug : null,
-            $motion?->uuid ? 'motion:' . $motion->uuid : null,
-        ])));
-
-        $revoked = SiteAssetGrant::query()
-            ->where('site_id', (int) $site->id)
-            ->where('asset_kind', 'motion')
-            ->whereIn('asset_key', $keys)
-            ->active()
-            ->update([
-                'status' => SiteAssetGrant::STATUS_REVOKED,
-                'revoked_at' => now(),
-            ]);
-
-        $legacy = MotionSiteAssetGrant::query()
-            ->where('site_id', $site->id)
-            ->whereIn('asset_id', array_values(array_unique(array_filter([
-                $assetId,
-                $motion?->uuid,
-                $motion?->slug,
-                'motion:' . $assetId,
-            ]))))
-            ->where('status', MotionSiteAssetGrant::STATUS_ACTIVE)
-            ->update([
-                'status' => MotionSiteAssetGrant::STATUS_REVOKED,
-                'revoked_by_actor_identifier' => 'customer-site:' . $site->id,
-                'revoked_at' => now(),
-            ]);
-
-        SiteAssetEntitlementService::bustSiteCache((int) $site->id);
-
         return response()->json([
-            'success' => true,
-            'revoked' => $revoked + $legacy,
-            'message' => $revoked + $legacy > 0 ? 'دسترسی موشن لغو شد.' : 'گرنتی برای این موشن وجود نداشت.',
-        ]);
+            'success' => false,
+            'message' => 'لغو دسترسی موشن گرافیک از سمت سایت مشتری مجاز نیست و منحصراً در اختیار مدیریت پلتفرم است.',
+        ], 403);
     }
 
     // GET /api/motion-runtime/bespoke-manifest — Phase X, a separate

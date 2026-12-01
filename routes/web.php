@@ -597,6 +597,9 @@ Route::prefix('admin')
             Route::delete('motions/{id}', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'destroyMotion'])->name('motions.destroy');
             Route::post('motions/{id}/publish-version', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'publishMotionVersion'])->name('motions.publish-version');
 
+            // Unified Commercial Pricing (All Tabs)
+            Route::put('commercial', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'updateCommercial'])->name('commercial.update');
+
             // Grants (Single & Bulk)
             Route::post('grants', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'grantAsset'])->name('grants.store');
             Route::post('grants/bulk', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'bulkGrantAssets'])->name('grants.bulk');

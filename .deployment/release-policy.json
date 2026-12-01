@@ -58,6 +58,13 @@
     ],
     "reviewed": [
       {
+        "path": "database/migrations/2026_12_01_100000_distribute_template_library_assets_to_tabs.php",
+        "sha256": "9ce876c451968c022976b9630812d0a4dc6c13c5f6811729508292ba57ad5645",
+        "reviewed_by": "Owner (approved in session 2026-12-01 for Canvas Asset Tab Distribution & Commercial Pricing)",
+        "reviewed_at": "2026-12-01",
+        "reason": "Idempotent firstOrNew migration: distributes all 53 TemplateLibrary assets into canvas_header_presets (6), canvas_footer_presets (4), and canvas_section_presets (43) preserving existing admin prices/grants/blocks, and sets template:* teaser overrides to hidden."
+      },
+      {
         "path": "database/migrations/2026_11_30_000000_register_all_canvas_header_presets.php",
         "sha256": "4646499a7792557cb11e9e051dde86f85a30327c33a938a511241197aef7398e",
         "reviewed_by": "Owner (approved in session 2026-11-30 for ADR-091: full Canvas header preset registration + Inspector Style-tab relocation)",

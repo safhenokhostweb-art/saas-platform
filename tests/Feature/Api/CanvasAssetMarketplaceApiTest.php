@@ -292,4 +292,70 @@ class CanvasAssetMarketplaceApiTest extends TestCase
             'status' => SiteAssetGrant::STATUS_ACTIVE,
         ]);
     }
+
+    public function test_paid_templates_catalog_endpoints_return_pricing_preview_and_grant_status(): void
+    {
+        [$site, $key, $domain] = $this->licensedSite('paid-catalog.test');
+
+        $paidHeader = CanvasHeaderPreset::create([
+            'title' => 'هدر شیشه‌ای پولی',
+            'slug' => 'paid-glass-header',
+            'description' => 'هدر مدرن با افکت شیشه‌ای',
+            'category_label' => 'ناوبری',
+            'preview_image' => '/images/headers/paid-glass.png',
+            'access_type' => 'paid',
+            'price' => 490000,
+            'discount_price' => 390000,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+        ]);
+
+        CanvasHeaderPreset::create([
+            'title' => 'هدر رایگان کلاسیک',
+            'slug' => 'free-classic-header',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+        ]);
+
+        // Ungranted tenant view on authenticated endpoint
+        $authResponse = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $key,
+            'X-Tenant-Domain' => $domain,
+        ])->getJson('/api/canvas-marketplace/paid-templates');
+
+        $authResponse->assertOk()->assertJsonPath('success', true);
+        $templates = collect($authResponse->json('templates'))->keyBy('slug');
+        $this->assertArrayHasKey('paid-glass-header', $templates->all());
+        $this->assertArrayNotHasKey('free-classic-header', $templates->all());
+        $this->assertFalse($templates['paid-glass-header']['is_granted']);
+        $this->assertSame(490000, $templates['paid-glass-header']['price']);
+        $this->assertSame(390000, $templates['paid-glass-header']['discount_price']);
+        $this->assertSame('/images/headers/paid-glass.png', $templates['paid-glass-header']['preview_image']);
+
+        // Public endpoint without bearer returns catalog with is_granted = false
+        $publicResponse = $this->getJson('/api/paid-templates');
+        $publicResponse->assertOk()->assertJsonPath('success', true)->assertJsonPath('site', null);
+        $pubTemplates = collect($publicResponse->json('templates'))->keyBy('slug');
+        $this->assertFalse($pubTemplates['paid-glass-header']['is_granted']);
+
+        // Once granted, is_granted switches to true
+        SiteAssetGrant::create([
+            'site_id' => $site->id,
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_key' => $paidHeader->slug,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'granted_version' => '1.0.0',
+        ]);
+
+        $grantedResponse = $this->withHeaders([
+            'Authorization' => 'Bearer ' . $key,
+            'X-Tenant-Domain' => $domain,
+        ])->getJson('/api/canvas-marketplace/paid-templates');
+
+        $grantedTemplates = collect($grantedResponse->json('templates'))->keyBy('slug');
+        $this->assertTrue($grantedTemplates['paid-glass-header']['is_granted']);
+    }
 }

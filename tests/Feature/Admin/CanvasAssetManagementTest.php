@@ -5,9 +5,11 @@ namespace Tests\Feature\Admin;
 use App\Models\CanvasAssetVersion;
 use App\Models\CanvasButtonPack;
 use App\Models\CanvasButtonPreset;
+use App\Models\CanvasFooterPreset;
 use App\Models\CanvasHeaderPreset;
 use App\Models\CanvasIconItem;
 use App\Models\CanvasIconPack;
+use App\Models\CanvasSectionPreset;
 use App\Models\Role;
 use App\Models\Site;
 use App\Models\SiteAssetGrant;
@@ -80,10 +82,12 @@ class CanvasAssetManagementTest extends TestCase
         $response = $this->actingAs($admin)->get(route('admin.canvas-assets.index'));
         $response->assertStatus(200);
         $response->assertViewIs('admin.canvas-assets.index');
-        $response->assertSee('کتابخانه دکمه‌ها (دسته‌ای)');
-        $response->assertSee('کتابخانه آیکن‌های اختصاصی (دسته‌ای)');
-        $response->assertSee('قالب‌های هدر (تکی/دسته‌ای)');
-        $response->assertSee('ویجت‌های موشن گرافیک (تکی)');
+        $response->assertSee('کتابخانه‌های دکمه (Button Libraries)');
+        $response->assertSee('کتابخانه‌های آیکن‌های اختصاصی (Icon Libraries)');
+        $response->assertSee('قالب‌های آماده هدر (Header Presets)');
+        $response->assertSee('قالب‌های آماده فوتر (Footer Presets)');
+        $response->assertSee('سکشن‌های آماده (Section Presets)');
+        $response->assertSee('ویجت‌های موشن گرافیک (Motion Graphics)');
     }
 
     public function test_admin_can_create_update_and_delete_button_pack(): void
@@ -340,5 +344,146 @@ class CanvasAssetManagementTest extends TestCase
         // Site 2 should still have active grant
         $entitlements2After = $entitlementService->forSite($site2);
         $this->assertTrue($entitlements2After->hasGrant(AssetRef::KIND_BUTTON_PACK . ':button-vip'));
+    }
+
+    public function test_all_53_library_templates_are_distributed_across_specialized_tabs_and_preserve_grants_and_prices(): void
+    {
+        $admin = $this->admin();
+        $site = $this->createSite('distributed.example.ir');
+
+        // Pre-existing template grant & customized price on one header preset
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => AssetRef::KIND_TEMPLATE,
+            'asset_key' => 'header-glass',
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
+        CanvasHeaderPreset::query()->where('slug', 'header-glass')->update([
+            'access_type' => 'paid',
+            'price' => 195000,
+        ]);
+
+        // Re-running the distribution migration must remain idempotent and never overwrite prices/grants
+        $migration = require database_path('migrations/2026_12_01_100000_distribute_template_library_assets_to_tabs.php');
+        $migration->up();
+
+        $this->assertSame(195000, (int) CanvasHeaderPreset::where('slug', 'header-glass')->value('price'));
+        $this->assertSame('paid', CanvasHeaderPreset::where('slug', 'header-glass')->value('access_type'));
+
+        // All 53 TemplateLibrary items exist in their specialized tables: 6 headers + 4 footers + 43 sections/pages
+        $templates = \SaaSPlatform\ThemeRuntime\TemplateLibrary::list();
+        $this->assertCount(53, $templates);
+
+        foreach ($templates as $tpl) {
+            $slug = substr($tpl['id'], strlen(\SaaSPlatform\ThemeRuntime\TemplateLibrary::ID_PREFIX));
+            match ($tpl['type']) {
+                'header' => $this->assertTrue(CanvasHeaderPreset::where('slug', $slug)->exists(), "Missing header {$slug}"),
+                'footer' => $this->assertTrue(CanvasFooterPreset::where('slug', $slug)->exists(), "Missing footer {$slug}"),
+                default => $this->assertTrue(CanvasSectionPreset::where('slug', $slug)->exists(), "Missing section {$slug}"),
+            };
+        }
+
+        // Pre-existing template grant unlocks template:header-glass and preserves admin grant count in headers tab;
+        // granting via specialized tab (footer:footer-minimal-light) also unlocks template:footer-minimal-light cleanly.
+        $entitlements = app(SiteAssetEntitlementService::class)->forSite($site);
+        $this->assertTrue($entitlements->hasGrant('template:header-glass'));
+
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => AssetRef::KIND_FOOTER,
+            'asset_key' => 'footer-minimal-light',
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
+        $entitlementsWithFooter = app(SiteAssetEntitlementService::class)->forSite($site);
+        $this->assertTrue($entitlementsWithFooter->hasGrant('footer:footer-minimal-light'));
+        $this->assertTrue($entitlementsWithFooter->hasGrant('template:footer-minimal-light'));
+
+        // Index counts and grantCounts reflect the merged grants accurately
+        $response = $this->actingAs($admin)->get(route('admin.canvas-assets.index', ['tab' => 'headers']));
+        $response->assertOk();
+        $response->assertViewHas('headerPresets', fn ($rows) => $rows->count() >= 9);
+        $response->assertViewHas('footerPresets', fn ($rows) => $rows->count() >= 4);
+        $response->assertViewHas('sectionPresets', fn ($rows) => $rows->count() >= 43);
+        $response->assertViewHas('grantCounts', fn ($counts) => ($counts->get('header:header-glass') ?? 0) >= 1);
+    }
+
+    public function test_admin_can_set_free_or_paid_pricing_across_all_asset_tabs_and_bust_cache(): void
+    {
+        $admin = $this->admin();
+        $site = $this->createSite('pricing.example.ir');
+
+        $button = CanvasButtonPack::create([
+            'title' => 'پک دکمه قابل قیمت‌گذاری',
+            'slug' => 'priceable-btn',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+        ]);
+        $icon = CanvasIconPack::create([
+            'title' => 'پک آیکن قابل قیمت‌گذاری',
+            'slug' => 'priceable-icon',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+        ]);
+        $header = CanvasHeaderPreset::where('slug', 'header-glass')->firstOrFail();
+        $footer = CanvasFooterPreset::where('slug', 'footer-minimal-light')->firstOrFail();
+        $section = CanvasSectionPreset::where('slug', 'hero-split-office')->firstOrFail();
+
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => AssetRef::KIND_SECTION,
+            'asset_key' => $section->slug,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
+        \Illuminate\Support\Facades\Cache::put("site_asset_entitlements_{$site->id}", 'cached', 3600);
+
+        $cases = [
+            ['kind' => AssetRef::KIND_BUTTON_PACK, 'key' => $button->slug, 'tab' => 'buttons', 'price' => 45000],
+            ['kind' => AssetRef::KIND_ICON_PACK, 'key' => $icon->slug, 'tab' => 'icons', 'price' => 55000],
+            ['kind' => AssetRef::KIND_HEADER, 'key' => $header->slug, 'tab' => 'headers', 'price' => 120000],
+            ['kind' => AssetRef::KIND_FOOTER, 'key' => $footer->slug, 'tab' => 'footers', 'price' => 85000],
+            ['kind' => AssetRef::KIND_SECTION, 'key' => $section->slug, 'tab' => 'sections', 'price' => 65000],
+            ['kind' => AssetRef::KIND_TEMPLATE, 'key' => 'page-store-home', 'tab' => 'templates', 'price' => 290000],
+        ];
+
+        foreach ($cases as $c) {
+            $this->actingAs($admin)->put(route('admin.canvas-assets.commercial.update'), [
+                'asset_kind' => $c['kind'],
+                'asset_key' => $c['key'],
+                'access_type' => 'paid',
+                'price' => $c['price'],
+                'tab' => $c['tab'],
+            ])->assertRedirect(route('admin.canvas-assets.index', ['tab' => $c['tab']]));
+        }
+
+        $this->assertFalse(\Illuminate\Support\Facades\Cache::has("site_asset_entitlements_{$site->id}"));
+        $this->assertSame(45000, (int) $button->fresh()->price);
+        $this->assertSame(55000, (int) $icon->fresh()->price);
+        $this->assertSame(120000, (int) $header->fresh()->price);
+        $this->assertSame(85000, (int) $footer->fresh()->price);
+        $this->assertSame(65000, (int) $section->fresh()->price);
+        $this->assertSame(290000, (int) CanvasSectionPreset::where('slug', 'page-store-home')->value('price'));
+
+        // Switch a template back to free
+        $this->actingAs($admin)->put(route('admin.canvas-assets.commercial.update'), [
+            'asset_kind' => AssetRef::KIND_TEMPLATE,
+            'asset_key' => 'page-store-home',
+            'access_type' => 'free',
+            'price' => 0,
+            'tab' => 'templates',
+        ])->assertRedirect(route('admin.canvas-assets.index', ['tab' => 'templates']));
+        $this->assertSame('free', CanvasSectionPreset::where('slug', 'page-store-home')->value('access_type'));
+        $this->assertSame(0, (int) CanvasSectionPreset::where('slug', 'page-store-home')->value('price'));
+
+        // Pricing button & modal exist on the page
+        $html = $this->actingAs($admin)->get(route('admin.canvas-assets.index'))->assertOk()->getContent();
+        $this->assertStringContainsString('تعیین قیمت', $html);
+        $this->assertStringContainsString('priceModalOpen', $html);
     }
 }

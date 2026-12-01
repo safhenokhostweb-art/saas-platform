@@ -15,6 +15,7 @@ use SaaSPlatform\ThemeRuntime\Access\AssetAccessRule;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
 use SaaSPlatform\ThemeRuntime\Access\BusinessVerticals;
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
+use SaaSPlatform\ThemeRuntime\TemplateLibrary;
 
 /**
  * ADR-087: the platform's authority over who may use which platform asset
@@ -87,6 +88,23 @@ class SiteAssetEntitlementService
         $grants = Schema::hasTable('site_asset_grants')
             ? SiteAssetGrant::query()->where('site_id', $site->id)->active()->get()->map->ref()->all()
             : [];
+
+        // Project distributed preset grants (header:/footer:/section:<slug>) onto
+        // template:<slug> so granting/buying from any specialized tab unlocks the
+        // corresponding TemplateLibrary card cleanly, without mutating legacy template grants.
+        $expandedGrants = $grants;
+        $libraryDocs = TemplateLibrary::documents();
+        foreach ($grants as $ref) {
+            $parsed = AssetRef::parse($ref);
+            if ($parsed === null) {
+                continue;
+            }
+            [$kind, $key] = $parsed;
+            if (in_array($kind, [AssetRef::KIND_HEADER, AssetRef::KIND_FOOTER, AssetRef::KIND_SECTION], true) && isset($libraryDocs[$key])) {
+                $expandedGrants[] = AssetRef::make(AssetRef::KIND_TEMPLATE, $key);
+            }
+        }
+        $grants = array_values(array_unique($expandedGrants));
 
         return SiteAssetEntitlements::make(
             $site->business_vertical,

@@ -24,6 +24,7 @@ use Illuminate\Validation\Rule;
 use SaaSPlatform\CoreUtils\Contracts\SiteContextContract;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
+use SaaSPlatform\ThemeRuntime\TemplateLibrary;
 
 /**
  * Tenant Marketplace API for Canvas Assets:
@@ -173,14 +174,18 @@ class CanvasAssetMarketplaceApiController extends Controller
                 ];
             });
 
+        $resolveGrant = function (string $kind, string $slug) use ($activeGrants): ?SiteAssetGrant {
+            return $activeGrants->get($kind . ':' . $slug)
+                ?? $activeGrants->get(AssetRef::KIND_TEMPLATE . ':' . $slug);
+        };
+
         // 3. Header Presets
         $headerPresets = CanvasHeaderPreset::query()
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasHeaderPreset $h) use ($activeGrants, $formatVersions) {
-                $ref = AssetRef::KIND_HEADER . ':' . $h->slug;
-                $grant = $activeGrants->get($ref);
+            ->map(function (CanvasHeaderPreset $h) use ($resolveGrant, $formatVersions) {
+                $grant = $resolveGrant(AssetRef::KIND_HEADER, $h->slug);
                 $curVer = $h->current_version ?: '1.0.0';
                 return [
                     'kind' => AssetRef::KIND_HEADER,
@@ -205,9 +210,8 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasFooterPreset $f) use ($activeGrants, $formatVersions) {
-                $ref = AssetRef::KIND_FOOTER . ':' . $f->slug;
-                $grant = $activeGrants->get($ref);
+            ->map(function (CanvasFooterPreset $f) use ($resolveGrant, $formatVersions) {
+                $grant = $resolveGrant(AssetRef::KIND_FOOTER, $f->slug);
                 $curVer = $f->current_version ?: '1.0.0';
                 return [
                     'kind' => AssetRef::KIND_FOOTER,
@@ -232,9 +236,8 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasSectionPreset $s) use ($activeGrants, $formatVersions) {
-                $ref = AssetRef::KIND_SECTION . ':' . $s->slug;
-                $grant = $activeGrants->get($ref);
+            ->map(function (CanvasSectionPreset $s) use ($resolveGrant, $formatVersions) {
+                $grant = $resolveGrant(AssetRef::KIND_SECTION, $s->slug);
                 $curVer = $s->current_version ?: '1.0.0';
                 return [
                     'kind' => AssetRef::KIND_SECTION,
@@ -283,6 +286,8 @@ class CanvasAssetMarketplaceApiController extends Controller
                 });
         }
 
+        $paidTemplates = $this->buildPaidTemplatesCatalog($site, $activeGrants, $allVersions);
+
         return response()->json([
             'success' => true,
             'catalog' => [
@@ -292,6 +297,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                 'footers' => $footerPresets->values()->all(),
                 'sections' => $sectionPresets->values()->all(),
                 'motions' => $motions->values()->all(),
+                'paid_templates' => $paidTemplates,
             ],
             'site' => [
                 'id' => $site->id,
@@ -299,6 +305,148 @@ class CanvasAssetMarketplaceApiController extends Controller
                 'domain' => $site->domain,
             ],
         ]);
+    }
+
+    /**
+     * GET /api/canvas-marketplace/paid-templates (tenant.api authenticated)
+     * Returns all paid templates/presets with preview, price, and site grant status.
+     */
+    public function paidTemplates(Request $request): JsonResponse
+    {
+        $site = $this->resolveSite($request);
+
+        return response()->json([
+            'success' => true,
+            'templates' => $this->buildPaidTemplatesCatalog($site),
+            'site' => [
+                'id' => $site->id,
+                'title' => $site->title,
+                'domain' => $site->domain,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/paid-templates (public or optionally tenant-authenticated)
+     */
+    public function paidTemplatesPublic(Request $request): JsonResponse
+    {
+        $site = $this->resolveOptionalTenantSite($request);
+
+        return response()->json([
+            'success' => true,
+            'templates' => $this->buildPaidTemplatesCatalog($site),
+            'site' => $site ? [
+                'id' => $site->id,
+                'title' => $site->title,
+                'domain' => $site->domain,
+            ] : null,
+        ]);
+    }
+
+    protected function resolveOptionalTenantSite(Request $request): ?Site
+    {
+        $bearer = $request->bearerToken();
+        if (! $bearer) {
+            return null;
+        }
+        $domain = (string) ($request->header('X-Tenant-Domain') ?: $request->query('domain', ''));
+        $license = \App\Models\PlatformLicense::query()
+            ->where('license_key_hash', hash('sha256', $bearer))
+            ->whereNull('revoked_at')
+            ->first();
+
+        if (! $license || ! $license->site_id) {
+            return null;
+        }
+
+        $site = Site::query()->find($license->site_id);
+        if (! $site || ! $site->is_active) {
+            return null;
+        }
+        if ($domain !== '' && strcasecmp((string) $site->domain, $domain) !== 0) {
+            return null;
+        }
+
+        return $site;
+    }
+
+    protected function buildPaidTemplatesCatalog(?Site $site = null, $activeGrants = null, $allVersions = null): array
+    {
+        if ($activeGrants === null) {
+            $activeGrants = $site
+                ? SiteAssetGrant::query()
+                    ->where('site_id', $site->id)
+                    ->active()
+                    ->get()
+                    ->keyBy(fn (SiteAssetGrant $g) => $g->asset_kind . ':' . $g->asset_key)
+                : collect();
+        }
+
+        if ($allVersions === null) {
+            $allVersions = CanvasAssetVersion::query()
+                ->orderByDesc('published_at')
+                ->orderByDesc('id')
+                ->get()
+                ->groupBy(fn (CanvasAssetVersion $v) => $v->asset_kind . ':' . $v->asset_slug);
+        }
+
+        $formatItem = function (object $preset, string $kind, string $typeLabel) use ($activeGrants, $allVersions): array {
+            $grant = $activeGrants->get($kind . ':' . $preset->slug)
+                ?? $activeGrants->get(AssetRef::KIND_TEMPLATE . ':' . $preset->slug);
+            $curVer = $preset->current_version ?: '1.0.0';
+            $versions = $allVersions->get($kind . ':' . $preset->slug);
+            $price = (int) $preset->price;
+            $discount = $preset->discount_price !== null ? (int) $preset->discount_price : null;
+            $effectivePrice = $discount !== null ? $discount : $price;
+
+            return [
+                'kind' => $kind,
+                'slug' => $preset->slug,
+                'title' => $preset->title,
+                'description' => $preset->description ?: '',
+                'category' => $preset->category_label ?: $typeLabel,
+                'category_label' => $preset->category_label ?: $typeLabel,
+                'type' => $kind,
+                'type_label' => $typeLabel,
+                'preview_image' => $preset->preview_image,
+                'demo_url' => $preset->preview_image,
+                'access_type' => 'paid',
+                'price' => $price,
+                'discount_price' => $discount,
+                'effective_price' => $effectivePrice,
+                'current_version' => $curVer,
+                'versions_history' => $versions && $versions->isNotEmpty()
+                    ? $versions->map(fn (CanvasAssetVersion $v) => [
+                        'version' => $v->version,
+                        'changelog' => $v->changelog,
+                        'is_current' => (bool) $v->is_current,
+                        'published_at' => $v->published_at?->format('Y-m-d H:i') ?? $v->created_at?->format('Y-m-d H:i'),
+                    ])->values()->all()
+                    : [[
+                        'version' => $curVer,
+                        'changelog' => 'نسخه اولیه منتشر شده در مارکت‌پلیس',
+                        'is_current' => true,
+                        'published_at' => null,
+                    ]],
+                'is_granted' => $grant !== null,
+                'granted_version' => $grant?->granted_version,
+            ];
+        };
+
+        $items = [];
+
+        foreach (CanvasHeaderPreset::query()->where('is_active', true)->where('access_type', 'paid')->orderBy('sort_order')->get() as $h) {
+            $items[] = $formatItem($h, AssetRef::KIND_HEADER, 'قالب هدر');
+        }
+        foreach (CanvasFooterPreset::query()->where('is_active', true)->where('access_type', 'paid')->orderBy('sort_order')->get() as $f) {
+            $items[] = $formatItem($f, AssetRef::KIND_FOOTER, 'قالب فوتر');
+        }
+        foreach (CanvasSectionPreset::query()->where('is_active', true)->where('access_type', 'paid')->orderBy('sort_order')->get() as $s) {
+            $items[] = $formatItem($s, AssetRef::KIND_SECTION, 'سکشن / قالب صفحه');
+        }
+
+        return $items;
     }
 
     /**
@@ -554,6 +702,18 @@ class CanvasAssetMarketplaceApiController extends Controller
                 $motion = MotionGraphic::where('slug', $key)->firstOrFail();
                 $price = $motion->discount_price !== null ? (int) $motion->discount_price : (int) ($motion->price ?? 0);
                 return [($motion->access_type ?? 'free') === 'free', $motion->current_version ?: '1.0.0', $price, $motion->name];
+            })(),
+            AssetRef::KIND_TEMPLATE => (function () use ($key) {
+                $preset = CanvasHeaderPreset::where('slug', $key)->first()
+                    ?? CanvasFooterPreset::where('slug', $key)->first()
+                    ?? CanvasSectionPreset::where('slug', $key)->first();
+                if ($preset !== null) {
+                    $price = $preset->discount_price !== null ? (int) $preset->discount_price : (int) $preset->price;
+                    return [$preset->access_type === 'free', $preset->current_version ?: '1.0.0', $price, $preset->title];
+                }
+                $found = TemplateLibrary::documents()[$key] ?? null;
+                abort_if($found === null, 404);
+                return [true, '1.0.0', 0, (string) ($found['name'] ?? $key)];
             })(),
             default => [false, '1.0.0', 0, 'نامشخص'],
         };

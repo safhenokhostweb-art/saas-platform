@@ -138,7 +138,7 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $this->assertSame([], $this->lockedAssets($afterRevoke));
     }
 
-    public function test_slug_and_prefixed_grants_are_canonical_and_the_tenant_revoke_endpoint_drops_the_asset_at_once(): void
+    public function test_slug_and_prefixed_grants_are_canonical_and_the_tenant_revoke_endpoint_is_blocked(): void
     {
         $this->seed(MotionGraphicsDefaultSeeder::class);
         $hero = MotionGraphic::query()->where('slug', 'hero-motion')->firstOrFail();
@@ -160,15 +160,14 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $this->withToken($key)
             ->withHeaders(['X-Tenant-Domain' => 'customer.test'])
             ->deleteJson('/api/motion-runtime/grants/' . $hero->uuid)
-            ->assertOk()
-            ->assertJsonPath('success', true);
+            ->assertStatus(403)
+            ->assertJsonPath('success', false);
 
-        $this->assertSame('revoked', SiteAssetGrant::query()->where('site_id', $site->id)->where('asset_kind', 'motion')->value('status'));
-        $this->assertFalse(Cache::has("site_asset_entitlements_{$site->id}"));
+        $this->assertSame('active', SiteAssetGrant::query()->where('site_id', $site->id)->where('asset_kind', 'motion')->value('status'));
+        $this->assertTrue(Cache::has("site_asset_entitlements_{$site->id}"));
 
         $after = $this->manifest($site);
-        $this->assertSame([], $this->assetIds($after));
-        $this->assertSame([], $after->json('locked_assets') ?? []);
+        $this->assertSame([$hero->uuid], $this->assetIds($after));
     }
 
     public function test_a_legacy_motion_grant_without_a_canonical_row_never_reaches_the_manifest(): void
