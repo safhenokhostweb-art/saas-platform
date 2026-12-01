@@ -179,7 +179,7 @@ class Adr082InspectorControlsTest extends TestCase
         }
         $this->assertSame([
             'logo_height', 'logo_height_mobile',
-            'topbar_bg', 'topbar_color',
+            'topbar_bg', 'topbar_color', 'topbar_height',
             'cta_style', 'cta2_style',
             'header_skin', 'bg_color', 'text_color',
             // Header container and navigation styling.
@@ -196,13 +196,22 @@ class Adr082InspectorControlsTest extends TestCase
         ], $byPanel['style']);
         $this->assertSame(['menu_color', 'menu_color_hover', 'menu_color_active'], array_keys(array_filter($schema, fn ($f) => ($f['state_group'] ?? null) === 'menu_text')));
         $this->assertSame([
-            'topbar_hide_mobile', 'search_scope', 'header_social_display',
+            'topbar_hide_mobile', 'search_scope',
             'sticky', 'sticky_hide_on_scroll',
             'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink', 'scrolled_bg_color', 'scrolled_text_color',
             'z_index', 'transparent_over_hero', 'transparent_text_color',
             'burger_breakpoint', 'drawer_style', 'drawer_side',
             'compact_below', 'menu_aria_label',
         ], $byPanel['advanced']);
+
+        // ADR-091: the two independent social visibility switches are Content
+        // fields; the legacy single-select stays hidden and is no longer in the
+        // inspector panel list.
+        $topbarKey = array_search('show_social_topbar', $byPanel['content'], true);
+        $this->assertNotFalse($topbarKey, 'show_social_topbar must be a Content field');
+        $this->assertSame('show_social_main', $byPanel['content'][$topbarKey + 1]);
+        $this->assertNotContains('header_social_display', $byPanel['advanced']);
+
         $this->assertContains('logo_image', $byPanel['content']);
         $this->assertSame(true, $definition['editor']['hideGenericStyle']);
 

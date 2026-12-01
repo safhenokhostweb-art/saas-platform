@@ -70,17 +70,43 @@ final class HeaderDataResolver
 
         // ─── 2. Top Bar ───────────────────────────────────────────────────────
         $topbarEnable = (bool) ($props['topbar_enable'] ?? false);
+        // ADR-091: an absent key keeps the pre-split behaviour; once either key
+        // is stored, the two sides are independent and never re-couple.
+        $hasTopbarSocialKey = array_key_exists('show_social_topbar', $props);
+        $showSocialTopbar = $hasTopbarSocialKey
+            ? (bool) $props['show_social_topbar']
+            : (bool) ($props['topbar_social_links'] ?? true);
+        $hasMainSocialKey = array_key_exists('show_social_main', $props);
+        if ($hasMainSocialKey) {
+            $showSocialMain = (bool) $props['show_social_main'];
+        } elseif (array_key_exists('show_social_in_main_header', $props)) {
+            $showSocialMain = (bool) $props['show_social_in_main_header'];
+        } elseif (array_key_exists('header_social_display', $props)) {
+            $showSocialMain = in_array((string) $props['header_social_display'], ['main_header', 'all'], true);
+        } else {
+            // Pre-split headers that never stored any of the three keys showed
+            // the icons in the main header; keep that exact initial value.
+            $showSocialMain = true;
+        }
         $topbar = [
             'enabled' => $topbarEnable,
             'hide_mobile' => (bool) ($props['topbar_hide_mobile'] ?? false),
             'text' => self::safeString($props['topbar_text'] ?? ''),
+            'end_text' => self::safeString($props['topbar_end_text'] ?? ''),
             'phone' => self::safeString($props['topbar_phone'] ?? ''),
             'email' => self::safeString($props['topbar_email'] ?? ''),
             'address' => self::safeString($props['topbar_address'] ?? ''),
             'bg' => self::safeString($props['topbar_bg'] ?? ''),
             'color' => self::safeString($props['topbar_color'] ?? ''),
-            'social_links_enabled' => (bool) ($props['topbar_social_links'] ?? true),
+            'height' => (int) ($props['topbar_height'] ?? 0),
+            'social_links_enabled' => $showSocialTopbar,
             'links' => is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [],
+        ];
+        $social = [
+            'links' => is_array($props['social_links'] ?? null) ? $props['social_links'] : [],
+            'show_topbar' => $showSocialTopbar,
+            'show_main' => $showSocialMain,
+            'show_mobile' => (bool) ($props['drawer_show_social'] ?? ($props['social_show_mobile'] ?? false)),
         ];
 
         // ─── 3. Navigation & 3-way Menu Source ────────────────────────────────
@@ -202,7 +228,9 @@ final class HeaderDataResolver
                 'show_cart' => $showCart,
                 'show_account' => $showAccount,
                 'show_dark_toggle' => $showDarkToggle,
-                'show_social_in_main_header' => (bool) ($props['show_social_in_main_header'] ?? false),
+                'show_social_topbar' => $showSocialTopbar,
+                'show_social_main' => $showSocialMain,
+                'show_social_in_main_header' => $showSocialMain,
                 'social_links' => is_array($props['social_links'] ?? null) ? $props['social_links'] : [],
                 'social_style' => self::safeString($props['social_style'] ?? 'mono', 'mono'),
                 'social_show_mobile' => (bool) ($props['social_show_mobile'] ?? false),
@@ -251,6 +279,13 @@ final class HeaderDataResolver
                 'overlay_color' => self::safeString($props['drawer_overlay_color'] ?? ''),
                 'burger_color' => self::safeString($props['burger_color'] ?? ''),
                 'burger_size' => self::safeString($props['burger_size'] ?? ''),
+            ],
+            'social' => $social,
+            'curved' => [
+                'circle_bg_image' => self::safeString($props['curved_circle_bg_image'] ?? ''),
+                'circle_overlay_color' => self::safeString($props['curved_circle_overlay_color'] ?? ''),
+                'circle_overlay_opacity' => max(0, min(100, (int) ($props['curved_circle_overlay_opacity'] ?? 0))),
+                'circle_show_logo' => (bool) ($props['curved_circle_show_logo'] ?? true),
             ],
             'style' => [
                 'header_skin' => $skin,

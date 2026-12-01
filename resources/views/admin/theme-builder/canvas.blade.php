@@ -2711,9 +2711,16 @@ function themeCanvas() {
                 'cta': { content: 'cta_text', style: 'cta_style', advanced: 'sticky', altContent: 'cta_url', altStyle: 'cta_glow_enabled' },
                 'login': { content: 'cta2_text', style: 'cta2_style', advanced: 'sticky', altContent: 'show_login_btn' },
                 'phone': { content: 'phone', style: 'phone_glow_enabled', advanced: 'sticky' },
-                'social': { content: 'social_links', style: 'social_icon_size', advanced: 'show_social_in_main_header' },
+                'social': { content: 'social_links', style: 'social_icon_size', advanced: 'show_social_main', altContent: 'show_social_topbar' },
                 'mobile': { content: 'drawer_show_logo', style: 'burger_color', advanced: 'burger_breakpoint', altContent: 'drawer_action_text', altStyle: 'mobile_drawer_width' },
                 'burger': { content: 'drawer_style', style: 'burger_color', advanced: 'burger_breakpoint' },
+                'curved_main': { content: 'curved_capsule_bg', style: 'curved_capsule_bg', advanced: 'curved_hide_circle_on_scroll' },
+                'curved_wing_start': { content: 'curved_show_badge', style: 'curved_capsule_bg', advanced: 'burger_breakpoint', altContent: 'curved_badge_text' },
+                'curved_wing_end': { content: 'show_cart', style: 'action_icon_bg', advanced: 'sticky' },
+                'curved_center': { content: 'logo_image', style: 'curved_circle_bg_image', advanced: 'curved_hide_circle_on_scroll', altContent: 'logo_text' },
+                'curved_badge': { content: 'curved_badge_text', style: 'curved_topbar_social_bg', advanced: 'curved_badge_url' },
+                'curved_menu_start': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
+                'curved_menu_end': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
             };
             const mapping = targetMap[targetKey];
             let targetField = explicit || targetKey;

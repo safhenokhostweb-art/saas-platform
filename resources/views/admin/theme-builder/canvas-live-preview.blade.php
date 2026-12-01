@@ -362,7 +362,7 @@ body.tb-drag-active .tb-drop-zone {
 
     /* ── Block click → select (or inline edit on double-click) ─── */
     document.addEventListener('dblclick', function (e) {
-        var inspectorTarget = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced]');
+        var inspectorTarget = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced], [data-tb-focus-section], [data-inspector-section]');
         if (inspectorTarget) {
             disableInlineEditing();
             return;
@@ -425,7 +425,7 @@ body.tb-drag-active .tb-drop-zone {
             e.stopPropagation();
             return;
         }
-        var targetEl = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced]');
+        var targetEl = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced], [data-tb-focus-section], [data-inspector-section]');
         var editableEl = e.target.closest('[data-tb-editable]');
         if (editableEl && !targetEl) {
             e.stopPropagation();
@@ -448,7 +448,7 @@ body.tb-drag-active .tb-drop-zone {
             }
             if (blockId) {
                 selectBlock(blockId);
-                var targetContent = targetEl ? (targetEl.getAttribute('data-tb-target-content') || targetEl.getAttribute('data-tb-inspector-target')) : null;
+                var targetContent = targetEl ? (targetEl.getAttribute('data-tb-target-content') || targetEl.getAttribute('data-tb-inspector-target') || targetEl.getAttribute('data-tb-focus-section') || targetEl.getAttribute('data-inspector-section')) : null;
                 var targetStyle = targetEl ? targetEl.getAttribute('data-tb-target-style') : null;
                 var targetAdvanced = targetEl ? targetEl.getAttribute('data-tb-target-advanced') : null;
                 notifyParent({

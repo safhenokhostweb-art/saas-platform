@@ -24,6 +24,9 @@ class BreakpointScaleTest extends TestCase
     private const ON_SCALE = [
         'max-width: 479.98px', 'max-width: 767.98px', 'max-width: 1023.98px', 'max-width: 1279.98px',
         'min-width: 480px', 'min-width: 768px', 'min-width: 1024px', 'min-width: 1280px',
+        // ADR-091: the curved header switches to its desktop capsule at the
+        // authored 1025px menu breakpoint, one pixel above lg by design.
+        'min-width: 1025px',
     ];
 
     /** @return array<string, array{string, int}> */

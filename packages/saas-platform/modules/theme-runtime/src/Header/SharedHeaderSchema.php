@@ -39,13 +39,14 @@ final class SharedHeaderSchema
             // ─── Top Bar ─────────────────────────────────────────────────────────────
             'topbar_enable'      => ['type' => 'boolean', 'label' => 'فعال‌سازی نوار بالایی (Top Bar)', 'default' => false, 'group' => 'نوار بالایی (Top Bar)'],
             'topbar_hide_mobile' => ['type' => 'boolean', 'label' => 'مخفی‌سازی نوار بالایی در موبایل', 'default' => false, 'panel' => 'advanced', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
-            'topbar_text'        => ['type' => 'string', 'label' => 'متن یا شعار نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_text'        => ['type' => 'string', 'label' => 'متن اطلاعیه / پیام خوش‌آمد (سمت راست)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_end_text'    => ['type' => 'string', 'label' => 'متن سمت چپ نوار بالایی (اختیاری)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_phone'       => ['type' => 'string', 'label' => 'شماره تماس نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_email'       => ['type' => 'string', 'label' => 'آدرس ایمیل نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_address'     => ['type' => 'string', 'label' => 'آدرس یا موقعیت مکانی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_bg'          => ['type' => 'color', 'label' => 'رنگ پس‌زمینه نوار بالایی', 'default' => '', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_color'       => ['type' => 'color', 'label' => 'رنگ متن نوار بالایی', 'default' => '', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
-            'topbar_social_links'=> ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در نوار بالا', 'default' => true, 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_height'      => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع نوار بالایی (۰ = خودکار)', 'default' => 0, 'min' => 0, 'max' => 200, 'step' => 1, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_links'       => ['type' => 'repeater', 'label' => 'لینک‌های سفارشی نوار بالایی', 'item_label' => 'لینک', 'fields' => ['label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''], 'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'], 'icon' => ['type' => 'icon', 'label' => 'آیکون (اختیاری)', 'default' => '']], 'default' => [], 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
 
             // ─── Navigation & Menu Source (3-way) ────────────────────────────────────
@@ -183,20 +184,6 @@ final class SharedHeaderSchema
             'search_mode'        => ['type' => 'select', 'label' => 'حالت جستجو', 'options' => ['input' => 'فیلد جستجوی ثابت', 'icon' => 'آیکون با پنجره بازشو'], 'default' => 'icon', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
             'search_placeholder' => ['type' => 'string', 'label' => 'متن جای‌گزین جستجو', 'default' => 'جستجو...', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
             'search_scope'       => ['type' => 'select', 'label' => 'محدوده جستجو', 'options' => ['all' => 'همه (محصولات و مطالب)', 'products' => 'فقط محصولات', 'posts' => 'فقط مطالب'], 'default' => 'all', 'panel' => 'advanced', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_search' => true]],
-            'show_social_in_main_header' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در هدر اصلی', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
-            'header_social_display' => [
-                'type' => 'select',
-                'label' => 'محل نمایش شبکه‌های اجتماعی',
-                'options' => [
-                    'topbar' => 'نوار بالایی (Top Bar)',
-                    'main_header' => 'بدنه اصلی هدر',
-                    'mobile_drawer' => 'منوی موبایل (Drawer)',
-                    'all' => 'همه بخش‌ها (نوار بالا، بدنه و موبایل)',
-                ],
-                'default' => 'topbar',
-                'panel' => 'advanced',
-                'group' => 'دسترسی سریع و اکشن‌ها',
-            ],
             'ctaText'            => ['type' => 'string', 'label' => 'متن دکمه اصلی (قدیمی)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'ctaLabel'           => ['type' => 'string', 'label' => 'متن دکمه (قدیمی)', 'default' => 'شروع کنید', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'ctaUrl'             => ['type' => 'link', 'label' => 'لینک دکمه اصلی (قدیمی)', 'default' => '/contact', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
@@ -229,6 +216,28 @@ final class SharedHeaderSchema
             ],
             'social_show_mobile' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در موبایل', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['social_links!' => '']],
             'header_icons_animation' => ['type' => 'select', 'label' => 'انیمیشن آیکون‌های اکشن هدر', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'group' => 'دسترسی سریع و اکشن‌ها'],
+
+            // ADR-091: two independent social visibility keys (Top Bar vs Main
+            // Header). The legacy keys remain as hidden, read-only fallbacks so
+            // every header saved before the split keeps rendering its choice.
+            'topbar_social_links'=> ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در نوار بالا (قدیمی)', 'default' => true, 'group' => 'شبکه‌های اجتماعی', 'hidden' => true],
+            'show_social_topbar' => ['type' => 'boolean', 'label' => 'نمایش آیکن شبکه‌های اجتماعی در نوار بالایی (Top Bar)', 'default' => true, 'group' => 'شبکه‌های اجتماعی'],
+            'show_social_main'   => ['type' => 'boolean', 'label' => 'نمایش آیکن شبکه‌های اجتماعی در هدر اصلی', 'default' => false, 'group' => 'شبکه‌های اجتماعی'],
+            'show_social_in_main_header' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در هدر اصلی (قدیمی)', 'default' => false, 'group' => 'شبکه‌های اجتماعی', 'hidden' => true],
+            'header_social_display' => [
+                'type' => 'select',
+                'label' => 'محل نمایش شبکه‌های اجتماعی',
+                'options' => [
+                    'topbar' => 'نوار بالایی (Top Bar)',
+                    'main_header' => 'بدنه اصلی هدر',
+                    'mobile_drawer' => 'منوی موبایل (Drawer)',
+                    'all' => 'همه بخش‌ها (نوار بالا، بدنه و موبایل)',
+                ],
+                'default' => 'topbar',
+                'panel' => 'advanced',
+                'group' => 'شبکه‌های اجتماعی',
+                'hidden' => true,
+            ],
 
             // ─── Mobile Menu Content & Actions (Content Tab) ─────────────────────────
             'drawer_show_logo'   => ['type' => 'boolean', 'label' => 'نمایش لوگو در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
@@ -296,6 +305,10 @@ final class SharedHeaderSchema
             'curved_pill_radius'          => ['type' => 'range', 'unit' => 'px', 'label' => 'میزان گردی گوشه‌های بال‌ها و نوار منو', 'default' => 50, 'min' => 0, 'max' => 80, 'step' => 1, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
             'curved_hide_circle_on_scroll'=> ['type' => 'boolean', 'label' => 'مخفی‌سازی دایره مرکزی هنگام اسکرول', 'default' => true, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
             'curved_sticky_logo_scale'    => ['type' => 'number', 'label' => 'مقیاس لوگو در حالت چسبان', 'default' => 0.8, 'min' => 0.4, 'max' => 1.0, 'step' => 0.05, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_circle_bg_image'      => ['type' => 'media', 'label' => 'تصویر پس‌زمینه دایره مرکزی', 'default' => '', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_circle_overlay_color' => ['type' => 'color', 'label' => 'رنگ لایه روی تصویر دایره (اختیاری)', 'default' => '', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_circle_bg_image!' => ''], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_circle_overlay_opacity' => ['type' => 'range', 'unit' => '%', 'label' => 'شفافیت لایه روی تصویر دایره', 'default' => 0, 'min' => 0, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_circle_bg_image!' => ''], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+            'curved_circle_show_logo'     => ['type' => 'boolean', 'label' => 'نمایش لوگو روی تصویر دایره', 'default' => true, 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_circle_bg_image!' => ''], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
 
             // Style: Menu Navigation Typography & Interaction
             'menu_typography'     => ['type' => 'typography', 'label' => 'تایپوگرافی منو', 'responsive' => true, 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
@@ -462,6 +475,8 @@ final class SharedHeaderSchema
                 'topbar_enable' => true,
                 'topbar_hide_mobile' => true,
                 'topbar_social_links' => true,
+                'show_social_topbar' => true,
+                'show_social_main' => false,
                 'topbar_links' => [
                     ['label' => 'فروشگاه', 'url' => '/shop'],
                     ['label' => 'پیگیری سفارش', 'url' => '/track-order'],
@@ -506,6 +521,10 @@ final class SharedHeaderSchema
                 'curved_pill_radius' => 50,
                 'curved_hide_circle_on_scroll' => true,
                 'curved_sticky_logo_scale' => 0.8,
+                'curved_circle_bg_image' => '',
+                'curved_circle_overlay_color' => '',
+                'curved_circle_overlay_opacity' => 0,
+                'curved_circle_show_logo' => true,
                 'curved_show_badge' => true,
                 'curved_badge_text' => 'ارسال روز',
                 'curved_badge_icon' => 'delivery-scooter',

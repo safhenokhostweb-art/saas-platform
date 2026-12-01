@@ -67,9 +67,45 @@ class HeaderDoubleClickInspectorTest extends TestCase
     {
         $preview = (string) file_get_contents(resource_path('views/admin/theme-builder/canvas-live-preview.blade.php'));
 
-        $this->assertStringContainsString("var inspectorTarget = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced]');", $preview);
+        $this->assertStringContainsString("var inspectorTarget = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced], [data-tb-focus-section], [data-inspector-section]');", $preview);
         $this->assertStringContainsString("if (inspectorTarget) {\n            disableInlineEditing();\n            return;\n        }", $preview);
         $this->assertStringContainsString('if (editableEl && !targetEl) {', $preview);
+    }
+
+    public function test_curved_parts_each_map_to_their_content_style_and_advanced_fields(): void
+    {
+        $editor = $this->editor();
+
+        foreach ([
+            "'curved_main':",
+            "'curved_wing_start':",
+            "'curved_wing_end':",
+            "'curved_center':",
+            "'curved_badge':",
+            "'curved_menu_start':",
+            "'curved_menu_end':",
+        ] as $key) {
+            $this->assertStringContainsString($key, $editor, "Curved target map is missing {$key}");
+        }
+
+        // The central medallion opens the new circle picture control, the two
+        // social switches stay reachable from the icon block, and the menu
+        // wings resolve to ribbon typography/background.
+        $this->assertStringContainsString("style: 'curved_circle_bg_image'", $editor);
+        $this->assertStringContainsString("advanced: 'show_social_main'", $editor);
+        $this->assertStringContainsString("altContent: 'show_social_topbar'", $editor);
+        $this->assertStringContainsString("altStyle: 'curved_ribbon_bg'", $editor);
+        $this->assertStringContainsString("content: 'curved_badge_text'", $editor);
+    }
+
+    public function test_live_preview_accepts_the_public_focus_marker_as_a_target(): void
+    {
+        $preview = (string) file_get_contents(resource_path('views/admin/theme-builder/canvas-live-preview.blade.php'));
+
+        $this->assertStringContainsString('[data-tb-focus-section]', $preview);
+        $this->assertStringContainsString('[data-inspector-section]', $preview);
+        $this->assertStringContainsString("targetEl.getAttribute('data-tb-focus-section')", $preview);
+        $this->assertStringContainsString("targetEl.getAttribute('data-inspector-section')", $preview);
     }
 
     private function editor(): string

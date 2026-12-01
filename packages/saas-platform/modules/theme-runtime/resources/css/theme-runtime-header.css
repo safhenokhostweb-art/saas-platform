@@ -1376,7 +1376,13 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
 }
 .tb-header-skin--curved {
    background: transparent !important;
-   box-shadow: none !important;
+}
+/* ADR-091: the authored header shadow stays available on the curved skin. */
+.tb-header-skin--curved[data-tb-hdr-set~="shadow"] {
+   box-shadow: var(--tb-hdr-shadow) !important;
+}
+.tb-header-skin--curved[data-tb-hdr-set~="border-w"] {
+   border-bottom: var(--tb-hdr-border-w) solid var(--tb-hdr-border-c, var(--tb-border,#e5e7eb));
 }
 .tb-header-skin--curved .tb-nav-header-root {
    overflow: visible;
@@ -1406,7 +1412,33 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
 .tb-header-skin--curved .tb-curved-topbar-end {
    display: flex;
    align-items: center;
+   gap: 28px;
    min-width: 0;
+   color: inherit;
+}
+.tb-header-skin--curved .tb-curved-topbar-group {
+   display: inline-flex;
+   align-items: center;
+   gap: 18px;
+   flex-wrap: wrap;
+   min-width: 0;
+}
+.tb-header-skin--curved .tb-curved-topbar-text,
+.tb-header-skin--curved .tb-curved-topbar-item {
+   display: inline-flex;
+   align-items: center;
+   gap: 6px;
+   color: inherit;
+   font-size: 0.85rem;
+   font-weight: 500;
+   text-decoration: none;
+   white-space: nowrap;
+}
+.tb-header-skin--curved .tb-curved-topbar-item svg {
+   width: 15px;
+   height: 15px;
+   display: block;
+   flex-shrink: 0;
 }
 .tb-header-skin--curved .tb-curved-topbar-links {
    display: inline-flex;
@@ -1480,7 +1512,7 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
    z-index: 15;
    width: min(100%, var(--tb-hdr-max-w, 80rem));
    height: 80px;
-   min-height: 80px;
+   min-height: max(80px, var(--tb-hdr-min-h, 4.25rem));
    margin-inline: auto;
    display: flex;
    flex-direction: row;
@@ -1570,7 +1602,17 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
       bottom: 0;
       margin: auto;
       border-radius: 50%;
-      background: var(--tb-curved-circle-bg-custom, var(--tb-curved-circle-bg, #F5F5F5));
+      overflow: hidden;
+      background-color: var(--tb-curved-circle-bg-custom, var(--tb-curved-circle-bg, #F5F5F5));
+      /* ADR-091: an authored image covers the whole 239×239 circle without
+         distortion; the optional overlay is the upper layer, the design
+         gradient stays the fallback when no image is set. */
+      background-image:
+         linear-gradient(var(--tb-curved-circle-overlay, transparent), var(--tb-curved-circle-overlay, transparent)),
+         var(--tb-curved-circle-image, linear-gradient(180deg, #FFFFFF 0%, #F5F5F5 100%));
+      background-position: center, center;
+      background-size: cover, cover;
+      background-repeat: no-repeat, no-repeat;
       z-index: 20;
       pointer-events: none;
       transition: opacity 0.3s ease, visibility 0.3s ease, transform 0.3s ease;
@@ -1587,11 +1629,12 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
    gap: 8px;
    color: inherit;
    text-decoration: none;
-   font-size: 0.875rem;
+   font-size: var(--tb-hdr-cta-size);
    font-weight: 600;
    white-space: nowrap;
+   min-height: var(--tb-hdr-cta-h, 2.5rem);
    padding: 6px 10px;
-   border-radius: 999px;
+   border-radius: var(--tb-hdr-cta-radius, .375rem);
    transition: background-color 0.2s ease, color 0.2s ease;
 }
 .tb-header-skin--curved .tb-hdr-curved-auth-btn:hover {
@@ -1640,12 +1683,13 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
    display: inline-flex;
    align-items: center;
    gap: 10px;
-   height: 42px;
+   height: var(--tb-hdr-icon-size, 2.5rem);
+   min-height: var(--tb-hdr-icon-size, 2.5rem);
    padding: 0 16px;
-   border: 1px solid rgba(148, 163, 184, 0.35);
-   border-radius: 999px;
-   background: #f8fafc;
-   color: #475569;
+   border: 1px solid var(--tb-hdr-icon-border);
+   border-radius: var(--tb-hdr-icon-radius, .375rem);
+   background: var(--tb-hdr-icon-bg, transparent);
+   color: var(--tb-hdr-icon-color);
    font: inherit;
    font-size: 0.85rem;
    cursor: pointer;
@@ -1667,16 +1711,56 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
    justify-content: center;
    position: relative;
    z-index: 35;
-   width: 42px;
-   height: 42px;
-   border-radius: 50%;
-   background: rgba(4, 60, 204, 0.08);
-   color: var(--tb-curved-topbar-accent, #3060CB);
+   width: var(--tb-hdr-icon-size, 2.5rem);
+   height: var(--tb-hdr-icon-size, 2.5rem);
+   min-width: var(--tb-hdr-icon-size, 2.5rem);
+   min-height: var(--tb-hdr-icon-size, 2.5rem);
+   border-radius: var(--tb-hdr-icon-radius, .375rem);
+   background: var(--tb-hdr-icon-bg, transparent);
+   color: var(--tb-hdr-icon-color);
+}
+/* ADR-091: the CTA and phone keep their authored glow/size inside the wing. */
+.tb-header-skin--curved .tb-hdr-curved-actions :is(.tb-nav-header-cta, .tb-header-modern__cta) {
+   border-radius: var(--tb-hdr-cta-radius, .375rem);
+   min-height: var(--tb-hdr-cta-h, 2.5rem);
+   font-size: var(--tb-hdr-cta-size);
+}
+
+/* ADR-091: inline search mode inside the curved action wing. */
+.tb-header-skin--curved .tb-hdr-curved-wing .tb-nav-header-search {
+   gap: 6px;
+}
+.tb-header-skin--curved .tb-hdr-curved-wing .tb-nav-header-search-input {
+   width: var(--tb-hdr-search-w, min(12rem,32vw));
+   min-height: 38px;
+   border-radius: var(--tb-hdr-icon-radius, .375rem);
+   border-color: var(--tb-hdr-icon-border);
+   background: var(--tb-hdr-icon-bg, transparent);
+   color: var(--tb-hdr-icon-color);
+   font-size: 0.82rem;
+}
+.tb-header-skin--curved .tb-hdr-curved-wing .tb-nav-header-search-input::placeholder {
+   color: inherit;
+   opacity: 0.65;
+}
+.tb-header-skin--curved .tb-hdr-curved-wing .tb-nav-header-search-submit {
+   border-radius: var(--tb-hdr-icon-radius, .375rem);
+   background: var(--tb-hdr-icon-bg, transparent);
+   color: var(--tb-hdr-icon-color);
 }
 .tb-header-skin--curved .tb-hdr-curved-cart-btn svg {
    width: 21px;
    height: 21px;
    display: block;
+}
+
+/* ADR-091: the curved header's mobile/tablet menu trigger is a clean SVG and
+   must never show on desktop, where the ribbon carries the navigation. */
+@media (min-width: 1025px) {
+   .tb-header-skin--curved .tb-nav-header-toggle,
+   .tb-header-skin--curved .tb-nav-header-links {
+      display: none !important;
+   }
 }
 
 /* Row 3: Bottom Colored Navigation Ribbon (90% centered, split 45%/45%) */
@@ -1715,22 +1799,36 @@ html.dark .tb-nav-header-root .tb-theme-toggle:hover {
 }
 .tb-header-skin--curved .tb-hdr-curved-ribbon .tb-nav-header-link,
 .tb-header-skin--curved .tb-hdr-curved-ribbon .tb-mega-menu-trigger {
-   color: var(--tb-curved-ribbon-text, #FFFFFF);
-   font-size: 0.9rem;
-   font-weight: 600;
+   color: var(--tb-hdr-menu-color);
+   font-size: var(--tb-hdr-menu-size, .95rem);
+   font-weight: var(--tb-hdr-menu-weight, 600);
+   line-height: var(--tb-hdr-menu-lh);
+   letter-spacing: var(--tb-hdr-menu-ls);
+   font-family: var(--tb-hdr-menu-font);
    text-decoration: none;
    white-space: nowrap;
    display: inline-flex;
    align-items: center;
    gap: 6px;
-   padding: 6px 10px;
-   border-radius: 8px;
-   transition: background-color 0.2s ease, opacity 0.2s ease;
+   padding: var(--tb-hdr-menu-pad-y, .4rem) var(--tb-hdr-menu-pad-x, 0);
+   border-radius: var(--tb-hdr-menu-radius, .5rem);
+   background: var(--tb-hdr-menu-bg);
+   transition: background-color 0.2s ease, color 0.2s ease, opacity 0.2s ease;
 }
 .tb-header-skin--curved .tb-hdr-curved-ribbon .tb-nav-header-link:hover,
-.tb-header-skin--curved .tb-hdr-curved-ribbon .tb-nav-header-link.is-active,
 .tb-header-skin--curved .tb-hdr-curved-ribbon .tb-mega-menu-trigger:hover {
-   background: rgba(255, 255, 255, 0.16);
+   background: var(--tb-hdr-menu-bg-hover, color-mix(in srgb,currentColor 10%,transparent));
+   color: var(--tb-hdr-menu-color-hover);
+}
+.tb-header-skin--curved .tb-hdr-curved-ribbon .tb-nav-header-link.is-active {
+   background: var(--tb-hdr-menu-bg-active);
+   color: var(--tb-hdr-menu-color-active);
+}
+.tb-header-skin--curved .tb-hdr-curved-ribbon .tb-nav-header-link svg,
+.tb-header-skin--curved .tb-hdr-curved-ribbon .tb-mega-menu-trigger svg {
+   width: var(--tb-hdr-menu-icon-size, .9375rem);
+   height: var(--tb-hdr-menu-icon-size, .9375rem);
+   color: var(--tb-hdr-menu-icon-color, currentColor);
 }
 .tb-header-skin--curved .tb-hdr-curved-ribbon .tb-mega-menu-panel {
    z-index: 10005;
@@ -1762,7 +1860,16 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-main::before,
 }
 html.dark .tb-header-skin--curved .tb-hdr-curved-main::after,
 .tb-dark-mode .tb-header-skin--curved .tb-hdr-curved-main::after {
-   background: var(--tb-curved-circle-bg-custom, #0f172a);
+   background-color: var(--tb-curved-circle-bg-custom, #0f172a);
+}
+
+/* ADR-091: the circle logo stays above the (optional) circle image. */
+.tb-header-skin--curved .tb-hdr-curved-center .tb-nav-header-logo-slot {
+   z-index: 1000;
+}
+.tb-header-skin--curved[data-tb-curved-logo="off"] .tb-hdr-curved-center .tb-nav-header-logo-slot,
+.tb-header-skin--curved[data-tb-curved-logo="off"] .tb-hdr-curved-center .tb-nav-header-logo {
+   display: none !important;
 }
 html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-dark-mode .tb-header-skin--curved .tb-hdr-curved-search-btn {
