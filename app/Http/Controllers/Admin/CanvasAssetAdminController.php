@@ -13,11 +13,16 @@ use App\Models\CanvasIconPack;
 use App\Models\CanvasSectionPreset;
 use App\Models\Site;
 use App\Models\SiteAssetGrant;
+use App\Services\AssetProvisioning\CanvasAssetAiBlueprintGenerator;
+use App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer;
 use App\Services\AssetProvisioning\CanvasAssetProvisioningService;
 use App\Services\AssetProvisioning\SiteAssetEntitlementService;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -586,7 +591,7 @@ class CanvasAssetAdminController extends Controller
     // HEADER PRESETS
     // ─────────────────────────────────────────────────────────────
 
-    public function storeHeaderPreset(Request $request): RedirectResponse
+    public function storeHeaderPreset(Request $request, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:191',
@@ -608,38 +613,43 @@ class CanvasAssetAdminController extends Controller
         $data['current_version'] = ($data['current_version'] ?? null) ?: '1.0.0';
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
+        $data['category_label'] = trim((string) ($data['category_label'] ?? '')) !== '' ? $data['category_label'] : 'ناوبری';
 
-        if (isset($data['default_config']) && is_string($data['default_config'])) {
-            $decoded = json_decode($data['default_config'], true);
-            $data['default_config'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        // component_alias / default_config are legacy editor inputs and are not
+        // columns on canvas_header_presets; keeping them in the payload was one
+        // of the ways a valid-looking form could still 500.
+        unset($data['component_alias'], $data['default_config']);
+
+        $rawBlocks = $data['blocks'] ?? null;
+        $data['blocks'] = ($rawBlocks === null || $rawBlocks === '' || $rawBlocks === '[]')
+            ? []
+            : $this->normalizeSafely($normalizer, $rawBlocks, 'header', $data['slug'])['blocks'];
+
+        try {
+            $preset = CanvasHeaderPreset::create($data);
+
+            // Record initial version
+            CanvasAssetVersion::firstOrCreate(
+                [
+                    'asset_kind' => AssetRef::KIND_HEADER,
+                    'asset_slug' => $preset->slug,
+                    'version' => $preset->current_version,
+                ],
+                [
+                    'changelog' => 'نسخه اولیه قالب هدر',
+                    'published_by_admin_id' => Auth::id(),
+                    'published_at' => now(),
+                ]
+            );
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('ایجاد قالب هدر', $e);
         }
-
-        if (isset($data['blocks']) && is_string($data['blocks'])) {
-            $decoded = json_decode($data['blocks'], true);
-            $data['blocks'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
-        }
-
-        $preset = CanvasHeaderPreset::create($data);
-
-        // Record initial version
-        CanvasAssetVersion::firstOrCreate(
-            [
-                'asset_kind' => AssetRef::KIND_HEADER,
-                'asset_slug' => $preset->slug,
-                'version' => $preset->current_version,
-            ],
-            [
-                'changelog' => 'نسخه اولیه قالب هدر',
-                'published_by_admin_id' => Auth::id(),
-                'published_at' => now(),
-            ]
-        );
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'headers'])
             ->with('success', "قالب هدر «{$preset->title}» ایجاد شد.");
     }
 
-    public function updateHeaderPreset(Request $request, CanvasHeaderPreset $preset): RedirectResponse
+    public function updateHeaderPreset(Request $request, CanvasHeaderPreset $preset, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:191',
@@ -659,18 +669,22 @@ class CanvasAssetAdminController extends Controller
         $data['slug'] = Str::slug($data['slug']);
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
+        $data['category_label'] = trim((string) ($data['category_label'] ?? '')) !== '' ? $data['category_label'] : 'ناوبری';
 
-        if (isset($data['default_config']) && is_string($data['default_config'])) {
-            $decoded = json_decode($data['default_config'], true);
-            $data['default_config'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        unset($data['component_alias'], $data['default_config']);
+
+        if (array_key_exists('blocks', $data)) {
+            $rawBlocks = $data['blocks'];
+            $data['blocks'] = ($rawBlocks === null || $rawBlocks === '' || $rawBlocks === '[]')
+                ? []
+                : $this->normalizeSafely($normalizer, $rawBlocks, 'header', $data['slug'])['blocks'];
         }
 
-        if (isset($data['blocks']) && is_string($data['blocks'])) {
-            $decoded = json_decode($data['blocks'], true);
-            $data['blocks'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        try {
+            $preset->update($data);
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('بروزرسانی قالب هدر', $e);
         }
-
-        $preset->update($data);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'headers'])
             ->with('success', "قالب هدر «{$preset->title}» بروزرسانی شد.");
@@ -741,7 +755,7 @@ class CanvasAssetAdminController extends Controller
     // FOOTER PRESETS
     // ─────────────────────────────────────────────────────────────
 
-    public function storeFooterPreset(Request $request): RedirectResponse
+    public function storeFooterPreset(Request $request, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:191',
@@ -761,32 +775,37 @@ class CanvasAssetAdminController extends Controller
         $data['current_version'] = ($data['current_version'] ?? null) ?: '1.0.0';
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
+        $data['category_label'] = trim((string) ($data['category_label'] ?? '')) !== '' ? $data['category_label'] : 'فوتر';
 
-        if (isset($data['blocks']) && is_string($data['blocks'])) {
-            $decoded = json_decode($data['blocks'], true);
-            $data['blocks'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        $rawBlocks = $data['blocks'] ?? null;
+        $data['blocks'] = ($rawBlocks === null || $rawBlocks === '' || $rawBlocks === '[]')
+            ? []
+            : $this->normalizeSafely($normalizer, $rawBlocks, 'footer', $data['slug'])['blocks'];
+
+        try {
+            $preset = CanvasFooterPreset::create($data);
+
+            CanvasAssetVersion::firstOrCreate(
+                [
+                    'asset_kind' => AssetRef::KIND_FOOTER,
+                    'asset_slug' => $preset->slug,
+                    'version' => $preset->current_version,
+                ],
+                [
+                    'changelog' => 'نسخه اولیه قالب فوتر',
+                    'published_by_admin_id' => Auth::id(),
+                    'published_at' => now(),
+                ]
+            );
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('ایجاد قالب فوتر', $e);
         }
-
-        $preset = CanvasFooterPreset::create($data);
-
-        CanvasAssetVersion::firstOrCreate(
-            [
-                'asset_kind' => AssetRef::KIND_FOOTER,
-                'asset_slug' => $preset->slug,
-                'version' => $preset->current_version,
-            ],
-            [
-                'changelog' => 'نسخه اولیه قالب فوتر',
-                'published_by_admin_id' => Auth::id(),
-                'published_at' => now(),
-            ]
-        );
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'footers'])
             ->with('success', "قالب فوتر «{$preset->title}» ایجاد شد.");
     }
 
-    public function updateFooterPreset(Request $request, CanvasFooterPreset $preset): RedirectResponse
+    public function updateFooterPreset(Request $request, CanvasFooterPreset $preset, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:191',
@@ -804,13 +823,20 @@ class CanvasAssetAdminController extends Controller
         $data['slug'] = Str::slug($data['slug']);
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
+        $data['category_label'] = trim((string) ($data['category_label'] ?? '')) !== '' ? $data['category_label'] : 'فوتر';
 
-        if (isset($data['blocks']) && is_string($data['blocks'])) {
-            $decoded = json_decode($data['blocks'], true);
-            $data['blocks'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        if (array_key_exists('blocks', $data)) {
+            $rawBlocks = $data['blocks'];
+            $data['blocks'] = ($rawBlocks === null || $rawBlocks === '' || $rawBlocks === '[]')
+                ? []
+                : $this->normalizeSafely($normalizer, $rawBlocks, 'footer', $data['slug'])['blocks'];
         }
 
-        $preset->update($data);
+        try {
+            $preset->update($data);
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('بروزرسانی قالب فوتر', $e);
+        }
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'footers'])
             ->with('success', "قالب فوتر «{$preset->title}» بروزرسانی شد.");
@@ -881,7 +907,7 @@ class CanvasAssetAdminController extends Controller
     // SECTION PRESETS
     // ─────────────────────────────────────────────────────────────
 
-    public function storeSectionPreset(Request $request): RedirectResponse
+    public function storeSectionPreset(Request $request, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:191',
@@ -901,32 +927,37 @@ class CanvasAssetAdminController extends Controller
         $data['current_version'] = ($data['current_version'] ?? null) ?: '1.0.0';
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
+        $data['category_label'] = trim((string) ($data['category_label'] ?? '')) !== '' ? $data['category_label'] : 'سکشن';
 
-        if (isset($data['blocks']) && is_string($data['blocks'])) {
-            $decoded = json_decode($data['blocks'], true);
-            $data['blocks'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        $rawBlocks = $data['blocks'] ?? null;
+        $data['blocks'] = ($rawBlocks === null || $rawBlocks === '' || $rawBlocks === '[]')
+            ? []
+            : $this->normalizeSafely($normalizer, $rawBlocks, 'section', $data['slug'])['blocks'];
+
+        try {
+            $preset = CanvasSectionPreset::create($data);
+
+            CanvasAssetVersion::firstOrCreate(
+                [
+                    'asset_kind' => AssetRef::KIND_SECTION,
+                    'asset_slug' => $preset->slug,
+                    'version' => $preset->current_version,
+                ],
+                [
+                    'changelog' => 'نسخه اولیه سکشن آماده',
+                    'published_by_admin_id' => Auth::id(),
+                    'published_at' => now(),
+                ]
+            );
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('ایجاد سکشن آماده', $e);
         }
-
-        $preset = CanvasSectionPreset::create($data);
-
-        CanvasAssetVersion::firstOrCreate(
-            [
-                'asset_kind' => AssetRef::KIND_SECTION,
-                'asset_slug' => $preset->slug,
-                'version' => $preset->current_version,
-            ],
-            [
-                'changelog' => 'نسخه اولیه سکشن آماده',
-                'published_by_admin_id' => Auth::id(),
-                'published_at' => now(),
-            ]
-        );
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'sections'])
             ->with('success', "سکشن آماده «{$preset->title}» ایجاد شد.");
     }
 
-    public function updateSectionPreset(Request $request, CanvasSectionPreset $preset): RedirectResponse
+    public function updateSectionPreset(Request $request, CanvasSectionPreset $preset, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
     {
         $data = $request->validate([
             'title' => 'required|string|max:191',
@@ -945,12 +976,18 @@ class CanvasAssetAdminController extends Controller
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
 
-        if (isset($data['blocks']) && is_string($data['blocks'])) {
-            $decoded = json_decode($data['blocks'], true);
-            $data['blocks'] = json_last_error() === JSON_ERROR_NONE ? $decoded : [];
+        if (array_key_exists('blocks', $data)) {
+            $rawBlocks = $data['blocks'];
+            $data['blocks'] = ($rawBlocks === null || $rawBlocks === '' || $rawBlocks === '[]')
+                ? []
+                : $this->normalizeSafely($normalizer, $rawBlocks, 'section', $data['slug'])['blocks'];
         }
 
-        $preset->update($data);
+        try {
+            $preset->update($data);
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('بروزرسانی سکشن آماده', $e);
+        }
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'sections'])
             ->with('success', "سکشن آماده «{$preset->title}» بروزرسانی شد.");
@@ -1666,11 +1703,300 @@ class CanvasAssetAdminController extends Controller
     }
 
     // ─────────────────────────────────────────────────────────────
+    // ─────────────────────────────────────────────────────────────
+    // FLEXIBLE CANVAS ASSET INTAKE (Elementor / assistant / canonical)
+    // ─────────────────────────────────────────────────────────────
+
+    /**
+     * Single entry point behind the "convert & save" dialog.
+     *
+     * Accepts a standard Canvas JSON document, the canonical preset format
+     * ({preset_key, schema, default_props}), an editor block, a raw Elementor
+     * export or a Persian description (description is turned into a header
+     * blueprint before it reaches this method). Every invalid document is
+     * answered with a Persian 422; nothing reaches the DB unvalidated.
+     */
+    public function storeAsset(Request $request, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
+    {
+        $data = $request->validate([
+            'kind' => ['required', Rule::in(['header', 'footer', 'section'])],
+            'title' => 'required|string|max:191',
+            'slug' => 'nullable|string|max:100',
+            'description' => 'nullable|string|max:2000',
+            'category_label' => 'nullable|string|max:100',
+            'preview_image' => 'nullable|string|max:255',
+            'access_type' => ['nullable', Rule::in(['free', 'paid'])],
+            'price' => 'nullable|numeric|min:0',
+            'discount_price' => 'nullable|numeric|min:0',
+            'current_version' => 'nullable|string|max:20',
+            'is_active' => 'nullable|boolean',
+            'sort_order' => 'nullable|integer',
+            'blocks' => 'required',
+        ]);
+
+        $kind = (string) $data['kind'];
+        [$table, $modelClass, $assetKind] = $this->presetTarget($kind);
+
+        if (! Schema::hasTable($table)) {
+            throw ValidationException::withMessages([
+                'blocks' => 'جدول ' . $table . ' روی این نسخه نصب نشده است؛ ابتدا مایگریشن‌ها را اجرا کنید.',
+            ]);
+        }
+
+        $slug = Str::slug((string) ($data['slug'] ?? ''));
+        if ($slug === '') {
+            $slug = Str::slug($kind . '-' . (string) $data['title']);
+        }
+        if ($slug === '') {
+            $slug = $kind . '-' . Str::lower(Str::random(8));
+        }
+        $slug = $this->uniquePresetSlug($table, $slug);
+
+        $normalized = $this->normalizeSafely($normalizer, $data['blocks'], $kind, $slug);
+
+        $accessType = $data['access_type'] ?? 'free';
+        $price = $accessType === 'free' ? 0 : (int) ($data['price'] ?? 0);
+        $version = ($data['current_version'] ?? null) ?: '1.0.0';
+
+        $payload = [
+            'title' => $data['title'],
+            'slug' => $slug,
+            'description' => $data['description'] ?? null,
+            'category_label' => trim((string) ($data['category_label'] ?? '')) !== ''
+                ? $data['category_label']
+                : $this->defaultCategoryLabel($kind),
+            'preview_image' => $data['preview_image'] ?? null,
+            'blocks' => $normalized['blocks'],
+            'access_type' => $accessType,
+            'price' => $price,
+            'discount_price' => $data['discount_price'] ?? null,
+            'current_version' => $version,
+            'is_active' => $request->has('is_active') ? $request->boolean('is_active') : true,
+            'sort_order' => (int) ($data['sort_order'] ?? 0),
+        ];
+
+        try {
+            $preset = $this->createPreset($kind, $payload, $normalized, $version);
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('ذخیرهٔ دارایی Canvas', $e);
+        }
+
+        $message = sprintf('دارایی «%s» با شناسهٔ %s ایجاد شد.', $preset->title, $preset->slug);
+        if ($normalized['source'] === 'elementor') {
+            $message .= ' کد المنتور به صورت خودکار به هدر Canvas تبدیل شد.';
+        } elseif ($normalized['source'] === 'assistant') {
+            $message .= ' قالب از توضیح فارسی ساخته شد.';
+        }
+        if ($normalized['warnings'] !== []) {
+            $message .= sprintf(' (%d هشدار تبدیل ثبت شد.)', count($normalized['warnings']));
+        }
+
+        return redirect()
+            ->route('admin.canvas-assets.index', ['tab' => $this->presetTab($kind)])
+            ->with('success', $message)
+            ->with('conversion_warnings', $normalized['warnings']);
+    }
+
+    /**
+     * Converts a pasted Elementor document or a Persian description into
+     * canonical Canvas JSON without saving anything (the admin reviews it in
+     * the JSON box first). Always JSON, always 200 or a Persian 422.
+     */
+    public function convertPayload(Request $request, CanvasAssetPayloadNormalizer $normalizer): JsonResponse
+    {
+        $data = $request->validate([
+            'kind' => ['nullable', Rule::in(['header', 'footer', 'section'])],
+            'payload' => 'nullable|string',
+            'description' => 'nullable|string|max:2000',
+            'title' => 'nullable|string|max:191',
+            'elementor_file' => 'nullable|file|max:10240',
+        ]);
+
+        $kind = $data['kind'] ?? 'header';
+
+        $raw = null;
+        if ($request->hasFile('elementor_file')) {
+            $raw = (string) file_get_contents($request->file('elementor_file')->getRealPath());
+        } elseif (isset($data['payload']) && trim((string) $data['payload']) !== '') {
+            $raw = $data['payload'];
+        }
+
+        if ($raw !== null) {
+            $result = $this->normalizeSafely($normalizer, $raw, $kind);
+        } elseif (trim((string) ($data['description'] ?? '')) !== '') {
+            $result = $this->describeSafely($normalizer, (string) $data['description'], $kind);
+        } else {
+            throw ValidationException::withMessages([
+                'payload' => 'کد/فایل المنتور یا توضیح فارسی قالب را وارد کنید.',
+            ]);
+        }
+
+        $json = json_encode($result['blocks'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+
+        return response()->json([
+            'ok' => true,
+            'kind' => $result['kind'],
+            'source' => $result['source'],
+            'blocks' => $result['blocks'],
+            'json' => $json !== false ? $json : '[]',
+            'warnings' => array_values($result['warnings']),
+            'meta' => $result['meta'],
+            'suggested_title' => $result['meta']['title'] ?? ($data['title'] ?? ''),
+            'suggested_slug' => $result['meta']['suggested_slug'] ?? '',
+        ]);
+    }
+
+    /**
+     * @return array{0: string, 1: class-string, 2: string}
+     */
+    private function presetTarget(string $kind): array
+    {
+        return match ($kind) {
+            'footer' => ['canvas_footer_presets', CanvasFooterPreset::class, AssetRef::KIND_FOOTER],
+            'section' => ['canvas_section_presets', CanvasSectionPreset::class, AssetRef::KIND_SECTION],
+            default => ['canvas_header_presets', CanvasHeaderPreset::class, AssetRef::KIND_HEADER],
+        };
+    }
+
+    /**
+     * Writes the preset row and its first SemVer record in one transaction.
+     */
+    private function createPreset(string $kind, array $payload, array $normalized, string $version)
+    {
+        [, $modelClass, $assetKind] = $this->presetTarget($kind);
+
+        return DB::transaction(function () use ($modelClass, $payload, $assetKind, $version, $normalized) {
+            $preset = $modelClass::create($payload);
+
+            CanvasAssetVersion::firstOrCreate(
+                [
+                    'asset_kind' => $assetKind,
+                    'asset_slug' => $preset->slug,
+                    'version' => $version,
+                ],
+                [
+                    'changelog' => $normalized['source'] === 'elementor'
+                        ? 'نسخه اولیه — تبدیل خودکار از المنتور'
+                        : ($normalized['source'] === 'assistant'
+                            ? 'نسخه اولیه — ساخت سریع از توضیح فارسی'
+                            : 'نسخه اولیه دارایی Canvas'),
+                    'snapshot_summary' => [
+                        'name' => $preset->title,
+                        'block_type' => $normalized['blocks'][0]['type'] ?? null,
+                        'blocks' => count($normalized['blocks']),
+                        'source' => $normalized['source'],
+                        'access_type' => $payload['access_type'],
+                        'price' => $payload['price'],
+                    ],
+                    'published_by_admin_id' => Auth::id(),
+                    'published_at' => now(),
+                ]
+            );
+
+            return $preset;
+        });
+    }
+
+    private function firstValidationMessage(ValidationException $e): string
+    {
+        $messages = collect($e->errors())->flatten()->filter()->values();
+
+        return (string) ($messages->first() ?? 'دادهٔ ورودی نامعتبر است.');
+    }
+
+    private function defaultCategoryLabel(string $kind): string
+    {
+        return match ($kind) {
+            'footer' => 'فوتر',
+            'section' => 'سکشن',
+            default => 'ناوبری',
+        };
+    }
+
+    private function presetTab(string $kind): string
+    {
+        return match ($kind) {
+            'footer' => 'footers',
+            'section' => 'sections',
+            default => 'headers',
+        };
+    }
+
+    private function uniquePresetSlug(string $table, string $slug): string
+    {
+        $slug = trim((string) Str::limit($slug, 90, ''), '-');
+        $base = $slug !== '' ? $slug : 'canvas-asset';
+        $candidate = $base;
+        $suffix = 2;
+
+        while (DB::table($table)->where('slug', $candidate)->exists()) {
+            $candidate = $base . '-' . $suffix;
+            $suffix++;
+
+            if ($suffix > 99) {
+                $candidate = $base . '-' . Str::lower(Str::random(6));
+                break;
+            }
+        }
+
+        return $candidate;
+    }
+
+    /**
+     * Turns any persistence failure into a Persian validation error so the
+     * admin form never receives an HTTP 500.
+     */
+    /**
+     * @param  mixed  $raw
+     * @return array{blocks: array, kind: string, source: string, warnings: array, meta: array}
+     */
+    private function normalizeSafely(CanvasAssetPayloadNormalizer $normalizer, $raw, string $kind, string $slug = ''): array
+    {
+        try {
+            return $normalizer->normalize($raw, $kind, $slug);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('اعتبارسنجی JSON دارایی Canvas', $e);
+        }
+    }
+
+    private function describeSafely(CanvasAssetPayloadNormalizer $normalizer, string $description, string $kind): array
+    {
+        try {
+            return $normalizer->fromDescription($description, $kind);
+        } catch (ValidationException $e) {
+            throw $e;
+        } catch (\Throwable $e) {
+            throw $this->persistFailure('ساخت دارایی از توضیح فارسی', $e);
+        }
+    }
+
+    private function persistFailure(string $action, \Throwable $e): ValidationException
+    {
+        if ($e instanceof ValidationException) {
+            return $e;
+        }
+
+        Log::error('Canvas asset persistence failed', [
+            'action' => $action,
+            'exception' => $e::class,
+            'message' => $e->getMessage(),
+        ]);
+
+        return ValidationException::withMessages([
+            'blocks' => $action . ' انجام نشد: ' . Str::limit($e->getMessage(), 180, '…') . ' — جزئیات در لاگ سرور ثبت شد.',
+        ]);
+    }
+
     // BULK JSON IMPORT
     // ─────────────────────────────────────────────────────────────
 
-    public function importJson(Request $request, \App\Services\AssetProvisioning\CanvasAssetImportService $importer): RedirectResponse
-    {
+    public function importJson(
+        Request $request,
+        \App\Services\AssetProvisioning\CanvasAssetImportService $importer,
+        CanvasAssetPayloadNormalizer $normalizer
+    ): RedirectResponse {
         $request->validate([
             'json_file' => 'nullable|file|max:10240',
             'json_text' => 'nullable|string',
@@ -1687,9 +2013,24 @@ class CanvasAssetAdminController extends Controller
             return redirect()->back()->with('error', 'لطفاً فایل JSON را انتخاب کرده یا متن JSON را وارد کنید.');
         }
 
-        $data = json_decode($raw, true);
-        if (!is_array($data)) {
-            return redirect()->back()->with('error', 'فرمت فایل یا متن JSON نامعتبر است.');
+        try {
+            $data = $normalizer->decode((string) $raw);
+        } catch (ValidationException $e) {
+            return redirect()->back()
+                ->with('error', 'فرمت فایل یا متن JSON نامعتبر است. ' . $this->firstValidationMessage($e))
+                ->withErrors($e->validator);
+        }
+
+        $bulkKeys = [
+            'button_packs', 'button_presets', 'icon_packs', 'icon_items', 'header_presets',
+            'footer_presets', 'section_presets', 'motion_graphics', 'button_libraries', 'icon_libraries',
+        ];
+
+        // A single Elementor/canonical/editor document pasted into the bulk
+        // dialog used to reach the importer and fail. Route it through the
+        // converter and store it as one header asset instead.
+        if (array_intersect(array_keys($data), $bulkKeys) === []) {
+            return $this->importSingleAsset($data, $normalizer);
         }
 
         try {
@@ -1705,9 +2046,79 @@ class CanvasAssetAdminController extends Controller
                 $summary['versions']
             );
             return redirect()->back()->with('success', $msg);
+        } catch (ValidationException $e) {
+            return redirect()->back()
+                ->with('error', $this->firstValidationMessage($e))
+                ->withErrors($e->validator);
         } catch (\Throwable $e) {
-            return redirect()->back()->with('error', 'خطا در ورود اطلاعات: ' . $e->getMessage());
+            Log::error('Canvas bulk import failed', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            return redirect()->back()->with('error', 'خطا در ورود اطلاعات: ' . Str::limit($e->getMessage(), 200, '…'));
         }
+    }
+
+    private function importSingleAsset(array $data, CanvasAssetPayloadNormalizer $normalizer): RedirectResponse
+    {
+        try {
+            $normalized = $this->normalizeSafely($normalizer, $data, 'header');
+        } catch (ValidationException $e) {
+            return redirect()->back()
+                ->with('error', $this->firstValidationMessage($e))
+                ->withErrors($e->validator);
+        }
+
+        if (! Schema::hasTable('canvas_header_presets')) {
+            return redirect()->back()->with('error', 'جدول canvas_header_presets نصب نشده است.');
+        }
+
+        $title = trim((string) ($normalized['meta']['title'] ?? ''));
+        if ($title === '') {
+            $title = 'هدر واردشده ' . now()->format('Y-m-d H:i');
+        }
+
+        $slug = Str::slug('header-import-' . now()->format('YmdHis'));
+        if ($slug === '') {
+            $slug = 'header-import-' . Str::lower(Str::random(6));
+        }
+        $slug = $this->uniquePresetSlug('canvas_header_presets', $slug);
+
+        $payload = [
+            'title' => $title,
+            'slug' => $slug,
+            'description' => null,
+            'category_label' => 'ناوبری',
+            'preview_image' => null,
+            'blocks' => $normalized['blocks'],
+            'access_type' => 'free',
+            'price' => 0,
+            'discount_price' => null,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+            'sort_order' => 0,
+        ];
+
+        try {
+            $preset = $this->createPreset('header', $payload, $normalized, '1.0.0');
+        } catch (\Throwable $e) {
+            Log::error('Canvas single asset import failed', [
+                'exception' => $e::class,
+                'message' => $e->getMessage(),
+            ]);
+
+            return redirect()->back()->with('error', 'خطا در ورود اطلاعات: ' . Str::limit($e->getMessage(), 200, '…'));
+        }
+
+        $msg = sprintf('دارایی «%s» (شناسه: %s) از فایل ورودی ساخته شد.', $preset->title, $preset->slug);
+        if ($normalized['source'] === 'elementor') {
+            $msg .= ' کد المنتور به صورت خودکار تبدیل شد.';
+        }
+
+        return redirect()->route('admin.canvas-assets.index', ['tab' => 'headers'])
+            ->with('success', $msg)
+            ->with('conversion_warnings', $normalized['warnings']);
     }
 
     // ─────────────────────────────────────────────────────────────

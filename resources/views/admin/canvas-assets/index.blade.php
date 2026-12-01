@@ -33,6 +33,16 @@
             </ul>
         </div>
     @endif
+    @if(session('conversion_warnings') && count((array) session('conversion_warnings')))
+        <div class="bg-amber-50 border border-amber-200 text-amber-900 px-4 py-3 rounded-xl text-sm space-y-1">
+            <div class="font-bold text-xs">گزارش تبدیل خودکار (برای بازبینی):</div>
+            <ul class="list-disc list-inside text-xs space-y-0.5">
+                @foreach((array) session('conversion_warnings') as $warning)
+                    <li>{{ $warning }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     <!-- Top Navigation Tabs -->
     <div class="bg-white rounded-2xl border border-gray-100 shadow-sm p-2 flex flex-wrap gap-2 items-center justify-between">
@@ -110,6 +120,11 @@
                     <span>پاک‌سازی گرنت‌های یتیم</span>
                 </button>
             </form>
+            <button type="button" @click="openAiModal()"
+                    class="px-3.5 py-2 bg-gradient-to-l from-fuchsia-600 to-indigo-600 hover:from-fuchsia-700 hover:to-indigo-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                <span>تبدیل خودکار کد المنتور / ساخت سریع با هوش مصنوعی</span>
+            </button>
             <button type="button" @click="importModalOpen = true"
                     class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition shadow-sm flex items-center gap-1.5">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
@@ -1879,6 +1894,140 @@
     </div>
 
     <!-- ===================================================================== -->
+    <!-- MODAL: ELEMENTOR CONVERTER / AI QUICK BUILD -->
+    <!-- ===================================================================== -->
+    <div x-show="aiModalOpen" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm flex items-start justify-center p-4">
+        <div @click.away="aiModalOpen = false" class="bg-white rounded-2xl max-w-4xl w-full p-6 shadow-2xl border border-gray-100 space-y-4 text-right my-6">
+            <div class="flex items-center justify-between pb-3 border-b border-gray-100">
+                <div class="flex items-center gap-2">
+                    <div class="w-9 h-9 rounded-xl bg-gradient-to-l from-fuchsia-600 to-indigo-600 text-white flex items-center justify-center">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"></path></svg>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-gray-900 text-base">تبدیل خودکار کد المنتور / ساخت سریع با هوش مصنوعی</h3>
+                        <p class="text-xs text-gray-500 mt-0.5">کد المنتور را بچسبانید یا قالب را با یک توضیح فارسی بسازید؛ خروجی استاندارد Canvas قبل از ذخیره در کادر JSON نمایش داده می‌شود.</p>
+                    </div>
+                </div>
+                <button type="button" @click="aiModalOpen = false" class="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 p-1 bg-gray-100 rounded-xl text-xs font-semibold">
+                <button type="button" @click="aiTab = 'elementor'"
+                        :class="aiTab === 'elementor' ? 'bg-white text-indigo-700 shadow-sm' : 'text-gray-500'"
+                        class="py-2 rounded-lg transition">۱) تبدیل کد المنتور</button>
+                <button type="button" @click="aiTab = 'assistant'"
+                        :class="aiTab === 'assistant' ? 'bg-white text-fuchsia-700 shadow-sm' : 'text-gray-500'"
+                        class="py-2 rounded-lg transition">۲) ساخت سریع با توضیح فارسی</button>
+            </div>
+
+            <form method="POST" action="{{ route('admin.canvas-assets.assets.store') }}" class="space-y-4" @submit="aiError = ''">
+                @csrf
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div class="md:col-span-1">
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">نوع دارایی</label>
+                        <select name="kind" x-model="aiKind" class="w-full text-xs rounded-xl border-gray-200">
+                            <option value="header">هدر (nav_header)</option>
+                            <option value="footer">فوتر (nav_footer)</option>
+                            <option value="section">سکشن آماده</option>
+                        </select>
+                        <span class="text-[11px] text-gray-400 mt-1 block">تبدیل خودکار المنتور و دستیار فارسی فعلاً برای «هدر» است.</span>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">عنوان دارایی</label>
+                        <input type="text" name="title" x-model="aiTitle" required class="w-full text-xs rounded-xl border-gray-200" placeholder="مثلاً: هدر شیشه‌ای فروشگاه">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">شناسه (Slug) — اختیاری</label>
+                        <input type="text" name="slug" x-model="aiSlug" dir="ltr" class="w-full text-xs font-mono rounded-xl border-gray-200" placeholder="header-glass-shop">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">دسترسی</label>
+                        <select name="access_type" x-model="aiAccessType" class="w-full text-xs rounded-xl border-gray-200">
+                            <option value="free">رایگان</option>
+                            <option value="paid">فروشی</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">قیمت (تومان)</label>
+                        <input type="number" name="price" x-model="aiPrice" min="0" :disabled="aiAccessType === 'free'"
+                               class="w-full text-xs rounded-xl border-gray-200 disabled:bg-gray-50" placeholder="0">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">دسته‌بندی</label>
+                        <input type="text" name="category_label" class="w-full text-xs rounded-xl border-gray-200" placeholder="ناوبری / فوتر / سکشن">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">وضعیت</label>
+                        <input type="hidden" name="is_active" value="0">
+                        <label class="flex items-center gap-2 text-xs text-gray-700 mt-2">
+                            <input type="checkbox" name="is_active" value="1" x-model="aiIsActive" class="rounded border-gray-300">
+                            <span>فعال و قابل تخصیص باشد</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div x-show="aiTab === 'elementor'" class="space-y-2">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-700 mb-1">کد/فایل JSON المنتور</label>
+                        <textarea x-model="aiSource" rows="7" dir="ltr"
+                                  class="w-full text-[11px] font-mono rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                                  placeholder='{ "title": "...", "elements": [ { "elType": "container", "elements": [ ... ] } ] }'></textarea>
+                    </div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <input type="file" accept=".json,application/json,text/plain" @change="aiLoadFile($event)"
+                               class="text-[11px] text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-xl file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 border border-gray-200 rounded-xl p-1">
+                        <button type="button" @click="aiSource = ''" class="text-[11px] text-gray-500 hover:text-gray-700">پاک کردن کد</button>
+                        <span class="text-[11px] text-gray-400">شورت‌کدها، لینک‌های فروشگاه قالب و آیکون‌های فونت به‌صورت خودکار پاک‌سازی می‌شوند.</span>
+                    </div>
+                </div>
+
+                <div x-show="aiTab === 'assistant'" class="space-y-2">
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">توضیح فارسی قالب</label>
+                    <textarea x-model="aiDescription" rows="5"
+                              class="w-full text-xs rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                              placeholder="مثلاً: هدر شیشه‌ای چسبان با پس‌زمینهٔ نیمه‌شفاف، بلور ۱۶ پیکسل، گردی ۱۶، منوی فروشگاه، محصولات، وبلاگ و تماس با ما، جستجو، سبد خرید و دکمهٔ «شروع خرید» با گرادیان قرمز."></textarea>
+                    <span class="text-[11px] text-gray-400 block">رنگ‌ها، افکت شیشه‌ای، گردی گوشه، چسبان بودن، منو، جستجو، سبد خرید و دکمهٔ اقدام از متن استخراج می‌شوند.</span>
+                </div>
+
+                <div class="flex items-center gap-2 flex-wrap">
+                    <button type="button" @click="aiConvert()" :disabled="aiBusy"
+                            class="px-4 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white rounded-xl shadow-sm flex items-center gap-1.5">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+                        <span x-text="aiBusy ? 'در حال تبدیل…' : 'تبدیل / تولید JSON استاندارد Canvas'"></span>
+                    </button>
+                    <span class="text-[11px] text-gray-400">ابتدا تبدیل کنید، خروجی را بازبینی و سپس ذخیره نمایید.</span>
+                </div>
+
+                <div x-show="aiError" style="display: none;" class="bg-rose-50 border border-rose-200 text-rose-800 px-3 py-2 rounded-xl text-xs" x-text="aiError"></div>
+
+                <div x-show="aiWarnings.length > 0" style="display: none;" class="bg-amber-50 border border-amber-200 text-amber-900 px-3 py-2 rounded-xl text-xs space-y-1">
+                    <div class="font-bold">گزارش تبدیل:</div>
+                    <template x-for="warning in aiWarnings" :key="warning">
+                        <div class="flex items-start gap-1"><span>•</span><span x-text="warning"></span></div>
+                    </template>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold text-gray-700 mb-1">JSON استاندارد Canvas (قابل ویرایش و ذخیره)</label>
+                    <textarea name="blocks" x-model="aiJson" rows="9" dir="ltr" required
+                              class="w-full text-[11px] font-mono rounded-xl border-gray-200 bg-gray-50 focus:bg-white"
+                              placeholder='[ { "id": "hdr_...", "type": "nav_header", "props": { ... } } ]'></textarea>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-gray-100">
+                    <button type="button" @click="aiModalOpen = false" class="px-4 py-2 text-xs font-medium text-gray-600 hover:bg-gray-100 rounded-xl">انصراف</button>
+                    <button type="submit" :disabled="aiBusy || aiJson.trim() === ''"
+                            class="px-5 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white rounded-xl shadow-sm">ذخیره دارایی جدید</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
     <!-- MODAL: BULK JSON IMPORT -->
     <!-- ===================================================================== -->
     <div x-show="importModalOpen" style="display: none;" class="fixed inset-0 z-50 overflow-y-auto bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
@@ -2060,6 +2209,23 @@ document.addEventListener('alpine:init', () => {
     versionActionUrl: '',
     versionCurrent: '',
 
+    // Elementor converter / Persian assistant quick build
+    aiModalOpen: false,
+    aiTab: 'elementor',
+    aiKind: 'header',
+    aiTitle: '',
+    aiSlug: '',
+    aiAccessType: 'free',
+    aiPrice: '',
+    aiIsActive: true,
+    aiSource: '',
+    aiDescription: '',
+    aiJson: '',
+    aiBusy: false,
+    aiError: '',
+    aiWarnings: [],
+    aiMeta: null,
+
     // Unified Commercial Pricing Modal
     priceModalOpen: false,
     priceKind: '',
@@ -2183,6 +2349,78 @@ document.addEventListener('alpine:init', () => {
         this.bulkDeleteCount = ids.length;
         this.bulkDeleteActionUrl = actionUrl;
         this.bulkDeleteModalOpen = true;
+    },
+    openAiModal() {
+        this.aiError = '';
+        this.aiWarnings = [];
+        this.aiModalOpen = true;
+    },
+    aiLoadFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            this.aiSource = String(reader.result || '');
+            this.aiTab = 'elementor';
+        };
+        reader.readAsText(file, 'utf-8');
+    },
+    aiErrorMessage(data) {
+        if (data && data.errors) {
+            const keys = Object.keys(data.errors);
+            if (keys.length > 0 && Array.isArray(data.errors[keys[0]]) && data.errors[keys[0]].length > 0) {
+                return String(data.errors[keys[0]][0]);
+            }
+        }
+        if (data && data.message) {
+            return String(data.message);
+        }
+        return 'تبدیل انجام نشد؛ ورودی را بررسی کنید.';
+    },
+    aiConvert() {
+        this.aiError = '';
+        this.aiWarnings = [];
+        this.aiBusy = true;
+
+        const body = new FormData();
+        body.append('_token', '{{ csrf_token() }}');
+        body.append('kind', this.aiKind);
+        body.append('title', this.aiTitle || '');
+
+        if (this.aiTab === 'assistant') {
+            body.append('description', this.aiDescription || '');
+        } else {
+            body.append('payload', this.aiSource || '');
+        }
+
+        fetch('{{ route('admin.canvas-assets.convert') }}', {
+            method: 'POST',
+            headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+            body: body,
+        })
+            .then((response) => response.json().catch(() => ({})).then((data) => {
+                if (!response.ok) {
+                    throw new Error(this.aiErrorMessage(data));
+                }
+                return data;
+            }))
+            .then((data) => {
+                this.aiJson = data.json || '';
+                this.aiWarnings = Array.isArray(data.warnings) ? data.warnings : [];
+                this.aiMeta = data.meta || {};
+                if (!this.aiTitle && data.suggested_title) {
+                    this.aiTitle = data.suggested_title;
+                }
+                if (!this.aiSlug && data.suggested_slug) {
+                    this.aiSlug = data.suggested_slug;
+                }
+            })
+            .catch((error) => {
+                this.aiError = error && error.message ? error.message : 'تبدیل انجام نشد.';
+            })
+            .finally(() => {
+                this.aiBusy = false;
+            });
     },
     toggleSelectAll(listName, allIds) {
         if (this[listName].length === allIds.length) {

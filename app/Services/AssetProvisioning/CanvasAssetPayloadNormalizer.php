@@ -1,0 +1,517 @@
+<?php
+
+namespace App\Services\AssetProvisioning;
+
+use Illuminate\Validation\ValidationException;
+use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
+
+/**
+ * Normalizes every JSON intake shape the Canvas asset admin panel accepts into
+ * canonical Canvas blocks, and turns bad input into a Persian 422 validation
+ * error instead of an unhandled 500.
+ *
+ * Accepted shapes:
+ *
+ *  1. Canvas editor blocks:        [{"type":"nav_header","props":{...}}]
+ *  2. Canvas editor block wrapper: {"type":"nav_header","props":{...}}
+ *  3. Canonical preset definition: {"preset_key":"...","schema":{...},"default_props":{...}}
+ *  4. Blocks wrapper:              {"blocks":[...]}
+ *  5. A bare props object:         {"header_skin":"glass_nimbus","nav_links":[...]}
+ *  6. Raw Elementor document       (delegated to ElementorToCanvasAdapter)
+ */
+class CanvasAssetPayloadNormalizer
+{
+    private const KINDS = ['header', 'footer', 'section'];
+
+    private const HEADER_SKINS = ['default', 'modern', 'glass_nimbus', 'curved'];
+
+    private const URL_KEYS = [
+        'url', 'logo_url', 'home_url', 'cta_url', 'cta2_url', 'drawer_action_url',
+        'curved_badge_url', 'image', 'logo_image', 'mobile_logo', 'preview_image',
+        'curved_circle_bg_image', 'link',
+    ];
+
+    private const BOOLEAN_KEYS = [
+        'is_active', 'sticky', 'sticky_hide_on_scroll', 'sticky_shrink', 'topbar_enable',
+        'show_search', 'show_cart', 'show_account', 'show_login_btn', 'show_register_btn',
+        'transparent_over_hero', 'cta_glow_enabled', 'phone_glow_enabled', 'mobile_glow_enabled',
+        'drawer_show_logo', 'drawer_show_search', 'drawer_show_social', 'drawer_show_ctas',
+        'curved_show_badge', 'curved_hide_circle_on_scroll', 'curved_circle_show_logo',
+        'topbar_hide_mobile', 'show_social_topbar', 'show_social_main', 'show_social_in_main_header',
+    ];
+
+    private const RANGE_KEYS = [
+        'header_radius' => [0, 80],
+        'backdrop_blur' => [0, 40],
+        'glass_bg_opacity' => [0, 100],
+        'glass_floating_top' => [0, 80],
+        'logo_height' => [16, 120],
+        'logo_height_mobile' => [16, 96],
+        'sticky_offset' => [0, 120],
+        'burger_size' => [12, 64],
+        'menu_gap' => [0, 80],
+        'menu_item_radius' => [0, 60],
+        'content_max_width' => [600, 2400],
+        'curved_pill_radius' => [0, 80],
+        'curved_sticky_logo_scale' => [0.4, 1.0],
+        'curved_circle_overlay_opacity' => [0, 100],
+        'z_index' => [0, 9999],
+    ];
+
+    public function __construct(
+        private readonly CanvasAssetContentSanitizer $sanitizer,
+        private readonly ElementorToCanvasAdapter $elementor,
+        private readonly CanvasAssetAiBlueprintGenerator $generator,
+    ) {}
+
+    /**
+     * @return array{blocks: array<int, array>, kind: string, source: string, warnings: array<int, string>, meta: array<string, mixed>}
+     *
+     * @throws ValidationException
+     */
+    public function normalize(mixed $raw, string $kind = 'header', string $presetSlug = ''): array
+    {
+        $kind = in_array($kind, self::KINDS, true) ? $kind : 'header';
+
+        if (is_string($raw)) {
+            $raw = $this->decode($raw);
+        }
+
+        if (! is_array($raw) || $raw === []) {
+            throw ValidationException::withMessages([
+                'blocks' => 'محتوای JSON خالی است؛ کد المنتور یا JSON استاندارد Canvas را وارد کنید.',
+            ]);
+        }
+
+        $warnings = [];
+        $source = 'canvas';
+        $meta = [];
+
+        // 1) Raw Elementor document.
+        if ($this->elementor->supports($raw)) {
+            if ($kind !== 'header') {
+                throw ValidationException::withMessages([
+                    'blocks' => 'تبدیل خودکار کد المنتور فعلاً برای «هدر» پشتیبانی می‌شود؛ برای فوتر/سکشن، JSON استاندارد Canvas را وارد کنید.',
+                ]);
+            }
+
+            $converted = $this->elementor->convert($raw);
+            $blocks = $this->normalizeBlocks($converted['blocks'], 'header', $presetSlug, $warnings);
+            $source = 'elementor';
+            $meta = $converted['meta'] ?? [];
+            $warnings = array_values(array_unique(array_merge($converted['warnings'] ?? [], $warnings)));
+
+            return [
+                'blocks' => $blocks,
+                'kind' => 'header',
+                'source' => $source,
+                'warnings' => $warnings,
+                'meta' => $meta,
+            ];
+        }
+
+        // 2) Blocks wrapper / list / single editor block / canonical preset.
+        $blocks = $this->extractBlocks($raw, $kind, $warnings);
+        $blocks = $this->normalizeBlocks($blocks, $kind, $presetSlug, $warnings);
+
+        if ($blocks === []) {
+            throw ValidationException::withMessages([
+                'blocks' => 'هیچ بلوک معتبری در JSON پیدا نشد؛ هر بلوک باید دارای type و props باشد.',
+            ]);
+        }
+
+        return [
+            'blocks' => $blocks,
+            'kind' => $kind,
+            'source' => $source,
+            'warnings' => array_values(array_unique($warnings)),
+            'meta' => $meta,
+        ];
+    }
+
+    /**
+     * Builds a blueprint from a Persian description (the fast AI assistant
+     * path). See CanvasAssetAiBlueprintGenerator.
+     *
+     * @return array{blocks: array<int, array>, kind: string, source: string, warnings: array<int, string>, meta: array<string, mixed>}
+     *
+     * @throws ValidationException
+     */
+    public function fromDescription(string $description, string $kind = 'header'): array
+    {
+        if (trim($description) === '') {
+            throw ValidationException::withMessages([
+                'description' => 'توضیح فارسی قالب را وارد کنید (مثلاً: هدر شیشه‌ای چسبان با منوی فروشگاه، جستجو و دکمهٔ شروع).',
+            ]);
+        }
+
+        $blueprint = $this->generator->generate($description, $kind);
+        $result = $this->normalize($blueprint['blocks'] ?? [], $kind);
+
+        $result['source'] = 'assistant';
+        $result['warnings'] = array_values(array_unique(array_merge($blueprint['warnings'] ?? [], $result['warnings'])));
+        $result['meta'] = array_merge($blueprint['meta'] ?? [], [
+            'title' => $blueprint['title'] ?? '',
+            'suggested_slug' => $blueprint['suggested_slug'] ?? '',
+        ], $result['meta']);
+
+        return $result;
+    }
+
+    /**
+     * @throws ValidationException
+     */
+    public function decode(string $json): array
+    {
+        $json = trim($json);
+
+        if ($json === '') {
+            throw ValidationException::withMessages([
+                'blocks' => 'متنی برای JSON وارد نشده است.',
+            ]);
+        }
+
+        if (! mb_check_encoding($json, 'UTF-8')) {
+            $json = mb_convert_encoding($json, 'UTF-8', 'UTF-8');
+        }
+
+        // A UTF-8 BOM makes json_decode fail on an otherwise valid document.
+        $json = ltrim($json, " \t\n\r\0\x0B\xEF\xBB\xBF");
+
+        try {
+            $decoded = json_decode($json, true, 512, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $e) {
+            $message = match ($e->getCode()) {
+                JSON_ERROR_DEPTH => 'عمق ساختار JSON بیش از حد مجاز است؛ ساختار را ساده‌تر کنید.',
+                JSON_ERROR_UTF8 => 'کاراکترهای نامعتبر (UTF-8) در JSON وجود دارد؛ فایل را با انکودینگ UTF-8 ذخیره کنید.',
+                JSON_ERROR_CTRL_CHAR => 'کاراکتر کنترلی نامعتبر در JSON وجود دارد.',
+                default => 'JSON نامعتبر است: ساختار شکسته یا ناقص است (کاما، آکولاد یا گیومهٔ جاافتاده).',
+            };
+
+            throw ValidationException::withMessages(['blocks' => $message]);
+        }
+
+        if (! is_array($decoded)) {
+            throw ValidationException::withMessages([
+                'blocks' => 'JSON باید یک شیء یا آرایه باشد؛ مقدار ساده یا رشته پذیرفته نمی‌شود.',
+            ]);
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * @return array<int, array>
+     *
+     * @throws ValidationException
+     */
+    private function extractBlocks(array $raw, string $kind, array &$warnings): array
+    {
+        if (isset($raw['blocks']) && is_array($raw['blocks'])) {
+            return $raw['blocks'];
+        }
+
+        // Single editor block: {"type":"nav_header","props":{...}}
+        if (isset($raw['type'], $raw['props']) && is_array($raw['props'])) {
+            return [$raw];
+        }
+
+        // Canonical preset definition: preset_key + schema + default_props.
+        if (isset($raw['default_props']) || isset($raw['defaultProps']) || isset($raw['preset_key']) || isset($raw['schema'])) {
+            $props = $this->canonicalProps($raw, $warnings);
+
+            return [[
+                'id' => $this->canonicalId($raw),
+                'type' => $this->typeForKind($kind),
+                'props' => $props,
+            ]];
+        }
+
+        // Bare props object.
+        if ($this->looksLikeProps($raw, $kind)) {
+            return [[
+                'id' => 'blk_' . substr(md5((string) json_encode($raw)), 0, 10),
+                'type' => $this->typeForKind($kind),
+                'props' => $raw,
+            ]];
+        }
+
+        // A plain list of blocks.
+        if (array_is_list($raw)) {
+            $blocks = [];
+            foreach ($raw as $item) {
+                if (is_array($item)) {
+                    $blocks[] = $item;
+                }
+            }
+
+            if ($blocks !== []) {
+                return $blocks;
+            }
+        }
+
+        throw ValidationException::withMessages([
+            'blocks' => 'ساختار JSON شناسایی نشد؛ باید خروجی استاندارد Canvas (type/props یا blocks) یا فایل المنتور باشد.',
+        ]);
+    }
+
+    private function canonicalProps(array $raw, array &$warnings): array
+    {
+        $props = [];
+        $schema = $raw['schema'] ?? null;
+
+        if (is_array($schema)) {
+            if (isset($schema['properties']) && is_array($schema['properties'])) {
+                foreach ($schema['properties'] as $key => $definition) {
+                    if (is_string($key) && is_array($definition) && array_key_exists('default', $definition)) {
+                        $props[$key] = $definition['default'];
+                    }
+                }
+            }
+
+            foreach (['props', 'default_props', 'defaultProps'] as $key) {
+                if (isset($schema[$key]) && is_array($schema[$key])) {
+                    $props = array_replace($props, $schema[$key]);
+                }
+            }
+
+            if ($this->looksLikeProps($schema, 'header')) {
+                $props = array_replace($props, $schema);
+            }
+
+            if (isset($schema['skin']) && is_string($schema['skin']) && ! isset($props['header_skin'])) {
+                $props['header_skin'] = $schema['skin'];
+            }
+        }
+
+        foreach (['default_props', 'defaultProps', 'default_config'] as $key) {
+            $value = $raw[$key] ?? null;
+            if (is_string($value)) {
+                try {
+                    $value = json_decode($value, true, 64, JSON_THROW_ON_ERROR);
+                } catch (\JsonException) {
+                    $value = null;
+                    $warnings[] = 'default_props رشته‌ای نامعتبر بود و نادیده گرفته شد.';
+                }
+            }
+
+            if (is_array($value)) {
+                $props = array_replace($props, $value);
+            }
+        }
+
+        if ($props === []) {
+            throw ValidationException::withMessages([
+                'blocks' => 'ساختار preset_key/schema/default_props شناسایی شد اما هیچ default_props معتبری نداشت.',
+            ]);
+        }
+
+        return $props;
+    }
+
+    private function canonicalId(array $raw): string
+    {
+        $key = $raw['preset_key'] ?? $raw['presetKey'] ?? '';
+        $key = is_string($key) ? preg_replace('/[^a-z0-9_]+/i', '_', strtolower($key)) : '';
+
+        return 'blk_' . (trim((string) $key, '_') !== '' ? trim((string) $key, '_') : 'preset');
+    }
+
+    /**
+     * @param  array<int, mixed>  $blocks
+     * @return array<int, array{id: string, type: string, props: array}>
+     *
+     * @throws ValidationException
+     */
+    private function normalizeBlocks(array $blocks, string $kind, string $presetSlug, array &$warnings): array
+    {
+        $normalized = [];
+
+        foreach (array_values($blocks) as $index => $block) {
+            if (! is_array($block)) {
+                continue;
+            }
+
+            $props = $block['props'] ?? null;
+
+            if (! is_array($props)) {
+                // A block without props may itself be the props bag.
+                $props = array_filter($block, fn ($key) => is_string($key) && ! in_array($key, ['id', 'type', 'block_type', 'skin'], true), ARRAY_FILTER_USE_KEY);
+            }
+
+            if ($props === []) {
+                continue;
+            }
+
+            $props = $this->sanitizeProps($props, $kind, $warnings);
+
+            if ($presetSlug !== '') {
+                $props['_preset_slug'] = $presetSlug;
+            }
+
+            if ($kind === 'header') {
+                $this->assertHeaderProps($props, $index);
+            }
+
+            $id = $block['id'] ?? $block['key'] ?? '';
+            $id = is_string($id) ? strtolower(preg_replace('/[^a-z0-9_]+/i', '_', $id) ?? '') : '';
+            $id = trim($id, '_');
+
+            $normalized[] = [
+                'id' => $id !== '' ? $id : 'blk_' . substr(md5((string) json_encode($props)), 0, 10),
+                'type' => $this->typeForKind($kind),
+                'props' => $props,
+            ];
+        }
+
+        // Final safety net: a payload the JSON encoder rejects must never
+        // reach Eloquent's array cast (that is where the 500 used to come from).
+        $encoded = json_encode($normalized, JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+        if ($encoded === false) {
+            throw ValidationException::withMessages([
+                'blocks' => 'JSON نهایی قابل ذخیره نیست: ' . json_last_error_msg(),
+            ]);
+        }
+
+        return $normalized;
+    }
+
+    private function assertHeaderProps(array $props, int $index): void
+    {
+        $hasLinks = isset($props['nav_links']) && is_array($props['nav_links']) && $props['nav_links'] !== [];
+        $recognized = array_intersect(array_keys($props), array_keys(SharedHeaderSchema::schema()));
+
+        // Partial header props are legitimate (a skin-only block such as
+        // {"header_skin":"modern"} relies on the runtime defaults), but a bag
+        // of unknown keys means the payload contract was not understood.
+        if (! $hasLinks && $recognized === []) {
+            throw ValidationException::withMessages([
+                'blocks' => 'بلوک هدر ' . ($index + 1) . ' با قرارداد Canvas سازگار نیست: هیچ کلید معتبری از تنظیمات هدر ندارد (مانند nav_links، header_skin، logo_text).',
+            ]);
+        }
+    }
+
+    /**
+     * Recursively sanitises props; unknown values are cleaned, not trusted.
+     */
+    private function sanitizeProps(array $props, string $kind, array &$warnings, int $depth = 0): array
+    {
+        if ($depth > 6) {
+            return [];
+        }
+
+        $clean = [];
+
+        foreach ($props as $key => $value) {
+            if (! is_string($key) || $key === '' || str_starts_with($key, '__')) {
+                continue;
+            }
+
+            if (is_array($value)) {
+                if ($key === 'nav_links') {
+                    $links = $this->sanitizer->normalizeNavLinks($value, [], 12);
+                    if ($links === []) {
+                        $warnings[] = 'آیتم‌های منوی ناوبری خالی/نامعتبر بودند و منوی استاندارد Canvas جایگزین شد.';
+                    }
+                    $clean[$key] = $links;
+                    continue;
+                }
+
+                if (array_is_list($value)) {
+                    $list = [];
+                    foreach (array_slice($value, 0, 50) as $entry) {
+                        if (is_array($entry)) {
+                            $list[] = $this->sanitizeProps($entry, $kind, $warnings, $depth + 1);
+                        } elseif (is_int($entry) || is_float($entry) || is_bool($entry)) {
+                            $list[] = $entry;
+                        } elseif (is_string($entry)) {
+                            $list[] = $this->sanitizer->cleanText($entry, 500);
+                        }
+                    }
+                    $clean[$key] = $list;
+                    continue;
+                }
+
+                $clean[$key] = $this->sanitizeProps($value, $kind, $warnings, $depth + 1);
+                continue;
+            }
+
+            if ($value === null) {
+                continue;
+            }
+
+            if (in_array($key, self::BOOLEAN_KEYS, true)) {
+                $clean[$key] = (bool) filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+                continue;
+            }
+
+            if (in_array($key, self::URL_KEYS, true)) {
+                $clean[$key] = $this->sanitizer->sanitizeUrl($value, $key === 'url' ? '#' : '');
+                continue;
+            }
+
+            if (isset(self::RANGE_KEYS[$key]) && is_numeric($value)) {
+                $clean[$key] = max(self::RANGE_KEYS[$key][0], min(self::RANGE_KEYS[$key][1], (float) $value));
+                if (floor($clean[$key]) === $clean[$key]) {
+                    $clean[$key] = (int) $clean[$key];
+                }
+                continue;
+            }
+
+            if ($this->isColorKey($key)) {
+                $color = $this->sanitizer->cleanColor($value);
+                if ($color === null) {
+                    $warnings[] = 'رنگ نامعتبر در کلید «' . $key . '» حذف شد.';
+                    continue;
+                }
+                $clean[$key] = $color;
+                continue;
+            }
+
+            if ($key === 'header_skin' || $key === 'skin') {
+                $skin = is_string($value) ? strtolower(trim($value)) : '';
+                $clean[$key] = in_array($skin, self::HEADER_SKINS, true) ? $skin : 'default';
+                continue;
+            }
+
+            if (is_bool($value) || is_int($value) || is_float($value)) {
+                $clean[$key] = $value;
+                continue;
+            }
+
+            if (is_string($value)) {
+                $clean[$key] = $this->sanitizer->cleanText($value, 1000);
+                continue;
+            }
+        }
+
+        return $clean;
+    }
+
+    private function isColorKey(string $key): bool
+    {
+        return str_ends_with($key, '_color')
+            || in_array($key, ['bg_color', 'text_color', 'ink_color', 'menu_color', 'drawer_bg', 'drawer_text', 'ctaColor', 'burger_color'], true);
+    }
+
+    private function looksLikeProps(array $value, string $kind): bool
+    {
+        $schemaKeys = array_keys(SharedHeaderSchema::schema());
+
+        if ($kind === 'header') {
+            $hits = array_intersect(array_keys($value), $schemaKeys);
+            return count($hits) >= 2 || isset($value['nav_links']);
+        }
+
+        return isset($value['type']) || isset($value['props']);
+    }
+
+    private function typeForKind(string $kind): string
+    {
+        return match ($kind) {
+            'footer' => 'nav_footer',
+            'section' => 'section',
+            default => 'nav_header',
+        };
+    }
+}

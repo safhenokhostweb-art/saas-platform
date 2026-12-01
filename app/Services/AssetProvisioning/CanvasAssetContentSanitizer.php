@@ -1,0 +1,466 @@
+<?php
+
+namespace App\Services\AssetProvisioning;
+
+/**
+ * Shared text / URL / icon / color sanitizer for Canvas asset intake.
+ *
+ * Elementor exports (and hand-written payloads) routinely carry WordPress
+ * shortcodes, foreign landing-page links, icon-font class names and
+ * non-UTF-8 bytes. Every value that reaches a Canvas preset must be neutral
+ * before it is stored, so both the Elementor converter and the flexible
+ * payload normalizer go through this single implementation.
+ */
+class CanvasAssetContentSanitizer
+{
+    /** Domains of the template shops that must never leak into a Canvas asset. */
+    public const BLOCKED_HOSTS = ['proelement.ir', 'shomastudio.ir'];
+
+    /**
+     * Font-icon / eicon class tokens mapped onto the internal SVG catalog
+     * (packages/saas-platform/modules/theme-runtime/resources/icons).
+     *
+     * @var array<string, string>
+     */
+    private const ICONS = [
+        'home' => 'house',
+        'house' => 'house',
+        'homepage' => 'house',
+        'cart' => 'shopping-cart',
+        'cart-icon' => 'shopping-cart',
+        'shopping-cart' => 'shopping-cart',
+        'basket' => 'shopping-basket',
+        'shopping-basket' => 'shopping-basket',
+        'bag' => 'shopping-bag',
+        'shopping-bag' => 'shopping-bag',
+        'shop' => 'store',
+        'store' => 'store',
+        'storefront' => 'store',
+        'package' => 'package',
+        'box' => 'box',
+        'truck' => 'truck',
+        'shipping' => 'truck',
+        'credit-card' => 'credit-card',
+        'wallet' => 'wallet',
+        'banknote' => 'banknote',
+        'coins' => 'coins',
+        'receipt' => 'receipt',
+        'tag' => 'tag',
+        'tags' => 'tags',
+        'price' => 'tag',
+        'pricing' => 'tag',
+        'percent' => 'percent',
+        'discount' => 'badge-percent',
+        'sale' => 'badge-percent',
+        'offer' => 'badge-percent',
+        'gift' => 'gift',
+        'barcode' => 'barcode',
+        'product' => 'package',
+        'book' => 'book-open',
+        'book-open' => 'book-open',
+        'blog' => 'book-open',
+        'news' => 'book-open',
+        'article' => 'file-text',
+        'file' => 'file-text',
+        'file-text' => 'file-text',
+        'phone' => 'phone',
+        'call' => 'phone',
+        'telephone' => 'phone',
+        'headset' => 'headphones',
+        'headphones' => 'headphones',
+        'support' => 'headphones',
+        'user' => 'user',
+        'users' => 'user',
+        'account' => 'circle-user',
+        'profile' => 'circle-user',
+        'circle-user' => 'circle-user',
+        'login' => 'log-in',
+        'log-in' => 'log-in',
+        'sign-in' => 'log-in',
+        'search' => 'search',
+        'loupe' => 'search',
+        'mail' => 'mail',
+        'email' => 'mail',
+        'envelope' => 'mail',
+        'contact' => 'contact',
+        'info' => 'info',
+        'star' => 'star',
+        'heart' => 'heart',
+        'grid' => 'layout-grid',
+        'layout' => 'layout-grid',
+        'dashboard' => 'layout-grid',
+        'menu' => 'menu',
+        'bars' => 'menu',
+        'close' => 'x',
+        'times' => 'x',
+        'chevron-down' => 'chevron-down',
+        'chevron-left' => 'chevron-left',
+        'chevron-right' => 'chevron-right',
+        'arrow-left' => 'arrow-left',
+        'arrow-right' => 'arrow-right',
+        'arrow-up' => 'arrow-up',
+        'arrow-down' => 'arrow-down',
+        'map-marker' => 'map-pin',
+        'map-pin' => 'map-pin',
+        'location' => 'map-pin',
+        'globe' => 'globe',
+        'world' => 'globe',
+        'building' => 'building',
+        'company' => 'building',
+        'plane' => 'plane',
+        'car' => 'car',
+        'clock' => 'clock',
+        'time' => 'clock',
+        'calendar' => 'calendar',
+        'download' => 'download',
+        'upload' => 'upload',
+        'link' => 'link',
+        'external-link' => 'external-link',
+        'settings' => 'settings',
+        'shield' => 'shield',
+        'lock' => 'lock',
+        'eye' => 'eye',
+        'filter' => 'filter',
+        'plus' => 'plus',
+        'minus' => 'minus',
+        'check' => 'check',
+        'trash' => 'trash-2',
+        'delete' => 'trash-2',
+        'send' => 'send',
+        'message' => 'message-circle',
+        'sparkles' => 'sparkles',
+        'gem' => 'gem',
+        'crown' => 'crown',
+        'flag' => 'flag',
+        'compass' => 'compass',
+        'navigation' => 'navigation',
+        'route' => 'route',
+        'handshake' => 'handshake',
+        'trending-up' => 'trending-up',
+        'chart' => 'chart-column',
+        'instagram' => 'instagram',
+        'telegram' => 'send',
+        'whatsapp' => 'message-circle',
+    ];
+
+    /** CSS colour keywords accepted as-is. */
+    private const NAMED_COLORS = [
+        'transparent', 'white', 'black', 'red', 'blue', 'green', 'gray', 'grey',
+        'orange', 'purple', 'yellow', 'pink', 'silver', 'gold', 'navy', 'teal',
+        'brown', 'currentcolor',
+    ];
+
+    public function cleanText(mixed $value, int $limit = 120): string
+    {
+        if (is_int($value) || is_float($value)) {
+            $value = (string) $value;
+        }
+
+        if (! is_string($value)) {
+            return '';
+        }
+
+        // Windows-1256 / mixed-encoding exports are converted instead of
+        // reaching json_encode() (which would fail with a 500).
+        if (! mb_check_encoding($value, 'UTF-8')) {
+            $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+        }
+
+        $value = html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $value = strip_tags($value);
+        $value = $this->stripShortcodes($value);
+        $value = str_replace(["\u{200b}", "\u{feff}", "\u{00a0}"], [' ', '', ' '], $value);
+        $value = preg_replace('/[\x00-\x1F\x7F]+/u', ' ', $value) ?? $value;
+        $value = preg_replace('/\s+/u', ' ', $value) ?? $value;
+        $value = trim($value);
+
+        if ($limit > 0 && mb_strlen($value, 'UTF-8') > $limit) {
+            $value = rtrim(mb_substr($value, 0, $limit, 'UTF-8'), " \t\n\r\0\x0B.,،;");
+        }
+
+        return $value;
+    }
+
+    /**
+     * Removes WordPress / Elementor shortcodes, including unbalanced leftovers
+     * such as a truncated "[elementor-tag id=...".
+     */
+    public function stripShortcodes(string $text): string
+    {
+        $text = preg_replace('/\[elementor-tag\b[^\]]*\]?/iu', ' ', $text) ?? $text;
+        $text = preg_replace('/\[elementor-[a-z0-9_-]+\b[^\]]*\]?/iu', ' ', $text) ?? $text;
+        $text = preg_replace('/\[\/?[a-z][a-z0-9_-]*(?:\s[^\[\]]*)?\]/iu', ' ', $text) ?? $text;
+
+        return $text;
+    }
+
+    /**
+     * Keeps internal links intact, rewrites foreign template-shop links to the
+     * site root and neutralises script/data URLs.
+     */
+    public function sanitizeUrl(mixed $value, string $fallback = '#'): string
+    {
+        if (is_array($value)) {
+            $value = $value['url'] ?? '';
+        }
+
+        if (! is_string($value)) {
+            return $fallback;
+        }
+
+        if (! mb_check_encoding($value, 'UTF-8')) {
+            $value = mb_convert_encoding($value, 'UTF-8', 'UTF-8');
+        }
+
+        $value = html_entity_decode(trim($value), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+        $value = $this->stripShortcodes($value);
+        $value = trim(preg_replace('/\s+/u', '', $value) ?? $value);
+
+        if ($value === '' || $value === '#') {
+            return $fallback;
+        }
+
+        if (preg_match('/^(javascript|data|vbscript|file):/i', $value)) {
+            return $fallback;
+        }
+
+        $host = parse_url($value, PHP_URL_HOST);
+        if (is_string($host) && $host !== '') {
+            $host = strtolower($host);
+
+            foreach (self::BLOCKED_HOSTS as $blocked) {
+                if ($host === $blocked || str_ends_with($host, '.' . $blocked)) {
+                    return '/';
+                }
+            }
+
+            return $value;
+        }
+
+        if (! str_starts_with($value, '/') && ! str_starts_with($value, '#')) {
+            $value = '/' . ltrim($value, './');
+        }
+
+        return $value;
+    }
+
+    /**
+     * Maps an eicon / Font Awesome class (or an already valid internal name)
+     * to an icon that exists in the internal SVG catalog. Unknown classes are
+     * dropped instead of leaking a font dependency into the site.
+     */
+    public function mapIcon(mixed $value): string
+    {
+        if (is_array($value)) {
+            $value = $value['value'] ?? $value['class'] ?? '';
+        }
+
+        if (! is_string($value) || trim($value) === '') {
+            return '';
+        }
+
+        $raw = strtolower(trim($value));
+        $raw = str_replace(['eicon-', 'elementor-icon', 'icon-'], '', $raw);
+        $tokens = preg_split('/\s+/', $raw) ?: [];
+
+        foreach ($tokens as $token) {
+            $token = trim($token, " \t\n\r\0\x0B\"'");
+            if ($token === '') {
+                continue;
+            }
+
+            $token = preg_replace('/^fa[srlb]?-/', '', $token) ?? $token;
+            $token = preg_replace('/^fa[srlb]$/', '', $token) ?? $token;
+            $token = ltrim($token, '-');
+
+            if ($token === '' || in_array($token, ['solid', 'regular', 'light', 'brands', 'far', 'fas', 'fab', 'fal'], true)) {
+                continue;
+            }
+
+            if (isset(self::ICONS[$token])) {
+                return self::ICONS[$token];
+            }
+
+            // Combined classes such as "fa-solid fa-arrow-left" are already
+            // split; a remaining token may still be a valid internal name.
+            if (preg_match('/^[a-z0-9]+(-[a-z0-9]+)*$/', $token) && isset(self::ICONS[$token])) {
+                return self::ICONS[$token];
+            }
+        }
+
+        return '';
+    }
+
+    /**
+     * Detects a leading icon-font token inside a menu label, returns the icon
+     * and the label with the class removed.
+     *
+     * @return array{0: string, 1: string}
+     */
+    public function extractIconFromLabel(string $label): array
+    {
+        $icon = '';
+        $tokens = preg_split('/\s+/', trim($label)) ?: [];
+        $kept = [];
+
+        foreach ($tokens as $token) {
+            if ($icon === '' && preg_match('/^(eicon-|fa[srlb]?-|fa[srlb]$|icon-)/i', $token)) {
+                $mapped = $this->mapIcon($token);
+                if ($mapped !== '') {
+                    $icon = $mapped;
+                    continue;
+                }
+            }
+
+            $kept[] = $token;
+        }
+
+        $clean = $this->cleanText(implode(' ', $kept), 60);
+
+        return [$icon, $clean];
+    }
+
+    /**
+     * Accepts hex / rgb / rgba / hsl / known keyword colours only.
+     */
+    public function cleanColor(mixed $value): ?string
+    {
+        if (! is_string($value)) {
+            return null;
+        }
+
+        $value = trim(html_entity_decode($value, ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        if ($value === '') {
+            return null;
+        }
+
+        $lower = strtolower($value);
+
+        if (in_array($lower, self::NAMED_COLORS, true)) {
+            return $lower === 'currentcolor' ? 'currentColor' : $lower;
+        }
+
+        if (preg_match('/^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i', $value)) {
+            return $value;
+        }
+
+        if (preg_match('/^(rgb|hsl)a?\([^()]{1,64}\)$/i', $value)) {
+            return $value;
+        }
+
+        return null;
+    }
+
+    /**
+     * Parses an alpha channel out of rgba()/hsla() and #rrggbbaa colours.
+     */
+    public function colorAlpha(mixed $value): float
+    {
+        if (! is_string($value)) {
+            return 1.0;
+        }
+
+        $value = trim($value);
+
+        if (preg_match('/^#([0-9a-f]{6})([0-9a-f]{2})$/i', $value, $m)) {
+            return hexdec($m[2]) / 255;
+        }
+
+        if (preg_match('/^#([0-9a-f]{3})([0-9a-f])$/i', $value, $m)) {
+            return hexdec($m[2] . $m[2]) / 255;
+        }
+
+        if (preg_match('/^rgba?\(([^)]+)\)$/i', $value, $m)) {
+            $parts = array_map('trim', explode(',', $m[1]));
+            if (count($parts) >= 4) {
+                $alpha = $parts[3];
+                if (str_ends_with($alpha, '%')) {
+                    return max(0.0, min(1.0, ((float) $alpha) / 100));
+                }
+
+                return max(0.0, min(1.0, (float) $alpha));
+            }
+
+            if (preg_match('/\/\s*([0-9.]+)%?$/', $m[1], $alphaMatch)) {
+                $alpha = (float) $alphaMatch[1];
+                if (str_ends_with($m[1], '%')) {
+                    $alpha /= 100;
+                }
+
+                return max(0.0, min(1.0, $alpha));
+            }
+        }
+
+        if (in_array(strtolower($value), ['transparent'], true)) {
+            return 0.0;
+        }
+
+        return 1.0;
+    }
+
+    /**
+     * Normalizes a list of nav links: label, internal URL and internal icon.
+     *
+     * @param  array<int, mixed>  $links
+     * @param  array<int, mixed>  $defaults
+     * @return array<int, array{label: string, url: string, icon: string}>
+     */
+    public function normalizeNavLinks(mixed $links, array $defaults = [], int $max = 12): array
+    {
+        $normalized = [];
+        $seen = [];
+
+        if (is_array($links)) {
+            foreach ($links as $link) {
+                if (! is_array($link)) {
+                    continue;
+                }
+
+                $label = $this->cleanText($link['label'] ?? $link['title'] ?? $link['text'] ?? $link['menu_title'] ?? '', 40);
+                [$labelIcon, $label] = $this->extractIconFromLabel($label);
+                $url = $this->sanitizeUrl($link['url'] ?? $link['link'] ?? $link['href'] ?? '#');
+
+                if ($label === '') {
+                    continue;
+                }
+
+                $key = mb_strtolower($label) . '|' . $url;
+                if (isset($seen[$key])) {
+                    continue;
+                }
+
+                $seen[$key] = true;
+                $icon = $this->mapIcon($link['icon'] ?? '') ?: $labelIcon;
+
+                $normalized[] = ['label' => $label, 'url' => $url, 'icon' => $icon];
+
+                if (count($normalized) >= $max) {
+                    break;
+                }
+            }
+        }
+
+        if ($normalized !== []) {
+            return $normalized;
+        }
+
+        foreach ($defaults as $link) {
+            if (! is_array($link)) {
+                continue;
+            }
+
+            $label = $this->cleanText($link['label'] ?? '', 40);
+            if ($label === '') {
+                continue;
+            }
+
+            $normalized[] = [
+                'label' => $label,
+                'url' => $this->sanitizeUrl($link['url'] ?? '#'),
+                'icon' => $this->mapIcon($link['icon'] ?? ''),
+            ];
+        }
+
+        return $normalized;
+    }
+}

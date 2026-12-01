@@ -556,7 +556,12 @@ Route::prefix('admin')
         // Unified Canvas Asset Management & Licensing (Motions, Headers, Button Packs, Icon Packs)
         Route::prefix('canvas-assets')->name('canvas-assets.')->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'index'])->name('index');
-            
+
+            // Flexible intake: paste Elementor, paste the canonical preset format,
+            // ask the assistant, or post a standard Canvas document.
+            Route::post('/', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'storeAsset'])->name('assets.store');
+            Route::post('convert', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'convertPayload'])->name('convert');
+
             // Buttons
             Route::post('button-packs', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'storeButtonPack'])->name('button-packs.store');
             Route::put('button-packs/{pack}', [\App\Http\Controllers\Admin\CanvasAssetAdminController::class, 'updateButtonPack'])->name('button-packs.update');
