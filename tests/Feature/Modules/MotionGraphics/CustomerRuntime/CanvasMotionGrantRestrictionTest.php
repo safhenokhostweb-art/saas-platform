@@ -4,12 +4,16 @@ namespace Tests\Feature\Modules\MotionGraphics\CustomerRuntime;
 
 use App\Models\Site;
 use App\Models\SiteAssetGrant;
+use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
 use App\Modules\MotionGraphics\Models\SiteAssetPackage;
 use App\Modules\MotionGraphics\Models\SiteAssetPackageItem;
+use App\Modules\MotionGraphics\Services\MotionCatalogAdminService;
 use App\Modules\MotionGraphics\Services\MotionLibraryCatalogService;
 use App\Modules\MotionGraphics\Models\TemplateAssetPackage;
 use App\Modules\MotionGraphics\Support\MotionAssetLicensePolicy;
+use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use App\Services\LicenseServerService;
+use Illuminate\Support\Facades\Cache;
 use Database\Seeders\MotionGraphicsDefaultSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
@@ -109,10 +113,7 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $withoutGrant = $this->manifest($site);
         $withoutGrant->assertOk()->assertJsonPath('available', true);
         $this->assertSame([], $this->assetIds($withoutGrant));
-        $this->assertEqualsCanonicalizing([
-            ['asset_id' => $business->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-            ['asset_id' => $hero->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-        ], $this->lockedAssets($withoutGrant));
+        $this->assertSame([], $this->lockedAssets($withoutGrant), 'an ungranted package item is not even advertised as locked');
 
         $grant = SiteAssetGrant::query()->create([
             'site_id' => $site->id,
@@ -125,9 +126,7 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $withGrant = $this->manifest($site);
         $withGrant->assertOk()->assertJsonPath('available', true);
         $this->assertSame([$hero->uuid], $this->assetIds($withGrant));
-        $this->assertSame([
-            ['asset_id' => $business->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-        ], $this->lockedAssets($withGrant));
+        $this->assertSame([], $this->lockedAssets($withGrant));
 
         $grant->update([
             'status' => SiteAssetGrant::STATUS_REVOKED,
@@ -136,10 +135,141 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $afterRevoke = $this->manifest($site);
         $afterRevoke->assertOk()->assertJsonPath('available', true);
         $this->assertSame([], $this->assetIds($afterRevoke));
-        $this->assertEqualsCanonicalizing([
-            ['asset_id' => $business->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-            ['asset_id' => $hero->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-        ], $this->lockedAssets($afterRevoke));
+        $this->assertSame([], $this->lockedAssets($afterRevoke));
+    }
+
+    public function test_slug_and_prefixed_grants_are_canonical_and_the_tenant_revoke_endpoint_drops_the_asset_at_once(): void
+    {
+        $this->seed(MotionGraphicsDefaultSeeder::class);
+        $hero = MotionGraphic::query()->where('slug', 'hero-motion')->firstOrFail();
+        $site = $this->enabledSite();
+        $this->activePackageFor($site, [$hero->uuid]);
+
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => 'motion:' . $hero->slug,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
+        Cache::put("site_asset_entitlements_{$site->id}", 'stale', 3600);
+
+        $this->assertSame([$hero->uuid], $this->assetIds($this->manifest($site)));
+
+        $key = $this->app->make(LicenseServerService::class)->issue($site, 'customer.test');
+        $this->withToken($key)
+            ->withHeaders(['X-Tenant-Domain' => 'customer.test'])
+            ->deleteJson('/api/motion-runtime/grants/' . $hero->uuid)
+            ->assertOk()
+            ->assertJsonPath('success', true);
+
+        $this->assertSame('revoked', SiteAssetGrant::query()->where('site_id', $site->id)->where('asset_kind', 'motion')->value('status'));
+        $this->assertFalse(Cache::has("site_asset_entitlements_{$site->id}"));
+
+        $after = $this->manifest($site);
+        $this->assertSame([], $this->assetIds($after));
+        $this->assertSame([], $after->json('locked_assets') ?? []);
+    }
+
+    public function test_a_legacy_motion_grant_without_a_canonical_row_never_reaches_the_manifest(): void
+    {
+        $this->seed(MotionGraphicsDefaultSeeder::class);
+        $hero = MotionGraphic::query()->where('slug', 'hero-motion')->firstOrFail();
+        $site = $this->enabledSite();
+        $this->activePackageFor($site, [$hero->uuid]);
+
+        MotionSiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_id' => $hero->uuid,
+            'status' => MotionSiteAssetGrant::STATUS_ACTIVE,
+            'source' => MotionSiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
+
+        $manifest = $this->manifest($site)->assertOk()->assertJsonPath('available', true);
+        $this->assertSame([], $this->assetIds($manifest));
+        $this->assertNotContains($hero->uuid, array_column($manifest->json('locked_assets') ?? [], 'asset_id'));
+    }
+
+    public function test_the_admin_catalog_revoke_also_disables_a_slug_keyed_canonical_grant(): void
+    {
+        $this->seed(MotionGraphicsDefaultSeeder::class);
+        $hero = MotionGraphic::query()->where('slug', 'hero-motion')->firstOrFail();
+        $site = $this->enabledSite();
+
+        $legacy = MotionSiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_id' => $hero->uuid,
+            'status' => MotionSiteAssetGrant::STATUS_ACTIVE,
+            'source' => MotionSiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
+        SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => $hero->slug,
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+        ]);
+        Cache::put("site_asset_entitlements_{$site->id}", 'stale', 3600);
+
+        $this->app->make(MotionCatalogAdminService::class)->revoke($legacy, 'user:1');
+
+        $this->assertSame('revoked', $legacy->fresh()->status);
+        $this->assertSame('revoked', SiteAssetGrant::query()
+            ->where('site_id', $site->id)
+            ->where('asset_kind', 'motion')
+            ->where('asset_key', $hero->slug)
+            ->value('status'));
+        $this->assertFalse(Cache::has("site_asset_entitlements_{$site->id}"));
+    }
+
+    public function test_asset_edit_busts_every_holding_site_cache(): void
+    {
+        $siteA = $this->enabledSite('A', 'a.test');
+        $siteB = $this->enabledSite('B', 'b.test');
+        foreach ([$siteA, $siteB] as $site) {
+            SiteAssetGrant::query()->create([
+                'site_id' => $site->id,
+                'asset_kind' => 'header',
+                'asset_key' => 'shared-header',
+                'status' => SiteAssetGrant::STATUS_ACTIVE,
+                'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            ]);
+            Cache::put("site_asset_entitlements_{$site->id}", 'stale', 3600);
+        }
+
+        SiteAssetEntitlementService::bustAssetCache('header', 'shared-header');
+
+        $this->assertFalse(Cache::has("site_asset_entitlements_{$siteA->id}"));
+        $this->assertFalse(Cache::has("site_asset_entitlements_{$siteB->id}"));
+    }
+
+    public function test_editing_a_motion_busts_sites_that_hold_its_uuid_or_slug_grant(): void
+    {
+        $this->seed(MotionGraphicsDefaultSeeder::class);
+        $hero = MotionGraphic::query()->where('slug', 'hero-motion')->firstOrFail();
+        $uuidSite = $this->enabledSite('UUID Site', 'uuid.test');
+        $slugSite = $this->enabledSite('Slug Site', 'slug.test');
+
+        foreach ([
+            [$uuidSite, $hero->uuid],
+            [$slugSite, $hero->slug],
+        ] as [$site, $key]) {
+            SiteAssetGrant::query()->create([
+                'site_id' => $site->id,
+                'asset_kind' => 'motion',
+                'asset_key' => $key,
+                'status' => SiteAssetGrant::STATUS_ACTIVE,
+                'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            ]);
+            Cache::put("site_asset_entitlements_{$site->id}", 'stale', 3600);
+        }
+
+        $hero->update(['name' => 'Edited Motion']);
+
+        $this->assertFalse(Cache::has("site_asset_entitlements_{$uuidSite->id}"));
+        $this->assertFalse(Cache::has("site_asset_entitlements_{$slugSite->id}"));
     }
 
     public function test_a_free_access_type_never_makes_a_motion_default_and_uuid_grants_unlock_it(): void
@@ -246,9 +376,7 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $response = $this->manifest($site);
         $response->assertOk()->assertJsonPath('available', true);
         $this->assertSame([], $this->assetIds($response));
-        $this->assertSame([
-            ['asset_id' => $hero->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-        ], $this->lockedAssets($response));
+        $this->assertSame([], $this->lockedAssets($response));
     }
 
     public function test_a_grant_for_another_site_never_unlocks_a_motion(): void
@@ -269,9 +397,7 @@ class CanvasMotionGrantRestrictionTest extends TestCase
         $response = $this->manifest($siteB, 'site-b.test');
         $response->assertOk();
         $this->assertSame([], $this->assetIds($response));
-        $this->assertSame([
-            ['asset_id' => $hero->uuid, 'reason' => MotionAssetLicensePolicy::GRANT_REQUIRED],
-        ], $this->lockedAssets($response));
+        $this->assertSame([], $this->lockedAssets($response));
     }
 
     public function test_a_granted_motion_without_a_static_projection_is_delivered_and_renders(): void

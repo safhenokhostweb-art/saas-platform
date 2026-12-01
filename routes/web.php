@@ -550,6 +550,7 @@ Route::prefix('admin')
         Route::get('sites/{site}/asset-access', [\App\Http\Controllers\Admin\AssetAccessController::class, 'site'])->name('sites.asset-access');
         Route::post('sites/{site}/asset-access/vertical', [\App\Http\Controllers\Admin\AssetAccessController::class, 'updateVertical'])->name('sites.asset-access.vertical');
         Route::post('sites/{site}/asset-access/grants', [\App\Http\Controllers\Admin\AssetAccessController::class, 'grant'])->name('sites.asset-access.grant');
+        Route::post('sites/{site}/asset-access/grants/bulk', [\App\Http\Controllers\Admin\AssetAccessController::class, 'grantBulk'])->name('sites.asset-access.grant-bulk');
         Route::post('sites/{site}/asset-access/grants/revoke', [\App\Http\Controllers\Admin\AssetAccessController::class, 'revoke'])->name('sites.asset-access.revoke');
 
         // Unified Canvas Asset Management & Licensing (Motions, Headers, Button Packs, Icon Packs)

@@ -54,6 +54,29 @@ class SiteAssetEntitlementService
         }
     }
 
+    /**
+     * ADR-091: an edit/publish/move of one canvas asset must invalidate the
+     * entitlement cache of every site that holds it, otherwise a stale
+     * projection keeps serving the old slug/version until the TTL expires.
+     */
+    public static function bustAssetCache(string $kind, string $key): void
+    {
+        if (! Schema::hasTable('site_asset_grants')) {
+            return;
+        }
+
+        $siteIds = SiteAssetGrant::query()
+            ->where('asset_kind', $kind)
+            ->where('asset_key', $key)
+            ->pluck('site_id')
+            ->map(fn ($id): int => (int) $id)
+            ->unique();
+
+        foreach ($siteIds as $siteId) {
+            self::bustSiteCache($siteId);
+        }
+    }
+
     public function forSite(Site $site): SiteAssetEntitlements
     {
         if (!$site->is_active) {
@@ -128,6 +151,7 @@ class SiteAssetEntitlementService
             return $grant;
         });
 
+        self::bustSiteCache((int) $site->id);
         $this->audit(self::EVENT_GRANTED, ['site_id' => $site->id, 'asset' => $ref, 'source' => $source, 'actor_id' => $actorId]);
 
         return $grant;
@@ -141,6 +165,7 @@ class SiteAssetEntitlementService
             return false;
         }
         $grant->forceFill(['status' => SiteAssetGrant::STATUS_REVOKED, 'revoked_by' => $actorId, 'revoked_at' => now()])->save();
+        self::bustSiteCache((int) $site->id);
         $this->audit(self::EVENT_REVOKED, ['site_id' => $site->id, 'asset' => $ref, 'actor_id' => $actorId]);
 
         return true;
@@ -157,6 +182,7 @@ class SiteAssetEntitlementService
             return;
         }
         $site->forceFill(['business_vertical' => $vertical])->save();
+        self::bustSiteCache((int) $site->id);
         $this->audit(self::EVENT_VERTICAL_CHANGED, ['site_id' => $site->id, 'from' => $previous, 'to' => $vertical, 'actor_id' => $actorId]);
     }
 
@@ -184,6 +210,7 @@ class SiteAssetEntitlementService
             'updated_by' => $actorId,
         ])->save();
 
+        self::bustAssetCache($kind, $key);
         $this->audit(self::EVENT_OVERRIDE_SET, ['asset' => $ref, 'rule' => $row->rule()->toArray(), 'actor_id' => $actorId]);
 
         return $row;
@@ -194,6 +221,7 @@ class SiteAssetEntitlementService
         [$kind, $key] = $this->governedOrFail($ref);
         $deleted = PlatformAssetPolicy::query()->where(['asset_kind' => $kind, 'asset_key' => $key])->delete() > 0;
         if ($deleted) {
+            self::bustAssetCache($kind, $key);
             $this->audit(self::EVENT_OVERRIDE_CLEARED, ['asset' => $ref, 'actor_id' => $actorId]);
         }
 

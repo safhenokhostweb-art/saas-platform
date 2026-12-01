@@ -317,12 +317,14 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         config(['motion-library.exclusive_assets' => [self::SLUG => 'v1']]);
         $this->app->make(MotionLibraryCatalogService::class)->sync();
 
-        // The premium license lapses: without re-activation the premium item
-        // becomes a locked asset (e6295b32).
+        // ADR-091: activation wrote explicit grants, so a lapsed premium
+        // license no longer re-locks them by itself. Nothing is silently
+        // re-derived from catalog defaults, so there is no locked entry.
         $premiumModule = Module::query()->where('slug', MotionAssetLicensePolicy::PREMIUM_MODULE_SLUG)->value('id');
         foreach (ModuleLicense::query()->where('site_id', $siteA->id)->where('module_id', $premiumModule)->get() as $license) {
             $this->app->make(ModuleLicenseService::class)->revoke($license);
         }
+
 
         $commission = MotionBespokeCommission::query()->create([
             'site_id' => $siteA->id, 'title' => 'Hero A', 'status' => MotionBespokeCommission::STATUS_PUBLISHED,
@@ -334,10 +336,9 @@ final class ExclusiveMotionDeliveryTest extends TestCase
         ]);
 
         $manifest = $this->fetchManifest($siteA)->assertOk()->assertJsonPath('available', true)
-            ->assertJsonCount(2, 'assets')
-            ->assertJsonCount(1, 'locked_assets')
-            ->assertJsonPath('locked_assets.0.reason', 'premium_license_required');
-        $this->assertNotNull($this->exclusiveEntry($manifest), 'the bespoke asset is delivered next to the free package item');
+            ->assertJsonCount(3, 'assets')
+            ->assertJsonCount(0, 'locked_assets');
+        $this->assertNotNull($this->exclusiveEntry($manifest), 'the bespoke asset is delivered next to the granted package items');
         $this->assertContains('/motion/hero-motion/v2/animation.svg', array_column($manifest->json('assets'), 'optimized_reference'));
     }
 

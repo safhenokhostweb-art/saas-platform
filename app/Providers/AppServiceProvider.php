@@ -2,12 +2,18 @@
 namespace App\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use App\Models\CanvasButtonPack;
+use App\Models\CanvasFooterPreset;
+use App\Models\CanvasHeaderPreset;
+use App\Models\CanvasIconPack;
+use App\Models\CanvasSectionPreset;
 use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Site;
 use App\Models\SiteLifecycleInvoice;
 use App\Models\ThemeBundleOrder;
 use App\Models\ThemePurchaseOrder;
+use App\Observers\CanvasAssetCacheObserver;
 use App\Observers\InvoiceLedgerObserver;
 use App\Observers\ProductObserver;
 use App\Observers\SiteLifecycleInvoiceObserver;
@@ -25,6 +31,7 @@ use App\Services\CoreSiteNotificationDispatcher;
 use App\Services\Sms\SmsGatewayResolver;
 use App\Services\Seo\NullSeoOverrideProvider;
 use SaaSPlatform\CoreUtils\Contracts\Services\SeoOverrideProviderInterface;
+use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 use SaaSPlatform\CoreUtils\Contracts\Services\SiteNotificationDispatcherInterface;
 
 class AppServiceProvider extends ServiceProvider
@@ -103,6 +110,12 @@ class AppServiceProvider extends ServiceProvider
         $this->ensureLocalStorageRoots();
 
         Product::observe(ProductObserver::class);
+        foreach ([CanvasHeaderPreset::class, CanvasFooterPreset::class, CanvasSectionPreset::class, CanvasButtonPack::class, CanvasIconPack::class] as $canvasAssetModel) {
+            $canvasAssetModel::observe(CanvasAssetCacheObserver::class);
+        }
+        if (class_exists(MotionGraphic::class)) {
+            MotionGraphic::observe(CanvasAssetCacheObserver::class);
+        }
         Site::observe(SiteObserver::class);
         ThemePurchaseOrder::observe(ThemePurchaseOrderObserver::class);
         ThemeBundleOrder::observe(ThemeBundleOrderObserver::class);

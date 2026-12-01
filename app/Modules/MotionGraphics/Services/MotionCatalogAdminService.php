@@ -3,9 +3,11 @@
 namespace App\Modules\MotionGraphics\Services;
 
 use App\Models\Site;
+use App\Models\SiteAssetGrant;
 use App\Modules\MotionGraphics\Exceptions\MotionAdapterFailClosedException;
 use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
 use App\Modules\MotionGraphics\Support\MotionAuditEvents;
+use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use Illuminate\Support\Facades\DB;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 
@@ -96,6 +98,8 @@ final class MotionCatalogAdminService
                 'revoked_at' => null,
             ])->save();
 
+            $this->syncCanonicalGrant($motion, (int) $site->id, $actorId);
+
             $this->auditEvents->record(MotionAuditEvents::CATALOG_ASSET_GRANTED, [
                 'site_id' => $site->id,
                 'asset_id' => $motion->uuid,
@@ -120,6 +124,8 @@ final class MotionCatalogAdminService
             'revoked_at' => now(),
         ])->save();
 
+        $this->revokeCanonicalGrant($grant);
+
         $this->auditEvents->record(MotionAuditEvents::CATALOG_ASSET_GRANT_REVOKED, [
             'site_id' => $grant->site_id,
             'asset_id' => $grant->asset_id,
@@ -127,5 +133,63 @@ final class MotionCatalogAdminService
         ]);
 
         return $grant->refresh();
+    }
+
+    /**
+     * ADR-091: motion_site_asset_grants is kept for module consumers, but the
+     * canonical row the canvas access gate reads is site_asset_grants. Both
+     * are written in the same transaction, then both caches are busted.
+     */
+    private function syncCanonicalGrant(MotionGraphic $motion, int $siteId, string $actorId): void
+    {
+        SiteAssetGrant::query()->updateOrCreate(
+            [
+                'site_id' => $siteId,
+                'asset_kind' => \SaaSPlatform\ThemeRuntime\Access\AssetRef::KIND_MOTION,
+                'asset_key' => $motion->uuid,
+            ],
+            [
+                'status' => SiteAssetGrant::STATUS_ACTIVE,
+                'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+                'reference' => $actorId,
+                'granted_version' => (string) ($motion->published_version ?? ''),
+                'granted_at' => now(),
+                'revoked_at' => null,
+            ],
+        );
+
+        SiteAssetEntitlementService::bustSiteCache($siteId);
+    }
+
+    private function revokeCanonicalGrant(MotionSiteAssetGrant $grant): void
+    {
+        $motion = MotionGraphic::query()
+            ->where('uuid', (string) $grant->asset_id)
+            ->orWhere('slug', (string) $grant->asset_id)
+            ->first(['uuid', 'slug']);
+
+        // Legacy grant rows are keyed by uuid, while historical canvas bulk
+        // grants may have stored the canonical slug. Revoke every alias so
+        // the next manifest read cannot keep the motion alive.
+        $keys = array_values(array_unique(array_filter([
+            (string) $grant->asset_id,
+            $motion?->uuid,
+            $motion?->slug,
+            'motion:' . (string) $grant->asset_id,
+            $motion?->uuid ? 'motion:' . $motion->uuid : null,
+            $motion?->slug ? 'motion:' . $motion->slug : null,
+        ])));
+
+        SiteAssetGrant::query()
+            ->where('site_id', (int) $grant->site_id)
+            ->where('asset_kind', \SaaSPlatform\ThemeRuntime\Access\AssetRef::KIND_MOTION)
+            ->whereIn('asset_key', $keys)
+            ->active()
+            ->update([
+                'status' => SiteAssetGrant::STATUS_REVOKED,
+                'revoked_at' => now(),
+            ]);
+
+        SiteAssetEntitlementService::bustSiteCache((int) $grant->site_id);
     }
 }

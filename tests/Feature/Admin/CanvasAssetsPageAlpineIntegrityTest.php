@@ -75,6 +75,22 @@ class CanvasAssetsPageAlpineIntegrityTest extends TestCase
             'the Alpine component must be registered inside a <script> block');
     }
 
+    public function test_library_templates_are_split_into_persian_type_tabs(): void
+    {
+        $html = $this->pageHtml();
+
+        $this->assertStringContainsString('data-testid="template-type-tabs"', $html);
+        foreach (['header', 'footer', 'section'] as $type) {
+            $this->assertStringContainsString('data-testid="template-tab-' . $type . '"', $html);
+        }
+        foreach (['هدرها', 'فوترها', 'لیست آیکن', 'لیست دکمه', 'موشن گرافیک', 'سکشن‌ها'] as $label) {
+            $this->assertStringContainsString($label, $html);
+        }
+        $this->assertStringContainsString("templateTypeFilter = 'header'", $html);
+        $this->assertStringContainsString('filteredTemplateIds', $html);
+        $this->assertStringContainsString("templateTypeFilter: 'section'", $html);
+    }
+
     public function test_no_state_or_method_body_leaks_outside_the_script_block(): void
     {
         $html = $this->pageHtml();

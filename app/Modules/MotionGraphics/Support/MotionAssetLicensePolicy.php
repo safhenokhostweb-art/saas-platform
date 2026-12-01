@@ -5,7 +5,6 @@ namespace App\Modules\MotionGraphics\Support;
 use App\Models\Site;
 use App\Modules\MotionGraphics\DTO\LicenseCompatibilityDecision;
 use App\Modules\MotionGraphics\Models\MotionBespokeAssignment;
-use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
 use SaaSPlatform\CoreUtils\Contracts\Services\ModuleLicenseServiceInterface;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 
@@ -26,18 +25,18 @@ use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
  *
  * ADR-086 adds visibility, checked before the tier:
  *
- * - `private`: delivered only to a site holding an ACTIVE
- *   MotionSiteAssetGrant for exactly this asset (purchase, licence or admin
- *   assignment made in the central panel), or an active bespoke assignment
- *   whose recorded purchase is the entitlement (ADR-081). The grant or
- *   assignment is the entitlement, so the tier is not consulted, and the
- *   `motion-graphics-premium` module never unlocks a private motion on its own.
- * - `public` (or a read model that predates the key): the tier rules above,
- *   unchanged.
+ * - `private`/`public`: delivered only to a site holding an ACTIVE
+ *   canonical `site_asset_grant` for exactly this asset, or an active
+ *   bespoke assignment whose recorded purchase is the entitlement
+ *   (ADR-081). Package membership, the legacy MotionSiteAssetGrant row, a
+ *   tier, a free access type and the premium module never unlock a motion on
+ *   their own.
  *
  * A missing or unknown tier is premium; an unknown visibility is private.
- * Under ADR-087 / ADR-091, only an explicit free access type may reach the
- * tier check. Paid, missing and unknown access types require a site grant.
+ * Package activation passes `packageBound` plus `requiredItem` for its own
+ * required items, and `packageBound` alone for optional free items, then
+ * writes their canonical grants in the same transaction. No runtime or
+ * delivery path passes either flag.
  * Every failure denies; nothing here throws, so callers decide whether a
  * denial skips an item or fails a whole operation.
  */
@@ -57,51 +56,78 @@ final class MotionAssetLicensePolicy
      * @param string|null $assetId the asset's canonical id; required to admit a private asset
      */
     /**
-     * @param bool $packageBound true only for an item of the site's active
-     *   package: that package activation is itself the admin's explicit
-     *   assignment, so it replaces the per-site grant. Every other motion
-     *   (catalog, free public, premium) is delivered only through
-     *   site_asset_grants / motion_site_asset_grants, never as a default.
+     * @param bool $packageBound true only while an active package is being
+     *   activated. Optional package items may be admitted only when they are
+     *   free and public; required items are the admin's explicit package
+     *   declaration. Every later runtime read is strictly grant-only.
+     * @param bool $requiredItem true only for an item listed in the package's
+     *   required_assets. It never applies to catalog/default delivery.
      */
-    public function decide(Site $site, array $compatibility, ?string $assetId = null, bool $packageBound = false): LicenseCompatibilityDecision
+    public function decide(Site $site, array $compatibility, ?string $assetId = null, bool $packageBound = false, bool $requiredItem = false): LicenseCompatibilityDecision
     {
-        if ($assetId !== null && MotionSiteAssetGrant::isGranted((int) $site->id, $assetId)) {
-            return LicenseCompatibilityDecision::allow('license_asset_granted', 'The site holds a grant for this motion asset.');
+        // ADR-091: the ONLY motion entitlement is an active canonical
+        // site_asset_grants row (what the canvas admin panel writes). Package
+        // membership, the legacy motion_site_asset_grants row, a free access
+        // type, a premium module or any catalog default never substitutes
+        // for it.
+        if ($assetId !== null && self::siteHoldsCanonicalGrant((int) $site->id, $assetId)) {
+            return LicenseCompatibilityDecision::allow('license_asset_granted', 'The site holds a canonical motion grant.');
         }
 
         if ($assetId !== null && $this->hasBespokeAssignment((int) $site->id, $assetId)) {
             return LicenseCompatibilityDecision::allow('license_bespoke_assigned', 'The site holds an active bespoke assignment for this motion asset.');
         }
 
-        if (self::visibilityOf($compatibility) === MotionGraphic::VISIBILITY_PRIVATE) {
-            return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This private motion asset has not been granted to this site.');
+        // Activation-time only. Required items are the admin's explicit
+        // package declaration; optional items are admitted only when free
+        // and public, so a premium asset never becomes a package default.
+        // The caller writes their canonical grant in the same transaction.
+        // No runtime/delivery path passes true.
+        if ($packageBound && (
+            self::tierOf($compatibility) === MotionGraphic::LICENSE_TIER_FREE
+            || ($compatibility['access_type'] ?? null) === MotionGraphic::LICENSE_TIER_FREE
+        )) {
+            return LicenseCompatibilityDecision::allow('license_free_tier', 'Package activation assigns this free item and writes its grant.');
         }
 
-        // ADR-087/ADR-091: no default motion list. Without a grant (or a
-        // package item, whose activation is the assignment) nothing reaches
-        // the site, not even a free public motion.
-        if (! $packageBound) {
-            return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This motion asset requires an explicit site grant.');
+        if ($packageBound && $requiredItem) {
+            return LicenseCompatibilityDecision::allow('license_required_item', 'The admin explicitly listed this item as required by the package.');
         }
 
-        $accessType = $compatibility['access_type'] ?? null;
-        if ($accessType === null && $assetId !== null) {
-            $accessType = MotionGraphic::query()->where('uuid', $assetId)->orWhere('slug', $assetId)->value('access_type');
+        return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This motion asset requires an explicit site grant.');
+    }
+
+    /**
+     * ADR-091: a site may hold the canonical grant under its uuid, its slug
+     * or a historical "motion:" prefixed alias. Every consumer (runtime,
+     * signed-file delivery) must ask this one question.
+     */
+    public static function siteHoldsCanonicalGrant(int $siteId, string $assetId): bool
+    {
+        if (! class_exists(\App\Models\SiteAssetGrant::class)) {
+            return false;
         }
 
-        if ($accessType !== 'free') {
-            return LicenseCompatibilityDecision::deny(self::GRANT_REQUIRED, 'This motion asset requires an explicit site grant.');
-        }
+        $assetId = str_starts_with($assetId, 'motion:') ? substr($assetId, 7) : $assetId;
+        $motion = MotionGraphic::query()
+            ->where('uuid', $assetId)
+            ->orWhere('slug', $assetId)
+            ->first(['uuid', 'slug']);
+        $candidates = array_values(array_unique(array_filter([
+            $assetId,
+            $motion?->uuid,
+            $motion?->slug,
+            'motion:' . $assetId,
+            $motion?->slug ? 'motion:' . $motion->slug : null,
+            $motion?->uuid ? 'motion:' . $motion->uuid : null,
+        ])));
 
-        if (self::tierOf($compatibility) === MotionGraphic::LICENSE_TIER_FREE) {
-            return LicenseCompatibilityDecision::allow('license_free_tier', 'Free-tier asset.');
-        }
-
-        $result = $this->licenses->checkEntitlement($site, self::PREMIUM_MODULE_SLUG);
-
-        return ($result['allowed'] ?? false) === true
-            ? LicenseCompatibilityDecision::allow('license_premium_entitled', 'The site holds a premium motion license.')
-            : LicenseCompatibilityDecision::deny('premium_license_required', 'This motion asset requires a premium motion license for this site.');
+        return \App\Models\SiteAssetGrant::query()
+            ->where('site_id', $siteId)
+            ->where('asset_kind', 'motion')
+            ->whereIn('asset_key', $candidates)
+            ->where('status', \App\Models\SiteAssetGrant::STATUS_ACTIVE)
+            ->exists();
     }
 
     private function hasBespokeAssignment(int $siteId, string $assetId): bool

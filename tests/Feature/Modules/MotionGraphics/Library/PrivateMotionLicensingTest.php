@@ -291,6 +291,14 @@ final class PrivateMotionLicensingTest extends TestCase
         // the motion is public/free, but package membership is what authorizes
         // delivery, so it must not appear through a default catalog any more.
         SiteAssetPackageItem::query()->where('asset_id', $this->uuid('business-growth-motion'))->delete();
+        // ADR-091: activation materialized the canonical grant, so removing
+        // only the package item no longer removes delivery. Revoke the grant
+        // to model "outside the package and not granted".
+        SiteAssetGrant::query()
+            ->where('site_id', $site->id)
+            ->where('asset_kind', 'motion')
+            ->where('asset_key', $this->uuid('business-growth-motion'))
+            ->update(['status' => SiteAssetGrant::STATUS_REVOKED, 'revoked_at' => now()]);
 
         $without = $this->fetchManifest($site)->assertOk();
         $this->assertSame(['hero-motion'], $this->slugs($without));

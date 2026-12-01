@@ -71,6 +71,7 @@ class AssetAccessController extends Controller
             if ($rule === null) {
                 continue;
             }
+            [$group, $groupLabel] = \App\Support\AssetAccessCategory::for($kind, $key);
             $rows[$ref] = [
                 'kind' => $kind,
                 'key' => $key,
@@ -78,6 +79,8 @@ class AssetAccessController extends Controller
                 'rule' => $rule,
                 'decision' => AssetAccessPolicy::decide($rule, $ref, $entitlements),
                 'grant' => $grants->get($ref),
+                'group' => $group,
+                'group_label' => $groupLabel,
             ];
         }
         uasort($rows, fn (array $a, array $b) => [$a['rule']->family, $a['kind'], $a['key']] <=> [$b['rule']->family, $b['kind'], $b['key']]);
@@ -107,6 +110,24 @@ class AssetAccessController extends Controller
         ]);
 
         return $this->attempt(fn () => $this->service->grant($site, $data['asset'], $data['source'], $data['reference'] ?? null, Auth::id()), 'دسترسی اختصاص داده شد.');
+    }
+
+    public function grantBulk(Request $request, Site $site): RedirectResponse
+    {
+        $data = $request->validate([
+            'assets' => 'required|array|min:1|max:100',
+            'assets.*' => 'required|string|max:160',
+            'source' => 'required|string|in:' . implode(',', SiteAssetGrant::SOURCES),
+            'reference' => 'nullable|string|max:191',
+        ]);
+
+        $assets = array_values(array_unique($data['assets']));
+
+        return $this->attempt(function () use ($site, $assets, $data): void {
+            foreach ($assets as $asset) {
+                $this->service->grant($site, $asset, $data['source'], $data['reference'] ?? null, Auth::id());
+            }
+        }, count($assets) . ' دارایی برای این سایت اختصاص داده شد.');
     }
 
     public function revoke(Request $request, Site $site): RedirectResponse

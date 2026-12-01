@@ -242,6 +242,7 @@ class SiteOnboardingService
                     'ref'    => $ref,
                     'name'   => $a['name'],
                     'kind'   => \SaaSPlatform\ThemeRuntime\Access\AssetRef::KIND_LABELS[$a['kind']] ?? $a['kind'],
+                    'kind_key' => $a['kind'],
                     'family' => $a['rule']->familyLabel ?? $a['family'] ?? 'اختصاصی',
                 ])->values()->all(),
         ];

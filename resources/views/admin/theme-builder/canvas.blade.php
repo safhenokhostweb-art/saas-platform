@@ -1649,15 +1649,14 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                 <input type="text" x-model="templateLibrary.search" @input.debounce.400ms="fetchTemplates()"
                     placeholder="جستجو…"
                     class="flex-1 text-sm px-3 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-purple-300">
-                <select x-model="templateLibrary.type" @change="fetchTemplates()"
-                    class="text-sm px-3 py-1.5 rounded-lg border border-slate-200 focus:outline-none">
-                    <option value="">همه انواع</option>
-                    <option value="section">بخش</option>
-                    <option value="page">صفحه</option>
-                    <option value="header">هدر</option>
-                    <option value="footer">فوتر</option>
-                    <option value="landing_page">لندینگ پیج</option>
-                </select>
+                <div class="flex items-center gap-1 bg-slate-100 rounded-lg p-1" data-testid="tb-template-type-tabs">
+                    <template x-for="tab in [{key:'header', label:'هدرها'}, {key:'footer', label:'فوترها'}, {key:'section', label:'سکشن‌ها'}]" :key="tab.key">
+                        <button type="button" @click="templateLibrary.type = tab.key; fetchTemplates()"
+                            :class="templateLibrary.type === tab.key ? 'bg-white text-purple-700 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+                            class="px-3 py-1.5 rounded-md text-xs font-semibold transition"
+                            :data-testid="'tb-template-tab-' + tab.key" x-text="tab.label"></button>
+                    </template>
+                </div>
                 <select x-model="templateLibrary.category" @change="fetchTemplates()"
                     class="text-sm px-3 py-1.5 rounded-lg border border-slate-200 focus:outline-none">
                     <option value="">همه دسته‌ها</option>
@@ -2277,7 +2276,7 @@ function themeCanvas() {
         // TB6: template library
         showTemplateLibrary: false,
         showSaveAsTemplate: false,
-        templateLibrary: { loading: false, inserting: false, templates: [], type: '', category: '', search: '' },
+        templateLibrary: { loading: false, inserting: false, templates: [], type: 'section', category: '', search: '' },
         saveTemplateForm: { name: '', type: 'section', category: 'hero', scope: 'block', saving: false },
         // Phase 3A — Section Library state (Persian-first composition library).
         showSectionLibrary: false,

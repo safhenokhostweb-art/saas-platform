@@ -5,6 +5,7 @@ namespace App\Modules\MotionGraphics\Services;
 use App\Modules\MotionGraphics\Contracts\MotionAssetResolverInterface;
 use App\Modules\MotionGraphics\Contracts\MotionAuthorizationInterface;
 use App\Models\Site;
+use App\Models\SiteAssetGrant;
 use App\Modules\MotionGraphics\DTO\MotionAdapterContext;
 use App\Modules\MotionGraphics\Exceptions\MotionAdapterFailClosedException;
 use App\Modules\MotionGraphics\Models\AssetActivation;
@@ -16,6 +17,7 @@ use App\Modules\MotionGraphics\Support\AbstractMotionAdapter;
 use App\Modules\MotionGraphics\Support\MotionAssetLicensePolicy;
 use App\Modules\MotionGraphics\Support\MotionAuditEvents;
 use App\Modules\MotionGraphics\Support\ReadModelMapper;
+use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use Illuminate\Support\Facades\DB;
 use SaaSPlatform\CoreUtils\Contracts\TenantContextContract;
 use SaaSPlatform\Modules\MotionGraphics\Contracts\Read\MotionAssetReadContract;
@@ -90,6 +92,8 @@ final class SiteAssetPackageActivationService extends AbstractMotionAdapter
             foreach ($resolvedItems as $resolved) {
                 $this->bindItem($sitePackage, $resolved, $context);
             }
+
+            $this->materializeMotionGrants($sitePackage, $resolvedItems, $context);
 
             $this->captureSnapshot($sitePackage, $templatePackage, $resolvedItems);
 
@@ -193,10 +197,11 @@ final class SiteAssetPackageActivationService extends AbstractMotionAdapter
                 throw new MotionAdapterFailClosedException('compatibility_rejected', $compatibility->reason);
             }
 
-            // Activation of a package IS the admin's explicit assignment of
-            // these assets to this site, so the package-bound item does not
-            // additionally need a site_asset_grant row.
-            $license = $this->licensePolicy->decide($site, $assetDto->compatibility, $assetId, true);
+            // Activation may admit a package item before the grant exists —
+            // materializeMotionGrants() writes that canonical grant in the
+            // same transaction. This is NOT a delivery exception: the runtime
+            // and every later read are strictly grant-only.
+            $license = $this->licensePolicy->decide($site, $assetDto->compatibility, $assetId, true, true);
             if (! $license->allowed) {
                 throw new MotionAdapterFailClosedException($license->code, $license->reason);
             }
@@ -264,6 +269,42 @@ final class SiteAssetPackageActivationService extends AbstractMotionAdapter
         }
 
         return $resolved;
+    }
+
+    /**
+     * ADR-091: activation is the admin's explicit assignment, so it must
+     * write the same canonical site_asset_grants row the access gate reads.
+     * Motion keys are the canonical uuid; the legacy motion_site_asset_grants
+     * table stays in sync for rollback/audit consumers.
+     *
+     * @param list<array{asset_id: string, version: int, checksum: string, type: string}> $resolvedItems
+     */
+    private function materializeMotionGrants(SiteAssetPackage $sitePackage, array $resolvedItems, MotionAdapterContext $context): void
+    {
+        foreach ($resolvedItems as $resolved) {
+            $assetId = (string) ($resolved['asset_id'] ?? '');
+            if ($assetId === '') {
+                continue;
+            }
+
+            SiteAssetGrant::query()->updateOrCreate(
+                [
+                    'site_id' => (int) $sitePackage->site_id,
+                    'asset_kind' => \SaaSPlatform\ThemeRuntime\Access\AssetRef::KIND_MOTION,
+                    'asset_key' => $assetId,
+                ],
+                [
+                    'status' => SiteAssetGrant::STATUS_ACTIVE,
+                    'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+                    'reference' => 'motion_package:' . $sitePackage->id,
+                    'granted_version' => (string) ($resolved['version'] ?? ''),
+                    'granted_at' => now(),
+                    'revoked_at' => null,
+                ],
+            );
+        }
+
+        SiteAssetEntitlementService::bustSiteCache((int) $sitePackage->site_id);
     }
 
     private function findOrCreateSitePackage(

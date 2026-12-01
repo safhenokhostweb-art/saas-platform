@@ -41,7 +41,7 @@
                     :class="activeTab === 'buttons' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 15l-2 5L9 9l11 4-5 2zm0 0l5 5M7.188 2.239l.777 2.897M5.136 7.965l-2.898-.777M13.95 4.05l-2.122 2.122m-5.657 5.656l-2.12 2.122"></path></svg>
-                <span>کتابخانه دکمه‌ها (دسته‌ای)</span>
+                <span>لیست دکمه</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'buttons' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $buttonPacks->count() }}</span>
             </button>
 
@@ -49,7 +49,7 @@
                     :class="activeTab === 'icons' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                <span>کتابخانه آیکن‌های اختصاصی (دسته‌ای)</span>
+                <span>لیست آیکن</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'icons' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $iconPacks->count() }}</span>
             </button>
 
@@ -57,7 +57,7 @@
                     :class="activeTab === 'headers' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7"></path></svg>
-                <span>قالب‌های هدر (تکی/دسته‌ای)</span>
+                <span>هدرها</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'headers' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $headerPresets->count() }}</span>
             </button>
 
@@ -65,7 +65,7 @@
                     :class="activeTab === 'footers' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 18h16M4 12h16m-7-6h7"></path></svg>
-                <span>قالب‌های فوتر</span>
+                <span>فوترها</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'footers' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $footerPresets->count() }}</span>
             </button>
 
@@ -73,7 +73,7 @@
                     :class="activeTab === 'sections' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"></path></svg>
-                <span>سکشن‌های آماده</span>
+                <span>سکشن‌ها</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'sections' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $sectionPresets->count() }}</span>
             </button>
 
@@ -81,7 +81,7 @@
                     :class="activeTab === 'motions' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 hover:bg-gray-50'"
                     class="px-4 py-2.5 rounded-xl text-sm font-medium transition flex items-center gap-2">
                 <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                <span>ویجت‌های موشن گرافیک (تکی)</span>
+                <span>موشن گرافیک</span>
                 <span class="text-xs px-2 py-0.5 rounded-full" :class="activeTab === 'motions' ? 'bg-indigo-700 text-indigo-100' : 'bg-gray-100 text-gray-600'">{{ $motions->count() }}</span>
             </button>
 
@@ -1376,9 +1376,9 @@
             @if($templates->isNotEmpty())
                 <div class="flex items-center gap-2">
                     <button type="button"
-                            @click="toggleSelectAll('selectedTemplates', allTemplateIds)"
+                            @click="toggleSelectAll('selectedTemplates', filteredTemplateIds)"
                             class="px-3 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-xs font-medium transition flex items-center gap-1.5">
-                        <span x-text="selectedTemplates.length === allTemplateIds.length ? 'لغو انتخاب همه' : 'انتخاب همه ({{ $templates->count() }})'"></span>
+                        <span x-text="selectedTemplates.length === filteredTemplateIds.length ? 'لغو انتخاب همه' : 'انتخاب همه این تب (' + filteredTemplateIds.length + ')'"></span>
                     </button>
                     <button type="button"
                             x-show="selectedTemplates.length > 0"
@@ -1391,14 +1391,25 @@
             @endif
         </div>
 
+        <div class="flex flex-wrap items-center gap-2" data-testid="template-type-tabs">
+            @foreach(['header' => 'هدرها', 'footer' => 'فوترها', 'section' => 'سکشن‌ها'] as $type => $label)
+                <button type="button" @click="templateTypeFilter = '{{ $type }}'"
+                        :class="templateTypeFilter === '{{ $type }}' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-gray-600 border border-gray-200 hover:bg-gray-50'"
+                        class="px-4 py-2 rounded-xl text-sm font-medium transition"
+                        data-testid="template-tab-{{ $type }}">
+                    {{ $label }}
+                    <span class="text-xs opacity-70">({{ $templates->where('type', $type)->count() + ($type === 'section' ? $templates->where('type', 'page')->count() : 0) }})</span>
+                </button>
+            @endforeach
+        </div>
         <div class="bg-white rounded-2xl border border-gray-100 shadow-sm overflow-x-auto">
             <table class="w-full min-w-[760px] text-right text-sm">
                 <thead class="bg-gray-50 border-b border-gray-100 text-xs text-gray-500">
                     <tr>
                         <th class="py-3.5 px-4 w-10 text-center">
                             <input type="checkbox"
-                                   @click="toggleSelectAll('selectedTemplates', allTemplateIds)"
-                                   :checked="selectedTemplates.length === allTemplateIds.length && allTemplateIds.length > 0"
+                                   @click="toggleSelectAll('selectedTemplates', filteredTemplateIds)"
+                                   :checked="selectedTemplates.length === filteredTemplateIds.length && filteredTemplateIds.length > 0"
                                    class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                         </th>
                         <th class="py-3.5 px-4 font-semibold">عنوان و شناسه قالب</th>
@@ -1414,7 +1425,7 @@
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_TEMPLATE . ':' . $template['key'], 0);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition" :class="selectedTemplates.includes('{{ $template['key'] }}') ? 'bg-indigo-50/20' : ''">
+                        <tr class="hover:bg-gray-50/60 transition" x-show="templateTypeFilter === '{{ $template['type'] }}' || (templateTypeFilter === 'section' && '{{ $template['type'] }}' === 'page')" :class="selectedTemplates.includes('{{ $template['key'] }}') ? 'bg-indigo-50/20' : ''">
                             <td class="py-3.5 px-4 text-center">
                                 <input type="checkbox" value="{{ $template['key'] }}" x-model="selectedTemplates" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                             </td>
@@ -1881,6 +1892,13 @@ document.addEventListener('alpine:init', () => {
     selectedMotions: [],
     selectedTemplates: [],
     allTemplateIds: @json($templates->pluck('key')->all()),
+    templateTypeFilter: 'section',
+    get filteredTemplateIds() {
+        const types = @json($templates->pluck('type', 'key'));
+        return this.allTemplateIds.filter((key) => this.templateTypeFilter === 'section'
+            ? ['section', 'page'].includes(types[key])
+            : types[key] === this.templateTypeFilter);
+    },
 
     importModalOpen: false,
     grantModalOpen: false,

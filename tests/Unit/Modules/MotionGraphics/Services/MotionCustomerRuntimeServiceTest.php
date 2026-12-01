@@ -75,6 +75,18 @@ class MotionCustomerRuntimeServiceTest extends TestCase
         return $sitePackage->fresh(['items', 'templateAssetPackage']);
     }
 
+    private function grantMotion(Site $site, string $assetId = 'motion-1'): void
+    {
+        \App\Models\SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => $assetId,
+            'status' => \App\Models\SiteAssetGrant::STATUS_ACTIVE,
+            'source' => \App\Models\SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
+    }
+
     /**
      * @return array{0: MotionCustomerRuntimeService, 1: MotionAssetReadContract, 2: MotionRuntimeProjectionReadContract}
      */
@@ -125,6 +137,7 @@ class MotionCustomerRuntimeServiceTest extends TestCase
     {
         $site = $this->createSite();
         $package = $this->activePackage($site);
+        $this->grantMotion($site);
         [$service, $assets, $projections] = $this->service($site);
         $this->stubAssetAndProjection($assets, $projections, $site, 'motion-1', 1);
 
@@ -195,7 +208,7 @@ class MotionCustomerRuntimeServiceTest extends TestCase
         }
     }
 
-    public function test_a_premium_item_without_a_license_is_withheld_and_listed_as_locked(): void
+    public function test_a_package_item_without_a_grant_is_withheld_without_a_trace(): void
     {
         $site = $this->createSite();
         $this->activePackage($site);
@@ -206,15 +219,16 @@ class MotionCustomerRuntimeServiceTest extends TestCase
         $manifest = $service->buildManifestForSite($site, new MotionAdapterContext('customer-site:'.$site->id, (string) $site->id, 'corr-1'));
         $array = $manifest->toArray();
 
-        $this->assertSame([], $array['assets'], 'a locked asset is never deliverable');
-        $this->assertSame([['asset_id' => 'motion-1', 'reason' => 'premium_license_required']], $array['locked_assets']);
-        $this->assertStringNotContainsString('/motion/motion-1/', json_encode($array), 'a locked entry carries no reference');
+        $this->assertSame([], $array['assets'], 'an ungranted package item is never deliverable');
+        $this->assertSame([], $array['locked_assets'], 'an ungranted package item is not advertised at all');
+        $this->assertStringNotContainsString('motion-1', json_encode($array), 'the tenant learns nothing about the withheld asset');
     }
 
     public function test_an_entitled_site_has_no_locked_assets(): void
     {
         $site = $this->createSite();
         $this->activePackage($site);
+        $this->grantMotion($site);
         [$service, $assets, $projections] = $this->service($site);
         $this->stubAssetAndProjection($assets, $projections, $site, 'motion-1', 1);
 

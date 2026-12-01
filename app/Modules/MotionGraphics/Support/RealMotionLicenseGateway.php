@@ -66,9 +66,15 @@ final class RealMotionLicenseGateway implements MotionLicenseGatewayContract
             return LicenseGatewayDecision::allow();
         }
 
-        // Phase 8 / ADR-086: If module-level license is not active, but the site holds
-        // an explicit motion grant or is active with public library motions available, allow.
-        if (!empty(\App\Modules\MotionGraphics\Models\MotionSiteAssetGrant::grantedAssetIds((int) $site->id))) {
+        // Phase 8 / ADR-086: a direct legacy motion grant is a purchased or
+        // admin-assigned entitlement and still admits the site when the
+        // module license is inactive. Canonical canvas grants do not bypass
+        // the base module license: they are the delivery allow-list, not a
+        // replacement for licensing.
+        if (\App\Modules\MotionGraphics\Models\MotionSiteAssetGrant::query()
+            ->active()
+            ->where('site_id', (int) $site->id)
+            ->exists()) {
             return LicenseGatewayDecision::allow();
         }
 

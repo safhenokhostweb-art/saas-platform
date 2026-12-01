@@ -619,7 +619,11 @@ class ThemeCanvasController extends Controller
 
         // Canvas overhaul Unit 5 (ADR-075): the package's ready-made library
         // first, then this platform's own saved templates, in one card shape.
-        $saved = $this->templateSvc->listForCanvas(type: $type, category: $category, term: $term, siteId: null)
+        $types = $type === 'section' ? ['section', 'page'] : [$type];
+
+        $saved = collect($types)
+            ->flatMap(fn (?string $listType) => $this->templateSvc->listForCanvas(type: $listType, category: $category, term: $term, siteId: null))
+            ->unique('id')
             ->map(fn (ThemeTemplate $t) => [
                 'id'             => $t->id,
                 'source'         => 'saved',
@@ -636,7 +640,12 @@ class ThemeCanvasController extends Controller
 
         // ADR-087: library cards are gated by the theme's site entitlements
         // (hidden dropped, locked badged); saved templates are not platform assets.
-        $cards = array_merge(TemplateLibrary::list($type, $category, $term), $saved->values()->all());
+        $library = collect($types)
+            ->flatMap(fn (?string $listType) => TemplateLibrary::list($listType, $category, $term))
+            ->unique('id')
+            ->values()
+            ->all();
+        $cards = array_merge($library, $saved->values()->all());
 
         return response()->json(['templates' => AssetAccessGate::annotateTemplateCards($cards, app(SiteAssetEntitlementService::class)->forTheme($theme))]);
     }

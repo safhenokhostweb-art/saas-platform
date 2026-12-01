@@ -112,25 +112,35 @@ class AssetProvisioningTest extends TestCase
         $site = SiteAssetEntitlements::fromPayload($payload);
         $this->assertNotNull($site);
         $cards = AssetAccessGate::annotateTemplateCards(\SaaSPlatform\ThemeRuntime\TemplateLibrary::list(), $site);
+        // ADR-091: no canvas template is public by default any more; a
+        // plain site sees only what it has been granted.
         $this->assertNotContains('lib:solar-header', array_column($cards, 'id'));
-        $this->assertContains('lib:header-glass', array_column($cards, 'id'));
+        $this->assertNotContains('lib:header-glass', array_column($cards, 'id'));
+        $this->assertSame([], $cards);
     }
 
-    public function test_vertical_plus_licensed_kit_unlocks_the_solar_family_end_to_end(): void
+    public function test_a_licensed_solar_kit_still_requires_an_explicit_canvas_grant(): void
     {
         [$site, $key, $domain] = $this->licensedSite();
         $service = $this->app->make(SiteAssetEntitlementService::class);
 
         $service->setVertical($site, 'solar_energy');
         $teaser = SiteAssetEntitlements::fromPayload($this->fetch($key, $domain));
-        $this->assertSame('locked', AssetAccessGate::decideTemplate('lib:solar-header', $teaser)->state);
+        // Restricted canvas assets are fail-closed hidden until the kit is licensed.
+        $this->assertSame('hidden', AssetAccessGate::decideTemplate('lib:solar-header', $teaser)->state);
 
         $this->licenseKit($site);
         $payload = $this->fetch($key, $domain);
         $this->assertSame('solar_energy', $payload['vertical']);
         $this->assertContains('solar_industry_kit', $payload['entitlement_keys']);
-        $this->assertTrue(AssetAccessGate::decideTemplate('lib:solar-header', SiteAssetEntitlements::fromPayload($payload))->allowed());
-        $this->assertTrue(AssetAccessGate::decideTemplate('lib:solar-page-home', SiteAssetEntitlements::fromPayload($payload))->allowed());
+        $this->assertFalse(AssetAccessGate::decideTemplate('lib:solar-header', SiteAssetEntitlements::fromPayload($payload))->allowed());
+        $this->assertFalse(AssetAccessGate::decideTemplate('lib:solar-page-home', SiteAssetEntitlements::fromPayload($payload))->allowed());
+
+        $service->grant($site, 'template:solar-header');
+        $service->grant($site, 'template:solar-page-home');
+        $granted = SiteAssetEntitlements::fromPayload($this->fetch($key, $domain));
+        $this->assertTrue(AssetAccessGate::decideTemplate('lib:solar-header', $granted)->allowed());
+        $this->assertTrue(AssetAccessGate::decideTemplate('lib:solar-page-home', $granted)->allowed());
     }
 
     public function test_panel_grant_and_revoke_reach_only_that_site_and_are_audited(): void
@@ -167,7 +177,6 @@ class AssetProvisioningTest extends TestCase
         [$site] = $this->licensedSite();
         $this->actingAs($this->admin());
 
-        $this->post(route('admin.sites.asset-access.grant', $site), ['asset' => 'template:header-glass', 'source' => 'admin_grant'])->assertSessionHas('error');
         $this->post(route('admin.sites.asset-access.grant', $site), ['asset' => 'template:no-such', 'source' => 'admin_grant'])->assertSessionHas('error');
         $this->post(route('admin.sites.asset-access.grant', $site), ['asset' => 'motion:x', 'source' => 'admin_grant'])->assertSessionHas('error');
         $this->post(route('admin.sites.asset-access.revoke', $site), ['asset' => 'template:solar-header'])->assertSessionHas('error');
@@ -200,7 +209,9 @@ class AssetProvisioningTest extends TestCase
 
         $this->post(route('admin.asset-access.overrides.clear'), ['asset' => 'template:header-glass'])->assertSessionHas('success');
         $site = SiteAssetEntitlements::fromPayload($this->fetch($key, $domain));
-        $this->assertTrue(AssetAccessGate::decideTemplate('lib:header-glass', $site)->allowed());
+        // Clearing the override restores the strict catalog default: hidden.
+        $this->assertFalse(AssetAccessGate::decideTemplate('lib:header-glass', $site)->allowed());
+        $this->assertSame('hidden', AssetAccessGate::decideTemplate('lib:header-glass', $site)->state);
         $this->assertContains(SiteAssetEntitlementService::EVENT_OVERRIDE_CLEARED, array_column($this->audited, 0));
     }
 
@@ -209,7 +220,7 @@ class AssetProvisioningTest extends TestCase
         [$site] = $this->licensedSite();
         $this->actingAs($this->admin());
 
-        $this->get(route('admin.asset-access.index'))->assertOk()->assertSee('template:solar-header')->assertSee('کیت صنعت برق و انرژی خورشیدی');
+        $this->get(route('admin.asset-access.index'))->assertOk()->assertSee('template:solar-header')->assertSee('موارد اختصاصی');
         $this->get(route('admin.sites.asset-access', $site))->assertOk()
             ->assertSee('site-asset-row-template:solar-header', false)
             ->assertSee('حوزهٔ کسب‌وکار سایت مطابق نیست');
@@ -237,8 +248,8 @@ class AssetProvisioningTest extends TestCase
         $this->assertTrue($cards->has('lib:solar-header'));
         $this->assertSame('platform_designer', $cards['lib:solar-header']['access']['reason']);
         $this->assertSame('اختصاصی لایسنس', $cards['lib:solar-header']['access']['badge']);
-        $this->assertFalse($cards['lib:header-glass']['access']['restricted']);
-        $this->assertNull($cards['lib:header-glass']['access']['badge']);
+        $this->assertTrue($cards['lib:header-glass']['access']['restricted']);
+        $this->assertNotNull($cards['lib:header-glass']['access']['badge']);
         $this->postJson(route('admin.theme-builder.canvas.insert-template', $global), ['template_id' => 'lib:solar-header'])->assertOk();
 
         $owned = $this->theme($site->id);
@@ -249,5 +260,38 @@ class AssetProvisioningTest extends TestCase
 
         $this->app->make(SiteAssetEntitlementService::class)->grant($site, 'template:solar-header');
         $this->postJson(route('admin.theme-builder.canvas.insert-template', $owned), ['template_id' => 'lib:solar-header'])->assertOk()->assertJsonPath('zone', 'header');
+    }
+
+    public function test_site_edit_groups_assignments_by_canvas_category_and_bulk_grants_the_selection(): void
+    {
+        [$site] = $this->licensedSite();
+        $this->actingAs($this->admin());
+
+        $this->get(route('admin.sites.edit', $site))
+            ->assertOk()
+            ->assertSee('data-testid="site-asset-access"', false)
+            ->assertSee('data-testid="site-asset-group-canvas-header"', false)
+            ->assertSee('data-testid="site-asset-group-canvas-footer"', false)
+            ->assertSee('data-testid="site-asset-group-canvas-section"', false)
+            ->assertSee('data-testid="site-asset-group-select-all-canvas-header"', false);
+
+        $refs = ['template:header-glass', 'template:footer-minimal-light', 'template:hero-gradient-launch'];
+
+        $this->post(route('admin.sites.asset-access.grant-bulk', $site), [
+            'assets' => $refs,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'reference' => 'BULK-TEST',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        foreach ($refs as $ref) {
+            [$kind, $key] = \SaaSPlatform\ThemeRuntime\Access\AssetRef::parse($ref);
+            $this->assertDatabaseHas('site_asset_grants', [
+                'site_id' => $site->id,
+                'asset_kind' => $kind,
+                'asset_key' => $key,
+                'status' => SiteAssetGrant::STATUS_ACTIVE,
+                'reference' => 'BULK-TEST',
+            ]);
+        }
     }
 }

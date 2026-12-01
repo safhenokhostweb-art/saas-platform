@@ -1450,12 +1450,71 @@ class CanvasAssetAdminController extends Controller
                 ->delete();
         }
 
-        // Motions
+        // Motions — ADR-091: the only canonical key is the motion uuid.
+        // Legacy rows may carry a slug, a "motion:" prefix or a revoked /
+        // pending status; all of them are normalized or purged here, and
+        // every affected site's entitlement cache is busted.
         if (class_exists(MotionGraphic::class) && Schema::hasTable('motion_graphics')) {
-            $validMotions = MotionGraphic::query()->pluck('slug')->filter()->all();
-            $deletedCount += SiteAssetGrant::where('asset_kind', AssetRef::KIND_MOTION)
-                ->whereNotIn('asset_key', $validMotions)
-                ->delete();
+            $motions = MotionGraphic::query()->get(['uuid', 'slug']);
+            $uuidByUuid = $motions->pluck('uuid', 'uuid')->all();
+            $uuidBySlug = $motions->pluck('uuid', 'slug')->all();
+            $affectedSites = [];
+
+            // Inactive/pending rows are purged first so a revoked uuid row
+            // can never collide with the normalization of an active one.
+            SiteAssetGrant::query()
+                ->where('asset_kind', AssetRef::KIND_MOTION)
+                ->where('status', '!=', SiteAssetGrant::STATUS_ACTIVE)
+                ->get()
+                ->each(function (SiteAssetGrant $grant) use (&$affectedSites, &$deletedCount): void {
+                    $affectedSites[(int) $grant->site_id] = true;
+                    $grant->delete();
+                    $deletedCount++;
+                });
+
+            SiteAssetGrant::query()
+                ->where('asset_kind', AssetRef::KIND_MOTION)
+                ->orderBy('id')
+                ->each(function (SiteAssetGrant $grant) use ($uuidByUuid, $uuidBySlug, &$affectedSites, &$deletedCount): void {
+                    $raw = trim((string) $grant->asset_key);
+                    $key = str_starts_with($raw, 'motion:') ? substr($raw, 7) : $raw;
+                    $uuid = $uuidByUuid[$key] ?? ($uuidBySlug[$key] ?? null);
+                    if ($uuid === null || $grant->status !== SiteAssetGrant::STATUS_ACTIVE) {
+                        $affectedSites[(int) $grant->site_id] = true;
+                        $grant->delete();
+                        $deletedCount++;
+                        return;
+                    }
+
+                    if ((string) $grant->asset_key === $uuid) {
+                        return;
+                    }
+
+                    // A slug key and a uuid key can point at the same motion;
+                    // collapsing both would violate the unique site+kind+key
+                    // index, so keep the first canonical row and drop the rest.
+                    $duplicate = SiteAssetGrant::query()
+                        ->where('site_id', $grant->site_id)
+                        ->where('asset_kind', AssetRef::KIND_MOTION)
+                        ->where('asset_key', $uuid)
+                        ->where('status', SiteAssetGrant::STATUS_ACTIVE)
+                        ->where('id', '!=', $grant->id)
+                        ->exists();
+
+                    if ($duplicate) {
+                        $affectedSites[(int) $grant->site_id] = true;
+                        $grant->delete();
+                        $deletedCount++;
+
+                        return;
+                    }
+
+                    $grant->forceFill(['asset_key' => $uuid])->save();
+                });
+
+            foreach (array_keys($affectedSites) as $siteId) {
+                \App\Services\AssetProvisioning\SiteAssetEntitlementService::bustSiteCache((int) $siteId);
+            }
         }
 
         return redirect()->back()

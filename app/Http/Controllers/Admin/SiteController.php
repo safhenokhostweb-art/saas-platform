@@ -229,6 +229,7 @@ class SiteController extends Controller
             if ($rule === null) {
                 continue;
             }
+            [$group, $groupLabel] = \App\Support\AssetAccessCategory::for($kind, $key);
             $assetRows[$ref] = [
                 'kind' => $kind,
                 'key' => $key,
@@ -236,6 +237,8 @@ class SiteController extends Controller
                 'rule' => $rule,
                 'decision' => AssetAccessPolicy::decide($rule, $ref, $entitlements),
                 'grant' => $grants->get($ref),
+                'group' => $group,
+                'group_label' => $groupLabel,
             ];
         }
         uasort($assetRows, fn (array $a, array $b) => [$a['rule']->family, $a['kind'], $a['key']] <=> [$b['rule']->family, $b['kind'], $b['key']]);

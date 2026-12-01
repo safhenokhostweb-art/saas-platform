@@ -3,12 +3,12 @@
 namespace App\Modules\MotionGraphics\Services;
 
 use App\Models\Site;
+use App\Models\SiteAssetGrant;
 use App\Modules\MotionGraphics\Contracts\MotionLicenseGatewayContract;
 use App\Modules\MotionGraphics\DTO\CustomerRuntimeAssetEntry;
 use App\Modules\MotionGraphics\DTO\CustomerRuntimeManifest;
 use App\Modules\MotionGraphics\DTO\MotionAdapterContext;
 use App\Modules\MotionGraphics\Exceptions\MotionAdapterFailClosedException;
-use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
 use App\Modules\MotionGraphics\Models\SiteAssetPackage;
 use App\Modules\MotionGraphics\Support\AbstractMotionAdapter;
 use App\Modules\MotionGraphics\Support\BespokeAssignedAssets;
@@ -100,10 +100,35 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
             ->latest('activated_at')
             ->first();
 
+        // ADR-091: the canonical site_asset_grants table is the single source
+        // of truth. Package membership, legacy module grants, a free access
+        // type and the public catalog never deliver anything by themselves.
+        $grantedIds = SiteAssetGrant::query()
+            ->where('site_id', (int) $site->id)
+            ->where('asset_kind', \SaaSPlatform\ThemeRuntime\Access\AssetRef::KIND_MOTION)
+            ->active()
+            ->pluck('asset_key')
+            ->map(fn ($key): string => (string) $key)
+            ->all();
+        // Legacy rows may carry a "motion:" prefix or a slug; normalize every
+        // key to the canonical uuid before matching package items.
+        $grantedIds = array_values(array_unique(array_map(function (string $key): string {
+            $key = str_starts_with($key, 'motion:') ? substr($key, 7) : $key;
+            return (string) (MotionGraphic::query()->where('uuid', $key)->orWhere('slug', $key)->value('uuid') ?? $key);
+        }, $grantedIds)));
+        $grantedSet = array_fill_keys($grantedIds, true);
+
         $entries = new CustomerRuntimeAssetEntryFactory();
         $assets = [];
         $locked = [];
         foreach ($sitePackage?->items ?? [] as $item) {
+            if (! isset($grantedSet[(string) $item->asset_id])) {
+                // A package item without a canonical grant is not merely
+                // locked: it must never be advertised to the tenant. The
+                // audit trail records the skip, the manifest says nothing.
+                $this->recordSkipped($site, $item->asset_id, (int) $item->active_version, MotionAssetLicensePolicy::GRANT_REQUIRED, $context);
+                continue;
+            }
             $assetModel = $this->assets->findByCanonicalId($item->asset_id, $item->active_version);
             if ($assetModel === null) {
                 throw new MotionAdapterFailClosedException(
@@ -137,11 +162,10 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
             // ADR-086: the same call enforces visibility, so a private item
             // whose grant was revoked leaves too (its lock reason is not a
             // published one, so it is dropped from `locked_assets`).
-            // ADR-087/091: the active package is the admin's explicit
-            // assignment of these items to this site, so a package item is not
-            // a default; it replaces the per-asset site_asset_grant. Motions
-            // outside the package are delivered only through a grant.
-            $license = $this->licensePolicy->decide($site, $projectionDto->assetReference->compatibility, $item->asset_id, true);
+            // ADR-091: grant-only. The grant row created by package
+            // activation is the entitlement; a stale package item without one
+            // is removed from the manifest on the next fetch.
+            $license = $this->licensePolicy->decide($site, $projectionDto->assetReference->compatibility, $item->asset_id, false);
             if (! $license->allowed) {
                 $this->recordSkipped($site, $item->asset_id, (int) $item->active_version, $license->code, $context);
                 if (MotionAssetLicensePolicy::visibilityOf($projectionDto->assetReference->compatibility) === MotionGraphic::VISIBILITY_PUBLIC) {
@@ -156,11 +180,6 @@ final class MotionCustomerRuntimeService extends AbstractMotionAdapter
             }
             $assets[] = $entry;
         }
-
-        // ADR-086: private motions this site was granted explicitly in the
-        // central panel. A grant is a direct assignment, like a bespoke one,
-        // so it also opens the runtime for a site without a package.
-        $grantedIds = MotionSiteAssetGrant::grantedAssetIds((int) $site->id);
 
         // ADR-081: bespoke assets assigned to this site ride the same
         // manifest, after the package items (so existing entries keep their

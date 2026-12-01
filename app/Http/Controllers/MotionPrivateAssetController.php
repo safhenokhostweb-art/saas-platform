@@ -3,8 +3,8 @@
 namespace App\Http\Controllers;
 
 use App\Modules\MotionGraphics\Models\MotionBespokeAssignment;
-use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
 use App\Modules\MotionGraphics\Services\MotionLibraryCatalogService;
+use App\Modules\MotionGraphics\Support\MotionAssetLicensePolicy;
 use App\Modules\MotionGraphics\Support\MotionPrivateAssetUrl;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -77,12 +77,13 @@ final class MotionPrivateAssetController
             return false;
         }
 
-        // ADR-086: a private global motion is readable by a site only while
-        // it holds an active grant, re-checked here on every request, so a
-        // revoked grant stops the file at once, not when the URL expires.
+        // ADR-086/091: a private global motion is readable by a site only
+        // while it holds an active canonical site_asset_grant, re-checked
+        // here on every request, so a revoked grant stops the file at once,
+        // not when the URL expires.
         if ($motion->ownership_type === MotionGraphic::OWNERSHIP_GLOBAL) {
             return MotionLibraryCatalogService::isPrivateLibraryFile($slug, $version)
-                && MotionSiteAssetGrant::isGranted($siteId, (string) $motion->uuid);
+                && MotionAssetLicensePolicy::siteHoldsCanonicalGrant($siteId, (string) $motion->uuid);
         }
 
         if ($motion->ownership_type !== MotionGraphic::OWNERSHIP_CUSTOMER_SPECIFIC

@@ -51,6 +51,18 @@ class OnboardingWizardTest extends TestCase
             ->assertSee('solar_industry_kit');
     }
 
+    public function test_restricted_assets_are_grouped_by_kind_with_a_select_all_per_category(): void
+    {
+        $this->eligibleTheme();
+        $this->server();
+
+        $response = $this->actingAs($this->admin())->get(route('admin.onboarding.create'))->assertOk();
+        $response->assertSee('data-testid="asset-grant-groups"', false);
+        $response->assertSee('asset-group-select-all-', false);
+        $response->assertSee('kind_key', false);
+        $response->assertSee('toggleAssetGroup(group)', false);
+    }
+
     public function test_every_legacy_onboarding_page_permanently_redirects_to_the_wizard(): void
     {
         $admin = $this->admin();

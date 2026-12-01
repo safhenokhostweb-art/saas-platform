@@ -3,7 +3,7 @@
 namespace Tests\Unit\Modules\MotionGraphics\Support;
 
 use App\Models\Site;
-use App\Modules\MotionGraphics\Models\MotionSiteAssetGrant;
+use App\Models\SiteAssetGrant;
 use App\Modules\MotionGraphics\Support\MotionAssetLicensePolicy;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Mockery;
@@ -46,13 +46,10 @@ final class MotionAssetLicensePolicyTest extends TestCase
         $this->assertSame(MotionAssetLicensePolicy::GRANT_REQUIRED, $decision->code);
     }
 
-    public function test_a_premium_asset_needs_the_premium_module_license(): void
+    public function test_a_premium_package_item_still_needs_an_explicit_grant_even_with_the_premium_module(): void
     {
-        $this->assertTrue($this->policy(true)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free'], null, true)->allowed);
-
-        $denied = $this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free'], null, true);
-        $this->assertFalse($denied->allowed);
-        $this->assertSame('premium_license_required', $denied->code);
+        $this->assertFalse($this->policy(true)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'paid'], null, true)->allowed);
+        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'paid'], null, true)->allowed);
     }
 
     public function test_a_missing_or_unknown_tier_is_treated_as_premium(): void
@@ -71,10 +68,12 @@ final class MotionAssetLicensePolicyTest extends TestCase
             $this->assertSame(MotionAssetLicensePolicy::GRANT_REQUIRED, $decision->code);
         }
 
-        MotionSiteAssetGrant::query()->create([
+        SiteAssetGrant::query()->create([
             'site_id' => $site->id,
-            'asset_id' => 'unknown-motion',
-            'status' => MotionSiteAssetGrant::STATUS_ACTIVE,
+            'asset_kind' => 'motion',
+            'asset_key' => 'unknown-motion',
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
             'granted_at' => now(),
         ]);
         $decision = $this->policy(null)->decide($site, ['access_type' => 'unknown'], 'unknown-motion');
@@ -93,7 +92,14 @@ final class MotionAssetLicensePolicyTest extends TestCase
         $this->assertFalse($denied->allowed);
         $this->assertSame(MotionAssetLicensePolicy::GRANT_REQUIRED, $denied->code);
 
-        $grant = MotionSiteAssetGrant::query()->create(['site_id' => $site->id, 'asset_id' => 'asset-1', 'status' => 'active', 'granted_at' => now()]);
+        $grant = SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => 'asset-1',
+            'status' => SiteAssetGrant::STATUS_ACTIVE,
+            'source' => SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
         $allowed = $this->policy(null)->decide($site, $private, 'asset-1');
         $this->assertTrue($allowed->allowed);
         $this->assertSame('license_asset_granted', $allowed->code);
@@ -103,7 +109,7 @@ final class MotionAssetLicensePolicyTest extends TestCase
         $this->assertFalse($this->policy(null)->decide($site, $private, 'asset-2')->allowed);
         $this->assertFalse($this->policy(null)->decide($site, $private)->allowed, 'no asset id, no grant check, deny');
 
-        $grant->update(['status' => MotionSiteAssetGrant::STATUS_REVOKED]);
+        $grant->update(['status' => SiteAssetGrant::STATUS_REVOKED]);
         $this->assertFalse($this->policy(null)->decide($site, $private, 'asset-1')->allowed);
     }
 
@@ -115,9 +121,10 @@ final class MotionAssetLicensePolicyTest extends TestCase
         $this->assertSame('private', MotionAssetLicensePolicy::visibilityOf(['visibility' => 'Public ']));
         $this->assertSame('private', MotionAssetLicensePolicy::visibilityOf(['visibility' => null]));
 
-        // A package-bound public asset keeps the ADR-078 tier rules.
+        // A package-bound free asset is assigned by activation; a premium
+        // one still needs an explicit grant even when the projection is public.
         $this->assertTrue($this->policy(null)->decide(new Site(), ['license_tier' => 'free', 'access_type' => 'free', 'visibility' => 'public'], null, true)->allowed);
-        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'free', 'visibility' => 'public'], null, true)->allowed);
+        $this->assertFalse($this->policy(false)->decide(new Site(), ['license_tier' => 'premium', 'access_type' => 'paid', 'visibility' => 'public'], null, true)->allowed);
     }
 
     public function test_runtime_enabled_is_false_only_when_explicitly_switched_off(): void

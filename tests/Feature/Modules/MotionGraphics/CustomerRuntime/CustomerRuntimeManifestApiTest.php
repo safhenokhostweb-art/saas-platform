@@ -61,6 +61,14 @@ class CustomerRuntimeManifestApiTest extends TestCase
             'asset_id' => 'motion-1', 'active_version' => 1,
             'bound_checksum' => 'checksum-1', 'installed_at' => now(),
         ]);
+        \App\Models\SiteAssetGrant::query()->create([
+            'site_id' => $site->id,
+            'asset_kind' => 'motion',
+            'asset_key' => 'motion-1',
+            'status' => \App\Models\SiteAssetGrant::STATUS_ACTIVE,
+            'source' => \App\Models\SiteAssetGrant::SOURCE_ADMIN_GRANT,
+            'granted_at' => now(),
+        ]);
 
         return $sitePackage;
     }

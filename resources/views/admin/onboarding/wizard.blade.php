@@ -676,12 +676,25 @@
                 {{-- Optional Restricted Asset Grants --}}
                 <div class="ob-field" x-show="options.restricted_assets && options.restricted_assets.length" style="border-top:1px dashed var(--ob-border);padding-top:1rem">
                     <span style="display:block;font-size:.85rem;font-weight:600;margin-block-end:.4rem" id="ob-assets-label">دسترسی مستقیم قالب‌ها و ویجت‌های اختصاصی (اختیاری)</span>
-                    <div class="ob-choices" role="group" aria-labelledby="ob-assets-label">
-                        <template x-for="asset in options.restricted_assets" :key="asset.ref">
-                            <button type="button" class="ob-choice" :aria-pressed="form.asset_grants.includes(asset.ref)" @click="toggleAssetGrant(asset.ref)">
-                                <strong x-text="asset.name"></strong>
-                                <small x-text="asset.kind + ' · ' + asset.family"></small>
-                            </button>
+                    <div class="space-y-3" role="group" aria-labelledby="ob-assets-label" data-testid="asset-grant-groups">
+                        <template x-for="group in assetGrantGroups()" :key="group.kind">
+                            <div class="rounded-xl border border-slate-200 p-3" :data-testid="'asset-group-' + group.kind">
+                                <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-block-end:.5rem">
+                                    <strong style="font-size:.8rem" x-text="group.label + ' (' + group.assets.length + ')'"></strong>
+                                    <button type="button" class="ob-badge" style="cursor:pointer"
+                                            @click="toggleAssetGroup(group)"
+                                            :data-testid="'asset-group-select-all-' + group.kind"
+                                            x-text="group.assets.every(a => form.asset_grants.includes(a.ref)) ? 'لغو انتخاب همه' : 'انتخاب همه'"></button>
+                                </div>
+                                <div class="ob-choices">
+                                    <template x-for="asset in group.assets" :key="asset.ref">
+                                        <button type="button" class="ob-choice" :aria-pressed="form.asset_grants.includes(asset.ref)" @click="toggleAssetGrant(asset.ref)">
+                                            <strong x-text="asset.name"></strong>
+                                            <small x-text="asset.kind + ' · ' + asset.family"></small>
+                                        </button>
+                                    </template>
+                                </div>
+                            </div>
                         </template>
                     </div>
                     <template x-for="ref in form.asset_grants" :key="'ag-' + ref">
@@ -1338,6 +1351,23 @@ function onboardingWizard(options, initial, prefill, errorStep) {
                 this.form.theme_id = null;
             }
             this.selectDefaultVerticalModules();
+        },
+        assetGrantGroups() {
+            const groups = new Map();
+            (this.options.restricted_assets || []).forEach((asset) => {
+                const key = asset.kind_key || asset.kind || 'other';
+                if (!groups.has(key)) groups.set(key, { kind: key, label: asset.kind || key, assets: [] });
+                groups.get(key).assets.push(asset);
+            });
+            return Array.from(groups.values());
+        },
+        toggleAssetGroup(group) {
+            const allSelected = group.assets.every((a) => this.form.asset_grants.includes(a.ref));
+            if (allSelected) {
+                this.form.asset_grants = this.form.asset_grants.filter((ref) => !group.assets.some((a) => a.ref === ref));
+                return;
+            }
+            group.assets.forEach((a) => { if (!this.form.asset_grants.includes(a.ref)) this.form.asset_grants.push(a.ref); });
         },
         toggleAssetGrant(ref) {
             const i = this.form.asset_grants.indexOf(ref);
