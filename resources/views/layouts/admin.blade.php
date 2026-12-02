@@ -875,5 +875,6 @@
         };
     }
     </script>
+    @include('admin.infrastructure.partials.crud-modal-js')
 </body>
 </html>

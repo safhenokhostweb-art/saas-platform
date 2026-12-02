@@ -61,7 +61,17 @@ class RemoteAgentClient
         return $this->send($agent, 'POST', '/agent/site-cleanup', $payload);
     }
 
-    private function send(RemoteAgent $agent, string $method, string $path, array $body = []): array
+    public function auditServerDisk(RemoteAgent $agent): array
+    {
+        return $this->send($agent, 'GET', '/agent/server-disk-audit', [], 60);
+    }
+
+    public function cleanupServerDisk(RemoteAgent $agent, array $payload): array
+    {
+        return $this->send($agent, 'POST', '/agent/server-disk-cleanup', $payload, 90);
+    }
+
+    private function send(RemoteAgent $agent, string $method, string $path, array $body = [], int $timeout = self::TIMEOUT): array
     {
         $timestamp = (string) time();
         $bodyJson  = empty($body) ? '' : json_encode($body, JSON_UNESCAPED_UNICODE);
@@ -70,7 +80,7 @@ class RemoteAgentClient
         $url = rtrim($agent->base_url, '/') . $path;
 
         try {
-            $req = Http::timeout(self::TIMEOUT)
+            $req = Http::timeout($timeout)
                 ->withHeaders([
                     'X-Agent-Timestamp' => $timestamp,
                     'X-Agent-Signature' => $signature,

@@ -36,12 +36,12 @@
         <h1 class="text-xl font-bold text-gray-900">مدیریت هاستینگ</h1>
         <p class="text-sm text-gray-500">پروایدرها، پلن، تجدید و منابع تخصیص‌یافته</p>
     </div>
-    <a href="{{ route('admin.infrastructure.hosting.create') }}"
-       @click.prevent="openCreate()"
-       class="btn btn-primary text-sm whitespace-nowrap">
+    <button type="button"
+            @click.prevent.stop="openCreate()"
+            class="btn btn-primary text-sm whitespace-nowrap">
         <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
         افزودن هاستینگ
-    </a>
+    </button>
 </div>
 
 <div class="bg-white rounded-xl border border-gray-200 overflow-x-auto shadow-sm">
@@ -118,9 +118,9 @@
                 </td>
                 <td class="py-3 px-4">
                     <div class="flex items-center gap-2">
-                        <a href="{{ route('admin.infrastructure.hosting.edit', $h) }}"
-                           @click.prevent="openEdit(@js($rowPayload))"
-                           class="text-indigo-600 hover:text-indigo-800 text-xs font-medium">ویرایش</a>
+                        <button type="button"
+                                @click.prevent.stop="openEdit(@js($rowPayload))"
+                                class="text-indigo-600 hover:text-indigo-800 text-xs font-medium cursor-pointer bg-transparent border-0 p-0">ویرایش</button>
                         <form method="POST" action="{{ route('admin.infrastructure.hosting.destroy', $h) }}" onsubmit="return confirm('حذف شود؟')">
                             @csrf @method('DELETE')
                             <button type="submit" class="text-red-500 hover:text-red-700 text-xs font-medium">حذف</button>

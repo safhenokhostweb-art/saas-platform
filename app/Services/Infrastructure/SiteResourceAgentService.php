@@ -29,6 +29,14 @@ use Illuminate\Support\Str;
 class SiteResourceAgentService
 {
     public const AUDIT_TOKEN_PREFIX = 'infra:site-audit:';
+    public const SERVER_DISK_AUDIT_TOKEN_PREFIX = 'infra:server-disk-audit:';
+
+    public const SERVER_DISK_ALLOWED_CATEGORIES = [
+        'deploy_artifacts_releases',
+        'system_webserver_logs',
+        'package_build_caches',
+        'temp_and_migrated_backups',
+    ];
 
     /** Safe audit subdirectories keyed by category => [relative dirs, max_age_days, safety_level]. */
     private const AUDIT_CATEGORIES = [
@@ -763,6 +771,314 @@ class SiteResourceAgentService
         $matchedInfra = $infraServers->first(fn (InfraServer $s) => $s->ip_address === $host || $s->hostname === $host);
         if ($matchedInfra) {
             return $agents->firstWhere('server_id', $matchedInfra->id);
+        }
+
+        return null;
+    }
+
+    // ─── Full-Server Disk Audit & Safe Cleanup (Section 3) ───────────────────
+
+    /**
+     * Scan the entire deployment server via HMAC-signed RemoteAgent / deployment-system API
+     * and cache a single-use approval token scoped to the authenticated admin user.
+     *
+     * @return array<string, mixed>
+     */
+    public function auditServerDisk(int $userId): array
+    {
+        $agent = $this->resolveServerDiskAgent();
+        if ($agent === null) {
+            return [
+                'ok'      => false,
+                'message' => 'ایجنت ممیزی دیسک سرور (RemoteAgent یا تنظیمات deployment-system) پیکربندی نشده است.',
+            ];
+        }
+
+        $resp = $this->agentClient->auditServerDisk($agent);
+        if (empty($resp['success']) || empty($resp['data']['ok'])) {
+            return [
+                'ok'      => false,
+                'message' => $resp['data']['message'] ?? $resp['error'] ?? 'ارتباط با ایجنت ممیزی دیسک سرور برقرار نشد.',
+            ];
+        }
+
+        $data = (array) $resp['data'];
+        $rawCategories = (array) ($data['categories'] ?? []);
+
+        $sanitizedCategories = [];
+        $allowedPathsMap = [];
+        $allowedCatKeys = [];
+        $totalReclaimable = 0;
+
+        foreach ($rawCategories as $cat) {
+            $catKey = (string) ($cat['key'] ?? '');
+            if (!in_array($catKey, self::SERVER_DISK_ALLOWED_CATEGORIES, true)) {
+                continue;
+            }
+
+            $items = [];
+            $catBytes = 0;
+            $catFiles = 0;
+
+            foreach ((array) ($cat['items'] ?? []) as $item) {
+                $path = (string) ($item['path'] ?? '');
+                if (!$this->isSafeServerAuditPath($path)) {
+                    continue;
+                }
+                $size = max(0, (int) ($item['size_bytes'] ?? 0));
+                $files = max(1, (int) ($item['file_count'] ?? 1));
+                $items[] = [
+                    'id'         => (string) ($item['id'] ?? substr(sha1($catKey . ':' . $path), 0, 16)),
+                    'path'       => $path,
+                    'size_bytes' => $size,
+                    'size_human' => SiteResourceUsage::formatBytes($size),
+                    'file_count' => $files,
+                    'reason'     => (string) ($item['reason'] ?? ''),
+                ];
+                $allowedPathsMap[$path] = $catKey;
+                $catBytes += $size;
+                $catFiles += $files;
+            }
+
+            $allowedCatKeys[] = $catKey;
+            $totalReclaimable += $catBytes;
+            $sanitizedCategories[] = [
+                'key'         => $catKey,
+                'label'       => (string) ($cat['label'] ?? $catKey),
+                'description' => (string) ($cat['description'] ?? ''),
+                'safety'      => (string) ($cat['safety'] ?? 'safe'),
+                'total_bytes' => $catBytes,
+                'total_human' => SiteResourceUsage::formatBytes($catBytes),
+                'file_count'  => $catFiles,
+                'items'       => $items,
+            ];
+        }
+
+        $disk = (array) ($data['disk'] ?? []);
+        $diskFormatted = [
+            'device'       => $disk['device'] ?? '/dev/vda1',
+            'mount'        => $disk['mount'] ?? '/',
+            'total_bytes'  => (int) ($disk['total_bytes'] ?? 0),
+            'used_bytes'   => (int) ($disk['used_bytes'] ?? 0),
+            'free_bytes'   => (int) ($disk['free_bytes'] ?? 0),
+            'used_percent' => (float) ($disk['used_percent'] ?? 0),
+            'total_human'  => SiteResourceUsage::formatBytes((int) ($disk['total_bytes'] ?? 0)),
+            'used_human'   => SiteResourceUsage::formatBytes((int) ($disk['used_bytes'] ?? 0)),
+            'free_human'   => SiteResourceUsage::formatBytes((int) ($disk['free_bytes'] ?? 0)),
+        ];
+
+        $token = Str::random(48);
+        Cache::put(self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $token, [
+            'user_id'    => $userId,
+            'agent_id'   => $agent->exists ? $agent->id : null,
+            'agent_url'  => $agent->base_url,
+            'categories' => $allowedCatKeys,
+            'paths_map'  => $allowedPathsMap,
+        ], now()->addMinutes(15));
+
+        return [
+            'ok'                      => true,
+            'audit_token'             => $token,
+            'disk'                    => $diskFormatted,
+            'categories'              => $sanitizedCategories,
+            'total_reclaimable_bytes' => $totalReclaimable,
+            'total_reclaimable_human' => SiteResourceUsage::formatBytes($totalReclaimable),
+            'protected_notice'        => (string) ($data['protected_notice'] ?? 'فایل‌های هسته، دیتابیس‌ها، .env و رسانه‌های فعال محافظت شده‌اند.'),
+            'audited_at'              => (string) ($data['audited_at'] ?? now()->toIso8601String()),
+        ];
+    }
+
+    /**
+     * Execute server-wide cleanup ONLY for whitelisted categories/paths verified by a single-use audit token.
+     *
+     * @param list<string> $selectedCategories
+     * @param list<string> $selectedPaths
+     * @return array<string, mixed>
+     */
+    public function cleanupServerDisk(
+        string $auditToken,
+        array $selectedCategories,
+        array $selectedPaths,
+        int $userId,
+        ?string $actorName = null
+    ): array {
+        $grant = Cache::pull(self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $auditToken);
+
+        if (!is_array($grant) || (int) ($grant['user_id'] ?? 0) !== $userId) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => 'توکن ممیزی دیسک سرور نامعتبر یا منقضی شده است. لطفاً مجدداً اسکن را اجرا کنید.',
+            ];
+        }
+
+        $safeCategories = array_values(array_intersect(
+            $selectedCategories,
+            (array) ($grant['categories'] ?? []),
+            self::SERVER_DISK_ALLOWED_CATEGORIES
+        ));
+
+        $auditedPathsMap = (array) ($grant['paths_map'] ?? []);
+        $safePaths = [];
+        foreach ($selectedPaths as $p) {
+            if (is_string($p) && isset($auditedPathsMap[$p]) && $this->isSafeServerAuditPath($p)) {
+                $safePaths[] = $p;
+            }
+        }
+        $safePaths = array_values(array_unique($safePaths));
+
+        if ($safeCategories === [] && $safePaths === []) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => 'هیچ دسته یا مسیر معتبر و مجازی برای پاک‌سازی انتخاب نشده است.',
+            ];
+        }
+
+        $agent = !empty($grant['agent_id'])
+            ? RemoteAgent::find($grant['agent_id'])
+            : $this->resolveServerDiskAgent();
+
+        if ($agent === null) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => 'ایجنت دیسک سرور یافت نشد.',
+            ];
+        }
+
+        $resp = $this->agentClient->cleanupServerDisk($agent, [
+            'categories' => $safeCategories,
+            'paths'      => $safePaths,
+            'actor'      => $actorName ?: ('admin#' . $userId),
+        ]);
+
+        if (empty($resp['success']) || empty($resp['data']['ok'])) {
+            return [
+                'ok'      => false,
+                'status'  => 422,
+                'message' => $resp['data']['message'] ?? $resp['error'] ?? 'پاک‌سازی دیسک سرور ناموفق بود.',
+            ];
+        }
+
+        $data = (array) $resp['data'];
+        $reclaimed = (int) ($data['reclaimed_bytes'] ?? 0);
+        $deletedCount = (int) ($data['deleted_count'] ?? 0);
+        $diskAfter = (array) ($data['disk_after'] ?? []);
+
+        Cache::forget(\App\Services\DevOps\ServerMetricsCollector::CACHE_KEY);
+
+        try {
+            \App\Services\ActivityLogger::log(
+                'infrastructure.server_disk_cleanup',
+                "پاک‌سازی جامع دیسک سرور انجام شد ({$deletedCount} مورد، آزادسازی " . SiteResourceUsage::formatBytes($reclaimed) . ')',
+                null,
+                [
+                    'categories'      => $safeCategories,
+                    'paths_count'     => count($safePaths),
+                    'deleted_count'   => $deletedCount,
+                    'reclaimed_bytes' => $reclaimed,
+                    'disk_after'      => $diskAfter,
+                ]
+            );
+        } catch (\Throwable) {
+        }
+
+        return [
+            'ok'              => true,
+            'status'          => 200,
+            'message'         => "پاک‌سازی با موفقیت انجام شد: {$deletedCount} مورد حذف و " . SiteResourceUsage::formatBytes($reclaimed) . ' فضا آزاد گردید.',
+            'deleted_count'   => $deletedCount,
+            'reclaimed_bytes' => $reclaimed,
+            'reclaimed_human' => SiteResourceUsage::formatBytes($reclaimed),
+            'disk_before'     => $data['disk_before'] ?? null,
+            'disk_after'      => array_merge($diskAfter, [
+                'total_human' => SiteResourceUsage::formatBytes((int) ($diskAfter['total_bytes'] ?? 0)),
+                'used_human'  => SiteResourceUsage::formatBytes((int) ($diskAfter['used_bytes'] ?? 0)),
+                'free_human'  => SiteResourceUsage::formatBytes((int) ($diskAfter['free_bytes'] ?? 0)),
+            ]),
+        ];
+    }
+
+    public function isSafeServerAuditPath(string $path): bool
+    {
+        if ($path === '' || $path[0] !== '/' || str_contains($path, '..') || preg_match('/[\x00-\x1F\x7F]/', $path)) {
+            return false;
+        }
+
+        $base = basename($path);
+        if ($base === '.env' || str_starts_with($base, '.env.')) {
+            return false;
+        }
+
+        $forbidden = [
+            '/var/lib/mysql',
+            '/var/lib/postgresql',
+            '/var/www/saas-platform/app',
+            '/var/www/saas-platform/storage/app/public',
+            '/var/www/saas-platform/storage/app/private',
+            '/var/www/customer-site/app',
+            '/var/www/customer-site/storage',
+            '/var/www/cust_site_',
+            '/var/www/customer-site-shared',
+            '/var/www/sandogh-current',
+            '/var/www/sandogh-previous',
+            '/var/www/deployment-system/service/app',
+            '/var/www/deployment-system/persistent/database',
+        ];
+        foreach ($forbidden as $prefix) {
+            if ($path === $prefix || str_starts_with($path, $prefix)) {
+                return false;
+            }
+        }
+
+        $allowedRoots = [
+            '/var/www/',
+            '/var/log/',
+            '/var/cache/',
+            '/opt/deployment-agent/storage/logs/',
+            '/root/',
+            '/home/deployment-agent/',
+            '/var/lib/nginx/body/',
+            '/tmp/',
+            '/var/tmp/',
+        ];
+        foreach ($allowedRoots as $root) {
+            if (str_starts_with($path, $root)) {
+                return true;
+            }
+        }
+
+        return in_array($path, ['/var/cache/apt/archives', '/var/log/journal', '/root/.npm', '/root/.cache'], true);
+    }
+
+    private function resolveServerDiskAgent(): ?RemoteAgent
+    {
+        if (Schema::hasTable('remote_agents')) {
+            $preferred = RemoteAgent::where('is_active', true)
+                ->where('name', 'deployment-system-local')
+                ->first();
+            if ($preferred !== null) {
+                return $preferred;
+            }
+
+            $any = RemoteAgent::where('is_active', true)->orderBy('id')->first();
+            if ($any !== null) {
+                return $any;
+            }
+        }
+
+        $url = trim((string) config('services.deployment_disk_agent.url', ''));
+        $secret = trim((string) config('services.deployment_disk_agent.secret', ''));
+        if ($url !== '' && $secret !== '') {
+            $virtual = new RemoteAgent([
+                'name'        => 'deployment-system-local',
+                'base_url'    => $url,
+                'environment' => 'production',
+                'is_active'   => true,
+            ]);
+            $virtual->secret_key = $secret;
+            return $virtual;
         }
 
         return null;

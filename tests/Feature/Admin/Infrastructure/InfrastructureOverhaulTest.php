@@ -534,4 +534,155 @@ class InfrastructureOverhaulTest extends TestCase
         $this->assertFalse($agentService->isSafeAuditPath('/var/www/site/public/index.php', '/var/www/site', 'temp'));
         $this->assertFalse($agentService->isSafeAuditPath('/var/www/site/storage/app/backups/data.sqlite', '/var/www/site', 'abandoned_backups'));
     }
+
+    public function test_section1_modal_edit_buttons_have_no_navigation_links_and_global_alpine_tree_init(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        InfraServer::create(['name' => 'SRV-1', 'environment' => 'production', 'status' => 'online', 'is_active' => true]);
+        InfraDomain::create(['domain' => 'modal-test.ir', 'type' => 'tenant', 'ssl_status' => 'valid', 'status' => 'active']);
+        InfraHosting::create(['name' => 'HOST-1', 'provider' => 'P', 'environment' => 'production', 'status' => 'active']);
+        InfraStorageProvider::create(['name' => 'STR-1', 'driver' => 'local', 'purpose' => 'primary', 'status' => 'active', 'is_active' => true]);
+        InfraDatabaseServer::create(['name' => 'DB-1', 'engine' => 'mysql', 'environment' => 'production', 'status' => 'online', 'is_active' => true]);
+
+        // Overview + layout globally register Alpine.data('infraResourceCrud') and re-init AJAX trees cleanly
+        $this->get(route('admin.infrastructure.overview'))
+            ->assertOk()
+            ->assertSee("window.Alpine.data('infraResourceCrud'", false)
+            ->assertSee('Alpine.destroyTree(panel)', false)
+            ->assertSee('Alpine.initTree(panel)', false)
+            ->assertSee('if (e.defaultPrevented) return;', false)
+            ->assertSee("method: isEdit ? 'PUT' : 'POST'", false)
+            ->assertSee('data-testid="server-disk-audit-panel"', false);
+
+        foreach (['servers', 'domains', 'hosting', 'storage', 'databases'] as $resource) {
+            $resp = $this->withHeaders(['X-Infra-Tab' => '1', 'Accept' => 'application/json'])
+                ->get(route("admin.infrastructure.{$resource}.index"))
+                ->assertOk();
+
+            $html = $resp->json('html');
+            $this->assertStringContainsString('@click.prevent.stop="openCreate()"', $html);
+            $this->assertStringContainsString('@click.prevent.stop="openEdit(', $html);
+            $this->assertStringContainsString('type="button"', $html);
+            $this->assertStringNotContainsString("/admin/infrastructure/{$resource}/create", $html);
+            $this->assertDoesNotMatchRegularExpression("/href=[\"'][^\"']*\/{$resource}\/\d+\/edit[\"']/", $html);
+        }
+        $this->flushHeaders();
+    }
+
+    public function test_section3_server_disk_audit_and_cleanup_with_hmac_and_path_protection(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        RemoteAgent::create([
+            'name'        => 'deployment-system-local',
+            'base_url'    => 'http://127.0.0.1:8180/api',
+            'secret_key'  => 'server-disk-hmac-test-secret-0123456789abcdef',
+            'environment' => 'production',
+            'is_active'   => true,
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:8180/api/agent/server-disk-audit' => Http::response([
+                'ok' => true,
+                'disk' => [
+                    'device'       => '/dev/vda1',
+                    'mount'        => '/',
+                    'total_bytes'  => 31591518208,
+                    'used_bytes'   => 24000000000,
+                    'free_bytes'   => 7591518208,
+                    'used_percent' => 76.0,
+                ],
+                'categories' => [
+                    [
+                        'key'         => 'deploy_artifacts_releases',
+                        'label'       => 'آرشیوها و ریلیزهای قدیمی استقرار',
+                        'description' => 'نسخه‌های قدیمی استقرار',
+                        'safety'      => 'safe',
+                        'items'       => [
+                            ['path' => '/var/www/saas-platform.backup-20261201-old', 'size_bytes' => 1717986918, 'file_count' => 120, 'reason' => 'بک‌آپ قدیمی'],
+                            // Protected entries that MUST be dropped by saas-platform filter
+                            ['path' => '/var/lib/mysql/ibdata1', 'size_bytes' => 500000000, 'file_count' => 1, 'reason' => 'bad'],
+                            ['path' => '/var/www/saas-platform/.env', 'size_bytes' => 2048, 'file_count' => 1, 'reason' => 'bad'],
+                            ['path' => '/var/www/saas-platform/storage/app/public/logo.png', 'size_bytes' => 9000, 'file_count' => 1, 'reason' => 'bad'],
+                        ],
+                    ],
+                    [
+                        'key'         => 'system_webserver_logs',
+                        'label'       => 'لاگ‌های سیستم و وب‌سرور',
+                        'description' => 'لاگ‌های چرخیده و ژورنال',
+                        'safety'      => 'safe',
+                        'items'       => [
+                            ['path' => '/var/log/syslog.1', 'size_bytes' => 52428800, 'file_count' => 1, 'reason' => 'لاگ چرخیده'],
+                        ],
+                    ],
+                ],
+                'protected_notice' => 'هسته و دیتابیس محافظت شده‌اند.',
+            ], 200),
+            'http://127.0.0.1:8180/api/agent/server-disk-cleanup' => Http::response([
+                'ok'              => true,
+                'deleted_count'   => 121,
+                'reclaimed_bytes' => 1770415718,
+                'disk_before'     => ['total_bytes' => 31591518208, 'used_bytes' => 24000000000, 'free_bytes' => 7591518208, 'used_percent' => 76.0],
+                'disk_after'      => ['total_bytes' => 31591518208, 'used_bytes' => 22229584282, 'free_bytes' => 9361933926, 'used_percent' => 70.4],
+            ], 200),
+        ]);
+
+        // 1. Audit returns sanitized categories without protected paths
+        $auditResp = $this->postJson(route('admin.infrastructure.server-disk-audit'))
+            ->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('categories.0.key', 'deploy_artifacts_releases')
+            ->assertJsonCount(1, 'categories.0.items');
+
+        $token = $auditResp->json('audit_token');
+        $this->assertNotEmpty($token);
+
+        // 2. Empty selection rejected
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token'         => $token,
+            'selected_categories' => [],
+            'selected_paths'      => [],
+        ])->assertStatus(422);
+
+        // Token was consumed on pull — get fresh token
+        $auditResp2 = $this->postJson(route('admin.infrastructure.server-disk-audit'))->assertOk();
+        $token2 = $auditResp2->json('audit_token');
+
+        // 3. Valid cleanup executes via HMAC agent, logs ActivityLog, updates disk_after
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token'         => $token2,
+            'selected_categories' => ['deploy_artifacts_releases', 'system_webserver_logs'],
+            'selected_paths'      => ['/var/log/syslog.1', '/var/lib/mysql/ibdata1'],
+        ])->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('deleted_count', 121)
+            ->assertJsonPath('disk_after.used_percent', 70.4);
+
+        Http::assertSent(fn (\Illuminate\Http\Client\Request $req) =>
+            str_contains($req->url(), '/agent/server-disk-cleanup')
+            && $req->hasHeader('X-Agent-Timestamp')
+            && $req->hasHeader('X-Agent-Signature')
+            && !in_array('/var/lib/mysql/ibdata1', $req['paths'] ?? [], true)
+        );
+
+        $this->assertDatabaseHas('activity_logs', [
+            'action' => 'infrastructure.server_disk_cleanup',
+        ]);
+
+        // 4. Replay of consumed audit token rejected
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token'         => $token2,
+            'selected_categories' => ['system_webserver_logs'],
+        ])->assertStatus(422);
+
+        // 5. Boundary safety checks
+        $service = app(SiteResourceAgentService::class);
+        $this->assertTrue($service->isSafeServerAuditPath('/var/log/syslog.1'));
+        $this->assertTrue($service->isSafeServerAuditPath('/var/www/saas-platform.backup-old'));
+        $this->assertFalse($service->isSafeServerAuditPath('/var/lib/mysql/saas_platform/users.ibd'));
+        $this->assertFalse($service->isSafeServerAuditPath('/var/www/saas-platform/.env'));
+        $this->assertFalse($service->isSafeServerAuditPath('/var/www/saas-platform/storage/app/public/img.png'));
+        $this->assertFalse($service->isSafeServerAuditPath('/var/log/../../etc/passwd'));
+    }
 }

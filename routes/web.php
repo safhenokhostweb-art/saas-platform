@@ -953,6 +953,8 @@ Route::prefix('admin')
         Route::prefix('infrastructure')->name('infrastructure.')->middleware(\App\Http\Middleware\InfraTabMiddleware::class)->group(function () {
             Route::get('/', [\App\Http\Controllers\Admin\Infrastructure\InfrastructureOverviewController::class, 'index'])->name('overview');
             Route::get('live-snapshot', [\App\Http\Controllers\Admin\Infrastructure\InfrastructureOverviewController::class, 'liveSnapshot'])->name('live-snapshot');
+            Route::post('server-disk-audit', [\App\Http\Controllers\Admin\Infrastructure\InfrastructureOverviewController::class, 'serverDiskAudit'])->name('server-disk-audit');
+            Route::post('server-disk-cleanup', [\App\Http\Controllers\Admin\Infrastructure\InfrastructureOverviewController::class, 'serverDiskCleanup'])->name('server-disk-cleanup');
 
             Route::resource('servers', \App\Http\Controllers\Admin\Infrastructure\InfraServerController::class)
                 ->except(['show']);

@@ -52,7 +52,15 @@
 @include('admin.infrastructure.partials.crud-modal-js')
 
 <div id="infra-tabs-root"
-     x-data="infraTabsWorkspace(@js($infraTabs), @js($liveSnapshot ?? []), @js(route('admin.infrastructure.live-snapshot')))"
+     x-data="infraTabsWorkspace(
+        @js($infraTabs),
+        @js($liveSnapshot ?? []),
+        @js(route('admin.infrastructure.live-snapshot')),
+        @js([
+            'audit'   => route('admin.infrastructure.server-disk-audit'),
+            'cleanup' => route('admin.infrastructure.server-disk-cleanup'),
+        ])
+     )"
      x-init="init()"
      data-testid="infra-tabs-root">
 
@@ -162,6 +170,157 @@
             <div class="text-slate-400">سرورهای آنلاین</div>
             <div class="text-lg font-bold text-sky-400 mt-1" x-text="(live.counters?.online_servers ?? {{ $onlineServers }}) + ' / ' + (live.counters?.servers ?? {{ $servers }})"></div>
             <div class="text-[11px] text-slate-400" x-text="'دامنه‌های فعال: ' + (live.counters?.domains ?? {{ $domains }})"></div>
+        </div>
+    </div>
+</div>
+
+{{-- Comprehensive Server-Wide Disk Audit & Cleanup Card (Section 3) --}}
+<div class="infra-card mb-6 border-indigo-200/80" data-testid="server-disk-audit-panel">
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+            <h3 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                <i class="fa-solid fa-hard-drive text-indigo-600"></i>
+                <span>ممیزی و پاک‌سازی جامع فضای دیسک سرور</span>
+            </h3>
+            <p class="text-xs text-slate-500 mt-1">
+                اسکن کل دیسک سرور (آرتیفکت‌ها و ریلیزهای قدیمی، لاگ‌ها و ژورنال، کش‌ها، فایل‌های موقت) و پاک‌سازی امن با محافظت از هسته و دیتابیس‌ها
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button"
+                    @click.prevent="runServerDiskAudit()"
+                    :disabled="serverDiskAuditLoading || serverDiskCleaning"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-indigo-600 text-white hover:bg-indigo-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-magnifying-glass-chart" :class="serverDiskAuditLoading && 'animate-spin'"></i>
+                <span x-text="serverDiskAuditLoading ? 'در حال اسکن دیسک سرور...' : 'اسکن و آنالیز دیسک سرور'"></span>
+            </button>
+            <button type="button"
+                    x-show="serverDiskAudit && serverDiskAudit.categories?.length"
+                    x-cloak
+                    @click.prevent="openServerDiskConfirm()"
+                    :disabled="serverDiskCleaning || (selectedServerDiskCategories.length === 0 && selectedServerDiskPaths.length === 0)"
+                    class="px-3.5 py-2 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer">
+                <i class="fa-solid fa-broom"></i>
+                <span x-text="serverDiskCleaning ? 'در حال پاک‌سازی...' : 'پاک‌سازی موارد انتخاب‌شده'"></span>
+            </button>
+        </div>
+    </div>
+
+    {{-- Live Server Disk Bar --}}
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-3.5 mb-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 text-xs mb-1.5">
+            <span class="font-semibold text-slate-700">
+                وضعیت فعلی دیسک (<span class="font-mono" dir="ltr" x-text="serverDiskAudit?.disk?.device || '/dev/vda1'"></span>):
+                <span class="font-bold text-slate-900" x-text="(live.metrics?.disk_percent ?? serverDiskAudit?.disk?.used_percent ?? 0) + '%'"></span>
+            </span>
+            <span class="text-slate-600">
+                آزاد: <span class="font-semibold text-emerald-700" x-text="formatBytes(live.metrics?.disk_free_bytes ?? serverDiskAudit?.disk?.free_bytes)"></span>
+                از <span x-text="formatBytes(live.metrics?.disk_total_bytes ?? serverDiskAudit?.disk?.total_bytes)"></span>
+            </span>
+        </div>
+        <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500"
+                 :class="(live.metrics?.disk_percent ?? 0) >= 85 ? 'bg-red-500' : ((live.metrics?.disk_percent ?? 0) >= 75 ? 'bg-amber-500' : 'bg-emerald-500')"
+                 :style="'width: ' + Math.min(100, Number(live.metrics?.disk_percent ?? serverDiskAudit?.disk?.used_percent ?? 0)) + '%'"></div>
+        </div>
+    </div>
+
+    {{-- Feedback banner --}}
+    <template x-if="serverDiskNotice.message">
+        <div :class="serverDiskNotice.type === 'error' ? 'bg-red-50 border-red-200 text-red-800' : 'bg-emerald-50 border-emerald-200 text-emerald-800'"
+             class="border rounded-xl px-4 py-2.5 text-xs mb-4 flex items-center justify-between gap-2">
+            <span x-text="serverDiskNotice.message"></span>
+            <button type="button" @click="serverDiskNotice.message = ''" class="underline opacity-75">بستن</button>
+        </div>
+    </template>
+
+    {{-- Audit Results Categories --}}
+    <template x-if="serverDiskAudit">
+        <div class="space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 text-xs text-emerald-900">
+                <div>
+                    <i class="fa-solid fa-shield-halved ml-1"></i>
+                    <span x-text="serverDiskAudit.protected_notice"></span>
+                </div>
+                <div class="font-bold">
+                    مجموع قابل آزادسازی: <span x-text="serverDiskAudit.total_reclaimable_human"></span>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <template x-for="cat in serverDiskAudit.categories" :key="cat.key">
+                    <div class="border border-slate-200 rounded-xl p-3.5 bg-white hover:border-indigo-200 transition-colors">
+                        <div class="flex items-start justify-between gap-2">
+                            <label class="flex items-start gap-2.5 cursor-pointer flex-1">
+                                <input type="checkbox"
+                                       :value="cat.key"
+                                       :checked="selectedServerDiskCategories.includes(cat.key)"
+                                       @change="toggleServerDiskCategory(cat)"
+                                       class="mt-1 rounded border-slate-300 text-indigo-600">
+                                <div>
+                                    <div class="font-bold text-slate-800 text-sm" x-text="cat.label"></div>
+                                    <div class="text-xs text-slate-500 mt-0.5" x-text="cat.description"></div>
+                                </div>
+                            </label>
+                            <div class="text-left shrink-0">
+                                <div class="font-bold text-sm text-indigo-700" x-text="cat.total_human"></div>
+                                <div class="text-[11px] text-slate-400" x-text="cat.file_count + ' فایل'"></div>
+                            </div>
+                        </div>
+
+                        <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between text-xs">
+                            <span class="px-2 py-0.5 rounded-full text-[11px]"
+                                  :class="cat.safety === 'safe' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'"
+                                  x-text="cat.safety === 'safe' ? 'حذف ایمن' : 'نیازمند بررسی'"></span>
+                            <button type="button"
+                                    x-show="cat.items?.length"
+                                    @click.prevent="expandedDiskCategory = expandedDiskCategory === cat.key ? null : cat.key"
+                                    class="text-indigo-600 hover:underline text-xs cursor-pointer">
+                                <span x-text="expandedDiskCategory === cat.key ? 'بستن مسیرها' : ('مشاهده ' + (cat.items?.length || 0) + ' مورد')"></span>
+                            </button>
+                        </div>
+
+                        <div x-show="expandedDiskCategory === cat.key" x-cloak class="mt-2 max-h-40 overflow-y-auto space-y-1 bg-slate-50 rounded-lg p-2">
+                            <template x-for="item in (cat.items || [])" :key="item.id">
+                                <label class="flex items-center justify-between gap-2 text-[11px] py-1 border-b border-slate-200/60 last:border-0 cursor-pointer">
+                                    <span class="flex items-center gap-1.5 min-w-0">
+                                        <input type="checkbox"
+                                               :value="item.path"
+                                               x-model="selectedServerDiskPaths"
+                                               class="rounded border-slate-300 text-indigo-600">
+                                        <span class="font-mono text-slate-700 truncate" dir="ltr" :title="item.path" x-text="item.path"></span>
+                                    </span>
+                                    <span class="font-semibold text-slate-600 whitespace-nowrap" x-text="item.size_human"></span>
+                                </label>
+                            </template>
+                        </div>
+                    </div>
+                </template>
+            </div>
+        </div>
+    </template>
+
+    {{-- Confirmation Modal --}}
+    <div x-show="serverDiskConfirmOpen" x-cloak
+         class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+         @keydown.escape.window="serverDiskConfirmOpen = false">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-md p-5 space-y-4" @click.stop>
+            <h4 class="font-bold text-slate-900 text-base flex items-center gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500"></i>
+                <span>تایید پاک‌سازی جامع دیسک سرور</span>
+            </h4>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                آیا مطمئن هستید که می‌خواهید <strong x-text="selectedServerDiskCategories.length"></strong> دسته
+                (و <strong x-text="selectedServerDiskPaths.length"></strong> مسیر اختصاصی) انتخاب‌شده را از دیسک سرور حذف کنید؟
+                فایل‌های هسته، دیتابیس‌ها، <code class="text-slate-800">.env</code> و رسانه‌های فعال دست‌نخورده می‌مانند.
+            </p>
+            <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+                <button type="button" @click="serverDiskConfirmOpen = false" class="px-4 py-2 text-xs rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-50 cursor-pointer">انصراف</button>
+                <button type="button" @click="executeServerDiskCleanup()" :disabled="serverDiskCleaning"
+                        class="px-4 py-2 text-xs font-semibold rounded-lg bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer">
+                    <span x-text="serverDiskCleaning ? 'در حال پاک‌سازی...' : 'تایید و پاک‌سازی نهایی'"></span>
+                </button>
+            </div>
         </div>
     </div>
 </div>
@@ -414,7 +573,7 @@
 </div>
 
 <script>
-function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
+function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl, serverDiskUrls) {
     return {
         tabs: tabs,
         activeTab: 'overview',
@@ -428,6 +587,15 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
         flashError: '',
         validationErrors: [],
         csrfToken: document.querySelector('meta[name="csrf-token"]')?.content || '',
+        serverDiskUrls: serverDiskUrls || {},
+        serverDiskAuditLoading: false,
+        serverDiskCleaning: false,
+        serverDiskAudit: null,
+        selectedServerDiskCategories: [],
+        selectedServerDiskPaths: [],
+        expandedDiskCategory: null,
+        serverDiskConfirmOpen: false,
+        serverDiskNotice: { type: 'success', message: '' },
 
         init() {
             const fromHash = this.parseHash();
@@ -441,6 +609,9 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
                 }
             });
             window.addEventListener('infra:tab-refresh', (ev) => {
+                if (ev?.detail?.message) {
+                    this.flashSuccess = ev.detail.message;
+                }
                 const slug = ev?.detail?.slug || this.activeTab;
                 if (slug && slug !== 'overview') {
                     delete this.cache[slug];
@@ -587,6 +758,10 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
                 return;
             }
 
+            if (window.Alpine && typeof window.Alpine.destroyTree === 'function') {
+                try { window.Alpine.destroyTree(panel); } catch (_) {}
+            }
+
             if (headBox) {
                 headBox.innerHTML = head;
             }
@@ -610,9 +785,14 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
                     panel.appendChild(s);
                 });
             }
+
+            if (window.Alpine && typeof window.Alpine.initTree === 'function') {
+                try { window.Alpine.initTree(panel); } catch (_) {}
+            }
         },
 
         handlePanelClick(e) {
+            if (e.defaultPrevented) return;
             const link = e.target.closest('a[href]');
             if (!link) return;
             const href = link.getAttribute('href') || '';
@@ -689,6 +869,99 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl) {
                 }
             } catch (err) {
                 this.flashError = 'خطا در ارسال درخواست. لطفاً دوباره تلاش کنید.';
+            }
+        },
+
+        async runServerDiskAudit() {
+            if (!this.serverDiskUrls?.audit || this.serverDiskAuditLoading) return;
+            this.serverDiskAuditLoading = true;
+            this.serverDiskNotice = { type: 'success', message: '' };
+            try {
+                const token = document.querySelector('meta[name="csrf-token"]')?.content || this.csrfToken || '';
+                const res = await fetch(this.serverDiskUrls.audit, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': token,
+                    },
+                    credentials: 'same-origin',
+                });
+                const data = await res.json().catch(() => ({}));
+                if (!res.ok || !data.ok) {
+                    this.serverDiskNotice = { type: 'error', message: data.message || 'خطا در ممیزی دیسک سرور.' };
+                    return;
+                }
+                this.serverDiskAudit = data;
+                this.selectedServerDiskCategories = (data.categories || [])
+                    .filter(c => c.safety === 'safe' && (c.total_bytes || 0) > 0)
+                    .map(c => c.key);
+                this.selectedServerDiskPaths = [];
+                if (data.disk && this.live?.metrics) {
+                    this.live.metrics.disk_percent = data.disk.used_percent;
+                    this.live.metrics.disk_free_bytes = data.disk.free_bytes;
+                    this.live.metrics.disk_total_bytes = data.disk.total_bytes;
+                }
+            } catch (e) {
+                this.serverDiskNotice = { type: 'error', message: 'خطای ارتباط با سرور در اسکن دیسک.' };
+            } finally {
+                this.serverDiskAuditLoading = false;
+            }
+        },
+
+        toggleServerDiskCategory(cat) {
+            const idx = this.selectedServerDiskCategories.indexOf(cat.key);
+            if (idx >= 0) {
+                this.selectedServerDiskCategories.splice(idx, 1);
+            } else {
+                this.selectedServerDiskCategories.push(cat.key);
+            }
+        },
+
+        openServerDiskConfirm() {
+            if (this.selectedServerDiskCategories.length === 0 && this.selectedServerDiskPaths.length === 0) return;
+            this.serverDiskConfirmOpen = true;
+        },
+
+        async executeServerDiskCleanup() {
+            if (!this.serverDiskUrls?.cleanup || !this.serverDiskAudit?.audit_token || this.serverDiskCleaning) return;
+            this.serverDiskCleaning = true;
+            try {
+                const token = document.querySelector('meta[name="csrf-token"]')?.content || this.csrfToken || '';
+                const res = await fetch(this.serverDiskUrls.cleanup, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json',
+                        'X-Requested-With': 'XMLHttpRequest',
+                        'X-CSRF-TOKEN': token,
+                    },
+                    credentials: 'same-origin',
+                    body: JSON.stringify({
+                        audit_token: this.serverDiskAudit.audit_token,
+                        selected_categories: this.selectedServerDiskCategories,
+                        selected_paths: this.selectedServerDiskPaths,
+                    }),
+                });
+                const data = await res.json().catch(() => ({}));
+                this.serverDiskConfirmOpen = false;
+                if (!res.ok || !data.ok) {
+                    this.serverDiskNotice = { type: 'error', message: data.message || 'خطا در اجرای پاک‌سازی دیسک سرور.' };
+                    return;
+                }
+                this.serverDiskNotice = { type: 'success', message: data.message || 'پاک‌سازی با موفقیت انجام شد.' };
+                if (data.disk_after && this.live?.metrics) {
+                    this.live.metrics.disk_percent = data.disk_after.used_percent;
+                    this.live.metrics.disk_free_bytes = data.disk_after.free_bytes;
+                    this.live.metrics.disk_total_bytes = data.disk_after.total_bytes;
+                }
+                await this.runServerDiskAudit();
+                this.refreshLive(true);
+            } catch (e) {
+                this.serverDiskConfirmOpen = false;
+                this.serverDiskNotice = { type: 'error', message: 'خطای ارتباطی هنگام پاک‌سازی دیسک سرور.' };
+            } finally {
+                this.serverDiskCleaning = false;
             }
         },
     };

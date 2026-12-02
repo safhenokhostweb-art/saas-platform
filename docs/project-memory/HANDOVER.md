@@ -1,7 +1,28 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-12-01
+> Last Updated: 2026-12-02
+
+---
+
+## CURRENT TASK (2026-12-02 — INFRASTRUCTURE MODAL EDIT FIX, LIVE SERVER 30GB DISK CLEANUP/GUARD & FULL-SERVER AUDIT PANEL)
+
+State: **IMPLEMENTED, DEPLOYED ON `87.107.12.81` (server bloat guard + HMAC disk API), VERIFIED & READY FOR FINAL PUSH TO `origin/main`**.
+
+### Summary of Changes (Sections 1–3)
+1. **Section 1 — Fix Tab Refresh Bug & Broken Modal Edit Across All 5 Infrastructure Tabs (`saas-platform`):**
+   - `crud-modal-js.blade.php` + `layouts/admin.blade.php` + `overview.blade.php`: registered `Alpine.data('infraResourceCrud', ...)` globally on `alpine:init` (and immediately if `window.Alpine` is loaded) with a single-registration guard, switched `submitForm()` to explicit HTTP `PUT`/`POST` JSON fetch (`X-CSRF-TOKEN` + `Accept: application/json`), added `Alpine.destroyTree(panel)` before swapping `#infra-tab-panel` HTML and `Alpine.initTree(panel)` after executing inline scripts, and added `if (e.defaultPrevented) return;` in `handlePanelClick(e)` so prevented clicks never hijack tab navigation.
+   - `servers/index.blade.php`, `domains/index.blade.php`, `hosting/index.blade.php`, `storage/index.blade.php`, `databases/index.blade.php`: converted all «ویرایش» and «افزودن» links from `<a href="...">` to `<button type="button" @click.prevent.stop="...">` so zero accidental page/tab reloads can happen.
+2. **Section 2 — Live Server `87.107.12.81:9011` 30GB Disk Audit, Safe Cleanup & Permanent Guard:**
+   - Analyzed `/dev/vda1` (`30G`: started at `96%` / `27G` used, `1.2G` avail; prior to cleanup at `85%` / `24G` used, `4.3G` avail), safely removed redundant `.backup-*`/`.failed-*` beyond newest rollback, obsolete `/var/www/sandogh-release` + old 3rd release + incoming drop, inactive `install-packages` older than newest 3, excess Hub artifacts (`keep=2`), old agent logs (>7d), rotated logs, journal >50MB, apt cache, `/tmp` & `/root` manual archives -> reduced `/dev/vda1` to **`55.9%` (~`16G` used, `13.9 GB` free)**.
+   - Installed `/usr/local/sbin/deployment-disk-ctl` + `/etc/sudoers.d/deployment-disk-ctl`, `ServerDiskGuardService`, Artisan `system:prune-server-bloat` scheduled every 6 hours (`everySixHours()`, `--keep=2 --threshold=75`) + hooked post-deploy in `AgentJobService`, and enabled `DEPLOYMENT_ARTIFACT_PRUNE_DEPLOYED_AUTO=true` (`KEEP=2`) in `/var/www/deployment-system/service/.env`.
+3. **Section 3 — Full-Server Disk Audit & Cleanup Endpoints + Overview UI Panel:**
+   - Added HMAC-signed endpoints `/api/agent/server-disk-audit`, `/api/agent/server-disk-cleanup`, `/api/agent/health` (`VerifyServerDiskAgentSignature` middleware) in `/var/www/deployment-system/service` and seeded active `RemoteAgent` (`deployment-system-local` at `http://127.0.0.1:8180/api`) on `87.107.12.81` (live health check verified `200 OK`).
+   - Added `RemoteAgentClient::auditServerDisk()` / `cleanupServerDisk()`, `SiteResourceAgentService::auditServerDisk()` / `cleanupServerDisk()` + `isSafeServerAuditPath()` whitelist/single-use cache token/audit logging, `InfrastructureOverviewController::serverDiskAudit()` / `serverDiskCleanup()`, and interactive **«ممیزی و پاک‌سازی جامع فضای دیسک سرور»** UI card in `overview.blade.php`.
+
+### Validation Evidence (2026-12-02)
+- `php -l` & `git diff --check`: **0 errors** across all 14 modified files.
+- `InfrastructureOverhaulTest` + `PlatformWorkspaceConsolidationTest`: **12 tests passed (248 assertions)** covering all 5 CRUD modal non-refresh guarantees, global Alpine tree re-init, and HMAC `server-disk-audit`/`server-disk-cleanup` boundary filtering.
 
 ---
 

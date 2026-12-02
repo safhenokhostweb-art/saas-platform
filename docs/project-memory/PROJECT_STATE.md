@@ -1,6 +1,16 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-12-01
+> Last Updated: 2026-12-02
+
+---
+
+## Infrastructure Modal Edit Fix, Server Disk Guard & Full-Server Audit Panel
+
+**IMPLEMENTED & VERIFIED — 2026-12-02.**
+- **Section 1 (Modal Edit Non-Refresh Fix):** Registered `Alpine.data('infraResourceCrud', ...)` globally on `alpine:init` in `crud-modal-js.blade.php` + `layouts/admin.blade.php`; added `Alpine.destroyTree`/`initTree` and `e.defaultPrevented` guards in `overview.blade.php`; converted all Add/Edit triggers across `servers`, `domains`, `hosting`, `storage`, and `databases` to `<button type="button" @click.prevent.stop="...">` with JSON `PUT`/`POST` updates.
+- **Section 2 (Server `87.107.12.81` Cleanup & Auto Guard):** Freed ~11 GB on `/dev/vda1` (from `96%` / `27G` used at initial scan to `55.9%` / `13.9 GB` free) keeping live code, DBs, `.env`, active uploads, `sandogh-current`/`previous`, and latest 2 deployed artifacts; installed `/usr/local/sbin/deployment-disk-ctl`, `ServerDiskGuardService`, `system:prune-server-bloat` (every 6h + post-deploy + `>=75%` threshold), and `DEPLOYMENT_ARTIFACT_PRUNE_DEPLOYED_AUTO=true`.
+- **Section 3 (`server-disk-audit` / `server-disk-cleanup`):** Added HMAC-authenticated `VerifyServerDiskAgentSignature` + `ServerDiskAgentController` on `/var/www/deployment-system/service` (verified live `200 OK` on `127.0.0.1:8180/api/agent/health`), paired with `RemoteAgentClient`, `SiteResourceAgentService`, `InfrastructureOverviewController`, and the interactive `server-disk-audit-panel` in `overview.blade.php`.
+- **Validation:** `php -l` & `git diff --check` clean; `InfrastructureOverhaulTest` + `PlatformWorkspaceConsolidationTest` **12/12 PASS (248 assertions)**.
 
 ---
 

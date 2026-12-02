@@ -115,4 +115,10 @@ return [
         'root_domain' => env('ARVANCLOUD_ROOT_DOMAIN', ''),
     ],
 
+    // Deployment-System Hub Server Disk Guard (HMAC signed API)
+    'deployment_disk_agent' => [
+        'url'    => env('SERVER_DISK_AGENT_URL', ''),
+        'secret' => env('SERVER_DISK_AGENT_SECRET', ''),
+    ],
+
 ];

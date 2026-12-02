@@ -8,6 +8,7 @@ use App\Models\Infrastructure\InfraHosting;
 use App\Models\Infrastructure\InfraStorageProvider;
 use App\Models\Infrastructure\InfraDatabaseServer;
 use App\Services\Infrastructure\InfrastructureSyncService;
+use App\Services\Infrastructure\SiteResourceAgentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -60,5 +61,37 @@ class InfrastructureOverviewController extends Controller
         return response()->json(
             $this->syncService->liveSnapshot($request->boolean('fresh'))
         );
+    }
+
+    public function serverDiskAudit(Request $request, SiteResourceAgentService $service): JsonResponse
+    {
+        $res = $service->auditServerDisk((int) $request->user()->id);
+
+        return response()->json($res, !empty($res['ok']) ? 200 : 422);
+    }
+
+    public function serverDiskCleanup(Request $request, SiteResourceAgentService $service): JsonResponse
+    {
+        $data = $request->validate([
+            'audit_token'          => ['required', 'string', 'size:48', 'alpha_num'],
+            'selected_categories'  => ['nullable', 'array'],
+            'selected_categories.*'=> ['string', 'in:' . implode(',', SiteResourceAgentService::SERVER_DISK_ALLOWED_CATEGORIES)],
+            'selected_paths'       => ['nullable', 'array'],
+            'selected_paths.*'     => ['string', 'max:500'],
+        ], [], [
+            'audit_token'         => 'توکن ممیزی',
+            'selected_categories' => 'دسته‌های انتخاب‌شده',
+            'selected_paths'      => 'مسیرهای انتخاب‌شده',
+        ]);
+
+        $res = $service->cleanupServerDisk(
+            auditToken: $data['audit_token'],
+            selectedCategories: $data['selected_categories'] ?? [],
+            selectedPaths: $data['selected_paths'] ?? [],
+            userId: (int) $request->user()->id,
+            actorName: $request->user()->mobile ?: ($request->user()->email ?: 'admin#' . $request->user()->id),
+        );
+
+        return response()->json($res, (int) ($res['status'] ?? 200));
     }
 }
