@@ -132,7 +132,9 @@ final class HeaderCustomCss
             }
             if ($prelude[0] === '@') {
                 $name = strtolower((string) strtok(substr($prelude, 1), ' '));
-                if (in_array($name, ['media', 'supports', 'layer', 'container', 'scope'], true)) {
+                if ($name === 'theme') {
+                    $out .= $scope . '{' . $body . '}';
+                } elseif (in_array($name, ['media', 'supports', 'layer', 'container', 'scope'], true)) {
                     $out .= $prelude . '{' . self::scope($body, $scope) . '}';
                 } elseif ($name === 'keyframes' || $name === '-webkit-keyframes' || $name === 'page') {
                     $out .= $prelude . '{' . $body . '}';

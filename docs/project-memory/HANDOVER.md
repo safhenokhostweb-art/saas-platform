@@ -5,6 +5,25 @@
 
 ---
 
+## Live Asset Studio Overhaul, Unified Code Intake & ADR-091 Base+Skin Isolation (2026-12-02)
+
+1. **Immediate «اعمال JSON» Dispatch & Schema Sync (`live-studio.blade.php` + `CanvasAssetAdminController` + `CanvasAssetPayloadNormalizer`):**
+   - Fixed `applyJsonEditor()` to synchronously accept all 3 JSON shapes (`{type, title, props}`, `[{type, props}]`, and bare `{header_skin, logo_text, ...}`), update `studioState.kind`/`title`, merge `props` onto full family defaults (`SharedHeaderSchema::fullDefaultProps()`, `BlockRegistry::fullDefaultProps('nav_footer'|'section')`), re-render all visual inspector controls, immediately dispatch `POST /admin/canvas-assets/live-preview` with loading state (no debounce), and report line/column Persian syntax errors.
+   - Fixed `CanvasAssetAdminController::studioBlocks()` and `CanvasAssetPayloadNormalizer::looksLikeProps()` so direct `props`, bare props, and HTML/CSS/JS payloads render `200 OK` via `BlockRenderer`, and allowed creating/saving brand-new Studio assets (`id: 0`).
+2. **Locked 90vh Studio Height, Fixed Top Bar & Draggable Viewport-Clamped Window (`live-studio.blade.php`):**
+   - Locked `.tb-studio[open]` to `height: 90vh; max-height: 90vh; width: min(96vw, 1520px); overflow: hidden;`, kept `.tb-studio-bar` `flex-shrink: 0` with `cursor: move` drag handle, gave both stage/inspector columns independent `overflow-y: auto; min-height: 0` scrolling, capped code/JSON textareas at `max-height: 360px; overflow-y: auto; resize: vertical;`, clamped pointer dragging inside viewport bounds, and added «بازنشانی موقعیت» + «تمام‌صفحه» controls.
+3. **Unified Code/File Intake & Tailwind v4 `@theme` + `data-shrunk` + JS Observer Adapter (`HtmlTailwindToCanvasAdapter` + `live-studio.blade.php`):**
+   - Added the «ورودی کد / فایل» tab with unified & split modes, multi-file upload, and «تبدیل و اعمال فوری در پیش‌نمایش زنده» button calling `POST /admin/canvas-assets/convert` -> updating JSON & visual tabs -> immediately rendering `live-preview`.
+   - Enhanced `HtmlTailwindToCanvasAdapter::splitCombinedCode()` to separate mixed `HTML + @theme Tailwind + raw CSS + raw JS` even without `<style>`/`<script>` tags, resolve `@theme` color/font tokens, map `data-shrunk:` / `group-data-shrunk:` / `IntersectionObserver` scroll shrink onto `shrink_on_scroll` + `shrink_height`, fix `menu_source = 'custom_links'`, and target CTA button colors accurately.
+4. **ADR-091 100% Base Structure + Isolated Skin (`theme-runtime`):**
+   - Added `SharedHeaderSchema::fullDefaultProps()`, `BlockRegistry::fullDefaultProps()`, `custom_css` schema/rendering via `HeaderCustomCss::render('tb-' . $id, ...)` on `nav_footer` and `section` (`BlockRenderer`), `@theme` scoping in `HeaderCustomCss`, and `data-shrunk` attribute sync in `site-header.js`. Synced `packages/saas-platform/modules/theme-runtime` byte-identically to `customer-site/vendor/saas-platform/modules-theme-runtime`.
+5. **Validation Evidence:**
+   - `php -l` (9 PHP files) & `git diff --check`: **0 errors**; `node --check` on `site-header.js` and rendered `live-studio.blade.php` JS: **PASS**; `theme-runtime` byte-parity: **0 diffs**.
+   - `saas-platform` tests (`Unit/AssetProvisioning` + `LiveAssetStudioTest` + `CanvasAssetFlexibleIntakeTest` + `CanvasAssetsPageAlpineIntegrityTest` + `Adr076WidgetSchemaHeaderFooterTest` + `CurvedHeaderDataContractTest`): **56 passed (1,033 assertions)**; `CanonicalBlockRenderersTest` + `ThemeRuntimeAssetIntegrationTest`: **57 passed (247 assertions)**.
+   - `customer-site`: `scripts/ci-lint.php` **991/991 PASS**.
+
+---
+
 ## Fleet Package Self-Healing & Server Preservation (2026-12-02)
 
 1. **Live Server (`87.107.12.81:9011`) Recovery & Preservation**:

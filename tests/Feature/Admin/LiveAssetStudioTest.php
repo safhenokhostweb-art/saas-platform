@@ -215,4 +215,130 @@ class LiveAssetStudioTest extends TestCase
         $response->assertStatus(422)->assertJson(['ok' => false]);
         $this->assertStringContainsString('JSON', (string) $response->json('message'));
     }
+
+    public function test_combined_verdant_html_theme_tailwind_and_js_converts_and_renders_live_preview(): void
+    {
+        $admin = $this->admin();
+
+        $combined = <<<'CODE'
+@theme {
+  --color-verdant-950: #022c22;
+  --color-verdant-600: #059669;
+  --color-verdant-300: #6ee7b7;
+}
+.tnv-06-pill { border: 1px solid rgba(110, 231, 183, 0.35); }
+
+<header id="tnv-06" class="sticky top-0 bg-verdant-950/90 text-white backdrop-blur-md rounded-2xl transition duration-300 data-shrunk:h-16">
+  <div class="max-w-7xl h-20 group-data-shrunk:h-16 flex items-center justify-between">
+    <a href="/" class="brand">Verdant Studio</a>
+    <nav>
+      <a href="/">خانه</a>
+      <a href="/shop">فروشگاه</a>
+    </nav>
+    <a href="/start" class="btn bg-verdant-600 text-white rounded-full">شروع کنید</a>
+  </div>
+</header>
+
+const hdr = document.getElementById('tnv-06');
+const observer = new IntersectionObserver(([e]) => hdr.toggleAttribute('data-shrunk', !e.isIntersecting));
+observer.observe(document.body);
+CODE;
+
+        $convertResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
+            'kind' => 'header',
+            'payload' => $combined,
+        ]);
+
+        $convertResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header', 'source' => 'html']);
+        $blocks = $convertResponse->json('blocks');
+        $this->assertSame('nav_header', $blocks[0]['type']);
+        $this->assertTrue((bool) $blocks[0]['props']['shrink_on_scroll']);
+        $this->assertSame(64, $blocks[0]['props']['shrink_height']);
+        $this->assertSame('Verdant Studio', $blocks[0]['props']['logo_text']);
+        $this->assertArrayHasKey('topbar_enable', $blocks[0]['props']);
+        $this->assertArrayHasKey('show_dark_toggle', $blocks[0]['props']);
+        $this->assertArrayHasKey('show_cart', $blocks[0]['props']);
+
+        $previewResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'blocks' => $blocks,
+        ]);
+
+        $previewResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $html = (string) $previewResponse->json('html');
+        $this->assertStringContainsString('tb-nav-header', $html);
+        $this->assertStringContainsString('Verdant Studio', $html);
+        $this->assertStringContainsString('data-tb-hdr-css=', $html);
+        $this->assertStringContainsString('.tnv-06-pill', $html);
+    }
+
+    public function test_live_preview_accepts_direct_props_object_and_single_block_object(): void
+    {
+        $admin = $this->admin();
+
+        $directProps = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'props' => [
+                'header_skin' => 'modern',
+                'logo_text' => 'هدر مستقیم تست',
+                'bg_color' => '#0f172a',
+            ],
+        ]);
+
+        $directProps->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $this->assertStringContainsString('هدر مستقیم تست', (string) $directProps->json('html'));
+        $this->assertStringContainsString('tb-header-skin--modern', (string) $directProps->json('html'));
+
+        $singleBlock = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'blocks' => [
+                'type' => 'nav_header',
+                'props' => [
+                    'header_skin' => 'default',
+                    'logo_text' => 'تک بلوک استاندارد',
+                ],
+            ],
+        ]);
+
+        $singleBlock->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $this->assertStringContainsString('تک بلوک استاندارد', (string) $singleBlock->json('html'));
+    }
+
+    public function test_live_studio_page_includes_locked_layout_drag_json_apply_and_code_intake(): void
+    {
+        $response = $this->actingAs($this->admin())->get(route('admin.canvas-assets.index'));
+        $response->assertOk();
+        $html = (string) $response->getContent();
+
+        $this->assertStringContainsString('height: 90vh; max-height: 90vh;', $html);
+        $this->assertStringContainsString('flex-shrink: 0; cursor: move;', $html);
+        $this->assertStringContainsString('max-height: 360px; overflow-y: auto; resize: vertical;', $html);
+        $this->assertStringContainsString('data-action="apply-json"', $html);
+        $this->assertStringContainsString('data-action="reset-position"', $html);
+        $this->assertStringContainsString('data-action="fullscreen"', $html);
+        $this->assertStringContainsString('data-tab="code"', $html);
+        $this->assertStringContainsString('data-action="convert-and-apply"', $html);
+        $this->assertStringContainsString('تبدیل و اعمال فوری در پیش‌نمایش زنده', $html);
+    }
+
+    public function test_saving_new_asset_from_live_studio_creates_preset_and_version(): void
+    {
+        $admin = $this->admin();
+        $site = $this->site('new-studio');
+
+        $response = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [
+            'kind' => 'header',
+            'id' => 0,
+            'title' => 'هدر جدید استودیو',
+            'blocks' => [[
+                'type' => 'nav_header',
+                'props' => ['logo_text' => 'برند تازه', 'shrink_on_scroll' => true],
+            ]],
+            'apply_site_ids' => [$site->id],
+        ]);
+
+        $response->assertOk()->assertJson(['ok' => true, 'version' => '1.0.0']);
+        $this->assertDatabaseHas('canvas_header_presets', ['title' => 'هدر جدید استودیو']);
+        $this->assertDatabaseHas('site_asset_grants', ['site_id' => $site->id, 'asset_kind' => AssetRef::KIND_HEADER]);
+    }
 }

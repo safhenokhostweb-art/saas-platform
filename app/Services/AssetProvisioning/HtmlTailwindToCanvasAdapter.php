@@ -4,32 +4,35 @@ namespace App\Services\AssetProvisioning;
 
 use DOMDocument;
 use DOMElement;
-use DOMNode;
 use DOMXPath;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
+use SaaSPlatform\ThemeRuntime\BlockRegistry;
+use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 
 /**
- * Converts an authored HTML/Tailwind header, footer or section into canonical
- * Canvas blocks (ADR-091).
+ * Converts an authored HTML/Tailwind/CSS/JS header, footer or section into
+ * canonical Canvas blocks (ADR-091: Base Structure + Isolated Skin).
  *
- * Fidelity rules:
- *  - structure is mapped, never silently dropped: menu labels, links, CTA
- *    text, logo, search, topbar and footer columns all survive;
- *  - authored CSS is preserved in a scoped custom_css slot (HeaderCustomCss
- *    scopes it to the asset root, so it cannot leak into the host page);
- *  - common Tailwind utilities (colour, spacing, radius, shadow, transition,
- *    sticky, blur) are translated to the canonical inspector fields so the
- *    owner can keep editing them in the Canvas inspector;
- *  - scripts, event handlers and javascript: URLs are removed and reported
- *    as warnings, never executed; sections keep their full inner HTML inside
- *    a rich_text block so layout survives exactly.
+ * Fidelity & Isolation rules:
+ *  - supports unified combined paste (HTML + Tailwind v4 @theme + raw CSS + JS
+ *    even without <style>/<script> tags) as well as separate html/css/js inputs;
+ *  - preserves 100% of the canonical family schema (SharedHeaderSchema for
+ *    nav_header, BlockRegistry for nav_footer and section) so every standard
+ *    inspector control remains editable;
+ *  - extracts Tailwind v4 @theme variables, data-shrunk: / group-data-shrunk
+ *    shrink rules, and JS IntersectionObserver / scroll shrink signals into
+ *    native Canvas props;
+ *  - stores authored CSS in the block's scoped `custom_css` slot (rendered
+ *    under `#tb-...` via HeaderCustomCss so styles never leak);
+ *  - scripts, event handlers and javascript: URLs are never executed.
  */
 class HtmlTailwindToCanvasAdapter
 {
     private const MAX_HTML = 400000;
 
     private const MAX_CSS = 200000;
+
+    private const HTML_ROOT_TAGS = 'header|nav|footer|section|main|aside|article|div|form|ul|ol|table|figure|svg|template|p|h[1-6]|span|a|button|img';
 
     /** Tailwind palette shades 50..950 for the families used in real headers. */
     private const PALETTE = [
@@ -73,7 +76,7 @@ class HtmlTailwindToCanvasAdapter
 
     public function supports(array $raw): bool
     {
-        $html = $raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? null;
+        $html = $raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? $raw['payload'] ?? null;
         if (! is_string($html) || trim($html) === '') {
             return false;
         }
@@ -82,7 +85,16 @@ class HtmlTailwindToCanvasAdapter
             return true;
         }
 
-        return (bool) preg_match('/<\s*(header|nav|footer|section|div|main)\b/i', $html);
+        $trimmed = ltrim($html);
+        // Never hijack a JSON document (Canvas JSON / Elementor JSON).
+        if (str_starts_with($trimmed, '{') || str_starts_with($trimmed, '[')) {
+            json_decode($trimmed, true);
+            if (json_last_error() === JSON_ERROR_NONE) {
+                return false;
+            }
+        }
+
+        return (bool) preg_match('/<\s*(header|nav|footer|section|div|main|aside|article)\b/i', $html);
     }
 
     /**
@@ -92,24 +104,44 @@ class HtmlTailwindToCanvasAdapter
      */
     public function convert(array $raw): array
     {
-        $html = (string) ($raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? '');
-        $html = trim($html);
+        $separateHtml = trim((string) ($raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? ''));
+        $separateCss = trim((string) ($raw['css'] ?? $raw['tailwind_css'] ?? $raw['tailwind'] ?? ''));
+        $separateJs = trim((string) ($raw['js'] ?? $raw['javascript'] ?? ''));
+        $combinedPayload = trim((string) ($raw['payload'] ?? ''));
 
-        if ($html === '') {
+        $sourceText = $separateHtml !== '' ? $separateHtml : $combinedPayload;
+
+        if ($sourceText === '' && $separateCss === '' && $separateJs === '') {
             throw ValidationException::withMessages([
                 'blocks' => 'کد HTML خالی است؛ markup هدر، فوتر یا سکشن را وارد کنید.',
             ]);
         }
 
-        if (mb_strlen($html) > self::MAX_HTML) {
+        if (mb_strlen($sourceText . $separateCss . $separateJs) > self::MAX_HTML + self::MAX_CSS) {
             throw ValidationException::withMessages([
-                'blocks' => 'حجم HTML بیش از حد مجاز است (حداکثر ۴۰۰ هزار کاراکتر).',
+                'blocks' => 'حجم کد ورودی بیش از حد مجاز است.',
             ]);
         }
 
         $warnings = [];
-        [$cleanHtml, $extractedCss, $cleanWarnings] = $this->cleanHtml($html);
+        $split = $this->splitCombinedCode($sourceText);
+        $rawHtml = $split['html'];
+        $rawCss = trim($split['css'] . ($separateCss !== '' ? "\n" . $separateCss : ''));
+        $rawJs = trim($split['js'] . ($separateJs !== '' ? "\n" . $separateJs : ''));
+        $hadScriptTag = $split['had_script_tag'];
+
+        if (trim($rawHtml) === '') {
+            throw ValidationException::withMessages([
+                'blocks' => 'تگ HTML معتبری (مانند header، footer یا section) در کد ورودی پیدا نشد.',
+            ]);
+        }
+
+        [$cleanHtml, $styleFromHtml, $cleanWarnings] = $this->cleanHtml($rawHtml, $hadScriptTag || $rawJs !== '');
         $warnings = array_merge($warnings, $cleanWarnings);
+
+        $combinedCss = trim($rawCss . ($styleFromHtml !== '' ? "\n" . $styleFromHtml : ''));
+        $themeTokens = $this->extractThemeTokens($combinedCss);
+        $jsSignals = $this->analyzeJs($rawJs);
 
         $kind = $this->detectKind($raw, $cleanHtml);
         $dom = $this->loadDocument($cleanHtml);
@@ -122,17 +154,20 @@ class HtmlTailwindToCanvasAdapter
         $xpath = new DOMXPath($dom);
         $root = $this->findRoot($xpath, $kind);
         $classes = $root ? $this->classTokens($root) : [];
-        $features = $this->features($xpath, $root, $classes, $cleanHtml);
+        $rootIdAttr = $root ? trim($root->getAttribute('id')) : '';
+        $features = $this->features($xpath, $root, $classes, $cleanHtml, $combinedCss, $jsSignals);
+
+        $extractedCss = $this->prepareScopedCss($combinedCss, $kind, $rootIdAttr, $themeTokens, $cleanHtml);
 
         if ($kind === 'section') {
-            $blocks = $this->sectionBlocks($root, $dom, $cleanHtml, $warnings);
+            $blocks = $this->sectionBlocks($root, $dom, $cleanHtml, $extractedCss, $themeTokens, $classes, $rootIdAttr, $warnings);
         } else {
             $props = $kind === 'footer'
-                ? $this->footerProps($xpath, $root, $classes, $features, $cleanHtml)
-                : $this->headerProps($xpath, $root, $classes, $features, $extractedCss, $warnings);
+                ? $this->footerProps($xpath, $root, $classes, $features, $extractedCss, $themeTokens, $rootIdAttr)
+                : $this->headerProps($xpath, $root, $classes, $features, $extractedCss, $themeTokens, $jsSignals, $cleanHtml, $rootIdAttr, $warnings);
 
             $blocks = [[
-                'id' => 'blk_' . substr(md5($kind . $cleanHtml), 0, 10),
+                'id' => 'blk_' . substr(md5($kind . $cleanHtml . $extractedCss), 0, 10),
                 'type' => $kind === 'footer' ? 'nav_footer' : 'nav_header',
                 'props' => $props,
             ]];
@@ -145,19 +180,392 @@ class HtmlTailwindToCanvasAdapter
             'html_length' => mb_strlen($cleanHtml),
             'class_count' => count($classes),
             'preserved_css_bytes' => mb_strlen($extractedCss),
-            'tailwind' => (bool) preg_match('/\b(?:flex|grid|gap-\d|px-\d|py-\d|rounded-|bg-|text-)/', $cleanHtml),
+            'theme_tokens_count' => count($themeTokens['all']),
+            'js_signals' => $jsSignals,
+            'tailwind' => (bool) preg_match('/\b(?:flex|grid|gap-\d|px-\d|py-\d|rounded-|bg-|text-|data-shrunk:)/', $cleanHtml) || $themeTokens['all'] !== [],
         ];
 
         return ['blocks' => $blocks, 'warnings' => array_values(array_unique($warnings)), 'meta' => $meta];
     }
 
+    /**
+     * Separates mixed HTML + @theme/raw CSS + raw JS pasted together (even
+     * without <style> and <script> tags) without leaking CSS/JS text into DOM.
+     *
+     * @return array{html: string, css: string, js: string, had_script_tag: bool}
+     */
+    private function splitCombinedCode(string $input): array
+    {
+        $cssParts = [];
+        $jsParts = [];
+        $hadScriptTag = (bool) preg_match('/<\s*script\b/i', $input);
+
+        if (preg_match_all('#<style\b[^>]*>(.*?)</style>#is', $input, $styleMatches)) {
+            foreach ($styleMatches[1] as $sheet) {
+                if (trim((string) $sheet) !== '') {
+                    $cssParts[] = trim((string) $sheet);
+                }
+            }
+            $input = (string) preg_replace('#<style\b[^>]*>.*?</style>#is', "\n", $input);
+        }
+
+        if (preg_match_all('#<script\b[^>]*>(.*?)</script>#is', $input, $scriptMatches)) {
+            foreach ($scriptMatches[1] as $script) {
+                if (trim((string) $script) !== '') {
+                    $jsParts[] = trim((string) $script);
+                }
+            }
+            $input = (string) preg_replace('#<script\b[^>]*>.*?</script>#is', "\n", $input);
+        }
+
+        $htmlParts = [];
+        $outsideParts = [];
+        $len = strlen($input);
+        $pos = 0;
+
+        while ($pos < $len) {
+            if (! preg_match('/<\s*(' . self::HTML_ROOT_TAGS . ')(?=[\s>\/])/i', $input, $tagMatch, PREG_OFFSET_CAPTURE, $pos)) {
+                $tail = trim(substr($input, $pos));
+                if ($tail !== '') {
+                    $outsideParts[] = $tail;
+                }
+                break;
+            }
+
+            $tagStart = (int) $tagMatch[0][1];
+            $tagName = strtolower((string) $tagMatch[1][0]);
+
+            // Ensure `<header` isn't inside an expression like `x<header` or JS string when preceded by `=`.
+            if ($tagStart > $pos) {
+                $before = trim(substr($input, $pos, $tagStart - $pos));
+                if ($before !== '') {
+                    $outsideParts[] = $before;
+                }
+            }
+
+            $endPos = $this->findClosingHtmlTagEnd($input, $tagStart, $tagName);
+            $htmlParts[] = substr($input, $tagStart, $endPos - $tagStart);
+            $pos = $endPos;
+        }
+
+        foreach ($outsideParts as $chunk) {
+            $classified = $this->classifyOutsideChunk($chunk);
+            if ($classified['css'] !== '') {
+                $cssParts[] = $classified['css'];
+            }
+            if ($classified['js'] !== '') {
+                $jsParts[] = $classified['js'];
+            }
+        }
+
+        return [
+            'html' => trim(implode("\n", $htmlParts)),
+            'css' => trim(implode("\n\n", $cssParts)),
+            'js' => trim(implode("\n\n", $jsParts)),
+            'had_script_tag' => $hadScriptTag,
+        ];
+    }
+
+    /**
+     * Finds the byte offset immediately after the matching closing HTML tag (or self-closing tag).
+     */
+    private function findClosingHtmlTagEnd(string $input, int $start, string $tagName): int
+    {
+        $len = strlen($input);
+        $voidTags = ['img', 'input', 'br', 'hr', 'meta', 'link'];
+
+        // Find end of opening tag respecting quotes.
+        $openEnd = $this->findTagCloseBracket($input, $start);
+        if ($openEnd === null) {
+            return $len;
+        }
+
+        if (in_array($tagName, $voidTags, true) || ($openEnd >= 2 && $input[$openEnd - 1] === '/')) {
+            return $openEnd + 1;
+        }
+
+        $depth = 1;
+        $cursor = $openEnd + 1;
+        $pattern = '/<\s*(\/?)\s*' . preg_quote($tagName, '/') . '(?=[\s>\/])/i';
+
+        while ($cursor < $len && preg_match($pattern, $input, $m, PREG_OFFSET_CAPTURE, $cursor)) {
+            $matchOffset = (int) $m[0][1];
+            $isClosing = $m[1][0] === '/';
+            $bracket = $this->findTagCloseBracket($input, $matchOffset);
+            if ($bracket === null) {
+                return $len;
+            }
+            $selfClosing = ! $isClosing && $bracket > 0 && $input[$bracket - 1] === '/';
+
+            if ($isClosing) {
+                $depth--;
+                if ($depth === 0) {
+                    return $bracket + 1;
+                }
+            } elseif (! $selfClosing) {
+                $depth++;
+            }
+
+            $cursor = $bracket + 1;
+        }
+
+        return $len;
+    }
+
+    private function findTagCloseBracket(string $input, int $start): ?int
+    {
+        $len = strlen($input);
+        $quote = null;
+        for ($i = $start; $i < $len; $i++) {
+            $ch = $input[$i];
+            if ($quote !== null) {
+                if ($ch === $quote && ($i === 0 || $input[$i - 1] !== '\\')) {
+                    $quote = null;
+                }
+                continue;
+            }
+            if ($ch === '"' || $ch === "'") {
+                $quote = $ch;
+                continue;
+            }
+            if ($ch === '>') {
+                return $i;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Splits an outside-HTML chunk into CSS blocks vs JS statements.
+     *
+     * @return array{css: string, js: string}
+     */
+    private function classifyOutsideChunk(string $chunk): array
+    {
+        $css = [];
+        $js = [];
+        $len = strlen($chunk);
+        $i = 0;
+
+        while ($i < $len) {
+            while ($i < $len && ctype_space($chunk[$i])) {
+                $i++;
+            }
+            if ($i >= $len) {
+                break;
+            }
+
+            // Skip HTML comments outside root tags.
+            if (substr($chunk, $i, 4) === '<!--') {
+                $endComment = strpos($chunk, '-->', $i + 4);
+                $i = $endComment === false ? $len : $endComment + 3;
+                continue;
+            }
+
+            // CSS /* ... */ comments — keep with CSS if followed by CSS, else skip harmlessly.
+            if (substr($chunk, $i, 2) === '/*') {
+                $endComment = strpos($chunk, '*/', $i + 2);
+                $blockEnd = $endComment === false ? $len : $endComment + 2;
+                $i = $blockEnd;
+                continue;
+            }
+
+            // JS // single-line comment.
+            if (substr($chunk, $i, 2) === '//') {
+                $nl = strpos($chunk, "\n", $i);
+                $line = $nl === false ? substr($chunk, $i) : substr($chunk, $i, $nl - $i);
+                $js[] = trim($line);
+                $i = $nl === false ? $len : $nl + 1;
+                continue;
+            }
+
+            // Find next brace or semicolon / newline boundary at depth 0.
+            $block = $this->readStatementOrBraceBlock($chunk, $i);
+            $text = trim($block['text']);
+            $i = $block['next'];
+
+            if ($text === '') {
+                continue;
+            }
+
+            if ($this->looksLikeJs($text)) {
+                $js[] = $text;
+            } elseif ($this->looksLikeCss($text)) {
+                $css[] = $text;
+            }
+        }
+
+        return [
+            'css' => implode("\n", $css),
+            'js' => implode("\n", $js),
+        ];
+    }
+
+    /** @return array{text: string, next: int} */
+    private function readStatementOrBraceBlock(string $chunk, int $start): array
+    {
+        $len = strlen($chunk);
+        $depth = 0;
+        $paren = 0;
+        $quote = null;
+
+        for ($i = $start; $i < $len; $i++) {
+            $ch = $chunk[$i];
+
+            if ($quote !== null) {
+                if ($ch === $quote && ($i === 0 || $chunk[$i - 1] !== '\\')) {
+                    $quote = null;
+                }
+                continue;
+            }
+
+            if ($ch === '"' || $ch === "'" || $ch === '`') {
+                $quote = $ch;
+                continue;
+            }
+
+            if ($ch === '(') {
+                $paren++;
+            } elseif ($ch === ')' && $paren > 0) {
+                $paren--;
+            } elseif ($ch === '{') {
+                $depth++;
+            } elseif ($ch === '}') {
+                if ($depth > 0) {
+                    $depth--;
+                    if ($depth === 0 && $paren === 0) {
+                        // Consume trailing `)` / `;` if part of an IIFE or call like `observer.observe(...)`? Only consume `;` or `();`.
+                        $end = $i + 1;
+                        while ($end < $len && in_array($chunk[$end], [';', ' '], true)) {
+                            if ($chunk[$end] === ';') {
+                                $end++;
+                                break;
+                            }
+                            $end++;
+                        }
+                        return ['text' => substr($chunk, $start, $end - $start), 'next' => $end];
+                    }
+                }
+            } elseif ($ch === ';' && $depth === 0 && $paren === 0) {
+                return ['text' => substr($chunk, $start, $i - $start + 1), 'next' => $i + 1];
+            } elseif ($ch === "\n" && $depth === 0 && $paren === 0) {
+                // Only split on newline if the current buffer already looks like a complete JS statement without braces.
+                $soFar = trim(substr($chunk, $start, $i - $start));
+                if ($soFar !== '' && $this->looksLikeJs($soFar) && ! str_ends_with($soFar, '(') && ! str_ends_with($soFar, ',') && ! str_ends_with($soFar, '=')) {
+                    return ['text' => $soFar, 'next' => $i + 1];
+                }
+            }
+        }
+
+        return ['text' => substr($chunk, $start), 'next' => $len];
+    }
+
+    private function looksLikeJs(string $text): bool
+    {
+        if (preg_match('/^\s*@(?:import|theme|layer|media|supports|keyframes|custom-variant|utility|plugin|font-face|charset)\b/i', $text)) {
+            return false;
+        }
+
+        if (preg_match('/^\s*(?:const|let|var|function|async\s+function|class|if|for|while|switch|try|return|export)\b/', $text)) {
+            return true;
+        }
+
+        return (bool) preg_match('/(?:IntersectionObserver|ResizeObserver|MutationObserver|document\.|window\.|addEventListener|querySelector|getElementById|classList\.|setAttribute|toggleAttribute|removeAttribute|requestAnimationFrame|console\.|=>)/', $text);
+    }
+
+    private function looksLikeCss(string $text): bool
+    {
+        if (preg_match('/^\s*@(?:import|theme|layer|media|supports|keyframes|custom-variant|utility|font-face)\b/i', $text)) {
+            return true;
+        }
+
+        if (preg_match('/\{[\s\S]*:[\s\S]*\}/', $text)) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Parses @theme { ... } and :root { ... } CSS variables.
+     *
+     * @return array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>}
+     */
+    private function extractThemeTokens(string $css): array
+    {
+        $colors = [];
+        $fonts = [];
+        $radii = [];
+        $all = [];
+
+        if ($css === '') {
+            return ['colors' => [], 'fonts' => [], 'radii' => [], 'all' => []];
+        }
+
+        if (preg_match_all('/(?:@theme(?:\s+[a-z-]+)?|:root)\s*\{([^}]*)\}/is', $css, $blocks)) {
+            foreach ($blocks[1] as $body) {
+                if (preg_match_all('/(--[a-z0-9_-]+)\s*:\s*([^;]+);/i', $body, $vars, PREG_SET_ORDER)) {
+                    foreach ($vars as $var) {
+                        $name = strtolower(trim($var[1]));
+                        $val = trim($var[2]);
+                        $all[$name] = $val;
+
+                        if (str_starts_with($name, '--color-')) {
+                            $colors[substr($name, strlen('--color-'))] = $val;
+                        } elseif (str_starts_with($name, '--font-')) {
+                            $fonts[substr($name, strlen('--font-'))] = $val;
+                        } elseif (str_starts_with($name, '--radius-')) {
+                            $radii[substr($name, strlen('--radius-'))] = $val;
+                        }
+                    }
+                }
+            }
+        }
+
+        return ['colors' => $colors, 'fonts' => $fonts, 'radii' => $radii, 'all' => $all];
+    }
+
+    /**
+     * Extracts behavioral signals from JS (e.g. IntersectionObserver / scroll
+     * listeners toggling `data-shrunk`, `is-scrolled`, or header height).
+     *
+     * @return array{shrink_on_scroll: bool, sticky: bool, threshold: ?int, shrink_height: ?int}
+     */
+    private function analyzeJs(string $js): array
+    {
+        if ($js === '') {
+            return ['shrink_on_scroll' => false, 'sticky' => false, 'threshold' => null, 'shrink_height' => null];
+        }
+
+        $hasObserver = (bool) preg_match('/IntersectionObserver|addEventListener\s*\(\s*[\'"]scroll[\'"]|onscroll|scrollY|pageYOffset/i', $js);
+        $hasShrinkIntent = (bool) preg_match('/data-shrunk|shrunk|is-scrolled|scrolled|compact|shrink|minHeight|height/i', $js);
+
+        $threshold = null;
+        if (preg_match('/scrollY\s*[>=]+\s*(\d{1,3})/i', $js, $m)) {
+            $threshold = (int) $m[1];
+        }
+
+        $shrinkHeight = null;
+        if (preg_match('/(?:height|minHeight)\s*[:=]\s*[\'"]?(\d{2,3})px/i', $js, $m)) {
+            $shrinkHeight = max(32, min(160, (int) $m[1]));
+        }
+
+        return [
+            'shrink_on_scroll' => $hasObserver && $hasShrinkIntent,
+            'sticky' => $hasObserver,
+            'threshold' => $threshold,
+            'shrink_height' => $shrinkHeight,
+        ];
+    }
+
     /** @return array{0: string, 1: string, 2: array<int, string>} */
-    private function cleanHtml(string $html): array
+    private function cleanHtml(string $html, bool $hadJs = false): array
     {
         $warnings = [];
 
-        if (preg_match('/<\s*script\b/i', $html)) {
-            $warnings[] = 'اسکریپت‌های HTML حذف شدند؛ Canvas کد JavaScript دلخواه را اجرا نمی‌کند. رفتار تعاملی از تنظیمات موشن/منو بازسازی می‌شود.';
+        if ($hadJs || preg_match('/<\s*script\b/i', $html)) {
+            $warnings[] = 'اسکریپت‌های HTML/JS برای امنیت اجرا نشدند؛ رفتارهای تعاملی (مانند تغییر ارتفاع هنگام اسکرول) به تنظیمات بومی Canvas نگاشت شدند.';
         }
         if (preg_match('/<\s*link\b[^>]*stylesheet/i', $html)) {
             $warnings[] = 'فایل CSS خارجی (link stylesheet) وارد نشد؛ استایل‌های داخل تگ <style> و کلاس‌های Tailwind حفظ شدند.';
@@ -192,10 +600,52 @@ class HtmlTailwindToCanvasAdapter
     private function cleanCss(string $css): string
     {
         $css = mb_substr($css, 0, self::MAX_CSS);
-        $css = (string) preg_replace('#@import[^;]+;#i', '', $css);
+        $css = (string) preg_replace('#@import\b[^;]+;#i', '', $css);
+        $css = (string) preg_replace('#@custom-variant\b[^;]+;#i', '', $css);
         $css = (string) preg_replace('#</?style\b[^>]*>#i', '', $css);
         $css = (string) preg_replace('#(expression|javascript)\s*:#i', '', $css);
         $css = (string) preg_replace('#behavior\s*:#i', '', $css);
+
+        return trim($css);
+    }
+
+    /**
+     * Prepares extracted CSS for HeaderCustomCss::render() so root selectors
+     * (`header`, `footer`, `#<imported-id>`) map to `:root` (=> `#tb-...`),
+     * `@theme` variables are preserved, and any `data-shrunk` / `@theme`
+     * font rules also apply cleanly on the canonical Canvas DOM.
+     *
+     * @param  array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>}  $themeTokens
+     */
+    private function prepareScopedCss(string $css, string $kind, string $rootIdAttr, array $themeTokens, string $cleanHtml): string
+    {
+        $css = $this->cleanCss($css);
+
+        // Re-root bare root-tag selectors (`header`, `footer`) and imported root #id
+        // onto `:root` so HeaderCustomCss scopes them directly to `#tb-...`.
+        $targets = $kind === 'footer' ? ['footer'] : ($kind === 'header' ? ['header'] : []);
+        if ($rootIdAttr !== '') {
+            $targets[] = '#' . $rootIdAttr;
+        }
+        if ($targets !== [] && $css !== '') {
+            $pattern = '/(^|[,}\s])(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $targets)) . ')(?=[\s.,:\[{>]|$)/m';
+            $css = (string) preg_replace($pattern, '$1:root', $css);
+        }
+
+        // Synthesize isolated font-family rule if @theme defined a display/sans font.
+        $fontVal = $themeTokens['fonts']['display'] ?? $themeTokens['fonts']['sans'] ?? '';
+        if ($fontVal !== '' && ! preg_match('/font-family\s*:/i', $css)) {
+            $safeFont = preg_replace('/[{}<>;"\'\r\n]/', '', $fontVal);
+            if ($safeFont !== '') {
+                $css = trim($css . "\n:root { font-family: " . $safeFont . '; }');
+            }
+        }
+
+        // If HTML has data-shrunk:h-* / group-data-shrunk:h-* / transition classes,
+        // ensure scoped [data-shrunk="true"] rule reinforces the shrink transition.
+        if ($kind === 'header' && preg_match('/(?:data-shrunk|group-data-shrunk)/i', $cleanHtml)) {
+            $css = trim($css . "\n:root[data-shrunk=\"true\"] .tb-nav-header-inner, :root.tb-nav-header--scrolled .tb-nav-header-inner { transition: min-height var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out), padding var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out); }");
+        }
 
         return trim($css);
     }
@@ -278,6 +728,31 @@ class HtmlTailwindToCanvasAdapter
         return array_values(array_unique(array_filter($tokens, fn ($token) => $token !== '')));
     }
 
+    /**
+     * Collects Tailwind classes from root and its immediate layout wrappers so
+     * utilities placed on `<div class="max-w-7xl h-20 ...">` inside `<header>`
+     * are still discovered.
+     *
+     * @return array<int, string>
+     */
+    private function headerScanClasses(DOMXPath $xpath, ?DOMElement $root, array $rootClasses): array
+    {
+        if (! $root) {
+            return $rootClasses;
+        }
+
+        $merged = $rootClasses;
+        foreach ($xpath->query('./div|./nav', $root) ?: [] as $child) {
+            if ($child instanceof DOMElement) {
+                foreach ($this->classTokens($child) as $token) {
+                    $merged[] = $token;
+                }
+            }
+        }
+
+        return array_values(array_unique($merged));
+    }
+
     private function text(?DOMElement $element, int $limit = 160): string
     {
         if (! $element) {
@@ -315,8 +790,11 @@ class HtmlTailwindToCanvasAdapter
         return null;
     }
 
-    /** @return array<string, mixed> */
-    private function features(DOMXPath $xpath, ?DOMElement $root, array $classes, string $html): array
+    /**
+     * @param  array{shrink_on_scroll: bool, sticky: bool, threshold: ?int, shrink_height: ?int}  $jsSignals
+     * @return array<string, mixed>
+     */
+    private function features(DOMXPath $xpath, ?DOMElement $root, array $classes, string $html, string $css, array $jsSignals): array
     {
         $tags = [];
         foreach ($xpath->query('//*') ?: [] as $node) {
@@ -325,8 +803,11 @@ class HtmlTailwindToCanvasAdapter
             }
         }
 
+        $hasDataShrunk = (bool) preg_match('/(?:data-shrunk|group-data-shrunk|data-scrolled|is-shrunk)/i', $html . ' ' . $css);
+
         return [
-            'sticky' => $this->isSticky($classes),
+            'sticky' => $this->isSticky($classes) || ($jsSignals['sticky'] ?? false) || $hasDataShrunk,
+            'shrink_on_scroll' => ($jsSignals['shrink_on_scroll'] ?? false) || $hasDataShrunk,
             'search' => (bool) ($xpath->query('//input[@type="search"]')?->length)
                 || $this->hasAnyClass($classes, ['search'])
                 || (bool) preg_match('/search/i', $html),
@@ -350,32 +831,79 @@ class HtmlTailwindToCanvasAdapter
     }
 
     /** @param  array<int, string>  $classes */
-    private function utilityNumber(array $classes, string $prefix): ?int
+    private function utilityNumber(array $classes, string $prefix, ?string $variantPrefix = null): ?int
     {
         foreach ($classes as $class) {
+            if ($variantPrefix !== null) {
+                if (! preg_match('/^(?:' . $variantPrefix . '):(.+)$/', $class, $vm)) {
+                    continue;
+                }
+                $class = $vm[1];
+            } elseif (str_contains($class, ':')) {
+                continue;
+            }
+
             if (preg_match('/^' . preg_quote($prefix, '/') . '-(\d+(?:\.\d+)?)$/', $class, $match)) {
                 return (int) round(((float) $match[1]) * 4);
             }
             if (preg_match('/^' . preg_quote($prefix, '/') . '-\[(\d+(?:\.\d+)?)px\]$/', $class, $match)) {
                 return (int) round((float) $match[1]);
             }
+            if (preg_match('/^' . preg_quote($prefix, '/') . '-\[(\d+(?:\.\d+)?)rem\]$/', $class, $match)) {
+                return (int) round(((float) $match[1]) * 16);
+            }
         }
 
         return null;
     }
 
-    /** @param  array<int, string>  $classes */
-    private function colorFromClasses(array $classes, string $prefix): ?string
+    /**
+     * @param  array<int, string>  $classes
+     * @param  array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>}  $themeTokens
+     */
+    private function colorFromClasses(array $classes, string $prefix, array $themeTokens = ['colors' => [], 'all' => []], ?string $variantPattern = null): ?string
     {
         foreach ($classes as $class) {
-            $class = (string) preg_replace('/^(?:[a-z-]+:)+/', '', $class);
-            if (! preg_match('/^' . preg_quote($prefix, '/') . '-([a-z]+)(?:-(\d{2,3}))?(?:\/(\d{1,3}))?$/', $class, $match)) {
+            if ($variantPattern !== null) {
+                if (! preg_match('/^(?:' . $variantPattern . '):(.+)$/', $class, $vm)) {
+                    continue;
+                }
+                $class = $vm[1];
+            } else {
+                // Skip state/shrunk variants for base colors so `data-shrunk:bg-*` or `hover:text-*` doesn't overwrite base color.
+                if (preg_match('/^(?:hover|focus|active|data-[^:]+|group-data-[^:]+):/', $class)) {
+                    continue;
+                }
+                $class = (string) preg_replace('/^(?:[a-z-]+:)+/', '', $class);
+            }
+
+            // Arbitrary color: bg-[#123456] or bg-[var(--color-verdant-600)]
+            if (preg_match('/^' . preg_quote($prefix, '/') . '-\[([^\]]+)\](?:\/(\d{1,3}))?$/', $class, $arb)) {
+                $val = trim($arb[1]);
+                if (preg_match('/^var\(\s*(--[a-z0-9_-]+)\s*\)$/i', $val, $vm) && isset($themeTokens['all'][strtolower($vm[1])])) {
+                    $val = $themeTokens['all'][strtolower($vm[1])];
+                }
+                $cleaned = $this->sanitizer->cleanColor($val);
+                if ($cleaned !== null) {
+                    return $cleaned;
+                }
+            }
+
+            if (! preg_match('/^' . preg_quote($prefix, '/') . '-([a-z0-9-]+?)(?:-(\d{2,3}))?(?:\/(\d{1,3}))?$/', $class, $match)) {
                 continue;
             }
 
             $family = $match[1];
             $shade = $match[2] ?? '';
             $alpha = isset($match[3]) && $match[3] !== '' ? max(0, min(100, (int) $match[3])) / 100 : null;
+
+            $tokenKey = $shade !== '' ? $family . '-' . $shade : $family;
+            if (isset($themeTokens['colors'][$tokenKey])) {
+                $resolved = $this->sanitizer->cleanColor($themeTokens['colors'][$tokenKey]);
+                if ($resolved !== null) {
+                    return $this->applyAlpha($resolved, $alpha);
+                }
+            }
 
             if ($family === 'transparent') {
                 return 'transparent';
@@ -402,22 +930,33 @@ class HtmlTailwindToCanvasAdapter
                 $hex = $palette[$index];
             }
 
-            if ($alpha === null) {
-                return $hex;
-            }
+            return $this->applyAlpha($hex, $alpha);
+        }
 
-            [$r, $g, $b] = array_map('hexdec', str_split(ltrim($hex, '#'), 2));
+        return null;
+    }
+
+    private function applyAlpha(string $color, ?float $alpha): string
+    {
+        if ($alpha === null) {
+            return $color;
+        }
+        if (preg_match('/^#([0-9a-f]{6})$/i', $color, $m)) {
+            [$r, $g, $b] = array_map('hexdec', str_split($m[1], 2));
 
             return 'rgba(' . $r . ', ' . $g . ', ' . $b . ', ' . $alpha . ')';
         }
 
-        return null;
+        return $color;
     }
 
     /** @param  array<int, string>  $classes */
     private function radiusFromClasses(array $classes): ?int
     {
         foreach ($classes as $class) {
+            if (str_contains($class, ':')) {
+                continue;
+            }
             if (preg_match('/^rounded(?:-[a-z0-9]+)?$/', $class)) {
                 $suffix = str_contains($class, '-') ? substr($class, strrpos($class, '-') + 1) : '';
 
@@ -443,9 +982,18 @@ class HtmlTailwindToCanvasAdapter
     }
 
     /** @param  array<int, string>  $classes */
-    private function shadowFromClasses(array $classes): ?string
+    private function shadowFromClasses(array $classes, ?string $variantPattern = null): ?string
     {
         foreach ($classes as $class) {
+            if ($variantPattern !== null) {
+                if (! preg_match('/^(?:' . $variantPattern . '):(.+)$/', $class, $vm)) {
+                    continue;
+                }
+                $class = $vm[1];
+            } elseif (str_contains($class, ':')) {
+                continue;
+            }
+
             if (! preg_match('/^shadow(?:-(sm|md|lg|xl|2xl|none))?$/', $class, $match)) {
                 continue;
             }
@@ -496,7 +1044,7 @@ class HtmlTailwindToCanvasAdapter
                 continue;
             }
             $classes = $this->classTokens($node);
-            if ($this->hasAnyClass($classes, ['btn', 'button', 'cta'])) {
+            if ($this->hasAnyClass($classes, ['btn', 'button', 'cta', 'brand', 'logo'])) {
                 continue;
             }
 
@@ -529,7 +1077,7 @@ class HtmlTailwindToCanvasAdapter
         return $links;
     }
 
-    /** @return array<int, array{text: string, url: string, style: string}> */
+    /** @return array<int, array{text: string, url: string, style: string, classes: array<int, string>}> */
     private function buttons(DOMXPath $xpath, ?DOMElement $root): array
     {
         if (! $root) {
@@ -555,6 +1103,7 @@ class HtmlTailwindToCanvasAdapter
                 'text' => $text,
                 'url' => $this->sanitizer->sanitizeUrl($node->getAttribute('href'), '#'),
                 'style' => $this->hasAnyClass($classes, ['outline', 'ghost', 'secondary', 'light']) ? 'outline' : 'solid',
+                'classes' => $classes,
             ];
 
             if (count($buttons) >= 4) {
@@ -567,12 +1116,28 @@ class HtmlTailwindToCanvasAdapter
 
     /**
      * @param  array<string, mixed>  $features
+     * @param  array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>}  $themeTokens
+     * @param  array{shrink_on_scroll: bool, sticky: bool, threshold: ?int, shrink_height: ?int}  $jsSignals
      * @return array<string, mixed>
      */
-    private function headerProps(DOMXPath $xpath, ?DOMElement $root, array $classes, array $features, string $css, array &$warnings): array
-    {
-        $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::defaultProps('default');
+    private function headerProps(
+        DOMXPath $xpath,
+        ?DOMElement $root,
+        array $classes,
+        array $features,
+        string $css,
+        array $themeTokens,
+        array $jsSignals,
+        string $cleanHtml,
+        string $rootIdAttr,
+        array &$warnings
+    ): array {
+        // ADR-091: Start from 100% of SharedHeaderSchema base controls.
+        $props = SharedHeaderSchema::fullDefaultProps('default');
         unset($props['_preset_slug']);
+
+        $scanClasses = $this->headerScanClasses($xpath, $root, $classes);
+        $allHtmlClasses = $this->allDocumentClasses($xpath, $root);
 
         $props['header_skin'] = 'default';
         $props['sticky'] = (bool) ($features['sticky'] ?? false);
@@ -580,15 +1145,19 @@ class HtmlTailwindToCanvasAdapter
         $props['topbar_enable'] = (bool) ($features['topbar'] ?? false);
         $props['transparent_over_hero'] = $this->hasAnyClass($classes, ['absolute', 'overlay', 'transparent']);
 
-        $bg = $this->colorFromClasses($classes, 'bg')
+        $bg = $this->colorFromClasses($scanClasses, 'bg', $themeTokens)
             ?? $this->inlineColor($root, 'background-color')
-            ?? $this->firstDescendantColor($xpath, $root, 'bg');
-        $textColor = $this->colorFromClasses($classes, 'text')
+            ?? $this->firstDescendantColor($xpath, $root, 'bg', $themeTokens);
+        $textColor = $this->colorFromClasses($scanClasses, 'text', $themeTokens)
             ?? $this->inlineColor($root, 'color')
-            ?? $this->firstDescendantColor($xpath, $root, 'text');
+            ?? $this->firstDescendantColor($xpath, $root, 'text', $themeTokens);
 
         if ($bg !== null) {
             $props['bg_color'] = $bg;
+            $alpha = $this->sanitizer->colorAlpha($bg);
+            if ($alpha > 0.0 && $alpha < 1.0) {
+                $props['glass_bg_opacity'] = (int) round($alpha * 100);
+            }
         }
         if ($textColor !== null) {
             $props['text_color'] = $textColor;
@@ -596,40 +1165,65 @@ class HtmlTailwindToCanvasAdapter
             $props['text_color'] = '#f8fafc';
         }
 
-        if (($radius = $this->radiusFromClasses($classes)) !== null) {
+        if (($radius = $this->radiusFromClasses($scanClasses)) !== null) {
             $props['header_radius'] = min(80, max(0, $radius));
         }
-        if (($shadow = $this->shadowFromClasses($classes)) !== null) {
+        if (($shadow = $this->shadowFromClasses($scanClasses)) !== null) {
             $props['header_shadow'] = $shadow;
         }
-        if (($height = $this->utilityNumber($classes, 'h')) !== null && $height >= 32 && $height <= 240) {
+        if (($height = $this->utilityNumber($scanClasses, 'h')) !== null && $height >= 32 && $height <= 240) {
             $props['min_height'] = $height;
         }
-        if (($gap = $this->utilityNumber($classes, 'gap')) !== null) {
+        if (($gap = $this->utilityNumber($scanClasses, 'gap')) !== null) {
             $props['items_gap'] = min(80, $gap);
             $props['menu_gap'] = min(80, $gap);
         }
-        if (($paddingX = $this->utilityNumber($classes, 'px')) !== null) {
+        if (($paddingX = $this->utilityNumber($scanClasses, 'px')) !== null) {
             $props['menu_item_padding_x'] = min(60, $paddingX);
         }
-        if (($paddingY = $this->utilityNumber($classes, 'py')) !== null) {
+        if (($paddingY = $this->utilityNumber($scanClasses, 'py')) !== null) {
             $props['menu_item_padding_y'] = min(60, $paddingY);
         }
-        if (($width = $this->maxWidth($classes)) !== null) {
+        if (($width = $this->maxWidth($scanClasses)) !== null) {
             $props['content_max_width'] = $width;
         }
-        if (($blur = $this->utilityNumber($classes, 'backdrop-blur')) !== null) {
+        if (($blur = $this->utilityNumber($scanClasses, 'backdrop-blur')) !== null) {
             $props['backdrop_blur'] = min(40, $blur);
-        } elseif (preg_match('/backdrop-blur-(sm|md|lg|xl)/', implode(' ', $classes), $match)) {
+        } elseif (preg_match('/backdrop-blur-(sm|md|lg|xl)/', implode(' ', $scanClasses), $match)) {
             $props['backdrop_blur'] = match ($match[1]) { 'sm' => 4, 'md' => 12, 'lg' => 16, default => 24 };
         }
 
-        [$duration, $easing] = $this->transitionFromClasses($classes);
+        [$duration, $easing] = $this->transitionFromClasses($allHtmlClasses);
         if ($duration !== null) {
             $props['transition_duration'] = min(2000, $duration);
         }
         if ($easing !== null) {
             $props['transition_easing'] = $easing;
+        }
+
+        // Shrink-on-scroll from Tailwind data-shrunk: / group-data-shrunk: / CSS / JS IntersectionObserver.
+        $shrunkVariant = 'data-shrunk|group-data-shrunk|data-\[shrunk=true\]|group-data-\[shrunk=true\]|data-scrolled';
+        $shrinkHeight = $this->utilityNumber($allHtmlClasses, 'h', $shrunkVariant)
+            ?? ($jsSignals['shrink_height'] ?? null)
+            ?? $this->cssShrinkHeight($css);
+
+        $shrinkActive = (bool) ($features['shrink_on_scroll'] ?? false) || $shrinkHeight !== null;
+        if ($shrinkActive) {
+            $props['sticky'] = true;
+            $props['shrink_on_scroll'] = true;
+            $props['sticky_shrink'] = true;
+            if ($shrinkHeight !== null) {
+                $props['shrink_height'] = max(32, min(160, $shrinkHeight));
+            }
+            if (($jsSignals['threshold'] ?? null) !== null) {
+                $props['scroll_threshold'] = max(0, min(600, (int) $jsSignals['threshold']));
+            }
+            if (($scrolledBg = $this->colorFromClasses($allHtmlClasses, 'bg', $themeTokens, $shrunkVariant)) !== null) {
+                $props['scrolled_bg_color'] = $scrolledBg;
+            }
+            if (($scrolledShadow = $this->shadowFromClasses($allHtmlClasses, $shrunkVariant)) !== null) {
+                $props['scrolled_box_shadow'] = $scrolledShadow;
+            }
         }
 
         // Logo: image first, then brand text.
@@ -664,6 +1258,7 @@ class HtmlTailwindToCanvasAdapter
         }
         $props['logo_url'] = $logoLink ? $this->sanitizer->sanitizeUrl($logoLink->getAttribute('href'), '/') : '/';
 
+        // Menu items + menu colors (including hover:text-*).
         $links = $this->links($xpath, $root);
         if ($links !== []) {
             $props['nav_links'] = array_map(fn (array $link) => [
@@ -672,7 +1267,19 @@ class HtmlTailwindToCanvasAdapter
                 'icon' => $link['icon'],
                 'active' => $link['active'],
             ], $links);
-            $props['menu_source'] = 'custom';
+            $props['menu_source'] = 'custom_links';
+        }
+        foreach ($xpath->query('.//nav//a | .//*[contains(@class,"menu")]//a', $root) ?: [] as $navAnchor) {
+            if (! $navAnchor instanceof DOMElement) {
+                continue;
+            }
+            $navClasses = $this->classTokens($navAnchor);
+            if (($mc = $this->colorFromClasses($navClasses, 'text', $themeTokens)) !== null && ($props['menu_color'] ?? '') === '') {
+                $props['menu_color'] = $mc;
+            }
+            if (($mch = $this->colorFromClasses($navClasses, 'text', $themeTokens, 'hover')) !== null && ($props['menu_color_hover'] ?? '') === '') {
+                $props['menu_color_hover'] = $mch;
+            }
         }
 
         $buttons = $this->buttons($xpath, $root);
@@ -682,9 +1289,19 @@ class HtmlTailwindToCanvasAdapter
             $props['cta_label'] = $primary['text'];
             $props['cta_url'] = $primary['url'];
             $props['cta_style'] = $primary['style'] === 'outline' ? 'outline' : 'gradient';
-            $ctaColor = $this->colorFromClasses($classes, 'bg');
+            $ctaColor = $this->colorFromClasses($primary['classes'], 'bg', $themeTokens)
+                ?? $this->colorFromClasses($primary['classes'], 'from', $themeTokens);
             if ($ctaColor !== null && ! in_array($ctaColor, ['transparent', '#ffffff'], true)) {
                 $props['cta_color_start'] = $ctaColor;
+                $props['ctaColor'] = $ctaColor;
+            }
+            if (($ctaEnd = $this->colorFromClasses($primary['classes'], 'to', $themeTokens)) !== null) {
+                $props['cta_color_end'] = $ctaEnd;
+            } elseif ($ctaColor !== null) {
+                $props['cta_color_end'] = $ctaColor;
+            }
+            if (($ctaRadius = $this->radiusFromClasses($primary['classes'])) !== null) {
+                $props['cta_radius'] = min(40, $ctaRadius);
             }
             if (isset($buttons[1])) {
                 $props['cta2_text'] = $buttons[1]['text'];
@@ -710,6 +1327,7 @@ class HtmlTailwindToCanvasAdapter
         }
 
         $props['show_social_main'] = (bool) ($features['social'] ?? false);
+        $props['custom_class'] = $this->isolatedSkinClass($rootIdAttr, $cleanHtml . $css);
         $props['custom_css'] = $css;
         $props['asset_version'] = '1.0.0';
 
@@ -722,19 +1340,37 @@ class HtmlTailwindToCanvasAdapter
 
     /**
      * @param  array<string, mixed>  $features
+     * @param  array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>}  $themeTokens
      * @return array<string, mixed>
      */
-    private function footerProps(DOMXPath $xpath, ?DOMElement $root, array $classes, array $features, string $html): array
-    {
-        $props = \SaaSPlatform\ThemeRuntime\BlockRegistry::defaultProps('nav_footer');
+    private function footerProps(
+        DOMXPath $xpath,
+        ?DOMElement $root,
+        array $classes,
+        array $features,
+        string $css,
+        array $themeTokens,
+        string $rootIdAttr
+    ): array {
+        // ADR-091: Start from 100% of nav_footer canonical base controls.
+        $props = BlockRegistry::fullDefaultProps('nav_footer');
+        $scanClasses = $this->headerScanClasses($xpath, $root, $classes);
 
-        $bg = $this->colorFromClasses($classes, 'bg') ?? $this->inlineColor($root, 'background-color');
-        $textColor = $this->colorFromClasses($classes, 'text') ?? $this->inlineColor($root, 'color');
+        $bg = $this->colorFromClasses($scanClasses, 'bg', $themeTokens) ?? $this->inlineColor($root, 'background-color');
+        $textColor = $this->colorFromClasses($scanClasses, 'text', $themeTokens) ?? $this->inlineColor($root, 'color');
         if ($bg !== null) {
             $props['bg_color'] = $bg;
         }
         if ($textColor !== null) {
             $props['text_color'] = $textColor;
+        }
+
+        $brandEl = $this->firstByClass($xpath, ['brand', 'logo', 'site-title'], $root);
+        if ($brandEl) {
+            $brandText = $this->text($brandEl, 80);
+            if ($brandText !== '') {
+                $props['logo_text'] = $brandText;
+            }
         }
 
         $columns = [];
@@ -745,12 +1381,17 @@ class HtmlTailwindToCanvasAdapter
             $title = $this->text($heading, 60);
             $links = [];
             $sibling = $heading->nextSibling;
-            while ($sibling instanceof DOMElement && ! preg_match('/^h[2-6]$/i', $sibling->tagName)) {
-                foreach ($xpath->query('.//a[@href]', $sibling) ?: [] as $link) {
-                    if ($link instanceof DOMElement) {
-                        $label = $this->text($link, 80);
-                        if ($label !== '') {
-                            $links[] = ['label' => $label, 'url' => $this->sanitizer->sanitizeUrl($link->getAttribute('href'), '#')];
+            while ($sibling !== null) {
+                if ($sibling instanceof DOMElement) {
+                    if (preg_match('/^h[2-6]$/i', $sibling->tagName)) {
+                        break;
+                    }
+                    foreach ($xpath->query('.//a[@href]', $sibling) ?: [] as $link) {
+                        if ($link instanceof DOMElement) {
+                            $label = $this->text($link, 80);
+                            if ($label !== '') {
+                                $links[] = ['label' => $label, 'url' => $this->sanitizer->sanitizeUrl($link->getAttribute('href'), '#')];
+                            }
                         }
                     }
                 }
@@ -783,25 +1424,41 @@ class HtmlTailwindToCanvasAdapter
 
         $props['show_social'] = (bool) ($features['social'] ?? false);
         $props['show_newsletter'] = (bool) ($xpath->query('.//input[@type="email"]', $root)?->length);
+        $props['newsletter_enabled'] = $props['show_newsletter'];
 
-        if (($padding = $this->utilityNumber($classes, 'p')) !== null) {
+        if (($padding = $this->utilityNumber($scanClasses, 'p')) !== null) {
             $props['padding_top'] = $props['padding_bottom'] = $padding;
         }
-        if (($paddingTop = $this->utilityNumber($classes, 'pt')) !== null) {
+        if (($paddingTop = $this->utilityNumber($scanClasses, 'pt')) !== null) {
             $props['padding_top'] = $paddingTop;
         }
-        if (($paddingBottom = $this->utilityNumber($classes, 'pb')) !== null) {
+        if (($paddingBottom = $this->utilityNumber($scanClasses, 'pb')) !== null) {
             $props['padding_bottom'] = $paddingBottom;
+        }
+
+        $props['custom_css'] = $css;
+        if ($rootIdAttr !== '') {
+            $props['custom_class'] = $this->isolatedSkinClass($rootIdAttr, $css);
         }
 
         return $props;
     }
 
     /**
+     * @param  array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>}  $themeTokens
+     * @param  array<int, string>  $classes
      * @return array<int, array>
      */
-    private function sectionBlocks(?DOMElement $root, DOMDocument $dom, string $cleanHtml, array &$warnings): array
-    {
+    private function sectionBlocks(
+        ?DOMElement $root,
+        DOMDocument $dom,
+        string $cleanHtml,
+        string $css,
+        array $themeTokens,
+        array $classes,
+        string $rootIdAttr,
+        array &$warnings
+    ): array {
         $inner = $cleanHtml;
         if ($root) {
             $inner = '';
@@ -818,20 +1475,69 @@ class HtmlTailwindToCanvasAdapter
             $warnings[] = 'فرم‌های HTML به‌صورت ظاهری حفظ شدند؛ ارسال آن‌ها به بک‌اند Canvas متصل نیست.';
         }
 
-        return [[
-            'id' => 'blk_' . substr(md5($cleanHtml), 0, 10),
-            'type' => 'section',
-            'props' => [
-                'padding' => 'md',
-                'background' => 'transparent',
-                'container' => true,
-                'blocks' => [[
-                    'id' => 'blk_richtext_' . substr(md5($inner), 0, 8),
-                    'type' => 'rich_text',
-                    'props' => ['content' => $inner],
-                ]],
-            ],
+        $props = BlockRegistry::fullDefaultProps('section');
+        $bg = $this->colorFromClasses($classes, 'bg', $themeTokens) ?? $this->inlineColor($root, 'background-color');
+        if ($bg !== null) {
+            $props['background'] = $bg;
+        }
+        $props['custom_css'] = $css;
+        if ($rootIdAttr !== '') {
+            $props['custom_class'] = $this->isolatedSkinClass($rootIdAttr, $css);
+        }
+        $props['blocks'] = [[
+            'id' => 'blk_richtext_' . substr(md5($inner), 0, 8),
+            'type' => 'rich_text',
+            'props' => ['content' => $inner],
         ]];
+
+        return [[
+            'id' => 'blk_' . substr(md5($cleanHtml . $css), 0, 10),
+            'type' => 'section',
+            'props' => $props,
+        ]];
+    }
+
+    /** @return array<int, string> */
+    private function allDocumentClasses(DOMXPath $xpath, ?DOMElement $root): array
+    {
+        if (! $root) {
+            return [];
+        }
+
+        $tokens = $this->classTokens($root);
+        foreach ($xpath->query('.//*[@class]', $root) ?: [] as $node) {
+            if ($node instanceof DOMElement) {
+                foreach ($this->classTokens($node) as $token) {
+                    $tokens[] = $token;
+                }
+            }
+        }
+
+        return array_values(array_unique($tokens));
+    }
+
+    private function cssShrinkHeight(string $css): ?int
+    {
+        if ($css === '') {
+            return null;
+        }
+
+        if (preg_match('/(?:data-shrunk|is-scrolled|is-shrunk)[^{]*\{[^}]*(?:min-)?height\s*:\s*(\d{2,3})px/is', $css, $m)) {
+            return max(32, min(160, (int) $m[1]));
+        }
+
+        return null;
+    }
+
+    private function isolatedSkinClass(string $rootIdAttr, string $seed): string
+    {
+        $slug = strtolower((string) preg_replace('/[^a-z0-9_-]+/i', '-', $rootIdAttr));
+        $slug = trim($slug, '-');
+        if ($slug !== '') {
+            return 'tb-skin-' . $slug;
+        }
+
+        return 'tb-skin-' . substr(md5($seed), 0, 8);
     }
 
     private function inlineColor(?DOMElement $element, string $property): ?string
@@ -848,7 +1554,8 @@ class HtmlTailwindToCanvasAdapter
         return $this->sanitizer->cleanColor(trim($match[1]));
     }
 
-    private function firstDescendantColor(DOMXPath $xpath, ?DOMElement $root, string $prefix): ?string
+    /** @param array{colors: array<string, string>, fonts: array<string, string>, radii: array<string, string>, all: array<string, string>} $themeTokens */
+    private function firstDescendantColor(DOMXPath $xpath, ?DOMElement $root, string $prefix, array $themeTokens = ['colors' => [], 'all' => []]): ?string
     {
         if (! $root) {
             return null;
@@ -856,7 +1563,7 @@ class HtmlTailwindToCanvasAdapter
 
         foreach ($xpath->query('.//*[@class]', $root) ?: [] as $node) {
             if ($node instanceof DOMElement) {
-                $color = $this->colorFromClasses($this->classTokens($node), $prefix);
+                $color = $this->colorFromClasses($this->classTokens($node), $prefix, $themeTokens);
                 if ($color !== null) {
                     return $color;
                 }

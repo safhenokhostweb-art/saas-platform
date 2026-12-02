@@ -4,6 +4,15 @@
 
 ---
 
+## Live Asset Studio Overhaul, Unified Code Intake & ADR-091 Base+Skin Isolation (2026-12-02)
+
+- **Live Studio UI & Immediate «اعمال JSON» (`live-studio.blade.php`):** Locked `90vh` flex shell with fixed `flex-shrink: 0` draggable header bar (viewport-clamped + «بازنشانی موقعیت» / «تمام‌صفحه»), independent column scroll, `max-height: 360px` code textareas, synchronous 3-shape «اعمال JSON» immediate preview dispatch + line/column Persian errors, and new «ورودی کد / فایل» tab with «تبدیل و اعمال فوری در پیش‌نمایش زنده».
+- **Unified Adapter & Controller (`HtmlTailwindToCanvasAdapter`, `CanvasAssetPayloadNormalizer`, `CanvasAssetAdminController`):** Separated mixed `HTML + @theme Tailwind v4 + raw CSS + raw JS` without `<style>`/`<script>` tags, mapped `data-shrunk:` / `group-data-shrunk:` / `IntersectionObserver` scroll shrink to native props, fixed `menu_source = 'custom_links'` and direct `props` in `livePreview`, and supported saving new Studio assets (`id: 0`).
+- **ADR-091 Base + Isolated Skin (`theme-runtime`):** Added `SharedHeaderSchema::fullDefaultProps()`, `BlockRegistry::fullDefaultProps()`, scoped `custom_css` on `nav_footer` & `section` (`BlockRenderer` + `HeaderCustomCss` `@theme` scoping), and `data-shrunk` sync in `site-header.js`; byte-synced to `customer-site/vendor/saas-platform/modules-theme-runtime`.
+- **Validation:** `php -l`, `git diff --check`, `node --check`, byte-parity (`0` diffs), `saas-platform` targeted suites (**113 tests, 1,280 assertions PASS**), `customer-site` lint (**991/991 PASS**).
+
+---
+
 ## Current Operational Checkpoint (2026-12-02 — Fleet Package Self-Healing)
 
 - **Fleet Package Preservation (`87.107.12.81`)**: `/var/www/saas-platform/storage/app/install-packages/customer-site-v1.1.30.zip` restored (`41,522,759` bytes, `www-data:www-data`, SHA-256 verified); `storage/app/install-packages` added to `artifact_preserve_paths` in `/opt/deployment-server-agent/config.php` and Hub DB (`deployment-server-agent.service` active); `/usr/local/sbin/deployment-disk-ctl` protects `is_active = 1` packages and sorts versions semantically.

@@ -1810,6 +1810,10 @@ class CanvasAssetAdminController extends Controller
         $data = $request->validate([
             'kind' => ['nullable', Rule::in(['header', 'footer', 'section'])],
             'payload' => 'nullable|string',
+            'html' => 'nullable|string',
+            'css' => 'nullable|string',
+            'tailwind_css' => 'nullable|string',
+            'js' => 'nullable|string',
             'description' => 'nullable|string|max:2000',
             'title' => 'nullable|string|max:191',
             'elementor_file' => 'nullable|file|max:10240',
@@ -1820,6 +1824,19 @@ class CanvasAssetAdminController extends Controller
         $raw = null;
         if ($request->hasFile('elementor_file')) {
             $raw = (string) file_get_contents($request->file('elementor_file')->getRealPath());
+        } elseif (
+            trim((string) ($data['html'] ?? '')) !== ''
+            || trim((string) ($data['css'] ?? '')) !== ''
+            || trim((string) ($data['tailwind_css'] ?? '')) !== ''
+            || trim((string) ($data['js'] ?? '')) !== ''
+        ) {
+            $raw = [
+                'kind' => $kind,
+                'html' => (string) ($data['html'] ?? ''),
+                'css' => trim((string) ($data['css'] ?? '') . "\n" . (string) ($data['tailwind_css'] ?? '')),
+                'js' => (string) ($data['js'] ?? ''),
+                'payload' => (string) ($data['payload'] ?? ''),
+            ];
         } elseif (isset($data['payload']) && trim((string) $data['payload']) !== '') {
             $raw = $data['payload'];
         }
@@ -1830,7 +1847,7 @@ class CanvasAssetAdminController extends Controller
             $result = $this->describeSafely($normalizer, (string) $data['description'], $kind);
         } else {
             throw ValidationException::withMessages([
-                'payload' => 'کد/فایل المنتور یا توضیح فارسی قالب را وارد کنید.',
+                'payload' => 'کد/فایل المنتور، HTML/CSS/JS یا توضیح فارسی قالب را وارد کنید.',
             ]);
         }
 
@@ -1876,6 +1893,9 @@ class CanvasAssetAdminController extends Controller
             'blocks' => ['nullable'],
             'props' => ['nullable'],
             'payload' => ['nullable'],
+            'html' => ['nullable', 'string'],
+            'css' => ['nullable', 'string'],
+            'js' => ['nullable', 'string'],
             'description' => ['nullable', 'string', 'max:4000'],
             'preview_html' => ['nullable', 'string', 'max:200000'],
             'theme' => ['nullable', Rule::in(['light', 'dark'])],
@@ -2056,7 +2076,7 @@ class CanvasAssetAdminController extends Controller
     {
         $data = $request->validate([
             'kind' => ['required', Rule::in(['header', 'footer', 'section'])],
-            'id' => ['required', 'integer', 'min:1'],
+            'id' => ['nullable', 'integer', 'min:0'],
             'title' => ['nullable', 'string', 'max:191'],
             'blocks' => ['required'],
             'changelog' => ['nullable', 'string', 'max:2000'],
@@ -2066,65 +2086,93 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $kind = (string) $data['kind'];
-        [, $modelClass, $assetKind] = $this->presetTarget($kind);
+        [$table, $modelClass, $assetKind] = $this->presetTarget($kind);
+        $presetId = (int) ($data['id'] ?? 0);
+        $preset = $presetId > 0 ? $modelClass::query()->find($presetId) : null;
 
-        $preset = $modelClass::query()->find((int) $data['id']);
-        if (! $preset) {
+        if ($presetId > 0 && ! $preset) {
             return response()->json(['ok' => false, 'message' => 'دارایی موردنظر پیدا نشد.'], 422);
         }
 
         try {
             $raw = $data['blocks'];
             if (is_string($raw)) {
-                try {
-                    $raw = json_decode($raw, true, 64, JSON_THROW_ON_ERROR);
-                } catch (\JsonException $jsonError) {
+                $raw = $normalizer->decode($raw);
+            }
+
+            if ($preset) {
+                $normalized = $normalizer->normalize($raw, $kind, $preset->slug);
+                if (($normalized['blocks'] ?? []) === []) {
                     throw ValidationException::withMessages([
-                        'blocks' => 'JSON نامعتبر است: '.$jsonError->getMessage(),
+                        'blocks' => 'هیچ بلوک معتبری برای ذخیره وجود ندارد.',
                     ]);
                 }
-            }
 
-            $normalized = $normalizer->normalize(['blocks' => $raw], $kind, $preset->slug);
-            if (($normalized['blocks'] ?? []) === []) {
-                throw ValidationException::withMessages([
-                    'blocks' => 'هیچ بلوک معتبری برای ذخیره وجود ندارد.',
-                ]);
-            }
+                $nextVersion = $this->nextStudioVersion((string) ($preset->current_version ?: '1.0.0'), $data['version'] ?? null);
 
-            $nextVersion = $this->nextStudioVersion((string) ($preset->current_version ?: '1.0.0'), $data['version'] ?? null);
+                DB::transaction(function () use ($preset, $normalized, $nextVersion, $data, $assetKind, $kind): void {
+                    $attributes = [
+                        'blocks' => $normalized['blocks'],
+                        'current_version' => $nextVersion,
+                    ];
 
-            DB::transaction(function () use ($preset, $normalized, $nextVersion, $data, $assetKind, $kind): void {
-                $attributes = [
-                    'blocks' => $normalized['blocks'],
-                    'current_version' => $nextVersion,
-                ];
+                    if (trim((string) ($data['title'] ?? '')) !== '') {
+                        $attributes['title'] = trim((string) $data['title']);
+                    }
 
-                if (trim((string) ($data['title'] ?? '')) !== '') {
-                    $attributes['title'] = trim((string) $data['title']);
+                    $preset->update($attributes);
+
+                    CanvasAssetVersion::create([
+                        'asset_kind' => $assetKind,
+                        'asset_slug' => $preset->slug,
+                        'version' => $nextVersion,
+                        'changelog' => trim((string) ($data['changelog'] ?? '')) !== ''
+                            ? trim((string) $data['changelog'])
+                            : 'ذخیره آخرین تغییرات از استودیوی زنده دارایی',
+                        'snapshot_summary' => [
+                            'name' => $preset->title,
+                            'block_type' => $normalized['blocks'][0]['type'] ?? null,
+                            'blocks' => count($normalized['blocks']),
+                            'source' => 'live_studio',
+                            'kind' => $kind,
+                            'studio' => true,
+                        ],
+                        'published_by_admin_id' => Auth::id(),
+                        'published_at' => now(),
+                    ]);
+                });
+            } else {
+                $title = trim((string) ($data['title'] ?? ''));
+                if ($title === '' || $title === 'دارایی جدید (ذخیره‌نشده)') {
+                    $title = $this->defaultCategoryLabel($kind) . ' استودیو ' . now()->format('Y-m-d H:i');
                 }
-
-                $preset->update($attributes);
-
-                CanvasAssetVersion::create([
-                    'asset_kind' => $assetKind,
-                    'asset_slug' => $preset->slug,
-                    'version' => $nextVersion,
-                    'changelog' => trim((string) ($data['changelog'] ?? '')) !== ''
-                        ? trim((string) $data['changelog'])
-                        : 'ذخیره آخرین تغییرات از استودیوی زنده دارایی',
-                    'snapshot_summary' => [
-                        'name' => $preset->title,
-                        'block_type' => $normalized['blocks'][0]['type'] ?? null,
-                        'blocks' => count($normalized['blocks']),
-                        'source' => 'live_studio',
-                        'kind' => $kind,
-                        'studio' => true,
-                    ],
-                    'published_by_admin_id' => Auth::id(),
-                    'published_at' => now(),
-                ]);
-            });
+                $slug = Str::slug($kind . '-' . $title);
+                if ($slug === '') {
+                    $slug = $kind . '-' . Str::lower(Str::random(8));
+                }
+                $slug = $this->uniquePresetSlug($table, $slug);
+                $normalized = $normalizer->normalize($raw, $kind, $slug);
+                if (($normalized['blocks'] ?? []) === []) {
+                    throw ValidationException::withMessages([
+                        'blocks' => 'هیچ بلوک معتبری برای ذخیره وجود ندارد.',
+                    ]);
+                }
+                $nextVersion = ($data['version'] ?? null) ?: '1.0.0';
+                $preset = $this->createPreset($kind, [
+                    'title' => $title,
+                    'slug' => $slug,
+                    'description' => null,
+                    'category_label' => $this->defaultCategoryLabel($kind),
+                    'preview_image' => null,
+                    'blocks' => $normalized['blocks'],
+                    'access_type' => 'free',
+                    'price' => 0,
+                    'discount_price' => null,
+                    'current_version' => $nextVersion,
+                    'is_active' => true,
+                    'sort_order' => 0,
+                ], $normalized, $nextVersion);
+            }
 
             SiteAssetEntitlementService::bustAssetCache($assetKind, $preset->slug);
 
@@ -2189,6 +2237,18 @@ class CanvasAssetAdminController extends Controller
             return [[], 'studio', []];
         }
 
+        if (trim((string) ($data['html'] ?? '')) !== '' || trim((string) ($data['css'] ?? '')) !== '' || trim((string) ($data['js'] ?? '')) !== '') {
+            $normalized = $normalizer->normalize([
+                'kind' => $kind,
+                'html' => (string) ($data['html'] ?? ''),
+                'css' => (string) ($data['css'] ?? ''),
+                'js' => (string) ($data['js'] ?? ''),
+                'payload' => (string) ($data['payload'] ?? ''),
+            ], $kind);
+
+            return [$normalized['blocks'], $normalized['source'], $normalized['warnings']];
+        }
+
         $raw = null;
         foreach (['blocks', 'props', 'payload'] as $key) {
             if (! empty($data[$key])) {
@@ -2203,25 +2263,11 @@ class CanvasAssetAdminController extends Controller
             return [$built['blocks'], $built['source'], $built['warnings']];
         }
 
-        if (is_string($raw)) {
-            $decoded = json_decode($raw, true);
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                throw ValidationException::withMessages([
-                    'blocks' => 'JSON نامعتبر است: '.json_last_error_msg(),
-                ]);
-            }
-            $raw = $decoded;
-        }
-
         if ($raw === null) {
             $raw = [$this->studioDefaultBlock($kind)];
         }
 
-        if (is_array($raw) && isset($raw['type'])) {
-            $raw = [$raw];
-        }
-
-        $normalized = $normalizer->normalize(['blocks' => $raw], $kind);
+        $normalized = $normalizer->normalize($raw, $kind);
 
         return [$normalized['blocks'], $normalized['source'], $normalized['warnings']];
     }

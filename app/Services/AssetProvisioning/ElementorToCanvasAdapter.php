@@ -139,7 +139,7 @@ class ElementorToCanvasAdapter
         // backdrop blur without a preset licence lock.
         $hasGlassEffect = $blur >= 4 && $alpha > 0 && $alpha < 0.95;
         $skin = $hasGlassEffect ? 'modern' : 'default';
-        $props = SharedHeaderSchema::defaultProps($skin);
+        $props = SharedHeaderSchema::fullDefaultProps($skin);
 
         // A converted asset is its own preset; it must never inherit the
         // built-in glass preset slug (which drives its paid grant identity).

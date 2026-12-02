@@ -3,6 +3,7 @@
 namespace App\Services\AssetProvisioning;
 
 use Illuminate\Validation\ValidationException;
+use SaaSPlatform\ThemeRuntime\BlockRegistry;
 use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 
 /**
@@ -32,12 +33,15 @@ class CanvasAssetPayloadNormalizer
     ];
 
     private const BOOLEAN_KEYS = [
-        'is_active', 'sticky', 'sticky_hide_on_scroll', 'sticky_shrink', 'topbar_enable',
-        'show_search', 'show_cart', 'show_account', 'show_login_btn', 'show_register_btn',
-        'transparent_over_hero', 'cta_glow_enabled', 'phone_glow_enabled', 'mobile_glow_enabled',
+        'is_active', 'sticky', 'sticky_hide_on_scroll', 'sticky_shrink', 'shrink_on_scroll', 'topbar_enable',
+        'show_search', 'show_cart', 'show_account', 'show_login_btn', 'show_register_btn', 'show_dark_toggle',
+        'show_calc_btn', 'transparent_over_hero', 'cta_glow_enabled', 'phone_glow_enabled', 'mobile_glow_enabled',
         'drawer_show_logo', 'drawer_show_search', 'drawer_show_social', 'drawer_show_ctas',
         'curved_show_badge', 'curved_hide_circle_on_scroll', 'curved_circle_show_logo',
-        'topbar_hide_mobile', 'show_social_topbar', 'show_social_main', 'show_social_in_main_header',
+        'topbar_hide_mobile', 'show_social_topbar', 'show_social_main', 'show_social_in_main_header', 'social_show_mobile',
+        'container', 'show_brand', 'show_columns', 'show_bottom', 'show_social', 'show_newsletter',
+        'newsletter_enabled', 'show_trust_seals', 'show_app_badges', 'border_top', 'box_shadow',
+        'layout_wrap', 'layout_stack_mobile', 'reverse_columns_mobile', 'hide_on_desktop', 'hide_on_tablet', 'hide_on_mobile',
     ];
 
     private const RANGE_KEYS = [
@@ -45,6 +49,11 @@ class CanvasAssetPayloadNormalizer
         'backdrop_blur' => [0, 40],
         'glass_bg_opacity' => [0, 100],
         'glass_floating_top' => [0, 80],
+        'min_height' => [32, 240],
+        'shrink_height' => [32, 160],
+        'shrink_logo_scale' => [30, 100],
+        'transition_duration' => [0, 2000],
+        'scroll_threshold' => [0, 600],
         'logo_height' => [16, 120],
         'logo_height_mobile' => [16, 96],
         'sticky_offset' => [0, 120],
@@ -75,12 +84,12 @@ class CanvasAssetPayloadNormalizer
         $kind = in_array($kind, self::KINDS, true) ? $kind : 'header';
 
         if (is_string($raw)) {
-            // The admin HTML/Tailwind tab and the bulk "payload" box both send
-            // markup as a plain string; detect it before the JSON decoder so a
-            // pasted <header> is converted instead of rejected as broken JSON.
+            // Accept both combined HTML/Tailwind/CSS/JS payloads (even when they
+            // start with @theme or raw CSS before the <header>/<footer>/<section>)
+            // and JSON strings.
             $trimmed = ltrim($raw);
-            if (str_starts_with($trimmed, '<') && $this->html->supports(['html' => $trimmed])) {
-                $raw = ['html' => $trimmed, 'kind' => $kind];
+            if ($this->html->supports(['payload' => $trimmed, 'html' => $trimmed])) {
+                $raw = ['payload' => $trimmed, 'kind' => $kind];
             } else {
                 $raw = $this->decode($raw);
             }
@@ -372,12 +381,18 @@ class CanvasAssetPayloadNormalizer
 
             $props = $this->sanitizeProps($props, $kind, $warnings);
 
-            if ($presetSlug !== '') {
-                $props['_preset_slug'] = $presetSlug;
-            }
-
             if ($kind === 'header') {
                 $this->assertHeaderProps($props, $index);
+            }
+
+            // ADR-091: Guarantee 100% of the canonical family base schema props
+            // are preserved on normalized assets while preserving explicit overrides.
+            $baseDefaults = $this->fullDefaultsForKind($kind, (string) ($props['header_skin'] ?? 'default'));
+            unset($baseDefaults['_preset_slug']);
+            $props = array_replace($baseDefaults, $props);
+
+            if ($presetSlug !== '') {
+                $props['_preset_slug'] = $presetSlug;
             }
 
             $id = $block['id'] ?? $block['key'] ?? '';
@@ -536,14 +551,37 @@ class CanvasAssetPayloadNormalizer
 
     private function looksLikeProps(array $value, string $kind): bool
     {
-        $schemaKeys = array_keys(SharedHeaderSchema::schema());
+        if ($value === [] || array_is_list($value)) {
+            return false;
+        }
 
         if ($kind === 'header') {
+            $schemaKeys = array_keys(SharedHeaderSchema::schema());
             $hits = array_intersect(array_keys($value), $schemaKeys);
-            return count($hits) >= 2 || isset($value['nav_links']);
+            return count($hits) >= 1 || isset($value['nav_links']);
+        }
+
+        if ($kind === 'footer') {
+            $footerKeys = array_keys(BlockRegistry::get('nav_footer')['schema'] ?? []);
+            return count(array_intersect(array_keys($value), $footerKeys)) >= 1;
+        }
+
+        if ($kind === 'section') {
+            $sectionKeys = array_keys(BlockRegistry::get('section')['schema'] ?? []);
+            return count(array_intersect(array_keys($value), $sectionKeys)) >= 1;
         }
 
         return isset($value['type']) || isset($value['props']);
+    }
+
+    /** @return array<string, mixed> */
+    private function fullDefaultsForKind(string $kind, string $skin = 'default'): array
+    {
+        return match ($kind) {
+            'footer' => BlockRegistry::fullDefaultProps('nav_footer'),
+            'section' => BlockRegistry::fullDefaultProps('section'),
+            default => SharedHeaderSchema::fullDefaultProps($skin),
+        };
     }
 
     private function typeForKind(string $kind): string

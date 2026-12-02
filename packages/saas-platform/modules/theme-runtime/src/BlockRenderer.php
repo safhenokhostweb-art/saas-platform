@@ -794,7 +794,8 @@ class BlockRenderer
         $styleAttr = $inlineStyles ? ' style="' . implode(';', $inlineStyles) . '"' : '';
         $open = $useContainer ? '<div class="tb-container">' : '';
         $close = $useContainer ? '</div>' : '';
-        return "<section id=\"tb-{$id}\" class=\"{$class}\"{$styleAttr}><div class=\"tb-section-inner\">{$open}{$inner}{$close}</div></section>";
+        $customCssStyle = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
+        return $customCssStyle . "<section id=\"tb-{$id}\" class=\"{$class}\"{$styleAttr}><div class=\"tb-section-inner\">{$open}{$inner}{$close}</div></section>";
     }
 
     protected function renderContainer(array $props, string $inner, string $id): string
@@ -6043,7 +6044,9 @@ class BlockRenderer
         // landmark-no-duplicate-contentinfo) — every real consumer already
         // wraps this in its own <footer role="contentinfo">, so the root
         // element here is a plain <div>, not a second nested <footer>.
-        return "<div id=\"tb-{$id}\" class=\"tb-nav-footer\" {$styleAttr}
+        $customCssStyle = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
+
+        return $customCssStyle . "<div id=\"tb-{$id}\" class=\"tb-nav-footer\" {$styleAttr}
             data-bg-type=\"{$bgType}\"
             data-border-top=\"{$borderTop}\"
             data-box-shadow=\"{$boxShadow}\"

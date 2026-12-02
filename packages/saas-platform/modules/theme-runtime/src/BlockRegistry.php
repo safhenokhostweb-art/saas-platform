@@ -207,9 +207,10 @@ class BlockRegistry
                     'background' => ['type' => 'string', 'label' => 'رنگ پس‌زمینه', 'default' => 'transparent'],
                     'background_image' => ['type' => 'image', 'label' => 'تصویر پس‌زمینه', 'default' => ''],
                     'container' => ['type' => 'boolean', 'label' => 'محتوا در عرض استاندارد', 'default' => true],
+                    'custom_css' => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین سکشن)', 'default' => ''],
                     'blocks' => ['type' => 'blocks', 'default' => []],
                 ],
-                'defaultProps' => ['padding' => 'md', 'background' => 'transparent', 'container' => true, 'blocks' => []],
+                'defaultProps' => ['padding' => 'md', 'background' => 'transparent', 'container' => true, 'custom_css' => '', 'blocks' => []],
             ],
             'container' => [
                 'name' => 'کانتینر',
@@ -1543,6 +1544,7 @@ class BlockRegistry
                     'position_mode'   => ['type' => 'select', 'label' => 'حالت موقعیت', 'options' => ['static' => 'معمولی', 'sticky-bottom' => 'چسبنده به پایین (Sticky Bottom)'], 'default' => 'static', 'group' => 'رفتار پیشرفته'],
                     'z_index'         => ['type' => 'number', 'label' => 'زایندکس (z-index)', 'default' => 10, 'min' => 0, 'max' => 9999, 'step' => 1, 'group' => 'رفتار پیشرفته'],
                     'margin_top'      => ['type' => 'number', 'label' => 'مارجین بالا (px، منفی مجاز)', 'default' => 0, 'min' => -200, 'max' => 200, 'step' => 1, 'group' => 'رفتار پیشرفته'],
+                    'custom_css'      => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین فوتر)', 'default' => '', 'group' => 'رفتار پیشرفته'],
                 ],
                 // Sample links to pages every storefront has (Sentinel FEATURE_MISSING_FOOTER_LINKS, 2026-11-02).
                 'defaultProps' => [
@@ -1571,6 +1573,7 @@ class BlockRegistry
                     'bottom_copyright_font_size' => 13.6, 'bottom_copyright_opacity' => 0.65, 'bottom_copyright_line_height' => 1.5,
                     'bottom_legal_font_size' => 13.6, 'bottom_legal_opacity' => 0.7, 'bottom_legal_margin' => 20,
                     'bottom_padding_top' => 28, 'bottom_gap' => 16,
+                    'custom_css' => '',
                 ],
             ],
 
@@ -2648,6 +2651,33 @@ class BlockRegistry
     {
         $def = self::get($type);
         return $def['defaultProps'] ?? [];
+    }
+
+    /**
+     * Complete base schema defaults for a block type (every declared schema
+     * field with a default, overlaid by defaultProps).
+     *
+     * @return array<string, mixed>
+     */
+    public static function fullDefaultProps(string $type): array
+    {
+        if (in_array($type, ['nav_header', 'header_modern_v1', 'header_glass_nimbus'], true)) {
+            return \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::fullDefaultProps($type);
+        }
+
+        $def = self::get($type);
+        if (!is_array($def)) {
+            return [];
+        }
+
+        $full = [];
+        foreach (($def['schema'] ?? []) as $key => $field) {
+            if (is_array($field) && empty($field['hidden']) && array_key_exists('default', $field)) {
+                $full[$key] = $field['default'];
+            }
+        }
+
+        return array_replace($full, $def['defaultProps'] ?? []);
     }
 
     /**

@@ -167,6 +167,10 @@
       hidden = state.hidden && host.classList.contains('tb-hdr-smart') && !host.contains(document.activeElement);
       host.classList.toggle('is-scrolled', state.scrolled);
       block.classList.toggle('tb-nav-header--scrolled', state.scrolled);
+      if (!flags.includes('noshrink')) {
+        if (state.scrolled) block.setAttribute('data-shrunk', 'true');
+        else block.removeAttribute('data-shrunk');
+      }
       host.classList.toggle('is-hidden', hidden);
       prevY = y;
     }

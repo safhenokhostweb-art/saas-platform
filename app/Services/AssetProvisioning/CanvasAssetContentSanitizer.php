@@ -344,7 +344,11 @@ class CanvasAssetContentSanitizer
             return $value;
         }
 
-        if (preg_match('/^(rgb|hsl)a?\([^()]{1,64}\)$/i', $value)) {
+        if (preg_match('/^(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([^()]{1,96}\)$/i', $value)) {
+            return $value;
+        }
+
+        if (preg_match('/^var\(\s*--[a-z0-9_-]+(?:\s*,\s*[^()]{1,64})?\s*\)$/i', $value)) {
             return $value;
         }
 
@@ -432,7 +436,15 @@ class CanvasAssetContentSanitizer
                 $seen[$key] = true;
                 $icon = $this->mapIcon($link['icon'] ?? '') ?: $labelIcon;
 
-                $normalized[] = ['label' => $label, 'url' => $url, 'icon' => $icon];
+                $item = ['label' => $label, 'url' => $url, 'icon' => $icon];
+                if (! empty($link['active'])) {
+                    $item['active'] = true;
+                }
+                if (isset($link['mega_columns']) && is_array($link['mega_columns'])) {
+                    $item['mega_columns'] = $link['mega_columns'];
+                }
+
+                $normalized[] = $item;
 
                 if (count($normalized) >= $max) {
                     break;

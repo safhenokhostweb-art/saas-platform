@@ -573,4 +573,42 @@ final class SharedHeaderSchema
             'search_mode' => 'input',
         ]);
     }
+
+    /**
+     * ADR-091: Complete canonical base defaults across 100% of SharedHeaderSchema
+     * controls for studio editing and converted assets, keeping skin-gated fields
+     * isolated to their owning skin.
+     *
+     * @return array<string, mixed>
+     */
+    public static function fullDefaultProps(string $skin = 'nav_header'): array
+    {
+        $resolvedSkin = match ($skin) {
+            'header_glass_nimbus', 'glass_nimbus' => 'glass_nimbus',
+            'header_modern_v1', 'modern' => 'modern',
+            'header_curved', 'curved', 'header-curved' => 'curved',
+            default => 'default',
+        };
+
+        $full = [];
+        foreach (self::schema() as $key => $field) {
+            if (!is_array($field) || !empty($field['hidden']) || !empty($field['theme_scope'])) {
+                continue;
+            }
+            if (!empty($field['required_grant'])) {
+                $grant = $field['required_grant'];
+                if ($grant === HeaderSkinPolicy::CURVED_GRANT && $resolvedSkin !== 'curved') {
+                    continue;
+                }
+                if ($grant === HeaderSkinPolicy::GLASS_GRANT && $resolvedSkin !== 'glass_nimbus') {
+                    continue;
+                }
+            }
+            if (array_key_exists('default', $field)) {
+                $full[$key] = $field['default'];
+            }
+        }
+
+        return array_replace($full, self::defaultProps($skin));
+    }
 }
