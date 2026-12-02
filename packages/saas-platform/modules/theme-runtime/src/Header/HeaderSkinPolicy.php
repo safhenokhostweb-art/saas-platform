@@ -20,6 +20,14 @@ final class HeaderSkinPolicy
 
     private const CURVED_SKINS = ['curved', 'header_curved', 'header-curved'];
 
+    private const LOCKED_SKIN_GRANTS = [
+        'curved' => self::CURVED_GRANT,
+        'header_curved' => self::CURVED_GRANT,
+        'header-curved' => self::CURVED_GRANT,
+        'glass_nimbus' => self::GLASS_GRANT,
+        'header_glass_nimbus' => self::GLASS_GRANT,
+    ];
+
     private const BUILT_IN_PRESETS = [self::GLASS_PRESET, self::CURVED_PRESET, 'header-default'];
 
     private const MODERN_RETAINED_GLASS_PROPS = [
@@ -151,5 +159,70 @@ final class HeaderSkinPolicy
         $props['header_skin'] = $effectiveSkin;
 
         return $props;
+    }
+
+    /**
+     * Dynamically filter `header_skin` select options according to active site
+     * entitlements. Locked skins (`curved`, `glass_nimbus`, etc.) are omitted
+     * completely unless explicitly granted to the site (or transitively via
+     * an owned preset when $props carries `_preset_slug`).
+     *
+     * @param  array<string, string>  $options
+     * @param  array<string, array<string, mixed>>  $optionGrants
+     * @return array<string, string>
+     */
+    public static function filterHeaderSkinOptions(
+        array $options,
+        array $optionGrants = [],
+        ?SiteAssetEntitlements $site = null,
+        array $props = [],
+    ): array {
+        $filtered = [];
+
+        foreach ($options as $optKey => $label) {
+            $skinKey = (string) $optKey;
+            $requiredGrant = self::LOCKED_SKIN_GRANTS[$skinKey] ?? null;
+            if ($requiredGrant !== null && ! self::isSkinKeyAllowed($skinKey, $requiredGrant, $site, $props)) {
+                continue;
+            }
+            $filtered[$optKey] = $label;
+        }
+
+        foreach ($optionGrants as $optKey => $optMeta) {
+            if (! is_array($optMeta)) {
+                continue;
+            }
+            $grant = $optMeta['required_grant'] ?? null;
+            if (! is_string($grant) || $grant === '') {
+                continue;
+            }
+            if (self::isSkinKeyAllowed((string) $optKey, $grant, $site, $props)) {
+                $filtered[$optKey] = $optMeta['label'] ?? $optKey;
+            }
+        }
+
+        return $filtered;
+    }
+
+    private static function isSkinKeyAllowed(
+        string $skinKey,
+        string $requiredGrant,
+        ?SiteAssetEntitlements $site,
+        array $props = [],
+    ): bool {
+        if ($site?->hasGrant($requiredGrant) === true) {
+            return true;
+        }
+
+        if ($props !== []) {
+            if (in_array($skinKey, self::CURVED_SKINS, true)) {
+                return self::isCurved($props, $site);
+            }
+            if (in_array($skinKey, self::GLASS_SKINS, true)) {
+                return self::isGlassNimbus($props, $site);
+            }
+        }
+
+        return false;
     }
 }

@@ -210,7 +210,7 @@
     if (!dialog) { return; }
 
     var SCHEMAS = {
-        header: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema()),
+        header: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema(\SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements::platformDesigner())),
         footer: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('nav_footer')['schema'] ?? []),
         section: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('section')['schema'] ?? []),
         slider: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('slider')['schema'] ?? []),

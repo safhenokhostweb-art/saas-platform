@@ -20,7 +20,10 @@
 @section('content')
 @php
 $blockLabelsJson = collect($registry)->mapWithKeys(fn($d, $t) => [$t => $d['name']])->toJson();
-$blockSchemaJson = collect($registry)->mapWithKeys(fn($d, $t) => [$t => ['schema' => $d['schema'] ?? [], 'defaultProps' => $d['defaultProps'] ?? [], 'requires' => $d['requires'] ?? null]])->toJson();
+$blockSchemaJson = collect($registry)->mapWithKeys(function ($d, $t) use ($siteEntitlements) {
+    $definition = \SaaSPlatform\ThemeRuntime\Inspector\InspectorFieldRegistry::normalizeDefinition($d, $siteEntitlements ?? null);
+    return [$t => ['schema' => $definition['schema'] ?? [], 'defaultProps' => $definition['defaultProps'] ?? [], 'requires' => $d['requires'] ?? null]];
+})->toJson();
 $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','utility','module'];
 @endphp
 
@@ -1278,7 +1281,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                      (Phase 0.1 / 0.2b) — see the partial for the contract. --}}
                                 <template x-if="schemaDef.type === 'repeater'">
                                     <div>
-                                        @include('admin.theme-builder.partials.canvas-repeater', ['d' => 0, 'list' => '[propKey]', 'def' => 'schemaDef'])
+                                        @include('theme-runtime::canvas.repeater', ['d' => 0, 'list' => '[propKey]', 'def' => 'schemaDef'])
                                     </div>
                                 </template>
 
@@ -2157,8 +2160,8 @@ window.CANVAS_TREE_LIMITS = @json($canvasTreeLimits);
 @include('theme-runtime::canvas.icons')
 @include('theme-runtime::canvas.tab-strip')
 @include('theme-runtime::canvas.inspect')
-@include('theme-runtime::canvas.editor-bootstrap', ['canvasStructuralServices' => ['admin.theme-builder.partials.canvas-structural-services']])
-@include('admin.theme-builder.partials.canvas-section-library')
+@include('theme-runtime::canvas.editor-bootstrap', ['canvasStructuralServices' => ['theme-runtime::canvas.structural-services']])
+@include('theme-runtime::canvas.section-library')
 <script>
 const THEME_ID   = {{ $theme->id }};
 const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').content;
@@ -3313,13 +3316,19 @@ function themeCanvas() {
         // Accepts every options shape the registry uses: a value=>label map,
         // a plain list of values, or a list of {value,label} objects.
         selectOptions(def) {
+            const blocked = def?.option_grants && typeof def.option_grants === 'object' ? def.option_grants : null;
             const o = def?.options;
             if (Array.isArray(o)) {
                 return o.map(x => (x && typeof x === 'object')
                     ? { value: String(x.value ?? ''), label: String(x.label ?? x.value ?? '') }
-                    : { value: String(x), label: String(x) });
+                    : { value: String(x), label: String(x) })
+                    .filter(opt => !blocked || !Object.prototype.hasOwnProperty.call(blocked, opt.value));
             }
-            if (o && typeof o === 'object') return Object.entries(o).map(([value, label]) => ({ value: String(value), label: String(label) }));
+            if (o && typeof o === 'object') {
+                return Object.entries(o)
+                    .filter(([value]) => !blocked || !Object.prototype.hasOwnProperty.call(blocked, String(value)))
+                    .map(([value, label]) => ({ value: String(value), label: String(label) }));
+            }
             return [];
         },
         // <input type=color> only understands #rrggbb; rgba()/var()/''
@@ -3688,7 +3697,7 @@ function themeCanvas() {
                     this.isDirty = JSON.stringify(this.blocks) !== blocksJson
                         || (docState?.pendingOperations.length ?? 0) > 0;
                 }
-                return { ok: true };
+                return { ok: true, changeSet: d.change_set ?? null };
             } catch (_) {
                 return { ok: false, error: null, network: true };
             } finally {
@@ -3713,10 +3722,30 @@ function themeCanvas() {
             const result = await this.requestCanvasSave('manual');
             if (result.ok) {
                 this.showToast('ذخیره شد ✓', 'success');
+                this.announceChangeSet(result.changeSet);
                 return true;
             }
             this.showToast(result.error ?? (result.network ? 'خطای شبکه' : 'خطا در ذخیره'), 'error');
             return false;
+        },
+
+        // Phase 2 (Axis 1, part B) — every real save now either auto-releases
+        // the next patch (and reaches the sites' update form) or is refused by
+        // the Quality Gate. Both outcomes must be visible, never silent.
+        announceChangeSet(changeSet) {
+            if (!changeSet) return;
+            if (changeSet.published) {
+                const version = changeSet.version_to ? ` نسخه ${changeSet.version_to}` : '';
+                this.showToast(
+                    `تغییرات ذخیره شد و${version} به‌صورت خودکار منتشر شد؛ در فرم به‌روزرسانی سایت‌ها نمایش داده می‌شود.`,
+                    'success'
+                );
+            } else if (changeSet.status === 'draft') {
+                this.showToast(
+                    `تغییرات ذخیره شد اما انتشار خودکار انجام نشد: ${changeSet.failure_reason ?? 'گیت کیفیت اجازه انتشار نداد.'}`,
+                    'error'
+                );
+            }
         },
 
         // Silent auto-save (no success toast) used before iframe reload

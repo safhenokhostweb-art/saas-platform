@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\CanvasAssetVersion;
+use App\Models\CanvasAssetChangeLog;
 use App\Models\CanvasButtonPack;
 use App\Models\CanvasButtonPreset;
 use App\Models\CanvasFooterPreset;
@@ -17,6 +18,7 @@ use App\Services\AssetProvisioning\CanvasAssetAiBlueprintGenerator;
 use App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer;
 use App\Services\AssetProvisioning\CanvasAssetProvisioningService;
 use App\Services\AssetProvisioning\SiteAssetEntitlementService;
+use App\Services\Canvas\CanvasAssetChangeRecorder;
 use App\Services\ThemeBuilder\BlockRenderer;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -58,6 +60,7 @@ class CanvasAssetAdminController extends Controller
 
     public function __construct(
         protected CanvasAssetProvisioningService $provisioningService,
+        protected CanvasAssetChangeRecorder $canvasChanges,
     ) {}
 
     public function index(Request $request): View
@@ -292,7 +295,9 @@ class CanvasAssetAdminController extends Controller
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
 
+        $before = $this->canvasChanges->snapshot($pack, AssetRef::KIND_BUTTON_PACK);
         $pack->update($data);
+        $this->canvasChanges->record($pack, AssetRef::KIND_BUTTON_PACK, $before, CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, Auth::id());
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'buttons'])
             ->with('success', "پک دکمه «{$pack->title}» بروزرسانی شد.");
@@ -413,6 +418,7 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $pack->update(['current_version' => $newVer]);
+        CanvasAssetVersion::promote(AssetRef::KIND_BUTTON_PACK, $pack->slug, $newVer);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'buttons'])
             ->with('success', "نسخه {$newVer} پک «{$pack->title}» با موفقیت منتشر شد.");
@@ -482,7 +488,9 @@ class CanvasAssetAdminController extends Controller
         $data['is_active'] = $request->has('is_active');
         $data['price'] = $data['price'] ?? 0;
 
+        $before = $this->canvasChanges->snapshot($pack, AssetRef::KIND_ICON_PACK);
         $pack->update($data);
+        $this->canvasChanges->record($pack, AssetRef::KIND_ICON_PACK, $before, CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, Auth::id());
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'icons'])
             ->with('success', "پک آیکن «{$pack->title}» بروزرسانی شد.");
@@ -585,6 +593,7 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $pack->update(['current_version' => $newVer]);
+        CanvasAssetVersion::promote(AssetRef::KIND_ICON_PACK, $pack->slug, $newVer);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'icons'])
             ->with('success', "نسخه {$newVer} پک «{$pack->title}» با موفقیت منتشر شد.");
@@ -683,11 +692,9 @@ class CanvasAssetAdminController extends Controller
                 : $this->normalizeSafely($normalizer, $rawBlocks, 'header', $data['slug'])['blocks'];
         }
 
-        try {
-            $preset->update($data);
-        } catch (\Throwable $e) {
-            throw $this->persistFailure('بروزرسانی قالب هدر', $e);
-        }
+        $before = $this->canvasChanges->snapshot($preset, AssetRef::KIND_HEADER);
+        $preset->update($data);
+        $this->canvasChanges->record($preset, AssetRef::KIND_HEADER, $before, CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, Auth::id());
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'headers'])
             ->with('success', "قالب هدر «{$preset->title}» بروزرسانی شد.");
@@ -749,6 +756,7 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $preset->update(['current_version' => $newVer]);
+        CanvasAssetVersion::promote(AssetRef::KIND_HEADER, $preset->slug, $newVer);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'headers'])
             ->with('success', "نسخه {$newVer} هدر «{$preset->title}» منتشر شد.");
@@ -836,7 +844,9 @@ class CanvasAssetAdminController extends Controller
         }
 
         try {
+            $before = $this->canvasChanges->snapshot($preset, AssetRef::KIND_FOOTER);
             $preset->update($data);
+            $this->canvasChanges->record($preset, AssetRef::KIND_FOOTER, $before, CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, Auth::id());
         } catch (\Throwable $e) {
             throw $this->persistFailure('بروزرسانی قالب فوتر', $e);
         }
@@ -901,6 +911,7 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $preset->update(['current_version' => $newVer]);
+        CanvasAssetVersion::promote(AssetRef::KIND_FOOTER, $preset->slug, $newVer);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'footers'])
             ->with('success', "نسخه {$newVer} فوتر «{$preset->title}» منتشر شد.");
@@ -987,7 +998,9 @@ class CanvasAssetAdminController extends Controller
         }
 
         try {
+            $before = $this->canvasChanges->snapshot($preset, AssetRef::KIND_SECTION);
             $preset->update($data);
+            $this->canvasChanges->record($preset, AssetRef::KIND_SECTION, $before, CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, Auth::id());
         } catch (\Throwable $e) {
             throw $this->persistFailure('بروزرسانی سکشن آماده', $e);
         }
@@ -1052,6 +1065,7 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $preset->update(['current_version' => $newVer]);
+        CanvasAssetVersion::promote(AssetRef::KIND_SECTION, $preset->slug, $newVer);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'sections'])
             ->with('success', "نسخه {$newVer} سکشن «{$preset->title}» منتشر شد.");
@@ -1078,7 +1092,9 @@ class CanvasAssetAdminController extends Controller
             $data['discount_price'] = null;
         }
 
+        $before = $this->canvasChanges->snapshot($motion, AssetRef::KIND_MOTION);
         $motion->update($data);
+        $this->canvasChanges->record($motion, AssetRef::KIND_MOTION, $before, CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, Auth::id());
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'motions'])
             ->with('success', "تنظیمات تجاری موشن «{$motion->name}» ذخیره شد.");
@@ -1226,6 +1242,7 @@ class CanvasAssetAdminController extends Controller
         ]);
 
         $motion->update(['current_version' => $newVer]);
+        CanvasAssetVersion::promote(AssetRef::KIND_MOTION, $motion->slug, $newVer);
 
         return redirect()->route('admin.canvas-assets.index', ['tab' => 'motions'])
             ->with('success', "نسخه {$newVer} موشن «{$motion->name}» منتشر شد.");

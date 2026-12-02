@@ -4,6 +4,15 @@
 
 ---
 
+## RTL Default, Header 3-Zone RTL/LTR Layout & Dynamic `header_skin` Entitlement Filtering (2026-12-02)
+
+- **RTL Default:** All converted assets (`HtmlTailwindToCanvasAdapter`, `ElementorToCanvasAdapter`, `CanvasAssetContentSanitizer`) now unconditionally default to `'direction' => 'rtl'`, while `CanvasAssetPayloadNormalizer` respects explicit user overrides (`'ltr'`/`'rtl'`).
+- **Header RTL/LTR Layout & CSS Isolation:** `TailwindCssTokenCompiler` strips container layout/visibility utilities and rules from header `custom_css`, `theme-runtime-blocks.css` removes `margin-inline-start: auto` on `.tb-nav-header-links`, and `theme-runtime-header.css` enforces desktop visibility + centered 3-zone layout across both `[dir="rtl"]` and `[dir="ltr"]` (plus drawer-only scoping for `glass_nimbus` mobile drawer styles).
+- **`header_skin` Entitlement Gating:** `HeaderSkinPolicy`, `SharedHeaderSchema`, `InspectorFieldRegistry`, `BlockRegistry::forTheme()` (shared + `customer-site`), `ThemeCanvasController`, `ThemeDesignController`, and Canvas views/JS dynamically hide `curved` and any locked skins when ungranted.
+- **Validation & Gate Status:** All targeted suites passed across `saas-platform` (`HtmlTailwindToCanvasAdapterTest`, `LiveAssetStudioTest`, `HeaderCurvedTest`, `HeaderStyleVarsTest`, `Adr082InspectorControlsTest`, `TypographyScaleWiringTest`, `CanvasAssetMarketplaceApiTest`, `ThemeCanvasZoneSaveTest`, `ThemePublishReleaseIntegrationTest`, `Phase03`/`Phase06`) and `customer-site` (`scripts/ci-lint.php` 994/994, `HeaderCurvedRuntimeTest`, `PlatformAssetAccessTest`, `Adr082InspectorControlsHostTest`, `ThemeCustomizationDiffTest`, `CanvasHeaderIntegrityTest`); all 3 `2026_12_02_*` migrations reviewed in `.deployment/release-policy.json` (`0 blocker(s)` in `pre-push-gate`).
+
+---
+
 ## Universal HTML/Tailwind/CSS/JS & Elementor Converter + ThemeRuntime Upgrade (2026-12-02)
 
 - **Layer 1 (`TailwindCssTokenCompiler`) & Layer 2 (`HtmlTailwindToCanvasAdapter`, `ElementorToCanvasAdapter`, `CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`):** Built token/CSS/JS splitter & Tailwind v3/v4 compiler (`@theme` priority `#hex > rgba > hsl > oklch`), Zero-Overwrite merging (no synthetic Persian demo defaults), auto `ltr`/`rtl` detection, and semantic DOM extraction across `nav_header`, `nav_footer`, `section`, `slider`, `button_list`, `icon_list`, and `module:motion`.

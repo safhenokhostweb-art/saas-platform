@@ -128,6 +128,7 @@ Route::prefix('asset-entitlements')->middleware(['throttle:60,1', 'tenant.api'])
 Route::prefix('canvas-marketplace')->middleware(['throttle:60,1', 'tenant.api'])->group(function () {
     Route::get('/', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'index'])->name('api.canvas-marketplace.index');
     Route::get('/paid-templates', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'paidTemplates'])->name('api.canvas-marketplace.paid-templates');
+    Route::get('/changes', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'changes'])->name('api.canvas-marketplace.changes');
     Route::post('/claim', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'claim'])->name('api.canvas-marketplace.claim');
     Route::post('/purchase', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'purchase'])->name('api.canvas-marketplace.purchase');
 });

@@ -4,6 +4,7 @@ namespace SaaSPlatform\ThemeRuntime\Inspector;
 
 use InvalidArgumentException;
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
+use SaaSPlatform\ThemeRuntime\Header\HeaderSkinPolicy;
 use SaaSPlatform\ThemeRuntime\Layout\LayoutContract;
 use SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer;
 
@@ -98,18 +99,23 @@ final class InspectorFieldRegistry
             ) {
                 continue;
             }
-            if (isset($field['option_grants']) && is_array($field['option_grants'])) {
+            if ($key === 'header_skin' || (isset($field['option_grants']) && is_array($field['option_grants']))) {
                 $options = is_array($field['options'] ?? null) ? $field['options'] : [];
-                foreach ($field['option_grants'] as $optKey => $optMeta) {
-                    if (!is_array($optMeta)) {
-                        continue;
+                $optionGrants = is_array($field['option_grants'] ?? null) ? $field['option_grants'] : [];
+                if ($key === 'header_skin') {
+                    $field['options'] = HeaderSkinPolicy::filterHeaderSkinOptions($options, $optionGrants, $entitlements);
+                } else {
+                    foreach ($optionGrants as $optKey => $optMeta) {
+                        if (!is_array($optMeta)) {
+                            continue;
+                        }
+                        $grant = $optMeta['required_grant'] ?? null;
+                        if (is_string($grant) && $entitlements?->hasGrant($grant)) {
+                            $options[$optKey] = $optMeta['label'] ?? $optKey;
+                        }
                     }
-                    $grant = $optMeta['required_grant'] ?? null;
-                    if (is_string($grant) && $entitlements?->hasGrant($grant)) {
-                        $options[$optKey] = $optMeta['label'] ?? $optKey;
-                    }
+                    $field['options'] = $options;
                 }
-                $field['options'] = $options;
                 unset($field['option_grants']);
             }
             $normalized['schema'][$key] = self::normalizeField($key, $field);

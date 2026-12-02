@@ -254,8 +254,8 @@ CODE;
         $result = $adapter->convert(['payload' => $verdantLtr, 'kind' => 'header']);
         $props = $result['blocks'][0]['props'];
 
-        // Zero-Overwrite & Auto-Direction
-        $this->assertSame('ltr', $props['direction']);
+        // Zero-Overwrite & unconditional RTL default for Persian platform
+        $this->assertSame('rtl', $props['direction']);
         $this->assertSame('Verdant', $props['logo_text']);
         $this->assertStringContainsString('<svg', $props['logo_svg']);
         $this->assertSame('#059669', $props['logo_badge_bg']);
@@ -285,15 +285,19 @@ CODE;
         $this->assertSame('#059669', $props['scroll_progress_color']);
         $this->assertSame('rgba(255, 255, 255, 0.85)', $props['bg_color']);
 
-        // Render via real BlockRenderer
+        // Render via real BlockRenderer (defaults to RTL, explicit LTR toggle still works)
         $renderer = new \SaaSPlatform\ThemeRuntime\BlockRenderer();
         $html = $renderer->renderBlock($result['blocks'][0]);
-        $this->assertStringContainsString('dir="ltr"', $html);
+        $this->assertStringContainsString('dir="rtl"', $html);
         $this->assertStringContainsString('tb-hdr-scroll-progress', $html);
         $this->assertStringContainsString('Verdant', $html);
         $this->assertStringContainsString('Try free', $html);
         $this->assertStringContainsString('Log in', $html);
         $this->assertStringNotContainsString('برند شما', $html);
+
+        $ltrBlock = $result['blocks'][0];
+        $ltrBlock['props']['direction'] = 'ltr';
+        $this->assertStringContainsString('dir="ltr"', $renderer->renderBlock($ltrBlock));
     }
 
     public function test_it_converts_rtl_persian_glass_header_dark_footer_hero_cards_and_lists(): void
@@ -338,7 +342,7 @@ HTML;
 HTML;
         $ftrRes = $adapter->convert(['html' => $footerHtml, 'kind' => 'footer']);
         $ftrProps = $ftrRes['blocks'][0]['props'];
-        $this->assertSame('ltr', $ftrProps['direction']);
+        $this->assertSame('rtl', $ftrProps['direction']);
         $this->assertSame('Acme Cloud', $ftrProps['logo_text']);
         $this->assertStringContainsString('<svg', $ftrProps['logo_svg']);
         $this->assertSame('Fast edge infrastructure for engineering teams.', $ftrProps['tagline']);
@@ -378,7 +382,7 @@ HTML;
 HTML;
         $secRes = $adapter->convert(['html' => $heroCardsHtml, 'kind' => 'section']);
         $secProps = $secRes['blocks'][0]['props'];
-        $this->assertSame('ltr', $secProps['direction']);
+        $this->assertSame('rtl', $secProps['direction']);
         $types = array_column($secProps['blocks'], 'type');
         $this->assertSame(['badge', 'heading', 'text', 'button_list', 'grid'], $types);
         $grid = $secProps['blocks'][4];
@@ -400,5 +404,46 @@ HTML;
         $this->assertSame('icon_list', $iconListRes['blocks'][0]['type']);
         $this->assertCount(2, $iconListRes['blocks'][0]['props']['items']);
         $this->assertStringContainsString('<svg', $iconListRes['blocks'][0]['props']['items'][0]['svg_snapshot']);
+    }
+
+    public function test_it_strips_header_container_layout_leak_and_enforces_rtl_default_even_with_dir_ltr(): void
+    {
+        $input = <<<'CODE'
+<style>
+header { display: flex; justify-content: space-between; left: 0; background: #0f172a; }
+header nav { display: none; visibility: hidden; left: 0; right: 0; margin-left: auto; margin-right: auto; transform-origin: left; color: #f8fafc; }
+header nav a:hover { color: #10b981; }
+</style>
+<header dir="ltr" class="bg-slate-900 text-white">
+  <div class="flex items-center justify-between">
+    <a href="/" class="brand">BrandX</a>
+    <nav class="hidden md:flex ml-auto mr-auto left-0 right-0 justify-between origin-left">
+      <ul>
+        <li><a href="/" class="hover:text-emerald-400">خانه</a></li>
+        <li><a href="/shop">فروشگاه</a></li>
+      </ul>
+    </nav>
+    <a href="/start" class="btn bg-emerald-600 text-white">شروع</a>
+  </div>
+</header>
+CODE;
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+        $result = $adapter->convert(['payload' => $input, 'kind' => 'header']);
+        $props = $result['blocks'][0]['props'];
+
+        $this->assertSame('rtl', $props['direction']);
+        $customCss = (string) $props['custom_css'];
+        $this->assertStringNotContainsString('display: none', $customCss);
+        $this->assertStringNotContainsString('visibility: hidden', $customCss);
+        $this->assertStringNotContainsString('left: 0', $customCss);
+        $this->assertStringNotContainsString('margin-left: auto', $customCss);
+        $this->assertStringNotContainsString('transform-origin: left', $customCss);
+        $this->assertStringContainsString('#10b981', $customCss);
+        $this->assertStringContainsString('#0f172a', $customCss);
+
+        $headerCss = (string) file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssHeaderPath());
+        $blocksCss = (string) file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssBlocksPath());
+        $this->assertStringContainsString('.tb-nav-header[dir="ltr"] .tb-nav-header-root:not(.tb-nav-header-root--drawer) .tb-nav-header-links{display:flex;flex:1 1 auto;justify-content:center;align-items:center;min-width:0;overflow:visible;margin-inline:0;}', $headerCss);
+        $this->assertStringNotContainsString('.tb-nav-header-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; margin-inline-start: auto; }', $blocksCss);
     }
 }

@@ -12,7 +12,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 html, body { margin: 0; padding: 0; }
-@include('admin.theme-builder.partials.canvas-css-contract')
+@include('theme-runtime::canvas.css-contract')
 body.tb-live-preview-body {
     font-family: var(--tb-font-body, 'Vazirmatn', sans-serif);
     background: var(--tb-background, #f6f7fb);

@@ -69,7 +69,7 @@ html { scroll-behavior: smooth; }
      exact same partial (which itself pulls in theme-runtime::css.contract)
      as canvas-preview.blade.php — a single, un-driftable source for both.
      Do not re-add any of these rules locally; edit the partial. --}}
-@include('admin.theme-builder.partials.canvas-css-contract')
+@include('theme-runtime::canvas.css-contract')
 
 /* ── Editor canvas overlay styles ── */
 .tb-canvas-block {

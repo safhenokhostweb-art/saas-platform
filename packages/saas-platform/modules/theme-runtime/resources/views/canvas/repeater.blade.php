@@ -207,7 +207,7 @@
                                     <span class="text-[11px] font-semibold text-slate-600" x-text="{!! $fd !!}.label || {!! $fk !!}"></span>
                                     <span class="text-[10px] text-slate-400 shrink-0" x-text="faDigits(repeaterItems({!! $childList !!}, schemaDef).length) + ' مورد'"></span>
                                 </div>
-                                @include('admin.theme-builder.partials.canvas-repeater', ['d' => $d + 1, 'list' => $childList, 'def' => $fd])
+                                @include('theme-runtime::canvas.repeater', ['d' => $d + 1, 'list' => $childList, 'def' => $fd])
                             </div>
                         </template>
 @endif

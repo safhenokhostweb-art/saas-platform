@@ -228,11 +228,16 @@
 
   /** A select's options as [{value, label}], from a {value: label} map or a list. */
   function selectOptions(def) {
+    const blocked = def?.option_grants && typeof def.option_grants === 'object' ? def.option_grants : null;
     const options = def?.options;
     if (Array.isArray(options)) {
-      return options.map((o) => (o && typeof o === 'object' ? { value: String(o.value), label: String(o.label ?? o.value) } : { value: String(o), label: String(o) }));
+      return options
+        .map((o) => (o && typeof o === 'object' ? { value: String(o.value), label: String(o.label ?? o.value) } : { value: String(o), label: String(o) }))
+        .filter((o) => !blocked || !Object.prototype.hasOwnProperty.call(blocked, o.value));
     }
-    return Object.entries(options || {}).map(([value, label]) => ({ value: String(value), label: String(label) }));
+    return Object.entries(options || {})
+      .filter(([value]) => !blocked || !Object.prototype.hasOwnProperty.call(blocked, String(value)))
+      .map(([value, label]) => ({ value: String(value), label: String(label) }));
   }
 
   /* ── Range ──────────────────────────────────────────────────────── */

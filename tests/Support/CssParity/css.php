@@ -1,7 +1,7 @@
-<?php
+﻿<?php
 
 /**
- * CSS parity harness (ADR-063) — render a host's effective block CSS: the
+ * CSS parity harness (ADR-063) â€” render a host's effective block CSS: the
  * theme token block plus the host's style partial (which includes the
  * shared theme-runtime contract and block stylesheet).
  *
@@ -9,7 +9,7 @@
  *   php tests/Support/CssParity/css.php <host-root> <customer|platform> <out.css> [--tokens=default|none|<palette.json>]
  *
  *   default  token block for an empty global_styles (a theme with no palette)
- *   none     no token block at all — exercises every var() fallback
+ *   none     no token block at all â€” exercises every var() fallback
  *   <file>   a JSON global_styles object, e.g. {"primary_color":"#e11d48"}
  */
 
@@ -52,7 +52,7 @@ if ($host === 'customer') {
         }
     }
 } else {
-    $css = ($mode === 'none' ? '' : $tokens . "\n") . view('admin.theme-builder.partials.canvas-css-contract')->render();
+    $css = ($mode === 'none' ? '' : $tokens . "\n") . view('theme-runtime::canvas.css-contract')->render();
 }
 
 file_put_contents($out, $css);

@@ -532,6 +532,12 @@ class CanvasAssetPayloadNormalizer
                 continue;
             }
 
+            if ($key === 'direction') {
+                $dir = is_string($value) ? strtolower(trim($value)) : '';
+                $clean[$key] = in_array($dir, ['rtl', 'ltr'], true) ? $dir : 'rtl';
+                continue;
+            }
+
             if ($key === 'header_skin' || $key === 'skin') {
                 $skin = is_string($value) ? strtolower(trim($value)) : '';
                 $clean[$key] = in_array($skin, self::HEADER_SKINS, true) ? $skin : 'default';

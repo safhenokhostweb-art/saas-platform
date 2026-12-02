@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\CanvasAssetChangeLog;
 use App\Models\CanvasAssetPurchaseOrder;
 use App\Models\CanvasAssetVersion;
 use App\Models\CanvasButtonPack;
@@ -21,6 +22,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
+use Hekmatinasser\Verta\Verta;
 use SaaSPlatform\CoreUtils\Contracts\SiteContextContract;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
@@ -99,6 +101,37 @@ class CanvasAssetMarketplaceApiController extends Controller
             ];
         };
 
+        // Phase 2 (Axis 2) — the customer changelog modal is a projection of
+        // this ledger. Preloaded once per request and sliced per asset so the
+        // catalog stays a single query, not one per item.
+        $allChangeLogs = CanvasAssetChangeLog::query()
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit(2000)
+            ->get()
+            ->groupBy(fn (CanvasAssetChangeLog $l) => $l->asset_kind . ':' . $l->asset_slug);
+
+        $formatChanges = function (string $kind, string $slug) use ($allChangeLogs): array {
+            $items = $allChangeLogs->get($kind . ':' . $slug);
+            if (!$items || $items->isEmpty()) {
+                return [];
+            }
+
+            return $items->take(15)->map(fn (CanvasAssetChangeLog $l) => [
+                'fingerprint'  => $l->fingerprint,
+                'summary_fa'   => $l->summary_fa,
+                'source'       => $l->source,
+                'source_label' => $l->source_label,
+                'version_from' => $l->version_from,
+                'version_to'   => $l->version_to,
+                'occurred_at'  => $l->occurred_at?->format('Y-m-d H:i'),
+                'occurred_at_jalali' => $l->occurred_at
+                    ? Verta::instance($l->occurred_at)->format('Y/m/d H:i')
+                    : null,
+                'changes'      => $l->changes,
+            ])->values()->all();
+        };
+
         // 1. Button Packs
         $buttonPacks = CanvasButtonPack::query()
             ->where('is_active', true)
@@ -106,7 +139,7 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->with(['presets' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasButtonPack $p) use ($activeGrants, $formatVersions) {
+            ->map(function (CanvasButtonPack $p) use ($activeGrants, $formatVersions, $formatChanges) {
                 $ref = AssetRef::KIND_BUTTON_PACK . ':' . $p->slug;
                 $grant = $activeGrants->get($ref);
                 $curVer = $p->current_version ?: '1.0.0';
@@ -122,6 +155,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                     'discount_price' => $p->discount_price !== null ? (int) $p->discount_price : null,
                     'current_version' => $curVer,
                     'versions_history' => $formatVersions(AssetRef::KIND_BUTTON_PACK, $p->slug, $curVer),
+                    'change_log' => $formatChanges(AssetRef::KIND_BUTTON_PACK, $p->slug),
                     'presets_count' => $p->presets_count,
                     'presets' => $p->presets->map(fn ($pr) => [
                         'slug' => $pr->slug,
@@ -141,7 +175,7 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->with(['items' => fn ($q) => $q->orderBy('sort_order')->orderBy('id')])
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasIconPack $p) use ($activeGrants, $formatVersions) {
+            ->map(function (CanvasIconPack $p) use ($activeGrants, $formatVersions, $formatChanges) {
                 $ref = AssetRef::KIND_ICON_PACK . ':' . $p->slug;
                 $grant = $activeGrants->get($ref);
                 $isGranted = $grant !== null;
@@ -166,6 +200,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                     'discount_price' => $p->discount_price !== null ? (int) $p->discount_price : null,
                     'current_version' => $curVer,
                     'versions_history' => $formatVersions(AssetRef::KIND_ICON_PACK, $p->slug, $curVer),
+                    'change_log' => $formatChanges(AssetRef::KIND_ICON_PACK, $p->slug),
                     'items_count' => $p->items_count,
                     'sample_items' => $itemsPayload,
                     'items' => $itemsPayload,
@@ -184,7 +219,7 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasHeaderPreset $h) use ($resolveGrant, $formatVersions) {
+            ->map(function (CanvasHeaderPreset $h) use ($resolveGrant, $formatVersions, $formatChanges) {
                 $grant = $resolveGrant(AssetRef::KIND_HEADER, $h->slug);
                 $curVer = $h->current_version ?: '1.0.0';
                 return [
@@ -200,6 +235,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                     'discount_price' => $h->discount_price !== null ? (int) $h->discount_price : null,
                     'current_version' => $curVer,
                     'versions_history' => $formatVersions(AssetRef::KIND_HEADER, $h->slug, $curVer),
+                    'change_log' => $formatChanges(AssetRef::KIND_HEADER, $h->slug),
                     'is_granted' => $grant !== null,
                     'granted_version' => $grant?->granted_version,
                 ];
@@ -210,7 +246,7 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasFooterPreset $f) use ($resolveGrant, $formatVersions) {
+            ->map(function (CanvasFooterPreset $f) use ($resolveGrant, $formatVersions, $formatChanges) {
                 $grant = $resolveGrant(AssetRef::KIND_FOOTER, $f->slug);
                 $curVer = $f->current_version ?: '1.0.0';
                 return [
@@ -226,6 +262,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                     'discount_price' => $f->discount_price !== null ? (int) $f->discount_price : null,
                     'current_version' => $curVer,
                     'versions_history' => $formatVersions(AssetRef::KIND_FOOTER, $f->slug, $curVer),
+                    'change_log' => $formatChanges(AssetRef::KIND_FOOTER, $f->slug),
                     'is_granted' => $grant !== null,
                     'granted_version' => $grant?->granted_version,
                 ];
@@ -236,7 +273,7 @@ class CanvasAssetMarketplaceApiController extends Controller
             ->where('is_active', true)
             ->orderBy('sort_order')
             ->get()
-            ->map(function (CanvasSectionPreset $s) use ($resolveGrant, $formatVersions) {
+            ->map(function (CanvasSectionPreset $s) use ($resolveGrant, $formatVersions, $formatChanges) {
                 $grant = $resolveGrant(AssetRef::KIND_SECTION, $s->slug);
                 $curVer = $s->current_version ?: '1.0.0';
                 return [
@@ -252,6 +289,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                     'discount_price' => $s->discount_price !== null ? (int) $s->discount_price : null,
                     'current_version' => $curVer,
                     'versions_history' => $formatVersions(AssetRef::KIND_SECTION, $s->slug, $curVer),
+                    'change_log' => $formatChanges(AssetRef::KIND_SECTION, $s->slug),
                     'is_granted' => $grant !== null,
                     'granted_version' => $grant?->granted_version,
                 ];
@@ -264,7 +302,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                 ->whereNull('archived_at')
                 ->orderBy('id')
                 ->get()
-                ->map(function (MotionGraphic $m) use ($activeGrants, $formatVersions) {
+                ->map(function (MotionGraphic $m) use ($activeGrants, $formatVersions, $formatChanges) {
                     $ref = AssetRef::KIND_MOTION . ':' . $m->slug;
                     $grant = $activeGrants->get($ref);
                     $curVer = $m->current_version ?: '1.0.0';
@@ -280,6 +318,7 @@ class CanvasAssetMarketplaceApiController extends Controller
                         'discount_price' => $m->discount_price !== null ? (int) $m->discount_price : null,
                         'current_version' => $curVer,
                         'versions_history' => $formatVersions(AssetRef::KIND_MOTION, $m->slug, $curVer),
+                        'change_log' => $formatChanges(AssetRef::KIND_MOTION, $m->slug),
                         'is_granted' => $grant !== null,
                         'granted_version' => $grant?->granted_version,
                     ];
@@ -302,6 +341,73 @@ class CanvasAssetMarketplaceApiController extends Controller
             'site' => [
                 'id' => $site->id,
                 'title' => $site->title,
+                'domain' => $site->domain,
+            ],
+        ]);
+    }
+
+    /**
+     * GET /api/canvas-marketplace/changes
+     * Phase 2 (Axis 2) — the customer-facing Canvas asset change feed.
+     *
+     * Optional filters: `kind`, `slug`, `since_id`, `limit` (max 200).
+     * The customer dashboard mirrors these rows locally and renders the
+     * Persian `summary_fa` sentences plus the Jalali timestamp verbatim, so
+     * no client-side translation or diffing is ever needed.
+     */
+    public function changes(Request $request): JsonResponse
+    {
+        $site = $this->resolveSite($request);
+
+        $validator = Validator::make($request->all(), [
+            'kind'     => ['nullable', Rule::in(AssetRef::KINDS)],
+            'slug'     => 'nullable|string|max:120',
+            'since_id' => 'nullable|integer|min:0',
+            'limit'    => 'nullable|integer|min:1|max:200',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'پارامترهای ارسالی نامعتبر است.',
+                'errors'  => $validator->errors(),
+            ], 422);
+        }
+
+        $data = $validator->validated();
+        $limit = (int) ($data['limit'] ?? 100);
+
+        $query = CanvasAssetChangeLog::query()
+            ->when(!empty($data['kind']), fn ($q) => $q->where('asset_kind', $data['kind']))
+            ->when(!empty($data['slug']), fn ($q) => $q->where('asset_slug', $data['slug']))
+            ->when(!empty($data['since_id']), fn ($q) => $q->where('id', '>', (int) $data['since_id']))
+            ->orderByDesc('occurred_at')
+            ->orderByDesc('id')
+            ->limit($limit);
+
+        $items = $query->get()->map(fn (CanvasAssetChangeLog $l) => [
+            'id'           => $l->id,
+            'asset_kind'   => $l->asset_kind,
+            'asset_slug'   => $l->asset_slug,
+            'version_from' => $l->version_from,
+            'version_to'   => $l->version_to,
+            'source'       => $l->source,
+            'source_label' => $l->source_label,
+            'summary_fa'   => $l->summary_fa,
+            'changes'      => $l->changes,
+            'fingerprint'  => $l->fingerprint,
+            'occurred_at'  => $l->occurred_at?->format('Y-m-d H:i'),
+            'occurred_at_jalali' => $l->occurred_at
+                ? Verta::instance($l->occurred_at)->format('Y/m/d H:i')
+                : null,
+        ])->values()->all();
+
+        return response()->json([
+            'success' => true,
+            'changes' => $items,
+            'site'    => [
+                'id'     => $site->id,
+                'title'  => $site->title,
                 'domain' => $site->domain,
             ],
         ]);
@@ -371,7 +477,7 @@ class CanvasAssetMarketplaceApiController extends Controller
         return $site;
     }
 
-    protected function buildPaidTemplatesCatalog(?Site $site = null, $activeGrants = null, $allVersions = null): array
+    protected function buildPaidTemplatesCatalog(?Site $site = null, $activeGrants = null, $allVersions = null, $allChanges = null): array
     {
         if ($activeGrants === null) {
             $activeGrants = $site
@@ -391,7 +497,16 @@ class CanvasAssetMarketplaceApiController extends Controller
                 ->groupBy(fn (CanvasAssetVersion $v) => $v->asset_kind . ':' . $v->asset_slug);
         }
 
-        $formatItem = function (object $preset, string $kind, string $typeLabel) use ($activeGrants, $allVersions): array {
+        if ($allChanges === null) {
+            $allChanges = CanvasAssetChangeLog::query()
+                ->orderByDesc('occurred_at')
+                ->orderByDesc('id')
+                ->limit(2000)
+                ->get()
+                ->groupBy(fn (CanvasAssetChangeLog $l) => $l->asset_kind . ':' . $l->asset_slug);
+        }
+
+        $formatItem = function (object $preset, string $kind, string $typeLabel) use ($activeGrants, $allVersions, $allChanges): array {
             $grant = $activeGrants->get($kind . ':' . $preset->slug)
                 ?? $activeGrants->get(AssetRef::KIND_TEMPLATE . ':' . $preset->slug);
             $curVer = $preset->current_version ?: '1.0.0';
@@ -429,6 +544,21 @@ class CanvasAssetMarketplaceApiController extends Controller
                         'is_current' => true,
                         'published_at' => null,
                     ]],
+                'change_log' => ($allChanges->get($kind . ':' . $preset->slug) ?? collect())
+                    ->take(15)
+                    ->map(fn (CanvasAssetChangeLog $l) => [
+                        'fingerprint'  => $l->fingerprint,
+                        'summary_fa'   => $l->summary_fa,
+                        'source'       => $l->source,
+                        'source_label' => $l->source_label,
+                        'version_from' => $l->version_from,
+                        'version_to'   => $l->version_to,
+                        'occurred_at'  => $l->occurred_at?->format('Y-m-d H:i'),
+                        'occurred_at_jalali' => $l->occurred_at
+                            ? Verta::instance($l->occurred_at)->format('Y/m/d H:i')
+                            : null,
+                        'changes'      => $l->changes,
+                    ])->values()->all(),
                 'is_granted' => $grant !== null,
                 'granted_version' => $grant?->granted_version,
             ];

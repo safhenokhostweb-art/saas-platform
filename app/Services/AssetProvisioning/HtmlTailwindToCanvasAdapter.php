@@ -216,14 +216,8 @@ class HtmlTailwindToCanvasAdapter
         $navLinks = $this->extractHeaderNavLinks($xpath, $root, $claimedNodes);
         $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens);
 
-        // 5) Direction detection from actual extracted texts + dir attribute
-        $textSample = implode(' ', array_merge(
-            [$brand['logo_text'], $brand['tagline'], $topbar['text']],
-            array_column($navLinks, 'label'),
-            array_column($buttons, 'text'),
-            [$search['placeholder']]
-        ));
-        $direction = $this->sanitizer->detectDirection($textSample, $root ? $this->outerHtml($root) : $cleanHtml);
+        // 5) Platform assets always default to RTL; user may override in Canvas inspector.
+        $direction = 'rtl';
 
         // 6) Colors, dimensions & scroll motion
         $bgColor = $this->inlineColor($root, 'background-color')
@@ -460,12 +454,8 @@ class HtmlTailwindToCanvasAdapter
         $copyright = $this->extractFooterCopyright($xpath, $root, $claimed);
         $legalLinks = $this->extractFooterLegalLinks($xpath, $root, $claimed);
 
-        // Direction from extracted content
-        $textSample = implode(' ', array_merge(
-            [$logoText, $tagline, $copyright],
-            array_column($columns, 'title')
-        ));
-        $direction = $this->sanitizer->detectDirection($textSample, $root ? $this->outerHtml($root) : $cleanHtml);
+        // Platform assets always default to RTL; user may override in Canvas inspector.
+        $direction = 'rtl';
 
         $bgColor = $this->inlineColor($root, 'background-color')
             ?? $this->inlineColor($root, 'background')
@@ -539,7 +529,7 @@ class HtmlTailwindToCanvasAdapter
         $baseDefaults = BlockRegistry::fullDefaultProps('section');
         $innerRoot = $root instanceof DOMElement ? $root : $xpath->query('/html/body/*[1]')->item(0);
         $scanClasses = $this->allDocumentClasses($xpath, $root);
-        $direction = $this->sanitizer->detectDirection($innerRoot instanceof DOMElement ? $innerRoot->textContent : $cleanHtml, $cleanHtml);
+        $direction = 'rtl';
 
         $gradient = $this->compiler->resolveGradient($scanClasses, $themeTokens);
         $bgColor = $gradient
@@ -839,7 +829,7 @@ class HtmlTailwindToCanvasAdapter
             }
         }
 
-        $direction = $this->sanitizer->detectDirection($root instanceof DOMElement ? $root->textContent : $cleanHtml, $cleanHtml);
+        $direction = 'rtl';
         $hasControls = $xpath->query('.//button[contains(@aria-label,"prev") or contains(@aria-label,"next") or contains(@class,"prev") or contains(@class,"next") or contains(@class,"arrow")]', $root)->length > 0;
 
         $props = array_replace($baseDefaults, [
@@ -921,7 +911,7 @@ class HtmlTailwindToCanvasAdapter
         $rootClasses = $this->classTokens($root);
         $layout = $this->hasAnyClass($rootClasses, ['flex-col']) ? 'column' : ($this->hasAnyClass($rootClasses, ['flex-wrap']) ? 'wrap' : 'row');
         $gapPx = $this->compiler->resolveSpacing($rootClasses, 'gap', $themeTokens);
-        $direction = $this->sanitizer->detectDirection(implode(' ', array_column($items, 'text')), $cleanHtml);
+        $direction = 'rtl';
 
         $props = array_replace(BlockRegistry::fullDefaultProps('button_list'), [
             'items' => $items,
@@ -1032,7 +1022,7 @@ class HtmlTailwindToCanvasAdapter
         $cols = $this->detectGridColumns($rootClasses);
         $layout = $cols > 1 ? 'grid' : ($this->hasAnyClass($rootClasses, ['flex-row', 'inline-flex']) ? 'horizontal' : 'vertical');
         $gapPx = $this->compiler->resolveSpacing($rootClasses, 'gap', $themeTokens);
-        $direction = $this->sanitizer->detectDirection(implode(' ', array_column($items, 'label')), $cleanHtml);
+        $direction = 'rtl';
 
         $props = array_replace(BlockRegistry::fullDefaultProps('icon_list'), [
             'items' => $items,
@@ -1063,7 +1053,7 @@ class HtmlTailwindToCanvasAdapter
         array &$warnings
     ): array {
         $innerHtml = $root instanceof DOMElement ? $this->outerHtml($root) : $cleanHtml;
-        $direction = $this->sanitizer->detectDirection($innerHtml, $cleanHtml);
+        $direction = 'rtl';
 
         $props = array_replace(BlockRegistry::fullDefaultProps('module:motion'), [
             'motion_asset_id' => '',

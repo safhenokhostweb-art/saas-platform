@@ -2,6 +2,7 @@
 
 namespace SaaSPlatform\ThemeRuntime\Header;
 
+use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Support\SocialNetworks;
 
 /**
@@ -14,12 +15,14 @@ final class SharedHeaderSchema
 {
     /**
      * Complete categorized schema for the Canvas Inspector.
+     * When $entitlements is supplied, gated fields and locked `header_skin`
+     * options are filtered dynamically against the site's active grants.
      *
      * @return array<string, array<string, mixed>>
      */
-    public static function schema(): array
+    public static function schema(?SiteAssetEntitlements $entitlements = null): array
     {
-        return [
+        $schema = [
             // ─── Brand & Logo ────────────────────────────────────────────────────────
             'logo_image'         => ['type' => 'image', 'label' => 'تصویر لوگو', 'default' => '', 'group' => 'لوگو و برند'],
             'mobile_logo'        => ['type' => 'image', 'label' => 'لوگوی اختصاصی موبایل', 'default' => '', 'group' => 'لوگو و برند'],
@@ -428,6 +431,59 @@ final class SharedHeaderSchema
             'logoUrl'               => ['type' => 'link', 'label' => 'لوگو / خانه (قدیمی)', 'default' => '/', 'group' => 'پیشرفته', 'hidden' => true],
             'menuItems'             => ['type' => 'repeater', 'label' => 'آیتم‌های منو (قدیمی)', 'fields' => ['label' => ['type' => 'string', 'label' => 'عنوان'], 'url' => ['type' => 'link', 'label' => 'آدرس']], 'default' => [], 'group' => 'پیشرفته', 'hidden' => true],
         ];
+
+        return $entitlements !== null
+            ? self::filterSchemaForEntitlements($schema, $entitlements)
+            : $schema;
+    }
+
+    /**
+     * Filter header schema fields and `header_skin` options by site entitlements.
+     *
+     * @param  array<string, array<string, mixed>>  $schema
+     * @return array<string, array<string, mixed>>
+     */
+    public static function filterSchemaForEntitlements(
+        array $schema,
+        ?SiteAssetEntitlements $entitlements = null,
+        array $props = [],
+    ): array {
+        $filtered = [];
+        foreach ($schema as $key => $field) {
+            if (! is_array($field)) {
+                $filtered[$key] = $field;
+                continue;
+            }
+            if (isset($field['required_grant'])
+                && (! is_string($field['required_grant']) || $entitlements?->hasGrant($field['required_grant']) !== true)
+            ) {
+                continue;
+            }
+            if ($key === 'header_skin' || (isset($field['option_grants']) && is_array($field['option_grants']))) {
+                $options = is_array($field['options'] ?? null) ? $field['options'] : [];
+                $optionGrants = is_array($field['option_grants'] ?? null) ? $field['option_grants'] : [];
+                $field['options'] = HeaderSkinPolicy::filterHeaderSkinOptions($options, $optionGrants, $entitlements, $props);
+                unset($field['option_grants']);
+            }
+            $filtered[$key] = $field;
+        }
+
+        return $filtered;
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public static function allowedSkinOptions(?SiteAssetEntitlements $entitlements = null, array $props = []): array
+    {
+        $skinField = self::schema()['header_skin'] ?? [];
+
+        return HeaderSkinPolicy::filterHeaderSkinOptions(
+            is_array($skinField['options'] ?? null) ? $skinField['options'] : [],
+            is_array($skinField['option_grants'] ?? null) ? $skinField['option_grants'] : [],
+            $entitlements,
+            $props
+        );
     }
 
     /**

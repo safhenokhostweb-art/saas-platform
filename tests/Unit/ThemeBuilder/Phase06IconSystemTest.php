@@ -176,7 +176,7 @@ class Phase06IconSystemTest extends TestCase
     public function test_the_shared_picker_is_used_by_the_platform_editor_and_styles_only_the_svg(): void
     {
         $canvas = file_get_contents(resource_path('views/admin/theme-builder/canvas.blade.php'));
-        $repeater = file_get_contents(resource_path('views/admin/theme-builder/partials/canvas-repeater.blade.php'));
+        $repeater = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/repeater.blade.php'));
         $this->assertStringContainsString("@include('theme-runtime::canvas.icons')", $canvas);
         $this->assertStringContainsString("schemaDef.type === 'icon'", $canvas);
         $this->assertStringContainsString("@include('theme-runtime::canvas.icon-picker'", $canvas);

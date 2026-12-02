@@ -558,4 +558,28 @@ class HeaderCurvedTest extends TestCase
         $this->assertStringNotContainsString('--tb-curved-circle-image', $modern);
         $this->assertStringNotContainsString('data-tb-curved-circle', $modern);
     }
+
+    public function test_block_registry_for_theme_and_shared_header_schema_filter_locked_header_skins(): void
+    {
+        $none = SiteAssetEntitlements::none();
+        $granted = SiteAssetEntitlements::make(null, [], [HeaderSkinPolicy::CURVED_GRANT]);
+
+        $schemaNone = SharedHeaderSchema::schema($none);
+        $this->assertArrayNotHasKey('curved', $schemaNone['header_skin']['options']);
+        $this->assertArrayNotHasKey('option_grants', $schemaNone['header_skin']);
+        $this->assertArrayNotHasKey('curved_ribbon_bg', $schemaNone);
+
+        $registryNone = BlockRegistry::forTheme(null, [], $none);
+        $this->assertArrayNotHasKey('curved', $registryNone['nav_header']['schema']['header_skin']['options']);
+        $this->assertArrayNotHasKey('option_grants', $registryNone['nav_header']['schema']['header_skin']);
+        $this->assertArrayNotHasKey('curved_ribbon_bg', $registryNone['nav_header']['schema']);
+
+        $schemaGranted = SharedHeaderSchema::schema($granted);
+        $this->assertArrayHasKey('curved', $schemaGranted['header_skin']['options']);
+        $this->assertArrayHasKey('curved_ribbon_bg', $schemaGranted);
+
+        $registryGranted = BlockRegistry::forTheme(null, [], $granted);
+        $this->assertArrayHasKey('curved', $registryGranted['nav_header']['schema']['header_skin']['options']);
+        $this->assertArrayHasKey('curved_ribbon_bg', $registryGranted['nav_header']['schema']);
+    }
 }

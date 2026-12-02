@@ -687,6 +687,15 @@ class TailwindCssTokenCompiler
             }
 
             $decls = $this->utilityToDeclarations($utility, $themeTokens, $transforms[$pseudo] ?? []);
+            if ($decls === [] || $this->isLayoutOrPositioningUtility($utility)) {
+                continue;
+            }
+            if ($this->isHeaderOrNavContainerSelector($selector)) {
+                $decls = $this->filterHeaderContainerDeclarations($decls);
+                if ($decls === []) {
+                    continue;
+                }
+            }
             if (isset($decls['_transform'])) {
                 $transforms[$pseudo] = array_merge($transforms[$pseudo] ?? [], $decls['_transform']);
                 unset($decls['_transform']);
@@ -746,6 +755,10 @@ class TailwindCssTokenCompiler
         if ($targets !== [] && $css !== '') {
             $pattern = '/(^|[,}\s])(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $targets)) . ')(?=[\s.,:\[{>]|$)/m';
             $css = (string) preg_replace($pattern, '$1:root', $css);
+        }
+
+        if ($kind === 'header' && $css !== '') {
+            $css = $this->stripHeaderContainerLayoutDeclarations($css);
         }
 
         // Synthesize isolated font-family rule if @theme defined a display/sans font.
@@ -950,6 +963,123 @@ class TailwindCssTokenCompiler
         }
 
         return $decls;
+    }
+
+    private function isLayoutOrPositioningUtility(string $utility): bool
+    {
+        return (bool) preg_match(
+            '/^(?:hidden|block|inline(?:-block|-flex|-grid)?|flex(?:-(?:row|col|wrap|nowrap|1|auto|initial|none))?|grid|table|contents|visible|invisible|collapse|static|fixed|absolute|relative|sticky|left-|right-|top-|bottom-|inset-|start-|end-|ml-|mr-|ms-|me-|mx-auto|justify-|items-|content-|self-|place-|order-|origin-|z-|w-|min-w-|max-w-|float-|clear-)/i',
+            $utility
+        );
+    }
+
+    private function isHeaderOrNavContainerSelector(string $selector): bool
+    {
+        return (bool) preg_match('/(?:^|\s|>)(?::root|header|nav|ul|\.tb-(?:nav-)?header-(?:inner|links|nav))\b/i', $selector);
+    }
+
+    /**
+     * @param  array<string, mixed>  $decls
+     * @return array<string, mixed>
+     */
+    private function filterHeaderContainerDeclarations(array $decls): array
+    {
+        $blocked = [
+            'display', 'visibility', 'position', 'left', 'right', 'inset',
+            'inset-inline', 'inset-inline-start', 'inset-inline-end',
+            'margin-left', 'margin-right', 'margin-inline', 'margin-inline-start', 'margin-inline-end',
+            'justify-content', 'align-items', 'flex', 'flex-direction', 'flex-wrap',
+            'grid-template-columns', 'order', 'transform-origin', 'width', 'max-width', 'min-width',
+        ];
+        foreach ($blocked as $prop) {
+            unset($decls[$prop]);
+        }
+
+        return $decls;
+    }
+
+    /**
+     * Strips authored CSS layout/visibility/positioning declarations that target
+     * header/nav containers so they cannot override Canvas's 3-zone RTL/LTR bar.
+     */
+    private function stripHeaderContainerLayoutDeclarations(string $css): string
+    {
+        $out = '';
+        $i = 0;
+        $length = strlen($css);
+        while ($i < $length) {
+            $brace = strpos($css, '{', $i);
+            if ($brace === false) {
+                $out .= substr($css, $i);
+                break;
+            }
+            $prelude = trim(substr($css, $i, $brace - $i));
+            $end = $this->findMatchingBraceEnd($css, $brace);
+            $body = substr($css, $brace + 1, max(0, $end - $brace - 2));
+            $i = $end;
+
+            if ($prelude === '') {
+                continue;
+            }
+            if ($prelude[0] === '@') {
+                $atName = strtolower((string) strtok(substr($prelude, 1), " \t\r\n("));
+                if (in_array($atName, ['media', 'supports', 'layer', 'container', 'scope'], true)) {
+                    $inner = $this->stripHeaderContainerLayoutDeclarations($body);
+                    if (trim($inner) !== '') {
+                        $out .= $prelude . ' {' . $inner . "}\n";
+                    }
+                } else {
+                    $out .= $prelude . ' {' . $body . "}\n";
+                }
+                continue;
+            }
+
+            $targetsContainer = false;
+            foreach (explode(',', $prelude) as $sel) {
+                if ($this->isHeaderOrNavContainerSelector(trim($sel)) || preg_match('/\.(?:nav|menu|header)(?:[-_][a-z0-9-]+)*$/i', trim($sel))) {
+                    $targetsContainer = true;
+                    break;
+                }
+            }
+
+            if ($targetsContainer) {
+                $cleanBody = $this->filterCssBodyDeclarations($body);
+                if (trim($cleanBody) !== '') {
+                    $out .= $prelude . ' { ' . trim($cleanBody) . " }\n";
+                }
+            } else {
+                $out .= $prelude . ' {' . $body . "}\n";
+            }
+        }
+
+        return trim($out);
+    }
+
+    private function filterCssBodyDeclarations(string $body): string
+    {
+        $kept = [];
+        foreach (explode(';', $body) as $decl) {
+            $decl = trim($decl);
+            if ($decl === '' || ! str_contains($decl, ':')) {
+                continue;
+            }
+            [$prop, $val] = explode(':', $decl, 2);
+            $propName = strtolower(trim($prop));
+            $valLower = strtolower(trim($val));
+            if (in_array($propName, [
+                'display', 'visibility', 'position', 'left', 'right', 'inset',
+                'inset-inline', 'inset-inline-start', 'inset-inline-end',
+                'justify-content', 'flex-direction', 'transform-origin',
+            ], true)) {
+                continue;
+            }
+            if (in_array($propName, ['margin-left', 'margin-right', 'margin-inline', 'margin-inline-start', 'margin-inline-end'], true) && str_contains($valLower, 'auto')) {
+                continue;
+            }
+            $kept[] = trim($prop) . ': ' . trim($val) . ';';
+        }
+
+        return implode(' ', $kept);
     }
 
     private function parseTransformUnit(string $raw): ?string

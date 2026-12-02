@@ -15,6 +15,7 @@ class CanvasAssetVersion extends Model
         'asset_key',
         'version',
         'changelog',
+        'is_current',
         'snapshot_summary',
         'published_by_admin_id',
         'published_at',
@@ -32,11 +33,34 @@ class CanvasAssetVersion extends Model
 
     protected $casts = [
         'snapshot_summary' => 'array',
-        'published_at' => 'datetime',
+        'is_current'       => 'boolean',
+        'published_at'     => 'datetime',
     ];
 
     public function publisher(): BelongsTo
     {
         return $this->belongsTo(User::class, 'published_by_admin_id');
+    }
+
+    /**
+     * Phase 2 (Axis 2) — make one version the current one for its asset and
+     * demote every sibling. The single place the `is_current` invariant is
+     * enforced, used by both the manual publish endpoints and the recorder.
+     */
+    public static function promote(string $kind, string $slug, string $version): self
+    {
+        static::where('asset_kind', $kind)
+            ->where('asset_slug', $slug)
+            ->update(['is_current' => false]);
+
+        $row = static::firstOrCreate(
+            ['asset_kind' => $kind, 'asset_slug' => $slug, 'version' => $version],
+            ['published_at' => now()]
+        );
+
+        $row->is_current = true;
+        $row->save();
+
+        return $row;
     }
 }

@@ -33,7 +33,7 @@ class Phase03SharedStylesheetContractTest extends TestCase
 
     public function test_the_platform_preview_partial_keeps_no_block_rules(): void
     {
-        $partial = file_get_contents(base_path('resources/views/admin/theme-builder/partials/canvas-css-contract.blade.php'));
+        $partial = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/css-contract.blade.php'));
         $this->assertStringContainsString("@include('theme-runtime::css.contract')", $partial);
         $this->assertStringContainsString("@include('theme-runtime::css.blocks')", $partial);
         $this->assertSame(['body'], $this->ownSelectors($partial));

@@ -5,6 +5,25 @@
 
 ---
 
+## RTL Default Enforcement, Header 3-Zone RTL/LTR Layout Fix & Dynamic `header_skin` Entitlement Filtering (2026-12-02)
+
+1. **Unconditional `direction: "rtl"` Default (`CanvasAssetContentSanitizer`, `HtmlTailwindToCanvasAdapter`, `ElementorToCanvasAdapter`, `CanvasAssetPayloadNormalizer`):**
+   - Removed English/ASCII and source `dir="ltr"` auto-flipping from `CanvasAssetContentSanitizer::detectDirection()`, `HtmlTailwindToCanvasAdapter` (across `nav_header`, `nav_footer`, `section`, `slider`, `button_list`, `icon_list`, `module:motion`), and `ElementorToCanvasAdapter`; all newly converted assets now default to `direction: "rtl"` unless explicitly switched to `"ltr"` in Canvas inspector (`CanvasAssetPayloadNormalizer` preserves explicit `'ltr'`/`'rtl'`).
+2. **Header Menu Visibility & 3-Zone RTL/LTR Centering (`TailwindCssTokenCompiler`, `theme-runtime-blocks.css`, `theme-runtime-header.css`):**
+   - Added `TailwindCssTokenCompiler::isLayoutOrPositioningUtility()`, `filterHeaderContainerDeclarations()`, and `stripHeaderContainerLayoutDeclarations()` so layout/visibility/horizontal-positioning utilities/rules (`hidden`, `md:flex`, `left-*`, `right-*`, `ml-auto`, `mr-auto`, `justify-between`, `origin-left`, `display: none`, `visibility: hidden`) cannot leak into scoped `custom_css` container rules, while preserving colors, borders, shadows, hover/active states, and scroll height transitions.
+   - Removed `margin-inline-start: auto` conflict on `.tb-nav-header-links` in `theme-runtime-blocks.css`, scoped `.tb-header-skin--glass-nimbus .tb-nav-header-links` drawer styles strictly to `@media(max-width:767.98px)` / `.tb-nav-header-root--drawer`, and added explicit desktop (`>=768px` flex & `>=1024px` 3-column grid) + `[dir="rtl"]` / `[dir="ltr"]` centering rules in `theme-runtime-header.css`.
+3. **Dynamic Entitlement Filtering of `header_skin` (`HeaderSkinPolicy`, `SharedHeaderSchema`, `BlockRegistry`, `InspectorFieldRegistry`, `ThemeCanvasController`, `ThemeDesignController`, `canvas.blade.php`, `canvas-editor.blade.php`, `canvas-controls.js`, `live-studio.blade.php`):**
+   - Added `HeaderSkinPolicy::filterHeaderSkinOptions()`, `SharedHeaderSchema::schema(?SiteAssetEntitlements)`, `SharedHeaderSchema::filterSchemaForEntitlements()`, and `?SiteAssetEntitlements` parameter to `BlockRegistry::forTheme()` / `byCategory()` in both `theme-runtime` and `customer-site` `ThemeCanvas\BlockRegistry`.
+   - Wired `$siteEntitlements` through `ThemeCanvasController::show()`, `ThemeDesignController::canvasEditor()`, `canvas.blade.php`, `live-studio.blade.php`, `canvas-controls.js::selectOptions()`, and `canvas-editor.blade.php::getFieldOptions()`, completely removing ungranted `curved` («هدر منحنی») and other locked skins from inspector dropdowns and schemas while keeping server save refusal (`lockedWidgetRefusal`).
+   - Byte-synced `packages/saas-platform/modules/theme-runtime` to `customer-site/vendor/saas-platform/modules-theme-runtime`.
+4. **Validation & Push Gate Status:**
+   - `php -l` (all modified/added PHP files), `node --check canvas-controls.js`, `git diff --check`: **0 errors**; `customer-site` `scripts/ci-lint.php` **994/994 files PASS**.
+   - `saas-platform`: `HtmlTailwindToCanvasAdapterTest` + `LiveAssetStudioTest` + `HeaderCurvedTest` + `HeaderStyleVarsTest` + `Adr082InspectorControlsTest` + `Adr076WidgetSchemaHeaderFooterTest` + `CanonicalBlockRenderersTest` + `NavHeaderOrderTest` + `ElementorToCanvasAdapterTest` + `AssetAccessGateTest` (**135 passed, 2460 assertions**); `CanvasAssetMarketplaceApiTest` + `CanvasAssetManagementTest` + `CanvasAssetAdminGrantTest` (**19 passed, 201 assertions**); `Phase03SharedStylesheetContractTest` + `Phase06IconSystemTest` + `ThemeCanvasZoneSaveTest` + `ThemeCanvasGlobalStylesTest` + `ThemePublishReleaseIntegrationTest` + `ThemeBuilderReleaseAndFleetLifecycleTest` (**32 passed, 4689 assertions**); `TypographyScaleWiringTest` (**PASS** after removing BOM and updating moved `css-contract.blade.php` path).
+   - `customer-site`: `HeaderCurvedRuntimeTest` + `PlatformAssetAccessTest` + `Adr082InspectorControlsHostTest` + `ThemeCustomizationDiffTest` + `ThemeRuntimeVendorAssetTest` + `CanvasHeaderIntegrityTest` + `Adr076CanvasHooksTest` (**74 passed, 355 assertions**); `HeaderMenuIntegrationTest` + `HeaderGlassNimbusRuntimeTest` included (**41 passed, 323 assertions** earlier run).
+   - Reviewed and recorded LF SHA-256 digests for all 3 `2026_12_02_*` migrations in `.deployment/release-policy.json` in both repos; `pre-push-gate` passed with **0 blocker(s)**.
+
+---
+
 ## Universal HTML/Tailwind/CSS/JS & Elementor Asset Converter + ThemeRuntime ADR-091 Upgrade (2026-12-02)
 
 1. **Zero-Overwrite Policy & Auto-Direction (`TailwindCssTokenCompiler`, `HtmlTailwindToCanvasAdapter`, `ElementorToCanvasAdapter`, `CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`):**

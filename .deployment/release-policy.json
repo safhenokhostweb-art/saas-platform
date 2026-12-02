@@ -245,6 +245,20 @@
         "reviewed_by": "Antigravity (agent review for WU-FLEET-VERSIONING-AUDIT-ROLLBACK)",
         "reviewed_at": "2026-11-18",
         "reason": "Additive schema extension on theme_fleet_updates table: up() adds audit/rollback columns and alters theme_id/to_release_id to nullable for package updates. down() drops only the newly added columns and foreign key. No existing customer data is altered."
+      },
+      {
+        "path": "database/migrations/2026_12_02_100000_add_is_current_to_canvas_asset_versions_and_create_change_logs.php",
+        "sha256": "f74421794a24e3590f4e92c52a7f2355d2e1d0fca69a25d1266e1bdec959c628",
+        "reviewed_by": "Owner + Antigravity (approved in session 2026-12-02 for Canvas Asset Change Ledger)",
+        "reviewed_at": "2026-12-02",
+        "reason": "Idempotent guarded migration: up() checks hasTable/hasColumn before adding canvas_asset_versions.is_current + composite index + MySQL 5.7-safe backfill and creating canvas_asset_change_logs; down() drops only canvas_asset_change_logs and the newly added is_current column/index without touching pre-existing rows."
+      },
+      {
+        "path": "database/migrations/2026_12_02_110000_create_theme_change_sets_tables.php",
+        "sha256": "91a98678f477ae5119261add8d50babf1c3d35d356db3c29ae2f7af4187018d9",
+        "reviewed_by": "Owner + Antigravity (approved in session 2026-12-02 for Theme Builder Change Sets & Auto-Publish)",
+        "reviewed_at": "2026-12-02",
+        "reason": "Create-only guarded migration: up() creates theme_change_sets and theme_change_items behind Schema::hasTable guards with cascade foreign keys and indexes; down() drops child table then parent table via Schema::dropIfExists without affecting any existing tables or data."
       }
     ]
   },

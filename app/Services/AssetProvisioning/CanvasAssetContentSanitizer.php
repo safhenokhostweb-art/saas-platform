@@ -505,29 +505,12 @@ class CanvasAssetContentSanitizer
     }
 
     /**
-     * Auto-detect reading direction from authored text / markup.
-     * Explicit dir="ltr" or dir="rtl" in markup wins unless ambiguous.
+     * Platform assets are built for Persian businesses and always default to RTL
+     * on conversion, regardless of English/Latin strings or dir="ltr" in source
+     * code. Users can still switch a block explicitly in the Canvas inspector.
      */
     public function detectDirection(string $text, string $html = ''): string
     {
-        if ($html !== '' && preg_match('/\bdir\s*=\s*["\'](ltr|rtl)["\']/i', $html, $m)) {
-            return strtolower($m[1]);
-        }
-
-        $plain = trim(strip_tags($text));
-        if ($plain === '' && $html !== '') {
-            $stripped = preg_replace('/<(?:script|style|svg)\b[^>]*>.*?<\/(?:script|style|svg)>/is', ' ', $html) ?? $html;
-            $plain = trim(strip_tags($stripped));
-        }
-
-        if ($plain === '') {
-            return 'rtl';
-        }
-
-        if (preg_match('/[\x{0600}-\x{06FF}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $plain) === 1) {
-            return 'rtl';
-        }
-
-        return preg_match('/[A-Za-z]/', $plain) === 1 ? 'ltr' : 'rtl';
+        return 'rtl';
     }
 }

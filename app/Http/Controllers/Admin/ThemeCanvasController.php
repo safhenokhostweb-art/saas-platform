@@ -4,16 +4,19 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\Site;
 use App\Models\Theme;
+use App\Models\ThemeChangeSet;
 use App\Services\ThemeBuilder\BlockRegistry;
 use App\Services\ThemeBuilder\BlockRenderer;
 use App\Services\ThemeBuilder\Dependency\ThemeExtensionBlockTypeExtractor;
 use App\Services\ThemeBuilder\Extension\ExtensionCanvasPaletteAdapter;
 use App\Services\ThemeBuilder\GlobalStyleEngine;
 use App\Services\ThemeBuilder\ThemeBuilderService;
+use App\Services\ThemeBuilder\ThemeChangeRecorder;
 use App\Services\ThemeBuilder\ThemeTemplateService;
 use App\Models\ThemeTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use SaaSPlatform\ThemeRuntime\Access\AssetAccessGate;
@@ -40,14 +43,40 @@ class ThemeCanvasController extends Controller
         protected GlobalStyleEngine $styleEngine,
         protected ThemeTemplateService $templateSvc,
         protected ThemeBuilderService $themeBuilder,
+        protected ThemeChangeRecorder $themeChanges,
     ) {}
+
+    /**
+     * Phase 2 (Axis 1, part B) — the shape the Canvas editor needs to react:
+     * a published change becomes a success toast with its new version, a
+     * gate refusal becomes a clear, actionable warning instead of silence.
+     */
+    private function changeSetPayload(?ThemeChangeSet $changeSet): ?array
+    {
+        if (!$changeSet) {
+            return null;
+        }
+
+        return [
+            'id'             => $changeSet->id,
+            'status'         => $changeSet->status,
+            'version_from'   => $changeSet->version_from,
+            'version_to'     => $changeSet->version_to,
+            'summary_fa'     => $changeSet->summary_fa,
+            'change_count'   => $changeSet->change_count,
+            'failure_reason' => $changeSet->failure_reason,
+            'published'      => $changeSet->isPublished(),
+        ];
+    }
 
     public function show(Theme $theme)
     {
         $themeSlug = $theme->slug ?? ($theme->settings['meta']['id'] ?? null);
         $pages     = $theme->getPageList();
-        $registry  = BlockRegistry::forTheme($themeSlug);
-        $byCategory = BlockRegistry::byCategory($themeSlug);
+        $siteEntitlements = app(SiteAssetEntitlementService::class)->forTheme($theme);
+        $unlockedScopes = AssetAccessGate::unlockedThemeScopes($siteEntitlements);
+        $registry  = BlockRegistry::forTheme($themeSlug, $unlockedScopes, $siteEntitlements);
+        $byCategory = BlockRegistry::byCategory($themeSlug, $unlockedScopes, $siteEntitlements);
         $catLabels  = BlockRegistry::categoryLabels($themeSlug);
         $catIcons   = BlockRegistry::categoryIcons($themeSlug);
 
@@ -76,7 +105,6 @@ class ThemeCanvasController extends Controller
         // ADR-087: a theme a site owns offers only what that site may use
         // (hidden widgets dropped, locked ones badged); a global catalog
         // theme is the platform's design surface and badges restricted ones.
-        $siteEntitlements = app(SiteAssetEntitlementService::class)->forTheme($theme);
         [$byCategory, $assetAccess] = AssetAccessGate::filterPalette($byCategory, $siteEntitlements);
 
         $extensionSelections = $theme->settings['extension_selections'] ?? [];
@@ -175,7 +203,15 @@ class ThemeCanvasController extends Controller
             $patch[$paths[$field]] = $value;
         }
 
+        $before = $this->themeChanges->snapshot($theme);
         $theme = $this->themeBuilder->patchGlobalStyles($theme, $patch);
+
+        $changeSet = $this->themeChanges->record(
+            $theme,
+            $before,
+            ThemeChangeSet::SOURCE_CANVAS_GLOBAL_STYLES,
+            Auth::id()
+        );
 
         return response()->json([
             'success' => true,
@@ -183,6 +219,7 @@ class ThemeCanvasController extends Controller
             'global_styles' => $theme->global_styles,
             'styles' => $this->visualGlobalStyles($theme),
             'css_variables' => $this->styleEngine->getCssVariables($theme->global_styles ?? [], $theme->site_id),
+            'change_set' => $this->changeSetPayload($changeSet),
         ]);
     }
 
@@ -343,9 +380,24 @@ class ThemeCanvasController extends Controller
             $updates['footer_blocks'] = $data['blocks'];
         }
 
+        // Phase 2 (Axis 1, part B) — snapshot BEFORE persisting so the diff is
+        // computed against the real previous state, never against itself.
+        $before = $this->themeChanges->snapshot($theme);
+
         $theme->update($updates);
 
-        return response()->json(['success' => true, 'message' => 'ذخیره شد.']);
+        $changeSet = $this->themeChanges->record(
+            $theme,
+            $before,
+            ThemeChangeSet::SOURCE_CANVAS_SAVE,
+            Auth::id()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'ذخیره شد.',
+            'change_set' => $this->changeSetPayload($changeSet),
+        ]);
     }
 
     public function addPage(Request $request, Theme $theme)
@@ -368,9 +420,22 @@ class ThemeCanvasController extends Controller
             'blocks' => [],
         ];
 
+        $before = $this->themeChanges->snapshot($theme);
         $theme->update(['pages' => $pages]);
 
-        return response()->json(['success' => true, 'key' => $key, 'page' => $pages[$key]]);
+        $changeSet = $this->themeChanges->record(
+            $theme,
+            $before,
+            ThemeChangeSet::SOURCE_CANVAS_ADD_PAGE,
+            Auth::id()
+        );
+
+        return response()->json([
+            'success' => true,
+            'key' => $key,
+            'page' => $pages[$key],
+            'change_set' => $this->changeSetPayload($changeSet),
+        ]);
     }
 
     public function removePage(Request $request, Theme $theme, string $key)
@@ -381,9 +446,21 @@ class ThemeCanvasController extends Controller
 
         $pages = $theme->pages ?? $theme->getPageList();
         unset($pages[$key]);
+
+        $before = $this->themeChanges->snapshot($theme);
         $theme->update(['pages' => $pages]);
 
-        return response()->json(['success' => true]);
+        $changeSet = $this->themeChanges->record(
+            $theme,
+            $before,
+            ThemeChangeSet::SOURCE_CANVAS_REMOVE_PAGE,
+            Auth::id()
+        );
+
+        return response()->json([
+            'success' => true,
+            'change_set' => $this->changeSetPayload($changeSet),
+        ]);
     }
 
     public function preview(Request $request, Theme $theme, string $pageKey)

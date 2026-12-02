@@ -346,14 +346,14 @@ CODE;
     {
         $admin = $this->admin();
 
-        // 1) Verdant LTR Header via convert + live-preview
+        // 1) Verdant English Header defaults to RTL on convert + live-preview, and respects explicit LTR toggle
         $hdrRes = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
             'kind' => 'header',
             'payload' => '<header class="sticky top-0 bg-white/85"><div class="h-18 px-6"><a href="/"><span class="w-8 h-8 rounded-lg bg-emerald-600 text-white"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span><span>Verdant</span></a><nav><ul><li><a href="/" aria-current="page">Home</a></li><li><a href="/docs">Docs</a></li></ul></nav><a href="/login" class="border border-slate-300 text-slate-900">Log in</a><a href="/trial" class="bg-emerald-600 text-white">Try free</a></div></header>',
         ]);
         $hdrRes->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
         $hdrBlocks = $hdrRes->json('blocks');
-        $this->assertSame('ltr', $hdrBlocks[0]['props']['direction']);
+        $this->assertSame('rtl', $hdrBlocks[0]['props']['direction']);
         $this->assertSame('Verdant', $hdrBlocks[0]['props']['logo_text']);
 
         $hdrPreview = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
@@ -361,8 +361,16 @@ CODE;
             'blocks' => $hdrBlocks,
         ]);
         $hdrPreview->assertOk();
-        $this->assertStringContainsString('dir="ltr"', (string) $hdrPreview->json('html'));
+        $this->assertStringContainsString('dir="rtl"', (string) $hdrPreview->json('html'));
         $this->assertStringNotContainsString('برند شما', (string) $hdrPreview->json('html'));
+
+        $hdrBlocks[0]['props']['direction'] = 'ltr';
+        $hdrLtrPreview = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'blocks' => $hdrBlocks,
+        ]);
+        $hdrLtrPreview->assertOk();
+        $this->assertStringContainsString('dir="ltr"', (string) $hdrLtrPreview->json('html'));
 
         // 2) Button List & Icon List convert + live-preview
         $btnRes = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [

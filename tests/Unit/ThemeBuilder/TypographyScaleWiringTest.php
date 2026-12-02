@@ -75,8 +75,8 @@ class TypographyScaleWiringTest extends TestCase
     public function test_saas_preview_includes_the_same_shared_block_stylesheet(): void
     {
         $preview = file_get_contents(base_path('resources/views/admin/theme-builder/canvas-preview.blade.php'));
-        $this->assertStringContainsString("@include('admin.theme-builder.partials.canvas-css-contract')", $preview);
-        $partial = file_get_contents(base_path('resources/views/admin/theme-builder/partials/canvas-css-contract.blade.php'));
+        $this->assertStringContainsString("@include('theme-runtime::canvas.css-contract')", $preview);
+        $partial = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/css-contract.blade.php'));
         $this->assertStringContainsString("@include('theme-runtime::css.blocks')", $partial);
     }
 }

@@ -235,11 +235,8 @@ class ElementorToCanvasAdapter
             $props['cta2_text'] = '';
         }
 
-        $directionSample = implode(' ', array_merge(
-            [$logoText, $props['cta_text'] ?? '', $props['cta2_text'] ?? '', $searchPlaceholder],
-            array_column($links, 'label')
-        ));
-        $props['direction'] = $this->sanitizer->detectDirection($directionSample);
+        // Platform assets always default to RTL; user may override in Canvas inspector.
+        $props['direction'] = 'rtl';
 
         if ($mobileDetected) {
             $this->warnings[] = 'تنظیمات منوی موبایل فایل المنتور شناسایی و به کشوی موبایل Canvas نگاشت شد.';

@@ -72,7 +72,7 @@
              so both this static full-page preview and the live editor
              iframe share one single, un-driftable source. Do not re-add any
              of these rules locally in either file; edit the partial. --}}
-        @include('admin.theme-builder.partials.canvas-css-contract')
+        @include('theme-runtime::canvas.css-contract')
         {!! $css !!}
     </style>
     @foreach(($extAssets['css'] ?? []) as $__extHref)
