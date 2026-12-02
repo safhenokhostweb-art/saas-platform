@@ -3,6 +3,7 @@
 namespace SaaSPlatform\ThemeRuntime\Widget;
 
 use SaaSPlatform\ThemeRuntime\BlockRegistry;
+use SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer;
 
 /**
  * ADR-082 parity: FooterStyleVars extracts CSS custom properties from the
@@ -265,11 +266,7 @@ final class FooterStyleVars
         if ($v === '') {
             return '#111827';
         }
-        // Allow CSS variables, hex, rgb, hsl, named colors
-        if (preg_match('/^(var\(|#[0-9a-f]{3,8}|rgb\(|rgba\(|hsl\(|hsla\(|[a-z]+$)/i', $v)) {
-            return $v;
-        }
-        return '#111827';
+        return HtmlSanitizer::isCssColor($v) ? $v : '#111827';
     }
 
     private static function colorOrEmpty(string $value): string
@@ -278,10 +275,7 @@ final class FooterStyleVars
         if ($v === '') {
             return '';
         }
-        if (preg_match('/^(var\(|#[0-9a-f]{3,8}|rgb\(|rgba\(|hsl\(|hsla\(|[a-z]+$)/i', $v)) {
-            return $v;
-        }
-        return '';
+        return HtmlSanitizer::isCssColor($v) ? $v : '';
     }
 
     private static function urlOrEmpty(mixed $value): string

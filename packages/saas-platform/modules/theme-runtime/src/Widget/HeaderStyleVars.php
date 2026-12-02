@@ -189,6 +189,19 @@ final class HeaderStyleVars
         // ADR-084: the buttons' text size from 768px up (phones keep cta-size-m).
         'cta-size' => ['length', null],
         'logo-anim-dur' => ['time', '5s'],
+        // Universal asset styling: logo badge, CTA/CTA2 colors, scroll progress.
+        'logo-badge-bg' => ['color', null],
+        'logo-badge-color' => ['color', null],
+        'logo-badge-radius' => ['length', '8px'],
+        'logo-badge-size' => ['length', '32px'],
+        'cta-bg' => ['color', null],
+        'cta-color' => ['color', null],
+        'cta-bg-hover' => ['color', null],
+        'cta2-bg' => ['color', null],
+        'cta2-color' => ['color', null],
+        'cta2-border' => ['color', null],
+        'cta2-bg-hover' => ['color', null],
+        'scroll-progress-color' => ['color', null],
     ];
 
     /** Variables read by theme-runtime-blocks.css (the sticky shrink) rather than the header sheet. */
@@ -209,6 +222,11 @@ final class HeaderStyleVars
         // ADR-084
         'mega-bg', 'mega-border', 'mega-shadow', 'mega-title-color', 'mega-link-color', 'mega-link-bg-hover',
         'icon-border', 'icon-color', 'cta-size',
+        // Universal logo badge, CTA colors, and scroll progress
+        'logo-badge-bg', 'logo-badge-color', 'logo-badge-radius', 'logo-badge-size',
+        'cta-bg', 'cta-color', 'cta-bg-hover',
+        'cta2-bg', 'cta2-color', 'cta2-border', 'cta2-bg-hover',
+        'scroll-progress-color',
     ];
 
     /** ADR-084: mega panel layouts and sub-item icon styles; full and bare are the defaults and have no class. */
@@ -301,6 +319,18 @@ final class HeaderStyleVars
         'social_icon_size' => ['social-icon-h', null],
         'cta_radius' => ['cta-radius', null],
         'cta_font_size' => ['cta-size', null],
+        'logo_badge_bg' => ['logo-badge-bg', null],
+        'logo_badge_color' => ['logo-badge-color', null],
+        'logo_badge_radius' => ['logo-badge-radius', null],
+        'logo_badge_size' => ['logo-badge-size', null],
+        'cta_bg_color' => ['cta-bg', null],
+        'cta_text_color' => ['cta-color', null],
+        'cta_hover_bg_color' => ['cta-bg-hover', null],
+        'cta2_bg_color' => ['cta2-bg', null],
+        'cta2_text_color' => ['cta2-color', null],
+        'cta2_border_color' => ['cta2-border', null],
+        'cta2_hover_bg_color' => ['cta2-bg-hover', null],
+        'scroll_progress_color' => ['scroll-progress-color', null],
         'logo_animation_duration' => ['logo-anim-dur', null],
         'drawer_duration' => ['drawer-dur', null],
         'drawer_easing' => ['drawer-ease', null],

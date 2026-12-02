@@ -208,4 +208,197 @@ HTML;
         }
         $this->assertStringContainsString('.sec-card', $sectionProps['custom_css']);
     }
+
+    public function test_it_converts_verdant_ltr_header_with_svg_badge_active_nav_dual_ctas_shrink_and_progress_bar(): void
+    {
+        $verdantLtr = <<<'CODE'
+@theme {
+  --color-tnv06-acc: #059669;
+  --color-tnv06-acc: oklch(0.596 0.145 163.225);
+  --color-tnv06-acc-h: #047857;
+  --color-tnv06-ink: #0f172a;
+  --color-tnv06-line: #e2e8f0;
+  --font-display: "Plus Jakarta Sans", sans-serif;
+}
+
+<header id="tnv-06" class="sticky top-0 z-50 group bg-white/85 text-tnv06-ink backdrop-blur-md border-b border-tnv06-line transition-all duration-300 ease-out">
+  <div class="max-w-7xl mx-auto px-6 h-18 group-data-shrunk:h-13 flex items-center justify-between">
+    <a href="/" class="flex items-center gap-2.5 group-data-shrunk:scale-90">
+      <span class="w-8 h-8 rounded-lg bg-tnv06-acc text-white flex items-center justify-center">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5z"/></svg>
+      </span>
+      <span class="font-bold">Verdant</span>
+    </a>
+    <nav>
+      <ul class="flex items-center gap-6">
+        <li><a href="/" aria-current="page" class="rounded-full bg-tnv06-acc text-white px-3 py-1">Home</a></li>
+        <li><a href="/features" class="hover:text-tnv06-acc">Features</a></li>
+        <li><a href="/pricing" class="hover:text-tnv06-acc">Pricing</a></li>
+      </ul>
+    </nav>
+    <div class="flex items-center gap-3">
+      <a href="/login" class="border border-tnv06-line text-tnv06-ink rounded-lg px-4 py-2">Log in</a>
+      <a href="/trial" class="bg-tnv06-acc hover:bg-tnv06-acc-h text-white rounded-lg px-4 py-2">Try free</a>
+    </div>
+  </div>
+  <div class="h-0.5 bg-tnv06-acc" data-scroll-progress></div>
+</header>
+
+const hdr = document.getElementById('tnv-06');
+window.addEventListener('scroll', () => {
+  hdr.toggleAttribute('data-shrunk', window.scrollY > 24);
+});
+CODE;
+
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+        $result = $adapter->convert(['payload' => $verdantLtr, 'kind' => 'header']);
+        $props = $result['blocks'][0]['props'];
+
+        // Zero-Overwrite & Auto-Direction
+        $this->assertSame('ltr', $props['direction']);
+        $this->assertSame('Verdant', $props['logo_text']);
+        $this->assertStringContainsString('<svg', $props['logo_svg']);
+        $this->assertSame('#059669', $props['logo_badge_bg']);
+        $this->assertSame('#ffffff', $props['logo_badge_color']);
+        $this->assertSame(8, $props['logo_badge_radius']);
+        $this->assertSame(32, $props['logo_badge_size']);
+
+        // Brand outside <ul> never enters nav_links; aria-current=page marks Home active
+        $this->assertSame(['Home', 'Features', 'Pricing'], array_column($props['nav_links'], 'label'));
+        $this->assertTrue($props['nav_links'][0]['active']);
+        $this->assertSame('pill', $props['pointer']);
+
+        // Dual CTAs separated by border vs solid fill regardless of DOM order
+        $this->assertSame('Try free', $props['cta_text']);
+        $this->assertSame('#059669', $props['cta_bg_color']);
+        $this->assertSame('#047857', $props['cta_hover_bg_color']);
+        $this->assertSame('Log in', $props['cta2_text']);
+        $this->assertSame('outline', $props['cta2_style']);
+        $this->assertSame('#e2e8f0', $props['cta2_border_color']);
+
+        // h-18 -> 72, group-data-shrunk:h-13 -> 52, shrink scale & progress bar
+        $this->assertSame(72, $props['min_height']);
+        $this->assertTrue($props['shrink_on_scroll']);
+        $this->assertSame(52, $props['shrink_height']);
+        $this->assertSame(90, $props['shrink_logo_scale']);
+        $this->assertTrue($props['scroll_progress_enabled']);
+        $this->assertSame('#059669', $props['scroll_progress_color']);
+        $this->assertSame('rgba(255, 255, 255, 0.85)', $props['bg_color']);
+
+        // Render via real BlockRenderer
+        $renderer = new \SaaSPlatform\ThemeRuntime\BlockRenderer();
+        $html = $renderer->renderBlock($result['blocks'][0]);
+        $this->assertStringContainsString('dir="ltr"', $html);
+        $this->assertStringContainsString('tb-hdr-scroll-progress', $html);
+        $this->assertStringContainsString('Verdant', $html);
+        $this->assertStringContainsString('Try free', $html);
+        $this->assertStringContainsString('Log in', $html);
+        $this->assertStringNotContainsString('برند شما', $html);
+    }
+
+    public function test_it_converts_rtl_persian_glass_header_dark_footer_hero_cards_and_lists(): void
+    {
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+
+        // 2. RTL Persian Glass Header
+        $rtlGlass = <<<'HTML'
+<header dir="rtl" class="sticky top-0 bg-white/85 backdrop-blur-md rounded-2xl h-16 px-6">
+  <a href="/" class="brand font-bold">نگارستان</a>
+  <nav><ul><li><a href="/" class="active">خانه</a></li><li><a href="/blog">مقالات</a></li></ul></nav>
+  <input type="search" placeholder="جستجو در نگارستان...">
+  <a href="/panel" class="btn bg-teal-600 text-white rounded-xl">ورود به پنل</a>
+</header>
+HTML;
+        $rtlRes = $adapter->convert(['html' => $rtlGlass, 'kind' => 'header']);
+        $rtlProps = $rtlRes['blocks'][0]['props'];
+        $this->assertSame('rtl', $rtlProps['direction']);
+        $this->assertSame('نگارستان', $rtlProps['logo_text']);
+        $this->assertTrue($rtlProps['show_search']);
+        $this->assertSame('جستجو در نگارستان...', $rtlProps['search_placeholder']);
+        $this->assertSame('ورود به پنل', $rtlProps['cta_text']);
+
+        // 3. Dark Multi-column Footer with SVG logo, socials, newsletter & copyright
+        $footerHtml = <<<'HTML'
+<footer class="bg-slate-900 text-slate-200 py-14">
+  <div class="grid grid-cols-4 gap-8">
+    <div class="footer-brand">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/></svg>
+      <span>Acme Cloud</span>
+      <p>Fast edge infrastructure for engineering teams.</p>
+    </div>
+    <div><h3>Product</h3><ul><li><a href="/edge">Edge Compute</a></li><li><a href="/storage">Storage</a></li></ul></div>
+    <div><h3>Company</h3><ul><li><a href="/about">About</a></li><li><a href="/careers">Careers</a></li></ul></div>
+    <div class="social-row">
+      <a href="https://github.com/acme" aria-label="GitHub"><svg viewBox="0 0 24 24"><path d="M9 19c-5 1.5"/></svg></a>
+      <a href="https://linkedin.com/company/acme" aria-label="LinkedIn"><svg viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20"/></svg></a>
+    </div>
+  </div>
+  <p class="copyright">© 2026 Acme Cloud Inc. All rights reserved.</p>
+</footer>
+HTML;
+        $ftrRes = $adapter->convert(['html' => $footerHtml, 'kind' => 'footer']);
+        $ftrProps = $ftrRes['blocks'][0]['props'];
+        $this->assertSame('ltr', $ftrProps['direction']);
+        $this->assertSame('Acme Cloud', $ftrProps['logo_text']);
+        $this->assertStringContainsString('<svg', $ftrProps['logo_svg']);
+        $this->assertSame('Fast edge infrastructure for engineering teams.', $ftrProps['tagline']);
+        $this->assertCount(2, $ftrProps['columns']);
+        $this->assertSame('Product', $ftrProps['columns'][0]['title']);
+        $this->assertSame(['github', 'linkedin'], array_column($ftrProps['social_links'], 'network'));
+        $this->assertSame('© 2026 Acme Cloud Inc. All rights reserved.', $ftrProps['copyright']);
+
+        // 4. Hero + 3 Feature Cards Section
+        $heroCardsHtml = <<<'HTML'
+<section class="bg-slate-50 py-16">
+  <span class="badge rounded-full bg-emerald-100 text-emerald-700">New v4 Engine</span>
+  <h1 class="text-slate-900">Build blazing interfaces faster</h1>
+  <p class="text-slate-600">Modular design tokens translated straight into editable blocks.</p>
+  <div>
+    <a href="/docs" class="btn bg-emerald-600 text-white rounded-xl">Get Started</a>
+    <a href="/demo" class="btn border border-slate-300 text-slate-900 rounded-xl">Live Demo</a>
+  </div>
+  <div class="grid grid-cols-3 gap-6">
+    <div class="bg-white rounded-2xl shadow-lg p-6 transition hover:bg-emerald-50">
+      <svg viewBox="0 0 24 24"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+      <h3>Instant Preview</h3>
+      <p>Zero rebuild wait time on every token edit.</p>
+    </div>
+    <div class="bg-white rounded-2xl shadow-lg p-6 transition hover:bg-emerald-50">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/></svg>
+      <h3>Token Accuracy</h3>
+      <p>Preserves exact @theme hex and spacing values.</p>
+    </div>
+    <div class="bg-white rounded-2xl shadow-lg p-6 transition hover:bg-emerald-50">
+      <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18"/></svg>
+      <h3>Scoped Isolation</h3>
+      <p>Custom hover CSS never leaks across sections.</p>
+    </div>
+  </div>
+</section>
+HTML;
+        $secRes = $adapter->convert(['html' => $heroCardsHtml, 'kind' => 'section']);
+        $secProps = $secRes['blocks'][0]['props'];
+        $this->assertSame('ltr', $secProps['direction']);
+        $types = array_column($secProps['blocks'], 'type');
+        $this->assertSame(['badge', 'heading', 'text', 'button_list', 'grid'], $types);
+        $grid = $secProps['blocks'][4];
+        $this->assertSame(3, $grid['props']['columns']);
+        $this->assertCount(3, $grid['props']['blocks']);
+        $this->assertSame('Instant Preview', $grid['props']['blocks'][0]['props']['title']);
+        $this->assertStringContainsString('<svg', $grid['props']['blocks'][0]['props']['svg_snapshot']);
+
+        // 5. Button List & Icon List
+        $btnListHtml = '<div class="flex gap-4"><a href="/buy" class="bg-emerald-600 hover:bg-emerald-700 text-white rounded-full transition duration-200 px-5 py-2">Buy Now</a><a href="/info" class="border border-slate-300 text-slate-800 rounded-full px-5 py-2">Learn More</a></div>';
+        $btnListRes = $adapter->convert(['html' => $btnListHtml, 'kind' => 'button_list']);
+        $this->assertSame('button_list', $btnListRes['blocks'][0]['type']);
+        $this->assertCount(2, $btnListRes['blocks'][0]['props']['items']);
+        $this->assertSame('#059669', $btnListRes['blocks'][0]['props']['items'][0]['bg_color']);
+        $this->assertSame('#047857', $btnListRes['blocks'][0]['props']['items'][0]['hover_bg_color']);
+
+        $iconListHtml = '<ul class="flex flex-col gap-3"><li><span class="bg-emerald-100 text-emerald-700"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span><span>SOC2 Certified</span></li><li><span class="bg-emerald-100 text-emerald-700"><svg viewBox="0 0 24 24"><path d="M5 13l4 4L19 7"/></svg></span><span>99.99% Uptime</span></li></ul>';
+        $iconListRes = $adapter->convert(['html' => $iconListHtml, 'kind' => 'icon_list']);
+        $this->assertSame('icon_list', $iconListRes['blocks'][0]['type']);
+        $this->assertCount(2, $iconListRes['blocks'][0]['props']['items']);
+        $this->assertStringContainsString('<svg', $iconListRes['blocks'][0]['props']['items'][0]['svg_snapshot']);
+    }
 }

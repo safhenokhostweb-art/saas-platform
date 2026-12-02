@@ -5,6 +5,22 @@
 
 ---
 
+## Universal HTML/Tailwind/CSS/JS & Elementor Asset Converter + ThemeRuntime ADR-091 Upgrade (2026-12-02)
+
+1. **Zero-Overwrite Policy & Auto-Direction (`TailwindCssTokenCompiler`, `HtmlTailwindToCanvasAdapter`, `ElementorToCanvasAdapter`, `CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`):**
+   - Built `TailwindCssTokenCompiler` (Layer 1) to split mixed `HTML + Tailwind v3/v4 @theme/:root + CSS + JS` without `<style>`/`<script>` tags, preserve `#hex` > `rgba` > `hsl` > `oklch` across multi-line `@theme` declarations, resolve Tailwind v3/v4 spacing (`h-18`, `h-13`, `h-[...]`), opacity colors (`bg-white/85`), gradients, radii, shadows, blurs, transitions, and compile unmatched `hover:*` / `focus-visible:*` / `aria-current:*` / `data-*` rules into scoped CSS under `#tb-<id>`.
+   - Enforced Zero-Overwrite (full schema defaults fill absent keys only; extracted brands, menus, buttons, columns, cards, SVGs, colors, radii never replaced by Persian starter strings) and auto-detected `direction` (`ltr`/`rtl`) from extracted copy and DOM `dir`.
+   - Upgraded Layer 2 semantic DOM classification across `nav_header` (brand outside `<ul>` with `logo_svg`/`logo_badge_*`, `nav_links` with `aria-current`/active state, border-vs-solid dual CTAs, search, `data-shrunk`/`IntersectionObserver` + scroll progress bar), `nav_footer` (`logo_svg`, description, columns, SVG socials, newsletter, copyright, legal links), `section` (rich hero + nested `badge`/`heading`/`text`/`button_list`/`grid`/`icon_box` cards alongside `rich_text` fallback for plain HTML), `slider`, `button_list`, `icon_list`, and `module:motion`.
+2. **Layer 3 `theme-runtime` & Live Studio (`SharedHeaderSchema`, `HeaderStyleVars`, `FooterStyleVars`, `HeaderDataResolver`, `BlockRegistry`, `BlockRenderer`, `theme-runtime-header.css`, `nav-footer.css`, `site-header.js`, `CanvasAssetAdminController`, `live-studio.blade.php`, `live-preview.blade.php`):**
+   - Added `logo_svg`, `logo_badge_*`, `cta_*`/`cta2_*` colors, `scroll_progress_enabled`/`scroll_progress_color`, and `direction` (`ltr`/`rtl`) across schema, resolver, CSS vars, runtime CSS, `site-header.js` progress bar tracking, `button_list`/`icon_list` canonical block renderers, SVG snapshot support in `icon_box`, gradient & `dir` rendering in `section`, and HTML/`@keyframes` live preview for `module:motion`.
+   - Synced `packages/saas-platform/modules/theme-runtime` byte-identically to `customer-site/vendor/saas-platform/modules-theme-runtime` and updated `customer-site/app/Services/ThemeBuilder/BlockRenderer.php::renderSection()`.
+3. **Validation Evidence:**
+   - `php -l`, `node --check site-header.js`, `git diff --check`: **0 errors** across both repositories; `customer-site` `scripts/ci-lint.php` **991/991 PASS**.
+   - `saas-platform`: `AssetProvisioning` (12 tests) + `LiveAssetStudioTest` (12 tests) + `CanvasAssetFlexibleIntakeTest` (13 tests) + `ThemeBuilder` (`HeaderStyleVarsTest`, `HeaderStylePanelPlacementTest`, `HeaderGlassNimbusIsolationTest`, `SharedHeaderCoreTest`, `CanonicalBlockRenderersTest`, `Phase06IconSystemTest`, `LinkFieldUnsafeSchemeSweepTest`, `Adr082InspectorControlsTest` — 110 tests): all **PASS**, including multi-family Verdant LTR header, RTL Persian glass header, dark multi-column footer, Hero + 3 feature cards, `button_list`/`icon_list`, and `motion` `@keyframes`.
+   - `customer-site`: `Adr077StorefrontPinTest`, `Adr082InspectorControlsHostTest`, `HeaderCurvedRuntimeTest`, `HeaderGlassNimbusRuntimeTest`, `PlatformAssetAccessTest` **PASS** (2 pre-existing `host: header_modern_v1.homeUrl` assertions in `CanonicalListSchemaParityTest`); `pre-push-gate` **0 blocker(s)** in both repositories.
+
+---
+
 ## Live Asset Studio Overhaul, Unified Code Intake & ADR-091 Base+Skin Isolation (2026-12-02)
 
 1. **Immediate «اعمال JSON» Dispatch & Schema Sync (`live-studio.blade.php` + `CanvasAssetAdminController` + `CanvasAssetPayloadNormalizer`):**

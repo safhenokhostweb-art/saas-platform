@@ -179,8 +179,10 @@ class Adr082InspectorControlsTest extends TestCase
         }
         $this->assertSame([
             'logo_height', 'logo_height_mobile',
+            'logo_badge_bg', 'logo_badge_color', 'logo_badge_radius', 'logo_badge_size',
             'topbar_bg', 'topbar_color', 'topbar_height',
-            'cta_style', 'cta2_style',
+            'cta_style', 'cta_bg_color', 'cta_text_color', 'cta_hover_bg_color',
+            'cta2_style', 'cta2_bg_color', 'cta2_text_color', 'cta2_border_color', 'cta2_hover_bg_color',
             'header_skin', 'bg_color', 'text_color',
             // Header container and navigation styling.
             'min_height', 'padding', 'items_gap', 'content_width', 'content_max_width', 'border_bottom_width', 'border_bottom_color', 'header_shadow', 'header_radius',
@@ -192,6 +194,7 @@ class Adr082InspectorControlsTest extends TestCase
             // Mobile drawer dimensions and appearance.
             'mobile_drawer_width', 'mobile_drawer_height', 'drawer_width', 'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_overlay_color', 'burger_color', 'burger_size',
             'mobile_glow_enabled', 'mobile_glow_color',
+            'scroll_progress_color',
             'mega_layout', 'mega_icon_style',
         ], $byPanel['style']);
         $this->assertSame(['menu_color', 'menu_color_hover', 'menu_color_active'], array_keys(array_filter($schema, fn ($f) => ($f['state_group'] ?? null) === 'menu_text')));
@@ -203,8 +206,9 @@ class Adr082InspectorControlsTest extends TestCase
             // ADR-091: Transitions & Scroll Motion (one consolidated section).
             'shrink_on_scroll', 'shrink_height', 'shrink_logo_scale', 'transition_duration', 'transition_easing',
             'scrolled_bg_color', 'scrolled_text_color', 'scrolled_box_shadow',
+            'scroll_progress_enabled',
             'burger_breakpoint', 'drawer_style', 'drawer_side',
-            'compact_below', 'menu_aria_label',
+            'compact_below', 'menu_aria_label', 'direction',
             // ADR-091: authored CSS, scoped to this header only.
             'custom_css',
         ], $byPanel['advanced']);

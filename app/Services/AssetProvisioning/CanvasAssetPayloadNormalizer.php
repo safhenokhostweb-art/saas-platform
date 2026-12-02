@@ -22,18 +22,26 @@ use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
  */
 class CanvasAssetPayloadNormalizer
 {
-    private const KINDS = ['header', 'footer', 'section'];
+    private const KINDS = ['header', 'footer', 'section', 'slider', 'button_list', 'icon_list', 'motion', 'button', 'icon'];
+
+    private const KIND_ALIASES = [
+        'nav_header' => 'header',
+        'nav_footer' => 'footer',
+        'button_pack' => 'button_list',
+        'icon_pack' => 'icon_list',
+        'module:motion' => 'motion',
+    ];
 
     private const HEADER_SKINS = ['default', 'modern', 'glass_nimbus', 'curved'];
 
     private const URL_KEYS = [
         'url', 'logo_url', 'home_url', 'cta_url', 'cta2_url', 'drawer_action_url',
         'curved_badge_url', 'image', 'logo_image', 'mobile_logo', 'preview_image',
-        'curved_circle_bg_image', 'link',
+        'curved_circle_bg_image', 'link', 'background_image', 'secondary_link', 'fallback_image',
     ];
 
     private const BOOLEAN_KEYS = [
-        'is_active', 'sticky', 'sticky_hide_on_scroll', 'sticky_shrink', 'shrink_on_scroll', 'topbar_enable',
+        'is_active', 'active', 'sticky', 'sticky_hide_on_scroll', 'sticky_shrink', 'shrink_on_scroll', 'topbar_enable',
         'show_search', 'show_cart', 'show_account', 'show_login_btn', 'show_register_btn', 'show_dark_toggle',
         'show_calc_btn', 'transparent_over_hero', 'cta_glow_enabled', 'phone_glow_enabled', 'mobile_glow_enabled',
         'drawer_show_logo', 'drawer_show_search', 'drawer_show_social', 'drawer_show_ctas',
@@ -42,6 +50,7 @@ class CanvasAssetPayloadNormalizer
         'container', 'show_brand', 'show_columns', 'show_bottom', 'show_social', 'show_newsletter',
         'newsletter_enabled', 'show_trust_seals', 'show_app_badges', 'border_top', 'box_shadow',
         'layout_wrap', 'layout_stack_mobile', 'reverse_columns_mobile', 'hide_on_desktop', 'hide_on_tablet', 'hide_on_mobile',
+        'scroll_progress_enabled', 'autoplay', 'boxed', 'overlay', 'hide_controls', 'show_slider_buttons', 'enabled',
     ];
 
     private const RANGE_KEYS = [
@@ -56,6 +65,8 @@ class CanvasAssetPayloadNormalizer
         'scroll_threshold' => [0, 600],
         'logo_height' => [16, 120],
         'logo_height_mobile' => [16, 96],
+        'logo_badge_radius' => [0, 48],
+        'logo_badge_size' => [16, 80],
         'sticky_offset' => [0, 120],
         'burger_size' => [12, 64],
         'menu_gap' => [0, 80],
@@ -64,6 +75,8 @@ class CanvasAssetPayloadNormalizer
         'curved_pill_radius' => [0, 80],
         'curved_sticky_logo_scale' => [0.4, 1.0],
         'curved_circle_overlay_opacity' => [0, 100],
+        'interval' => [500, 30000],
+        'columns' => [1, 6],
         'z_index' => [0, 9999],
     ];
 
@@ -81,6 +94,8 @@ class CanvasAssetPayloadNormalizer
      */
     public function normalize(mixed $raw, string $kind = 'header', string $presetSlug = ''): array
     {
+        $requestedAuto = ($kind === 'auto');
+        $kind = self::KIND_ALIASES[$kind] ?? $kind;
         $kind = in_array($kind, self::KINDS, true) ? $kind : 'header';
 
         if (is_string($raw)) {
@@ -89,7 +104,7 @@ class CanvasAssetPayloadNormalizer
             // and JSON strings.
             $trimmed = ltrim($raw);
             if ($this->html->supports(['payload' => $trimmed, 'html' => $trimmed])) {
-                $raw = ['payload' => $trimmed, 'kind' => $kind];
+                $raw = ['payload' => $trimmed, 'kind' => $requestedAuto ? 'auto' : $kind];
             } else {
                 $raw = $this->decode($raw);
             }
@@ -108,7 +123,14 @@ class CanvasAssetPayloadNormalizer
         // 1) Authored HTML / Tailwind markup (ADR-091): map structure and
         // utilities onto canonical Canvas props; keep sections' inner HTML.
         if ($this->html->supports($raw)) {
-            $converted = $this->html->convert($raw);
+            $converted = $this->html->convert(array_merge($raw, ['kind' => $raw['kind'] ?? ($requestedAuto ? 'auto' : $kind)]));
+            if ($requestedAuto && isset($converted['meta']['detected_kind'])) {
+                $detected = (string) $converted['meta']['detected_kind'];
+                $detected = self::KIND_ALIASES[$detected] ?? $detected;
+                if (in_array($detected, self::KINDS, true)) {
+                    $kind = $detected;
+                }
+            }
 
             // The payload's explicit kind still wins, so the same markup can be
             // imported as a footer when the owner selected the footer tab.
@@ -522,16 +544,23 @@ class CanvasAssetPayloadNormalizer
             }
 
             if (is_string($value)) {
-                // Authored CSS and rich HTML are code, not prose: cleaning or
+                // Authored CSS, SVGs, and rich HTML are code, not prose: cleaning or
                 // truncating them at the text limit would silently break the
-                // 1:1 fidelity the HTML adapter promised. Both still pass the
-                // HTML/CSS scrubbers before they reach this point.
+                // 1:1 fidelity the HTML adapter promised.
                 if ($key === 'custom_css') {
                     $clean[$key] = mb_substr($value, 0, 200000);
                     continue;
                 }
-                if ($key === 'content' && $depth > 0) {
+                if ($key === 'logo_svg' || $key === 'svg_snapshot') {
+                    $clean[$key] = $this->sanitizer->cleanSvg($value);
+                    continue;
+                }
+                if (($key === 'content' || $key === 'html') && $depth > 0) {
                     $clean[$key] = mb_substr($value, 0, 400000);
+                    continue;
+                }
+                if ($key === 'background' && preg_match('/^(?:linear|radial|conic)-gradient\(/i', trim($value))) {
+                    $clean[$key] = mb_substr(trim($value), 0, 1000);
                     continue;
                 }
 
@@ -546,7 +575,12 @@ class CanvasAssetPayloadNormalizer
     private function isColorKey(string $key): bool
     {
         return str_ends_with($key, '_color')
-            || in_array($key, ['bg_color', 'text_color', 'ink_color', 'menu_color', 'drawer_bg', 'drawer_text', 'ctaColor', 'burger_color'], true);
+            || str_ends_with($key, '_bg')
+            || in_array($key, [
+                'bg_color', 'text_color', 'ink_color', 'menu_color', 'drawer_bg', 'drawer_text',
+                'ctaColor', 'burger_color', 'cta_color_start', 'cta_color_end',
+                'gradient_from', 'gradient_to', 'topbar_color', 'topbar_bg',
+            ], true);
     }
 
     private function looksLikeProps(array $value, string $kind): bool
@@ -561,14 +595,10 @@ class CanvasAssetPayloadNormalizer
             return count($hits) >= 1 || isset($value['nav_links']);
         }
 
-        if ($kind === 'footer') {
-            $footerKeys = array_keys(BlockRegistry::get('nav_footer')['schema'] ?? []);
-            return count(array_intersect(array_keys($value), $footerKeys)) >= 1;
-        }
-
-        if ($kind === 'section') {
-            $sectionKeys = array_keys(BlockRegistry::get('section')['schema'] ?? []);
-            return count(array_intersect(array_keys($value), $sectionKeys)) >= 1;
+        $targetType = $this->typeForKind($kind);
+        $targetKeys = array_keys(BlockRegistry::get($targetType)['schema'] ?? []);
+        if ($targetKeys !== []) {
+            return count(array_intersect(array_keys($value), $targetKeys)) >= 1;
         }
 
         return isset($value['type']) || isset($value['props']);
@@ -580,6 +610,12 @@ class CanvasAssetPayloadNormalizer
         return match ($kind) {
             'footer' => BlockRegistry::fullDefaultProps('nav_footer'),
             'section' => BlockRegistry::fullDefaultProps('section'),
+            'slider' => BlockRegistry::fullDefaultProps('slider'),
+            'button_list' => BlockRegistry::fullDefaultProps('button_list'),
+            'icon_list' => BlockRegistry::fullDefaultProps('icon_list'),
+            'button' => BlockRegistry::fullDefaultProps('button'),
+            'icon' => BlockRegistry::fullDefaultProps('icon'),
+            'motion' => BlockRegistry::fullDefaultProps('module:motion'),
             default => SharedHeaderSchema::fullDefaultProps($skin),
         };
     }
@@ -589,6 +625,12 @@ class CanvasAssetPayloadNormalizer
         return match ($kind) {
             'footer' => 'nav_footer',
             'section' => 'section',
+            'slider' => 'slider',
+            'button_list' => 'button_list',
+            'icon_list' => 'icon_list',
+            'button' => 'button',
+            'icon' => 'icon',
+            'motion' => 'module:motion',
             default => 'nav_header',
         };
     }

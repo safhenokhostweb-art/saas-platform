@@ -103,8 +103,9 @@
   function init(block) {
     if (block.dataset.tbHeaderInit) return;
     block.dataset.tbHeaderInit = '1';
+    const progressEl = block.querySelector('.tb-hdr-scroll-progress-bar');
     const flags = (block.getAttribute('data-tb-header') || '').split(/\s+/).filter(Boolean);
-    if (!flags.length) return null;
+    if (!flags.length && !progressEl) return null;
     const cleanupController = new AbortController();
     let resizeObserver = null;
     const host = bannerOf(block);
@@ -155,7 +156,7 @@
         resizeObserver.observe(host);
       }
     }
-    if (!sticky && !hero) return;
+    if (!sticky && !hero && !progressEl) return;
 
     let prevY = root.scrollY;
     let hidden = false;
@@ -163,6 +164,13 @@
     function update() {
       ticking = false;
       const y = root.scrollY;
+      if (progressEl) {
+        const doc = document.documentElement;
+        const max = Math.max(0, (doc ? doc.scrollHeight : 0) - root.innerHeight);
+        const pct = max > 0 ? Math.min(100, Math.max(0, (y / max) * 100)) : 0;
+        progressEl.style.width = pct.toFixed(2) + '%';
+      }
+      if (!sticky && !hero) return;
       const state = scrollState(prevY, y, host.offsetHeight, hidden, Number.isFinite(threshold) ? threshold : undefined);
       hidden = state.hidden && host.classList.contains('tb-hdr-smart') && !host.contains(document.activeElement);
       host.classList.toggle('is-scrolled', state.scrolled);

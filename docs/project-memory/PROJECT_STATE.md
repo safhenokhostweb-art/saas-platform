@@ -4,6 +4,14 @@
 
 ---
 
+## Universal HTML/Tailwind/CSS/JS & Elementor Converter + ThemeRuntime Upgrade (2026-12-02)
+
+- **Layer 1 (`TailwindCssTokenCompiler`) & Layer 2 (`HtmlTailwindToCanvasAdapter`, `ElementorToCanvasAdapter`, `CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`):** Built token/CSS/JS splitter & Tailwind v3/v4 compiler (`@theme` priority `#hex > rgba > hsl > oklch`), Zero-Overwrite merging (no synthetic Persian demo defaults), auto `ltr`/`rtl` detection, and semantic DOM extraction across `nav_header`, `nav_footer`, `section`, `slider`, `button_list`, `icon_list`, and `module:motion`.
+- **Layer 3 (`theme-runtime` & Live Studio):** Added `logo_svg`, `logo_badge_*`, `cta_*`/`cta2_*` custom colors, `scroll_progress_enabled`/`scroll_progress_color`, `direction`, `button_list`, `icon_list`, `icon_box` SVG snapshots, gradient/LTR sections, `module:motion` HTML/`@keyframes` live preview, and multi-family Live Studio inspector/converter UI. Synced `theme-runtime` to `customer-site` and updated `customer-site/app/Services/ThemeBuilder/BlockRenderer.php::renderSection()`.
+- **Validation:** `php -l`, `git diff --check`, `node --check`, `customer-site` `scripts/ci-lint.php` (**991/991 PASS**), `saas-platform` targeted unit/feature/contract suites (**PASS**), `pre-push-gate` (**0 blocker(s)** in both repos).
+
+---
+
 ## Live Asset Studio Overhaul, Unified Code Intake & ADR-091 Base+Skin Isolation (2026-12-02)
 
 - **Live Studio UI & Immediate «اعمال JSON» (`live-studio.blade.php`):** Locked `90vh` flex shell with fixed `flex-shrink: 0` draggable header bar (viewport-clamped + «بازنشانی موقعیت» / «تمام‌صفحه»), independent column scroll, `max-height: 360px` code textareas, synchronous 3-shape «اعمال JSON» immediate preview dispatch + line/column Persian errors, and new «ورودی کد / فایل» tab with «تبدیل و اعمال فوری در پیش‌نمایش زنده».

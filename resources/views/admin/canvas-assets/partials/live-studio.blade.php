@@ -137,9 +137,14 @@
                             <div>
                                 <label class="tb-studio-code-label" for="tb-studio-code-kind">نوع دارایی</label>
                                 <select id="tb-studio-code-kind" data-code-kind>
+                                    <option value="auto">تشخیص خودکار</option>
                                     <option value="header">هدر (nav_header)</option>
                                     <option value="footer">فوتر (nav_footer)</option>
                                     <option value="section">سکشن آماده (section)</option>
+                                    <option value="slider">اسلایدر (slider)</option>
+                                    <option value="button_list">لیست دکمه (button_list)</option>
+                                    <option value="icon_list">لیست آیکون (icon_list)</option>
+                                    <option value="motion">موشن گرافیک (module:motion)</option>
                                 </select>
                             </div>
                             <div>
@@ -207,12 +212,24 @@
     var SCHEMAS = {
         header: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema()),
         footer: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('nav_footer')['schema'] ?? []),
-        section: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('section')['schema'] ?? [])
+        section: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('section')['schema'] ?? []),
+        slider: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('slider')['schema'] ?? []),
+        button_list: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('button_list')['schema'] ?? []),
+        icon_list: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('icon_list')['schema'] ?? []),
+        button: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('button')['schema'] ?? []),
+        icon: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('icon')['schema'] ?? []),
+        motion: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('module:motion')['schema'] ?? [])
     };
     var DEFAULTS = {
         header: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::fullDefaultProps('default')),
         footer: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('nav_footer')),
-        section: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('section'))
+        section: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('section')),
+        slider: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('slider')),
+        button_list: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('button_list')),
+        icon_list: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('icon_list')),
+        button: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('button')),
+        icon: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('icon')),
+        motion: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('module:motion'))
     };
     var SITES = @json($grantSites ?? []);
     var GRANTS = @json($siteGrantsByAsset ?? []);
@@ -224,11 +241,17 @@
     };
     var CSRF = @json(csrf_token());
     var VIEWPORTS = { desktop: 1440, tablet: 768, mobile: 390 };
-    var TYPE_BY_KIND = { header: 'nav_header', footer: 'nav_footer', section: 'section', button: 'button', icon: 'icon', motion: 'section' };
+    var TYPE_BY_KIND = {
+        header: 'nav_header', footer: 'nav_footer', section: 'section',
+        slider: 'slider', button_list: 'button_list', icon_list: 'icon_list',
+        button: 'button', icon: 'icon', motion: 'module:motion'
+    };
     var KIND_BY_TYPE = {
         nav_header: 'header', header_modern_v1: 'header', header_glass_nimbus: 'header', header: 'header',
         nav_footer: 'footer', footer: 'footer',
-        section: 'section'
+        section: 'section', slider: 'slider',
+        button_list: 'button_list', icon_list: 'icon_list',
+        button: 'button', icon: 'icon', 'module:motion': 'motion'
     };
 
     var studioState = {

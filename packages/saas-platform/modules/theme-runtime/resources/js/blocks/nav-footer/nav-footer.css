@@ -611,3 +611,12 @@ nav.tb-nav-footer-cols {
         text-decoration: underline;
     }
 }
+
+.tb-nav-footer[dir="ltr"] {
+    direction: ltr;
+    text-align: left;
+}
+.tb-nav-footer[dir="rtl"] {
+    direction: rtl;
+    text-align: right;
+}

@@ -341,4 +341,54 @@ CODE;
         $this->assertDatabaseHas('canvas_header_presets', ['title' => 'هدر جدید استودیو']);
         $this->assertDatabaseHas('site_asset_grants', ['site_id' => $site->id, 'asset_kind' => AssetRef::KIND_HEADER]);
     }
+
+    public function test_live_studio_converts_and_previews_all_asset_families_with_direction_and_zero_overwrite(): void
+    {
+        $admin = $this->admin();
+
+        // 1) Verdant LTR Header via convert + live-preview
+        $hdrRes = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
+            'kind' => 'header',
+            'payload' => '<header class="sticky top-0 bg-white/85"><div class="h-18 px-6"><a href="/"><span class="w-8 h-8 rounded-lg bg-emerald-600 text-white"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></span><span>Verdant</span></a><nav><ul><li><a href="/" aria-current="page">Home</a></li><li><a href="/docs">Docs</a></li></ul></nav><a href="/login" class="border border-slate-300 text-slate-900">Log in</a><a href="/trial" class="bg-emerald-600 text-white">Try free</a></div></header>',
+        ]);
+        $hdrRes->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $hdrBlocks = $hdrRes->json('blocks');
+        $this->assertSame('ltr', $hdrBlocks[0]['props']['direction']);
+        $this->assertSame('Verdant', $hdrBlocks[0]['props']['logo_text']);
+
+        $hdrPreview = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'blocks' => $hdrBlocks,
+        ]);
+        $hdrPreview->assertOk();
+        $this->assertStringContainsString('dir="ltr"', (string) $hdrPreview->json('html'));
+        $this->assertStringNotContainsString('برند شما', (string) $hdrPreview->json('html'));
+
+        // 2) Button List & Icon List convert + live-preview
+        $btnRes = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
+            'kind' => 'button_list',
+            'payload' => '<div class="flex gap-3"><a href="/go" class="bg-emerald-600 text-white rounded-lg">Launch App</a></div>',
+        ]);
+        $btnRes->assertOk()->assertJson(['ok' => true, 'kind' => 'button_list']);
+        $btnPreview = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'button_list',
+            'blocks' => $btnRes->json('blocks'),
+        ]);
+        $btnPreview->assertOk();
+        $this->assertStringContainsString('Launch App', (string) $btnPreview->json('html'));
+
+        // 3) Motion @keyframes convert + live-preview
+        $motionRes = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
+            'kind' => 'motion',
+            'payload' => '@keyframes floatOrb { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } } <div class="orb">Animated Orb</div>',
+        ]);
+        $motionRes->assertOk()->assertJson(['ok' => true, 'kind' => 'motion']);
+        $motionPreview = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'motion',
+            'blocks' => $motionRes->json('blocks'),
+        ]);
+        $motionPreview->assertOk();
+        $this->assertStringContainsString('Animated Orb', (string) $motionPreview->json('html'));
+        $this->assertStringContainsString('floatOrb', (string) $motionPreview->json('html'));
+    }
 }

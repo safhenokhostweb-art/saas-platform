@@ -42,11 +42,7 @@ final class HeaderDataResolver
 
         // ─── 1. Brand & Logo ──────────────────────────────────────────────────
         $siteName = self::safeString($context['site_name'] ?? 'برند شما', 'برند شما');
-        $logoText = trim(self::safeString($props['logo_text'] ?? $props['brand_name'] ?? $props['brandName'] ?? ''));
-        if ($logoText === '') {
-            $logoText = $siteName;
-        }
-
+        $logoSvg = trim(self::safeString($props['logo_svg'] ?? ''));
         $logoUrl = self::safeString($props['logo_url'] ?? $props['home_url'] ?? $props['homeUrl'] ?? '/', '/');
         $desktopLogoImage = self::safeString($props['logo_image'] ?? '');
         // If logo_url was passed as an image (like in header_glass_nimbus), treat it as image if it looks like one
@@ -57,11 +53,17 @@ final class HeaderDataResolver
             $desktopLogoImage = self::safeString($props['logoUrl']);
         }
 
+        $hasExplicitLogoText = array_key_exists('logo_text', $props) || array_key_exists('brand_name', $props) || array_key_exists('brandName', $props);
+        $logoText = trim(self::safeString($props['logo_text'] ?? $props['brand_name'] ?? $props['brandName'] ?? ''));
+        if ($logoText === '' && $logoSvg === '' && $desktopLogoImage === '' && !$hasExplicitLogoText) {
+            $logoText = $siteName;
+        }
+
         $mobileLogoImage = self::safeString($props['mobile_logo'] ?? '');
         $logoAlt = self::safeString($props['logo_alt'] ?? $logoText, $logoText);
         $logoHeight = (int) ($props['logo_height'] ?? 40);
         $mobileLogoHeight = (int) ($props['logo_height_mobile'] ?? 32);
-        $logoBadgeSymbol = self::safeString($props['logo_badge_symbol'] ?? '◆', '◆');
+        $logoBadgeSymbol = self::safeString($props['logo_badge_symbol'] ?? '');
         $logoIcon = trim(self::safeString($props['logo_icon'] ?? ''));
         $logoTextAccent = trim(self::safeString($props['logo_text_accent'] ?? ''));
         $logoTagline = trim(self::safeString($props['logo_tagline'] ?? ''));
@@ -164,6 +166,7 @@ final class HeaderDataResolver
         return [
             'brand' => [
                 'name' => $logoText,
+                'svg' => $logoSvg,
                 'url' => $logoUrl,
                 'image' => $desktopLogoImage,
                 'mobile_image' => $mobileLogoImage,
@@ -171,6 +174,8 @@ final class HeaderDataResolver
                 'height' => $logoHeight,
                 'mobile_height' => $mobileLogoHeight,
                 'badge_symbol' => $logoBadgeSymbol,
+                'badge_bg' => (string) ($props['logo_badge_bg'] ?? ''),
+                'badge_color' => (string) ($props['logo_badge_color'] ?? ''),
                 'icon' => $logoIcon,
                 'accent' => $logoTextAccent,
                 'tagline' => $logoTagline,
@@ -501,7 +506,7 @@ final class HeaderDataResolver
                 'icon' => $icon,
                 'target' => $target,
                 'children' => is_array($link['children'] ?? null) ? self::normalizeTreeItems($link['children'], $currentUrl) : ($link['children'] ?? []),
-                'is_active' => self::isUrlActive($url, $currentUrl),
+                'is_active' => !empty($link['active']) || !empty($link['is_active']) || self::isUrlActive($url, $currentUrl),
             ]);
         }
 

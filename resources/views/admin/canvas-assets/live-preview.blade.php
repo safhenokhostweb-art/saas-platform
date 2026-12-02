@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="fa" dir="rtl" data-theme="{{ $theme }}">
+<html lang="{{ ($direction ?? 'rtl') === 'ltr' ? 'en' : 'fa' }}" dir="{{ ($direction ?? 'rtl') === 'ltr' ? 'ltr' : 'rtl' }}" data-theme="{{ $theme }}">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -154,7 +154,7 @@ html[data-theme="dark"] .tb-live-demo-card { background: #111827; border-color: 
 @if($kind === 'footer')
     @include('admin.canvas-assets.partials.live-demo-content')
 {!! $body !!}
-@elseif(in_array($kind, ['header', 'section'], true))
+@elseif(in_array($kind, ['header', 'section', 'slider'], true))
 {!! $body !!}
 @include('admin.canvas-assets.partials.live-demo-content')
 @else

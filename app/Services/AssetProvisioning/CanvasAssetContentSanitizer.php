@@ -466,7 +466,7 @@ class CanvasAssetContentSanitizer
                 continue;
             }
 
-            $normalized[] = [
+                $normalized[] = [
                 'label' => $label,
                 'url' => $this->sanitizeUrl($link['url'] ?? '#'),
                 'icon' => $this->mapIcon($link['icon'] ?? ''),
@@ -474,5 +474,60 @@ class CanvasAssetContentSanitizer
         }
 
         return $normalized;
+    }
+
+    /**
+     * Sanitize inline SVG geometry for brand logos and custom icons without
+     * letting cleanText() strip the SVG elements.
+     */
+    public function cleanSvg(mixed $value, int $maxLength = 65535): string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return '';
+        }
+
+        if (! preg_match('/<svg\b[^>]*>.*?<\/svg>/is', $value, $match)) {
+            return '';
+        }
+
+        $svg = $match[0];
+        $svg = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $svg) ?? '';
+        $svg = preg_replace('/<foreignObject\b[^>]*>.*?<\/foreignObject>/is', '', $svg) ?? $svg;
+        $svg = preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $svg) ?? $svg;
+        $svg = preg_replace('/\b(?:href|xlink:href|src)\s*=\s*(?:"\s*(?:javascript|vbscript|data:text\/html)[^"]*"|\'\s*(?:javascript|vbscript|data:text\/html)[^\']*\')/i', '', $svg) ?? $svg;
+        $svg = trim($svg);
+
+        if (mb_strlen($svg) > $maxLength) {
+            return '';
+        }
+
+        return $svg;
+    }
+
+    /**
+     * Auto-detect reading direction from authored text / markup.
+     * Explicit dir="ltr" or dir="rtl" in markup wins unless ambiguous.
+     */
+    public function detectDirection(string $text, string $html = ''): string
+    {
+        if ($html !== '' && preg_match('/\bdir\s*=\s*["\'](ltr|rtl)["\']/i', $html, $m)) {
+            return strtolower($m[1]);
+        }
+
+        $plain = trim(strip_tags($text));
+        if ($plain === '' && $html !== '') {
+            $stripped = preg_replace('/<(?:script|style|svg)\b[^>]*>.*?<\/(?:script|style|svg)>/is', ' ', $html) ?? $html;
+            $plain = trim(strip_tags($stripped));
+        }
+
+        if ($plain === '') {
+            return 'rtl';
+        }
+
+        if (preg_match('/[\x{0600}-\x{06FF}\x{FB50}-\x{FDFF}\x{FE70}-\x{FEFF}]/u', $plain) === 1) {
+            return 'rtl';
+        }
+
+        return preg_match('/[A-Za-z]/', $plain) === 1 ? 'ltr' : 'rtl';
     }
 }

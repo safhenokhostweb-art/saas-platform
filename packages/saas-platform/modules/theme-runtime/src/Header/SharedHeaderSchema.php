@@ -27,6 +27,11 @@ final class SharedHeaderSchema
             'logo_height'        => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در دسکتاپ', 'default' => 40, 'min' => 20, 'max' => 120, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'logo_height_mobile' => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در موبایل', 'default' => 32, 'min' => 16, 'max' => 96, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'logo_text'          => ['type' => 'string', 'label' => 'متن / نام برند', 'default' => '', 'group' => 'لوگو و برند'],
+            'logo_svg'           => ['type' => 'textarea', 'label' => 'کد SVG لوگو (اختیاری)', 'default' => '', 'group' => 'لوگو و برند'],
+            'logo_badge_bg'      => ['type' => 'color', 'label' => 'رنگ پس‌زمینه بج لوگو', 'default' => '', 'panel' => 'style', 'group' => 'لوگو و برند'],
+            'logo_badge_color'   => ['type' => 'color', 'label' => 'رنگ آیکون/متن بج لوگو', 'default' => '', 'panel' => 'style', 'group' => 'لوگو و برند'],
+            'logo_badge_radius'  => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه بج لوگو', 'default' => 8, 'min' => 0, 'max' => 48, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
+            'logo_badge_size'    => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه بج لوگو', 'default' => 32, 'min' => 16, 'max' => 80, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'brand_name'         => ['type' => 'string', 'label' => 'نام برند (جایگزین متن لوگو)', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_url'           => ['type' => 'link', 'label' => 'لینک لوگو', 'default' => '/', 'group' => 'لوگو و برند'],
             'logo_badge_symbol'  => ['type' => 'string', 'label' => 'نشان متنی / نماد برند (مانند ◆)', 'default' => '◆', 'group' => 'لوگو و برند'],
@@ -164,6 +169,9 @@ final class SharedHeaderSchema
             'cta_url'            => ['type' => 'link', 'label' => 'لینک دکمه اصلی', 'default' => '/contact', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_icon'           => ['type' => 'icon', 'label' => 'آیکون دکمه اصلی (اختیاری)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اصلی', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'gradient' => 'گرادیانی'], 'default' => 'primary', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
+            'cta_bg_color'       => ['type' => 'color', 'label' => 'رنگ پس‌زمینه دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
+            'cta_text_color'     => ['type' => 'color', 'label' => 'رنگ متن دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
+            'cta_hover_bg_color' => ['type' => 'color', 'label' => 'رنگ هاور دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_color_start'    => ['type' => 'color', 'label' => 'رنگ شروع گرادیان / رنگ اصلی دکمه', 'default' => '#e20c35', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
             'cta_color_end'      => ['type' => 'color', 'label' => 'رنگ پایان گرادیان دکمه', 'default' => '#c4008d', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
 
@@ -173,6 +181,10 @@ final class SharedHeaderSchema
             'secondary_url'      => ['type' => 'link', 'label' => 'آدرس لینک ثانویه', 'default' => '/login', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'cta2_icon'          => ['type' => 'icon', 'label' => 'آیکون دکمه ثانویه (اختیاری)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
             'cta2_style'         => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه ثانویه', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'subtle' => 'ساده'], 'default' => 'outline', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
+            'cta2_bg_color'      => ['type' => 'color', 'label' => 'رنگ پس‌زمینه دکمه ثانویه', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
+            'cta2_text_color'    => ['type' => 'color', 'label' => 'رنگ متن دکمه ثانویه', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
+            'cta2_border_color'  => ['type' => 'color', 'label' => 'رنگ حاشیه دکمه ثانویه', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
+            'cta2_hover_bg_color'=> ['type' => 'color', 'label' => 'رنگ هاور دکمه ثانویه', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta2_text!' => '']],
 
             'show_login_btn'     => ['type' => 'boolean', 'label' => 'نمایش دکمه ورود', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_register_btn'  => ['type' => 'boolean', 'label' => 'نمایش دکمه ثبت‌نام', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
@@ -380,6 +392,8 @@ final class SharedHeaderSchema
             'scrolled_bg_color'     => ['type' => 'color', 'label' => 'رنگ پس‌زمینه پس از اسکرول', 'default' => '', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
             'scrolled_text_color'   => ['type' => 'color', 'label' => 'رنگ متن پس از اسکرول', 'default' => '', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
             'scrolled_box_shadow'   => ['type' => 'shadow', 'label' => 'سایه پس از اسکرول', 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['sticky' => true]],
+            'scroll_progress_enabled' => ['type' => 'boolean', 'label' => 'نمایش نوار پیشرفت اسکرول', 'default' => false, 'panel' => 'advanced', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)'],
+            'scroll_progress_color'   => ['type' => 'color', 'label' => 'رنگ نوار پیشرفت اسکرول', 'default' => '', 'panel' => 'style', 'group' => 'ترانزیشن و رفتار اسکرول (Transitions & Scroll Motion)', 'condition' => ['scroll_progress_enabled' => true]],
 
             // Advanced: Mobile Menu (Drawer / Popover)
             'burger_breakpoint'     => ['type' => 'select', 'label' => 'نمایش منوی همبرگری', 'options' => ['mobile' => 'موبایل (کمتر از ۷۶۸ پیکسل)', 'tablet' => 'تبلت و موبایل (کمتر از ۱۰۲۴ پیکسل)', 'always' => 'همیشه', 'never' => 'هرگز'], 'default' => 'mobile', 'panel' => 'advanced', 'group' => 'منوی موبایل'],
@@ -394,6 +408,7 @@ final class SharedHeaderSchema
             // Advanced: Order & A11y
             'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'], 'group' => 'چیدمان'],
             'menu_aria_label'       => ['type' => 'string', 'label' => 'نام منو برای صفحه‌خوان', 'default' => 'منوی اصلی', 'panel' => 'advanced', 'group' => 'دسترس‌پذیری'],
+            'direction'             => ['type' => 'select', 'ui' => 'segmented', 'label' => 'جهت چیدمان', 'options' => ['rtl' => 'راست‌به‌چپ (RTL)', 'ltr' => 'چپ‌به‌راست (LTR)'], 'default' => 'rtl', 'panel' => 'advanced', 'group' => 'دسترس‌پذیری'],
 
             // ─── Advanced: authored CSS (ADR-091 skin-scoped isolation) ───────
             // The importer keeps the source stylesheet here instead of

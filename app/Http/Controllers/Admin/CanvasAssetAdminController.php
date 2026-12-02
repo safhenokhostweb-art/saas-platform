@@ -1808,7 +1808,7 @@ class CanvasAssetAdminController extends Controller
     public function convertPayload(Request $request, CanvasAssetPayloadNormalizer $normalizer): JsonResponse
     {
         $data = $request->validate([
-            'kind' => ['nullable', Rule::in(['header', 'footer', 'section'])],
+            'kind' => ['nullable', Rule::in(['auto', 'header', 'footer', 'section', 'slider', 'button_list', 'icon_list', 'button', 'icon', 'motion'])],
             'payload' => 'nullable|string',
             'html' => 'nullable|string',
             'css' => 'nullable|string',
@@ -1877,7 +1877,7 @@ class CanvasAssetAdminController extends Controller
     // exactly like customer-site's Canvas editor does.
     // ─────────────────────────────────────────────────────────────
 
-    private const STUDIO_KINDS = ['header', 'footer', 'section', 'button', 'icon', 'motion'];
+    private const STUDIO_KINDS = ['header', 'footer', 'section', 'slider', 'button_list', 'icon_list', 'button', 'icon', 'motion'];
 
     /**
      * POST /admin/canvas-assets/live-preview
@@ -1909,14 +1909,17 @@ class CanvasAssetAdminController extends Controller
         try {
             [$blocks, $source, $warnings] = $this->studioBlocks($normalizer, $data, $kind);
 
-            $body = match ($kind) {
-                'button', 'icon', 'motion' => $this->studioAssetBody($kind, (string) ($data['preview_html'] ?? '')),
-                default => $this->renderStudioBlocks($blocks),
-            };
+            $body = (in_array($kind, ['button', 'icon', 'motion'], true) && $blocks === [])
+                ? $this->studioAssetBody($kind, (string) ($data['preview_html'] ?? ''))
+                : $this->renderStudioBlocks($blocks);
+
+            $rawDir = $blocks[0]['props']['direction'] ?? $blocks[0]['props']['motion_params']['direction'] ?? 'rtl';
+            $direction = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';
 
             $html = view('admin.canvas-assets.live-preview', [
                 'kind' => $kind,
                 'body' => $body,
+                'direction' => $direction,
                 'theme' => $theme,
                 'viewport' => $viewport,
                 'blocks' => $blocks,
@@ -2229,9 +2232,6 @@ class CanvasAssetAdminController extends Controller
      */
     private function studioBlocks(CanvasAssetPayloadNormalizer $normalizer, array $data, string $kind): array
     {
-        if ($kind === 'motion') {
-            return [[], 'motion', []];
-        }
 
         if (in_array($kind, ['button', 'icon'], true)) {
             return [[], 'studio', []];
@@ -2280,8 +2280,12 @@ class CanvasAssetAdminController extends Controller
         $type = match ($kind) {
             'footer' => 'nav_footer',
             'section' => 'section',
+            'slider' => 'slider',
+            'button_list' => 'button_list',
+            'icon_list' => 'icon_list',
             'button' => 'button',
             'icon' => 'icon',
+            'motion' => 'module:motion',
             default => 'nav_header',
         };
 

@@ -751,17 +751,23 @@ class BlockRenderer
     protected function renderSection(array $props, string $inner, string $id): string
     {
         $padding = $this->spacingClass($props['padding'] ?? 'md');
-        $bg = $this->escapeAttr($props['background'] ?? 'transparent');
+        $rawBg = trim($this->stringify($props['background'] ?? 'transparent'));
+        $bg = $this->escapeAttr($rawBg !== '' ? $rawBg : 'transparent');
+        $isCssGradient = preg_match('/^(?:linear|radial|conic)-gradient\(/i', $rawBg) === 1
+            && !preg_match('/[;{}]|\b(?:expression|javascript)\b/i', $rawBg);
         // Phase 0.5: a token reference or rgba() from the colour control is a
         // colour, not a class name (it used to become `tb-bg-var(--…)`).
-        $bgColor = (!str_starts_with($bg, '#') && !preg_match('/^[a-z][a-z0-9-]*$/', $bg))
+        $bgColor = (!$isCssGradient && !str_starts_with($bg, '#') && !preg_match('/^[a-z][a-z0-9-]*$/', $bg))
             ? $this->cssColor($props['background'] ?? null, '') : '';
-        if ($bgColor !== '') {
+        if ($isCssGradient || $bgColor !== '') {
             $bg = 'transparent';
         }
         $bgImg = $this->escapeAttr($props['background_image'] ?? '');
         $useContainer = ($props['container'] ?? true);
         $inlineStyles = [];
+        if ($isCssGradient) {
+            $inlineStyles[] = 'background:' . $this->escapeAttr($rawBg);
+        }
         if ($bgImg) {
             $inlineStyles[] = "background-image: url({$bgImg})";
             $inlineStyles[] = "background-size: cover";
@@ -791,11 +797,14 @@ class BlockRenderer
         if (($effectsStyle['hover'] ?? null) === 'lift') {
             $class .= " tb-hover-lift";
         }
+        $rawDir = $props['direction'] ?? '';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : '';
+        $dirAttr = $dir !== '' ? ' dir="' . $dir . '"' : '';
         $styleAttr = $inlineStyles ? ' style="' . implode(';', $inlineStyles) . '"' : '';
         $open = $useContainer ? '<div class="tb-container">' : '';
         $close = $useContainer ? '</div>' : '';
         $customCssStyle = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
-        return $customCssStyle . "<section id=\"tb-{$id}\" class=\"{$class}\"{$styleAttr}><div class=\"tb-section-inner\">{$open}{$inner}{$close}</div></section>";
+        return $customCssStyle . "<section id=\"tb-{$id}\" class=\"{$class}\"{$dirAttr}{$styleAttr}><div class=\"tb-section-inner\">{$open}{$inner}{$close}</div></section>";
     }
 
     protected function renderContainer(array $props, string $inner, string $id): string
@@ -1548,7 +1557,14 @@ class BlockRenderer
             ]
         );
 
-        return $boxed ? "<div class=\"tb-slider-box\">{$carousel}</div>" : $carousel;
+        $customCssStyle = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
+        $rawDir = $props['direction'] ?? '';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : '';
+        $html = $boxed ? "<div class=\"tb-slider-box\">{$carousel}</div>" : $carousel;
+        if ($dir !== '' && $html !== '') {
+            $html = "<div dir=\"{$dir}\">{$html}</div>";
+        }
+        return $customCssStyle . $html;
     }
 
     /**
@@ -1629,7 +1645,13 @@ class BlockRenderer
 
     protected function renderIconBox(array $props, string $inner, string $id): string
     {
-        $icon = $this->iconHtml($props['icon'] ?? '');
+        $svgSnapshot = trim($this->stringify($props['svg_snapshot'] ?? ''));
+        $icon = $svgSnapshot !== ''
+            ? $this->isolateAndSanitizeSvg($svgSnapshot, $id . '-icon')
+            : '';
+        if ($icon === '') {
+            $icon = $this->iconHtml($props['icon'] ?? '');
+        }
         $title = $this->escape($props['title'] ?? '');
         $text = $this->escape($props['text'] ?? '');
         $url = $this->linkHref($props['link'] ?? '', '');
@@ -1878,6 +1900,145 @@ class BlockRenderer
         }
 
         return "<a id=\"tb-{$id}\" href=\"{$url}\" class=\"{$customClasses}\"{$inlineStyle}{$ea}{$dataAttrs}>{$text}</a>";
+    }
+
+    protected function renderButtonList(array $props, string $inner, string $id): string
+    {
+        $items = is_array($props['items'] ?? null) ? $props['items'] : [];
+        $layout = in_array($props['layout'] ?? 'row', ['row', 'column', 'wrap'], true) ? $props['layout'] : 'row';
+        $alignMap = ['start' => 'flex-start', 'center' => 'center', 'end' => 'flex-end'];
+        $alignKey = in_array($props['align'] ?? 'start', ['start', 'center', 'end'], true) ? $props['align'] : 'start';
+        $justify = $alignMap[$alignKey];
+        $gapRaw = trim($this->stringify($props['gap'] ?? '12px'));
+        $gap = preg_match('/^\d+(?:\.\d+)?(?:px|rem|em|%)$/', $gapRaw) === 1 ? $gapRaw : '12px';
+        $rawDir = $props['direction'] ?? 'rtl';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';
+        $transMs = max(0, min(2000, (int) ($props['transition_duration'] ?? 200)));
+
+        $customCss = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
+        $extraCss = '';
+        $btnsHtml = '';
+        foreach ($items as $idx => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $text = $this->escape($item['text'] ?? '');
+            $url = $this->linkHref($item['url'] ?? '#', '#');
+            $style = in_array($item['style'] ?? 'primary', ['primary', 'secondary', 'outline', 'ghost'], true)
+                ? $item['style'] : 'primary';
+            $svgSnapshot = trim($this->stringify($item['svg_snapshot'] ?? ''));
+            $iconHtml = $svgSnapshot !== ''
+                ? $this->isolateAndSanitizeSvg($svgSnapshot, $id . '-btn-' . $idx)
+                : '';
+            if ($iconHtml === '' && trim($this->stringify($item['icon'] ?? '')) !== '') {
+                $iconHtml = $this->iconHtml($item['icon']);
+            }
+            if ($text === '' && $iconHtml === '') {
+                continue;
+            }
+
+            $btnStyles = ["display:inline-flex", "align-items:center", "gap:0.5rem", "transition:all {$transMs}ms ease"];
+            $bg = $this->cssColor($item['bg_color'] ?? null, '');
+            $fg = $this->cssColor($item['text_color'] ?? null, '');
+            $border = $this->cssColor($item['border_color'] ?? null, '');
+            $radius = trim($this->stringify($item['border_radius'] ?? ''));
+            if ($bg !== '') {
+                $btnStyles[] = 'background:' . $this->escapeAttr($bg);
+            }
+            if ($fg !== '') {
+                $btnStyles[] = 'color:' . $this->escapeAttr($fg);
+            }
+            if ($border !== '') {
+                $btnStyles[] = 'border:1px solid ' . $this->escapeAttr($border);
+            }
+            if ($radius !== '' && preg_match('/^\d+(?:\.\d+)?(?:px|rem|em|%)$/', $radius) === 1) {
+                $btnStyles[] = 'border-radius:' . $this->escapeAttr($radius);
+            }
+
+            $hoverBg = $this->cssColor($item['hover_bg_color'] ?? null, '');
+            $hoverFg = $this->cssColor($item['hover_text_color'] ?? null, '');
+            $itemClass = 'tb-btn tb-btn-' . $style . ' tb-button-list-item tb-button-list-item--' . $idx;
+            if ($hoverBg !== '' || $hoverFg !== '') {
+                $decl = ($hoverBg !== '' ? 'background:' . $this->escapeAttr($hoverBg) . ';' : '')
+                    . ($hoverFg !== '' ? 'color:' . $this->escapeAttr($hoverFg) . ';' : '');
+                $extraCss .= "#tb-{$id} .tb-button-list-item--{$idx}:hover{{$decl}}";
+            }
+
+            $iconWrap = $iconHtml !== '' ? '<span class="tb-button-list-icon" aria-hidden="true">' . $iconHtml . '</span>' : '';
+            $labelWrap = $text !== '' ? '<span>' . $text . '</span>' : '';
+            $btnsHtml .= '<a href="' . $url . '" class="' . $itemClass . '" style="' . implode(';', $btnStyles) . '">' . $iconWrap . $labelWrap . '</a>';
+        }
+
+        if ($extraCss !== '') {
+            $customCss .= '<style>' . $extraCss . '</style>';
+        }
+        $flexDir = $layout === 'column' ? 'column' : 'row';
+        $flexWrap = $layout === 'row' ? 'nowrap' : 'wrap';
+        $wrapStyle = "display:flex;flex-direction:{$flexDir};flex-wrap:{$flexWrap};gap:{$gap};justify-content:{$justify};align-items:center;";
+        return $customCss . "<div id=\"tb-{$id}\" class=\"tb-button-list tb-button-list--{$layout} tb-align-{$alignKey}\" dir=\"{$dir}\" style=\"{$wrapStyle}\">{$btnsHtml}</div>";
+    }
+
+    protected function renderIconList(array $props, string $inner, string $id): string
+    {
+        $items = is_array($props['items'] ?? null) ? $props['items'] : [];
+        $layout = in_array($props['layout'] ?? 'vertical', ['vertical', 'horizontal', 'grid'], true)
+            ? $props['layout'] : 'vertical';
+        $cols = max(1, min(6, (int) ($props['columns'] ?? 3)));
+        $gapRaw = trim($this->stringify($props['gap'] ?? '12px'));
+        $gap = preg_match('/^\d+(?:\.\d+)?(?:px|rem|em|%)$/', $gapRaw) === 1 ? $gapRaw : '12px';
+        $iconSizeRaw = trim($this->stringify($props['icon_size'] ?? '20px'));
+        $iconSize = preg_match('/^\d+(?:\.\d+)?(?:px|rem|em)$/', $iconSizeRaw) === 1 ? $iconSizeRaw : '20px';
+        $iconRadiusRaw = trim($this->stringify($props['icon_radius'] ?? '8px'));
+        $iconRadius = preg_match('/^\d+(?:\.\d+)?(?:px|rem|em|%)$/', $iconRadiusRaw) === 1 ? $iconRadiusRaw : '8px';
+        $rawDir = $props['direction'] ?? 'rtl';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';
+
+        $customCss = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
+        $itemsHtml = '';
+        foreach ($items as $idx => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = $this->escape($item['label'] ?? ($item['text'] ?? ''));
+            $desc = $this->escape($item['description'] ?? '');
+            $url = $this->linkHref($item['url'] ?? '', '');
+            $svgSnapshot = trim($this->stringify($item['svg_snapshot'] ?? ''));
+            $iconHtml = $svgSnapshot !== ''
+                ? $this->isolateAndSanitizeSvg($svgSnapshot, $id . '-ico-' . $idx)
+                : '';
+            if ($iconHtml === '' && trim($this->stringify($item['icon'] ?? '')) !== '') {
+                $iconHtml = $this->iconHtml($item['icon']);
+            }
+            if ($label === '' && $iconHtml === '') {
+                continue;
+            }
+            $icoFg = $this->cssColor($item['icon_color'] ?? null, '');
+            $icoBg = $this->cssColor($item['icon_bg_color'] ?? null, '');
+            $txtFg = $this->cssColor($item['text_color'] ?? null, '');
+            $badgeStyle = "display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:calc({$iconSize} + 12px);height:calc({$iconSize} + 12px);border-radius:{$iconRadius};";
+            if ($icoFg !== '') {
+                $badgeStyle .= 'color:' . $this->escapeAttr($icoFg) . ';';
+            }
+            if ($icoBg !== '') {
+                $badgeStyle .= 'background:' . $this->escapeAttr($icoBg) . ';';
+            }
+            $icoEl = $iconHtml !== '' ? "<span class=\"tb-icon-list-badge\" style=\"{$badgeStyle}\" aria-hidden=\"true\">{$iconHtml}</span>" : '';
+            $textStyle = $txtFg !== '' ? ' style="color:' . $this->escapeAttr($txtFg) . '"' : '';
+            $body = $icoEl . "<span class=\"tb-icon-list-body\"{$textStyle}><span class=\"tb-icon-list-label\">{$label}</span>"
+                . ($desc !== '' ? "<span class=\"tb-icon-list-desc\">{$desc}</span>" : '')
+                . '</span>';
+            $itemContent = $url !== ''
+                ? "<a href=\"{$url}\" class=\"tb-icon-list-link\" style=\"display:inline-flex;align-items:center;gap:0.625rem;text-decoration:none;color:inherit;\">{$body}</a>"
+                : "<span class=\"tb-icon-list-row\" style=\"display:inline-flex;align-items:center;gap:0.625rem;\">{$body}</span>";
+            $itemsHtml .= "<li class=\"tb-icon-list-item tb-icon-list-item--{$idx}\">{$itemContent}</li>";
+        }
+
+        $containerStyle = match ($layout) {
+            'grid' => "list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat({$cols},minmax(0,1fr));gap:{$gap};",
+            'horizontal' => "list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;align-items:center;gap:{$gap};",
+            default => "list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:{$gap};",
+        };
+        return $customCss . "<ul id=\"tb-{$id}\" class=\"tb-icon-list tb-icon-list--{$layout}\" dir=\"{$dir}\" style=\"{$containerStyle}\">{$itemsHtml}</ul>";
     }
 
     protected function renderDivider(array $props, string $inner, string $id): string
@@ -2304,6 +2465,18 @@ class BlockRenderer
 
     protected function renderModulePlaceholder(string $type, array $props, string $id): string
     {
+        if ($type === 'module:motion') {
+            $motionParams = is_array($props['motion_params'] ?? null) ? $props['motion_params'] : [];
+            $motionHtml = trim($this->stringify($motionParams['html'] ?? ''));
+            $motionCss = trim($this->stringify($motionParams['custom_css'] ?? ($props['custom_css'] ?? '')));
+            if ($motionHtml !== '' || $motionCss !== '') {
+                $cleanMotion = preg_replace('/<script\b[^>]*>.*?<\/script>/is', '', $motionHtml) ?? '';
+                $cleanMotion = preg_replace('/\s+on[a-z]+\s*=\s*("[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $cleanMotion) ?? $cleanMotion;
+                $scopedCss = Header\HeaderCustomCss::render('tb-' . $id, $motionCss);
+                return $scopedCss . '<div id="tb-' . $this->escapeAttr($id) . '" class="tb-motion-block" data-module-block="module:motion">' . $cleanMotion . '</div>';
+            }
+        }
+
         $moduleLabels = BlockRegistry::all();
         $def = $moduleLabels[$type] ?? null;
         $name = $def['name'] ?? $type;
@@ -4791,6 +4964,9 @@ class BlockRenderer
         $escapedLogoText = $this->escape($logoText);
         $badgeSymbol = trim($this->stringify($props['logo_badge_symbol'] ?? ''));
         $badgeSymbolHtml = $badgeSymbol !== '' ? '<span class="tb-nav-header-logo-badge tb-header-nimbus__badge" aria-hidden="true">' . $this->escape($badgeSymbol) . '</span>' : '';
+        $logoSvgRaw = trim($this->stringify($props['logo_svg'] ?? ''));
+        $logoSvgSanitized = $logoSvgRaw !== '' ? $this->isolateAndSanitizeSvg($logoSvgRaw, $safeId . '-logo', $logoText !== '' ? $logoText : null) : '';
+        $badgeSvgHtml = $logoSvgSanitized !== '' ? '<span class="tb-nav-header-logo-badge tb-nav-header-logo-badge--svg" aria-hidden="true">' . $logoSvgSanitized . '</span>' : '';
         $logoAlt = $this->escapeAttr($props['logo_alt'] ?? ($logoText !== '' ? $logoText : 'لوگو'));
         $logoUrl = $this->linkHref($props['logo_url'] ?? ($props['home_url'] ?? '/'), '/');
         $desktopLogoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
@@ -4814,10 +4990,10 @@ class BlockRenderer
             $logoImageHtml = '<img src="' . $desktopLogoImage . '" alt="' . $logoAlt . '" class="tb-nav-header-logo-img' . $logoAnimClass . '"' . $animDurStyle . ' height="' . $logoHeight . '" decoding="async">';
         }
         $siteLogoHtml = '';
-        if ($logoImageHtml === '' && $logoText === '' && is_string($this->context['site_logo_html'] ?? null)) {
+        if ($logoImageHtml === '' && $badgeSvgHtml === '' && $logoText === '' && is_string($this->context['site_logo_html'] ?? null)) {
             $siteLogoHtml = $this->context['site_logo_html'];
         }
-        if ($logoImageHtml === '' && $logoText === '' && $siteLogoHtml === '') {
+        if ($logoImageHtml === '' && $badgeSvgHtml === '' && $logoText === '' && $siteLogoHtml === '') {
             if (class_exists('\Illuminate\Support\Facades\View') && \Illuminate\Support\Facades\View::exists('components.site-brand')) {
                 $siteLogoHtml = \Illuminate\Support\Facades\View::make('components.site-brand', [
                     'class' => 'tb-nav-header-logo',
@@ -4852,21 +5028,22 @@ class BlockRenderer
         $logoIconName = trim($this->stringify($props['logo_icon'] ?? ''));
         $logoAccent = $this->escape(mb_substr(trim($this->stringify($props['logo_text_accent'] ?? '')), 0, 60));
         $logoTagline = $this->escape(mb_substr(trim($this->stringify($props['logo_tagline'] ?? '')), 0, 90));
+        $effectiveBadgeHtml = $desktopLogoImage === '' ? ($badgeSvgHtml !== '' ? $badgeSvgHtml : $badgeSymbolHtml) : '';
         $logoLockup = $logoText !== '' && ($logoIconName !== '' || $logoAccent !== '' || $logoTagline !== '');
         if ($logoLockup) {
             $desktopLogoContent = $logoImageHtml
-                . ($badgeSymbolHtml !== '' && $desktopLogoImage === '' ? $badgeSymbolHtml : '')
-                . ($desktopLogoImage === '' && $logoIconName !== '' ? '<span class="tb-nav-header-logo-icon' . $logoAnimClass . '"' . $animDurStyle . ' aria-hidden="true">' . $this->iconHtml($logoIconName) . '</span>' : '')
+                . $effectiveBadgeHtml
+                . ($desktopLogoImage === '' && $badgeSvgHtml === '' && $logoIconName !== '' ? '<span class="tb-nav-header-logo-icon' . $logoAnimClass . '"' . $animDurStyle . ' aria-hidden="true">' . $this->iconHtml($logoIconName) . '</span>' : '')
                 . '<span class="tb-nav-header-logo-text tb-nav-header-logo-lockup">'
                 . '<span class="tb-nav-header-logo-title">' . $escapedLogoText . ($logoAccent !== '' ? ' <span class="tb-nav-header-logo-accent">' . $logoAccent . '</span>' : '') . '</span>'
                 . ($logoTagline !== '' ? '<span class="tb-nav-header-logo-tagline">' . $logoTagline . '</span>' : '')
                 . '</span>';
         } else {
             $desktopLogoContent = $logoImageHtml
-                . ($badgeSymbolHtml !== '' && $desktopLogoImage === '' ? $badgeSymbolHtml : '')
-                . ($logoIconName !== '' && $desktopLogoImage === '' ? '<span class="tb-nav-header-logo-icon' . $logoAnimClass . '"' . $animDurStyle . ' aria-hidden="true">' . $this->iconHtml($logoIconName) . '</span>' : '')
-                . ($escapedLogoText !== '' && $desktopLogoImage !== '' ? '<span class="tb-nav-header-logo-text">' . $escapedLogoText . '</span>' : '')
-                . ($logoImageHtml === '' && $siteLogoHtml === '' ? ($logoIconName !== '' ? '<span class="tb-nav-header-logo-icon' . $logoAnimClass . '"' . $animDurStyle . ' aria-hidden="true">' . $this->iconHtml($logoIconName) . '</span>' : '') . $escapedLogoText : '');
+                . $effectiveBadgeHtml
+                . ($logoIconName !== '' && $desktopLogoImage === '' && $badgeSvgHtml === '' ? '<span class="tb-nav-header-logo-icon' . $logoAnimClass . '"' . $animDurStyle . ' aria-hidden="true">' . $this->iconHtml($logoIconName) . '</span>' : '')
+                . ($escapedLogoText !== '' && ($desktopLogoImage !== '' || $badgeSvgHtml !== '') ? '<span class="tb-nav-header-logo-text">' . $escapedLogoText . '</span>' : '')
+                . ($logoImageHtml === '' && $siteLogoHtml === '' && $badgeSvgHtml === '' ? ($logoIconName !== '' ? '<span class="tb-nav-header-logo-icon' . $logoAnimClass . '"' . $animDurStyle . ' aria-hidden="true">' . $this->iconHtml($logoIconName) . '</span>' : '') . $escapedLogoText : '');
         }
         $desktopLogo = '';
         if ($siteLogoHtml !== '') {
@@ -5431,6 +5608,12 @@ class BlockRenderer
             $colorVars .= ";--color-tgn01-cta1:{$cta1};--color-tgn01-cta2:{$cta2};--color-tgn01-ink:{$ink};--tgn01-glass-blur:{$blurVal}px;--tgn01-glass-top:{$offsetVal}px;--tgn01-glass-bg:{$background};--tgn01-glass-shadow:{$glassShadow};--tgn01-glass-z:{$zIndex};--tgn01-glass-radius:{$radius};--tgn01-glass-min-h:{$minHeight};--tgn01-glass-border-w:{$borderWidth};--tgn01-glass-border-c:{$borderColor};--tgn01-glass-text:{$textColor};{$scrolledBgVar}";
         }
 
+        $rawDir = $props['direction'] ?? 'rtl';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';
+        $scrollProgressHtml = $this->flag($props['scroll_progress_enabled'] ?? false)
+            ? '<div class="tb-hdr-scroll-progress" aria-hidden="true"><span class="tb-hdr-scroll-progress-bar"></span></div>'
+            : '';
+
         if ($isCurved) {
             $curvedBody = $this->renderCurvedNavHeaderBody(
                 $props,
@@ -5456,9 +5639,10 @@ class BlockRenderer
 
             return $headerStyle['style']
                 . $customCssStyle
-                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
+                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
                 . '<div class="' . $rootClass . '">'
                 . $curvedBody
+                . $scrollProgressHtml
                 . '</div></div>'
                 . $searchAssets
                 . $scripts;
@@ -5466,14 +5650,14 @@ class BlockRenderer
 
         return $headerStyle['style']
             . $customCssStyle
-            . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="rtl" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
+            . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
             . '<div class="' . $rootClass . '">'
             . $topbarHtml
             . '<div class="tb-nav-header-inner">'
             . $orderedInner
             // The backdrop is pointer-only: the drawer's own close button is the keyboard path.
             . ($hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>' : '')
-            . '</div></div></div>'
+            . '</div>' . $scrollProgressHtml . '</div></div>'
             . $searchAssets
             . $scripts;
     }
@@ -5935,6 +6119,8 @@ class BlockRenderer
         $copyright = $this->escape($props['copyright'] ?? '');
         $tagline   = $this->escape($props['tagline'] ?? '');
         $logoText  = $this->escape($props['logo_text'] ?? '');
+        $logoSvgRaw = trim($this->stringify($props['logo_svg'] ?? ''));
+        $logoSvgHtml = $logoSvgRaw !== '' ? $this->isolateAndSanitizeSvg($logoSvgRaw, $id . '-footer-logo', $logoText !== '' ? $logoText : null) : '';
 
         $rawColumns = $props['columns'] ?? [];
         $columns    = is_array($rawColumns) ? $rawColumns : [];
@@ -6009,9 +6195,9 @@ class BlockRenderer
         $showBottom  = filter_var($props['show_bottom'] ?? true, FILTER_VALIDATE_BOOLEAN);
         $showSocial  = filter_var($props['show_social'] ?? true, FILTER_VALIDATE_BOOLEAN);
 
-        $brandHtml = ($showBrand && ($logoText || $tagline))
+        $brandHtml = ($showBrand && ($logoSvgHtml !== '' || $logoText || $tagline))
             ? "<div class=\"tb-nav-footer-brand\" data-widget-slot=\"brand\">"
-            . ($logoText ? "<p class=\"tb-nav-footer-logo\">{$logoText}</p>" : '')
+            . ($logoSvgHtml !== '' || $logoText ? "<p class=\"tb-nav-footer-logo\" style=\"display:inline-flex;align-items:center;gap:0.625rem;\">{$logoSvgHtml}" . ($logoText ? "<span>{$logoText}</span>" : '') . "</p>" : '')
             . ($tagline ? "<p class=\"tb-nav-footer-tagline\">{$tagline}</p>" : '')
             . "</div>"
             : '';
@@ -6045,8 +6231,11 @@ class BlockRenderer
         // wraps this in its own <footer role="contentinfo">, so the root
         // element here is a plain <div>, not a second nested <footer>.
         $customCssStyle = Header\HeaderCustomCss::render('tb-' . $id, $props['custom_css'] ?? '');
+        $rawDir = $props['direction'] ?? '';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : '';
+        $dirAttr = $dir !== '' ? ' dir="' . $dir . '"' : '';
 
-        return $customCssStyle . "<div id=\"tb-{$id}\" class=\"tb-nav-footer\" {$styleAttr}
+        return $customCssStyle . "<div id=\"tb-{$id}\" class=\"tb-nav-footer\" {$styleAttr}{$dirAttr}
             data-bg-type=\"{$bgType}\"
             data-border-top=\"{$borderTop}\"
             data-box-shadow=\"{$boxShadow}\"

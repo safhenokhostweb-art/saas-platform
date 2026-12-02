@@ -190,6 +190,10 @@ class ElementorToCanvasAdapter
         if ($logoText !== '') {
             $props['logo_text'] = $logoText;
             $props['brand_name'] = $logoText;
+        } else {
+            // Zero-Overwrite: do not fabricate a Persian default logo text when absent.
+            $props['logo_text'] = '';
+            $props['brand_name'] = '';
         }
 
         if ($buttons !== []) {
@@ -203,11 +207,13 @@ class ElementorToCanvasAdapter
             if ($primary['color_start'] !== '') {
                 $props['cta_color_start'] = $primary['color_start'];
                 $props['cta_color_end'] = $primary['color_end'] !== '' ? $primary['color_end'] : $primary['color_start'];
+                $props['cta_bg_color'] = $primary['color_start'];
                 $props['ctaColor'] = $primary['color_start'];
             }
 
             if ($primary['ink_color'] !== '') {
                 $props['ink_color'] = $primary['ink_color'];
+                $props['cta_text_color'] = $primary['ink_color'];
             } elseif (! empty($props['text_color'])) {
                 $props['ink_color'] = $props['text_color'];
             }
@@ -216,10 +222,24 @@ class ElementorToCanvasAdapter
                 $props['cta2_text'] = $buttons[1]['text'];
                 $props['cta2_url'] = $buttons[1]['url'];
                 $props['cta2_style'] = $buttons[1]['style'] === 'gradient' ? 'primary' : $buttons[1]['style'];
+            } else {
+                $props['cta2_text'] = '';
             }
 
             $this->warnings[] = 'دکمهٔ اقدام هدر از فایل استخراج شد: «'.$primary['text'].'».';
+        } else {
+            // Zero-Overwrite: absent CTA buttons stay empty rather than falling
+            // back to SharedHeaderSchema's Persian starter label.
+            $props['cta_text'] = '';
+            $props['ctaLabel'] = '';
+            $props['cta2_text'] = '';
         }
+
+        $directionSample = implode(' ', array_merge(
+            [$logoText, $props['cta_text'] ?? '', $props['cta2_text'] ?? '', $searchPlaceholder],
+            array_column($links, 'label')
+        ));
+        $props['direction'] = $this->sanitizer->detectDirection($directionSample);
 
         if ($mobileDetected) {
             $this->warnings[] = 'تنظیمات منوی موبایل فایل المنتور شناسایی و به کشوی موبایل Canvas نگاشت شد.';
