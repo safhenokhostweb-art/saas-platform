@@ -519,4 +519,114 @@ class CustomerPackageSyncService
             throw new RuntimeException("Generated package zip contains 'public/storage'! Must be excluded: {$zipPath}");
         }
     }
+
+    /**
+     * Self-healing package resolver:
+     * Ensures the registered local .zip exists; if missing (e.g. wiped across deployments),
+     * automatically rebuilds it from the deployed customer-site directory or the latest
+     * valid deployment-system customer-site artifact ZIP, and refreshes DB checksums.
+     */
+    public function ensurePackageFileAvailable(CustomerInstallationPackage $package): ?string
+    {
+        $path = $package->local_path;
+        if (!empty($path) && file_exists($path) && (filesize($path) ?: 0) > 0) {
+            return $path;
+        }
+
+        $destDir = rtrim((string) config('customer_installation.package.local_temp_path', storage_path('app/install-packages')), '/\\');
+        $fallback = $destDir . DIRECTORY_SEPARATOR . 'customer-site-v' . $package->version . '.zip';
+        if (file_exists($fallback) && (filesize($fallback) ?: 0) > 0) {
+            $sha256 = hash_file('sha256', $fallback) ?: $package->sha256;
+            $package->update([
+                'local_path' => $fallback,
+                'sha256'     => $sha256,
+                'size_bytes' => (int) filesize($fallback),
+            ]);
+            return $fallback;
+        }
+
+        // Fallback 1: Rebuild from live deployed customer-site directory
+        $sourcePath = (string) config('customer_installation.package.customer_site_source_path', '/var/www/customer-site');
+        if ($sourcePath !== '' && is_dir($sourcePath)) {
+            try {
+                $wasActive = (bool) $package->is_active;
+                $previousActive = $wasActive ? null : CustomerInstallationPackage::active();
+
+                $rebuilt = $this->syncFromDeployedSite(
+                    sourcePath: $sourcePath,
+                    explicitVersion: $package->version,
+                    force: true
+                );
+
+                if (!$wasActive && $previousActive && $previousActive->id !== $rebuilt->id) {
+                    $previousActive->activate();
+                }
+
+                Log::warning("CustomerPackageSync: Self-healed missing package v{$package->version} from '{$sourcePath}'.", [
+                    'package_id' => $rebuilt->id,
+                    'local_path' => $rebuilt->local_path,
+                    'sha256'     => $rebuilt->sha256,
+                ]);
+
+                return $rebuilt->local_path;
+            } catch (\Throwable $e) {
+                Log::warning("CustomerPackageSync: Source directory rebuild skipped for v{$package->version}: " . $e->getMessage());
+            }
+        }
+
+        // Fallback 2: Restore from latest valid customer-site deployment artifact in deployment-system
+        $artifactsDir = (string) config('customer_installation.package.deployment_artifacts_dir', '/var/www/deployment-system/persistent/storage/app/artifacts/customer-site');
+        if ($artifactsDir !== '' && is_dir($artifactsDir)) {
+            $zips = glob(rtrim($artifactsDir, '/\\') . DIRECTORY_SEPARATOR . '*.zip') ?: [];
+            usort($zips, static fn (string $a, string $b) => filemtime($b) <=> filemtime($a));
+
+            foreach ($zips as $artifactZip) {
+                if ((filesize($artifactZip) ?: 0) <= 0) {
+                    continue;
+                }
+                try {
+                    $this->verifyArchiveIntegrity($artifactZip, 256);
+                    if (!is_dir($destDir) && !@mkdir($destDir, 0775, true) && !is_dir($destDir)) {
+                        continue;
+                    }
+                    $tmpTarget = $destDir . DIRECTORY_SEPARATOR . '.tmp-heal-' . $package->version . '-' . uniqid() . '.zip';
+                    if (!@copy($artifactZip, $tmpTarget)) {
+                        continue;
+                    }
+                    if (!@rename($tmpTarget, $fallback)) {
+                        if (!@copy($tmpTarget, $fallback)) {
+                            @unlink($tmpTarget);
+                            continue;
+                        }
+                        @unlink($tmpTarget);
+                    }
+                    @chmod($fallback, 0664);
+
+                    $sha256 = hash_file('sha256', $fallback);
+                    $sizeBytes = (int) filesize($fallback);
+                    if ($sha256 === false || $sizeBytes <= 0) {
+                        continue;
+                    }
+
+                    $package->update([
+                        'local_path' => $fallback,
+                        'sha256'     => $sha256,
+                        'size_bytes' => $sizeBytes,
+                    ]);
+
+                    Log::warning("CustomerPackageSync: Self-healed missing package v{$package->version} from deployment artifact '{$artifactZip}'.", [
+                        'package_id' => $package->id,
+                        'local_path' => $fallback,
+                        'sha256'     => $sha256,
+                    ]);
+
+                    return $fallback;
+                } catch (\Throwable $e) {
+                    Log::warning("CustomerPackageSync: Artifact fallback candidate invalid '{$artifactZip}': " . $e->getMessage());
+                }
+            }
+        }
+
+        return null;
+    }
 }

@@ -60,8 +60,12 @@ class CustomerReleasePackageService implements CustomerPackageInterface
         // Use local file when registered (no Arvan dependency)
         // Write to /tmp so the queue worker can always write regardless of storage/ ownership
         if (!empty($pkg->local_path)) {
-            if (!file_exists($pkg->local_path)) {
-                throw new RuntimeException("Local package file not found: {$pkg->local_path}");
+            if (!file_exists($pkg->local_path) || (filesize($pkg->local_path) ?: 0) === 0) {
+                $healed = app(CustomerPackageSyncService::class)->ensurePackageFileAvailable($pkg);
+                if ($healed === null || !file_exists($healed)) {
+                    throw new RuntimeException("Local package file not found: {$pkg->local_path}");
+                }
+                $pkg->refresh();
             }
             $tmpCopy = sys_get_temp_dir() . '/customer-site-' . $version . '-' . uniqid() . '.zip';
             Log::info("CIE: Copying local package {$version} from {$pkg->local_path} to {$tmpCopy}");

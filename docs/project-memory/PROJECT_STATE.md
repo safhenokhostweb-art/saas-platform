@@ -4,6 +4,14 @@
 
 ---
 
+## Current Operational Checkpoint (2026-12-02 — Fleet Package Self-Healing)
+
+- **Fleet Package Preservation (`87.107.12.81`)**: `/var/www/saas-platform/storage/app/install-packages/customer-site-v1.1.30.zip` restored (`41,522,759` bytes, `www-data:www-data`, SHA-256 verified); `storage/app/install-packages` added to `artifact_preserve_paths` in `/opt/deployment-server-agent/config.php` and Hub DB (`deployment-server-agent.service` active); `/usr/local/sbin/deployment-disk-ctl` protects `is_active = 1` packages and sorts versions semantically.
+- **Self-Healing Fallback (`saas-platform`)**: `CustomerPackageSyncService::ensurePackageFileAvailable()` wired into `CustomerPackageUpgradePipeline::verifyLocalPackage()` and `CustomerReleasePackageService::downloadLocally()` with fallback to `customer_site_source_path` and `deployment_artifacts_dir` (`config/customer_installation.php`).
+- **Validation**: `23 passed (124 assertions)` across `PackageSelfHealingFallbackTest`, `CustomerPackageUpgradePipelineTest`, `CustomerPackageSyncServiceTest`, and `PackageGuardAndSyncTest`.
+
+---
+
 ## Infrastructure Modal Edit Fix, Server Disk Guard & Full-Server Audit Panel
 
 **IMPLEMENTED & VERIFIED — 2026-12-02.**

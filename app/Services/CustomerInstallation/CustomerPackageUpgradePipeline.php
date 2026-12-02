@@ -31,6 +31,7 @@ class CustomerPackageUpgradePipeline
         private readonly SiteDomainService $domainService,
         private readonly RemoteConnectionService $connectionService,
         private readonly ThemeFleetUpgradeService $fleetService,
+        private readonly ?CustomerPackageSyncService $packageSync = null,
     ) {}
 
     /**
@@ -639,18 +640,26 @@ class CustomerPackageUpgradePipeline
     }
 
     /**
-     * Verify local package file existence and SHA-256 checksum.
+     * Verify local package file existence and SHA-256 checksum (with self-healing fallback).
      */
     public function verifyLocalPackage(CustomerInstallationPackage $package): string
     {
         $path = $package->local_path;
-        if (empty($path) || !file_exists($path)) {
-            // Check fallback in storage
-            $fallback = storage_path('app/install-packages/customer-site-v' . $package->version . '.zip');
-            if (file_exists($fallback)) {
+        if (empty($path) || !file_exists($path) || (filesize($path) ?: 0) === 0) {
+            // Check fallback in storage or self-heal from live customer-site / deployment artifact
+            $packagesDir = rtrim((string) config('customer_installation.package.local_temp_path', storage_path('app/install-packages')), '/\\');
+            $fallback = $packagesDir . DIRECTORY_SEPARATOR . 'customer-site-v' . $package->version . '.zip';
+            if (file_exists($fallback) && (filesize($fallback) ?: 0) > 0) {
                 $path = $fallback;
             } else {
-                throw new RuntimeException("فایل محلی پکیج فعال در مسیر '{$path}' یافت نشد.");
+                $sync = $this->packageSync ?? app(CustomerPackageSyncService::class);
+                $healed = $sync->ensurePackageFileAvailable($package);
+                if ($healed !== null && file_exists($healed) && (filesize($healed) ?: 0) > 0) {
+                    $package->refresh();
+                    $path = $healed;
+                } else {
+                    throw new RuntimeException("فایل محلی پکیج فعال در مسیر '{$path}' یافت نشد.");
+                }
             }
         }
 

@@ -5,6 +5,18 @@
 
 ---
 
+## Fleet Package Self-Healing & Server Preservation (2026-12-02)
+
+1. **Live Server (`87.107.12.81:9011`) Recovery & Preservation**:
+   - Rebuilt active package `customer-site-v1.1.30.zip` (`41,522,759` bytes / `39.6 MB`, `www-data:www-data`, SHA-256 `ac8d6b682a333224...`) from `/var/www/customer-site` on `/var/www/saas-platform/storage/app/install-packages/`.
+   - Added `storage/app/install-packages` to `artifact_preserve_paths` in both `/opt/deployment-server-agent/config.php` and `deployment-system` Hub DB (`projects.saas-platform`), and restarted `deployment-server-agent.service` (`active`).
+   - Hardened `/usr/local/sbin/deployment-disk-ctl` so `saas_platform.customer_installation_packages` (`is_active = 1`) packages are explicitly protected and `customer-site-v*.zip` pruning sorts by semantic `version_compare` descending rather than `filemtime`.
+2. **Self-Healing Package Fallback (`saas-platform`)**:
+   - `CustomerPackageSyncService::ensurePackageFileAvailable()` (used by `CustomerPackageUpgradePipeline::verifyLocalPackage()` and `CustomerReleasePackageService::downloadLocally()`) automatically restores missing/empty local package ZIPs from `local_temp_path`, live `customer_site_source_path`, or newest valid ZIP in `config('customer_installation.package.deployment_artifacts_dir')`, updating DB `local_path`, `sha256`, and `size_bytes`.
+   - Verified with 23 passing tests (124 assertions) across `PackageSelfHealingFallbackTest`, `CustomerPackageUpgradePipelineTest`, `CustomerPackageSyncServiceTest`, and `PackageGuardAndSyncTest`.
+
+---
+
 ## CURRENT TASK (2026-12-02 — INFRASTRUCTURE MODAL EDIT FIX, LIVE SERVER 30GB DISK CLEANUP/GUARD & FULL-SERVER AUDIT PANEL)
 
 State: **IMPLEMENTED, DEPLOYED ON `87.107.12.81` (server bloat guard + HMAC disk API), VERIFIED & READY FOR FINAL PUSH TO `origin/main`**.
