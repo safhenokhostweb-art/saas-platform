@@ -90,5 +90,17 @@ class ThemeCanvasRenderTest extends TestCase
         $response->assertSee('window.CANVAS_SECTION_LIBRARY', false);
         $response->assertSee('CanvasTreeOperations', false);
         $response->assertSee('قالب تست کانواس');
+
+        $previewHome = $this->actingAs($admin)->get(route('admin.theme-builder.canvas.page-preview', ['theme' => $theme, 'pageKey' => 'home']));
+        $previewHome->assertStatus(200);
+
+        $liveHeader = $this->actingAs($admin)->get(route('admin.theme-builder.canvas.live-preview', ['theme' => $theme, 'target' => 'header']));
+        $liveHeader->assertStatus(200);
+
+        $liveFooter = $this->actingAs($admin)->get(route('admin.theme-builder.canvas.live-preview', ['theme' => $theme, 'target' => 'footer']));
+        $liveFooter->assertStatus(200);
+
+        $livePage = $this->actingAs($admin)->get(route('admin.theme-builder.canvas.live-preview', ['theme' => $theme, 'target' => 'page', 'page' => 'home']));
+        $livePage->assertStatus(200);
     }
 }

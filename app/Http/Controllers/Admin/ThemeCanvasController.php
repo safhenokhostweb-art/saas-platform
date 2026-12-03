@@ -9,6 +9,7 @@ use App\Services\ThemeBuilder\BlockRegistry;
 use App\Services\ThemeBuilder\BlockRenderer;
 use App\Services\ThemeBuilder\Dependency\ThemeExtensionBlockTypeExtractor;
 use App\Services\ThemeBuilder\Extension\ExtensionCanvasPaletteAdapter;
+use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use App\Services\ThemeBuilder\GlobalStyleEngine;
 use App\Services\ThemeBuilder\SaasThemeCanvasHost;
 use App\Services\ThemeBuilder\ThemeBuilderService;

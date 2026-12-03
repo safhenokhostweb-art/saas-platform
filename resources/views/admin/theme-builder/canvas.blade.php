@@ -35,7 +35,6 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
     'extraDirectives' => '@keydown.ctrl.z.window.prevent="onUndoShortcut($event)" @keydown.ctrl.shift.z.window.prevent="onRedoShortcut($event)" @keydown.ctrl.y.window.prevent="onRedoShortcut($event)"',
     'layoutAttributes' => $layoutAttributes ?? '',
 ])
->
 
     {{-- ═══════════════════════════════════════════════════════
          TOOLBAR

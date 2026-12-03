@@ -171,12 +171,27 @@ final class SharedHeaderSchema
             'cta_label'          => ['type' => 'string', 'label' => 'متن دکمه اصلی', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
             'cta_url'            => ['type' => 'link', 'label' => 'لینک دکمه اصلی', 'default' => '/contact', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_icon'           => ['type' => 'icon', 'label' => 'آیکون دکمه اصلی (اختیاری)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اصلی', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'gradient' => 'گرادیانی'], 'default' => 'primary', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_bg_color'       => ['type' => 'color', 'label' => 'رنگ پس‌زمینه دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_text_color'     => ['type' => 'color', 'label' => 'رنگ متن دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_hover_bg_color' => ['type' => 'color', 'label' => 'رنگ هاور دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
-            'cta_color_start'    => ['type' => 'color', 'label' => 'رنگ شروع گرادیان / رنگ اصلی دکمه', 'default' => '#e20c35', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
-            'cta_color_end'      => ['type' => 'color', 'label' => 'رنگ پایان گرادیان دکمه', 'default' => '#c4008d', 'panel' => 'style', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
+            'cta_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اصلی', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'gradient' => 'گرادیانی'], 'default' => 'primary', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            // ADR-091: the CTA's full visual surface lives in one Style-tab
+            // group and is driven only by --tb-hdr-cta-* variables (see
+            // HeaderStyleVars::FIELDS), so a header converted from code keeps
+            // every one of these editable: an authored stylesheet can never
+            // out-prioritise a value the owner changes in the Inspector.
+            'cta_bg_color'       => ['type' => 'color', 'label' => 'رنگ پس‌زمینه دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_color_start'    => ['type' => 'color', 'label' => 'رنگ شروع گرادیان / رنگ اصلی دکمه', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_color_end'      => ['type' => 'color', 'label' => 'رنگ پایان گرادیان دکمه', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_text_color'     => ['type' => 'color', 'label' => 'رنگ متن دکمه اصلی', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_hover_bg_color' => ['type' => 'color', 'label' => 'رنگ پس‌زمینه در هاور', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_hover_text_color' => ['type' => 'color', 'label' => 'رنگ متن در هاور', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_border_color'   => ['type' => 'color', 'label' => 'رنگ حاشیه دکمه', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_border_width'   => ['type' => 'range', 'unit' => 'px', 'label' => 'ضخامت حاشیه دکمه', 'default' => '', 'min' => 0, 'max' => 8, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_radius'         => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه', 'default' => '', 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_padding_x'      => ['type' => 'range', 'unit' => 'px', 'label' => 'پدینگ افقی دکمه', 'default' => '', 'min' => 0, 'max' => 80, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_padding_y'      => ['type' => 'range', 'unit' => 'px', 'label' => 'پدینگ عمودی دکمه', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_margin_top'     => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی بالا', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_margin_bottom'  => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی پایین', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_margin_start'   => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی ابتدای سطر (راست)', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_margin_end'     => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی انتهای سطر (چپ)', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
 
             'cta2_text'          => ['type' => 'string', 'label' => 'متن دکمه ثانویه (مانند ورود)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها'],
             'secondary_label'    => ['type' => 'string', 'label' => 'متن لینک ثانویه', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
