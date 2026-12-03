@@ -3,6 +3,19 @@
      (ThemeDesignController) render this shared shell, passing host-specific
      actions/panels via slots or @includeIf partials and gating features via
      $canvasCapabilities (window.CanvasCapabilities). --}}
+@php
+    $__layoutAttrStr = '';
+    if (is_array($layoutAttributes ?? null)) {
+        foreach ($layoutAttributes as $__k => $__v) {
+            if (is_string($__k) && $__k !== '' && (is_string($__v) || is_numeric($__v))) {
+                $__layoutAttrStr .= ' ' . e($__k) . '="' . e((string) $__v) . '"';
+            }
+        }
+    } elseif (is_string($layoutAttributes ?? null) && trim($layoutAttributes) !== '') {
+        $__layoutAttrStr = ' ' . trim($layoutAttributes);
+    }
+    $__hasDirAttr = str_contains($__layoutAttrStr, 'dir=');
+@endphp
 <div
     id="tb-canvas-editor-shell"
     class="{{ $shellClass ?? 'flex flex-col h-screen bg-slate-100 overflow-hidden select-none' }}"
@@ -10,10 +23,10 @@
     x-init="{{ $alpineInit ?? 'init()' }}"
     x-cloak
     data-canvas-host="{{ $hostName ?? 'platform' }}"
-    dir="rtl"
+    @if(!$__hasDirAttr) dir="rtl" @endif
     @if(!empty($saveShortcut)) @keydown.ctrl.s.window.prevent="{{ $saveShortcut }}" @endif
     @if(!empty($extraDirectives)) {!! $extraDirectives !!} @endif
-    @if(!empty($layoutAttributes)) {!! $layoutAttributes !!} @endif
+    {!! $__layoutAttrStr !!}
 >
     @if(isset($slot) && trim((string) $slot) !== '')
         {{ $slot }}
