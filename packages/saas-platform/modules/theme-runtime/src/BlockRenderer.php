@@ -2465,6 +2465,25 @@ class BlockRenderer
 
     protected function renderModulePlaceholder(string $type, array $props, string $id): string
     {
+        if ($type === 'module:saas_packages_grid') {
+            $title = $this->escape($props['title'] ?? 'پکیج‌های طراحی سایت');
+            $subtitle = $this->escape($props['subtitle'] ?? '');
+            $button = $this->escape($props['button_text'] ?? 'ثبت سفارش');
+            $color = $this->escapeAttr($props['highlight_color'] ?? '#4f46e5');
+
+            return '<section id="tb-' . $this->escapeAttr($id) . '" class="tb-saas-packages-grid" dir="rtl" '
+                . 'style="padding:1.5rem 0">'
+                . '<div style="text-align:center;margin-bottom:1rem">'
+                . '<h2 style="margin:0 0 .35rem;font-size:1.4rem;font-weight:800">' . $title . '</h2>'
+                . ($subtitle !== '' ? '<p style="margin:0;color:#6b7280">' . $subtitle . '</p>' : '')
+                . '</div>'
+                . '<div style="border:1px dashed ' . $color . ';border-radius:1rem;padding:1.25rem;text-align:center;color:#374151;background:#fff">'
+                . '<strong>پیش‌نمایش بلوک «پکیج‌ها و خدمات طراحی سایت»</strong>'
+                . '<div style="margin-top:.5rem;font-size:.85rem;color:#6b7280">'
+                . 'کاتالوگ واقعی، قیمت‌ها و دکمه «' . $button . '» در ویترین سایت مشتری رندر می‌شوند.'
+                . '</div></div></section>';
+        }
+
         if ($type === 'module:motion') {
             $motionParams = is_array($props['motion_params'] ?? null) ? $props['motion_params'] : [];
             $motionHtml = trim($this->stringify($motionParams['html'] ?? ''));
@@ -2493,6 +2512,7 @@ class BlockRenderer
             'referral'        => ['bg' => '#fef9c3', 'border' => '#eab308', 'text' => '#713f12', 'badge' => '#fefce8'],
             'social_links'    => ['bg' => '#e0f2fe', 'border' => '#0ea5e9', 'text' => '#0c4a6e', 'badge' => '#f0f9ff'],
             'advanced_search' => ['bg' => '#f1f5f9', 'border' => '#64748b', 'text' => '#1e293b', 'badge' => '#f8fafc'],
+            'saas_packages'   => ['bg' => '#e0e7ff', 'border' => '#4f46e5', 'text' => '#312e81', 'badge' => '#eef2ff'],
         ];
 
         $c = $moduleColors[$requires] ?? ['bg' => '#f3f4f6', 'border' => '#6366f1', 'text' => '#312e81', 'badge' => '#eef2ff'];

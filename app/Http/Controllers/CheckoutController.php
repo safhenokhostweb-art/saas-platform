@@ -21,8 +21,16 @@ class CheckoutController extends Controller
         protected OrderFulfillmentService $fulfillment
     ) {}
 
+    private function guardStorefront(): void
+    {
+        // Public checkout on the platform domain is masked in Stealth mode.
+        abort_if(\App\Services\Auth\StealthAdminLoginService::isEnabled(), 404);
+    }
+
     public function process(Request $request)
     {
+        $this->guardStorefront();
+
         $customer = auth()->user()->customer;
         if (!$customer) {
             return redirect()->route('dashboard')->with('error', 'پروفایل مشتری یافت نشد.');
@@ -107,6 +115,8 @@ class CheckoutController extends Controller
 
     public function callback(Request $request, Invoice $invoice)
     {
+        $this->guardStorefront();
+
         $gateway = $this->resolveGatewayForInvoice($invoice);
         $gatewayName = $gateway->name();
 

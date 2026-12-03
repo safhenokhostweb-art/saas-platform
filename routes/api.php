@@ -186,6 +186,23 @@ Route::prefix('tenant-marketplace')->middleware(['throttle:60,1', 'tenant.api'])
 
 /*
 |--------------------------------------------------------------------------
+| Unified website-design packages / services (tenant API)
+|--------------------------------------------------------------------------
+| Auth: license_key + domain (tenant.api). Both endpoints require an active
+| `saas_packages` entitlement for the calling site.
+*/
+Route::prefix('tenant/saas-packages')->middleware(['throttle:60,1', 'tenant.api'])->group(function () {
+    Route::get('/', [\App\Http\Controllers\Api\TenantSaasPackageController::class, 'index'])
+        ->name('api.tenant-saas-packages.index');
+    Route::get('orders', [\App\Http\Controllers\Api\TenantSaasPackageController::class, 'orders'])
+        ->name('api.tenant-saas-packages.orders');
+    Route::post('orders', [\App\Http\Controllers\Api\TenantSaasPackageController::class, 'storeOrder'])
+        ->middleware('throttle:20,1')
+        ->name('api.tenant-saas-packages.orders.store');
+});
+
+/*
+|--------------------------------------------------------------------------
 | ======================= API های کاربران (2FA, Lock, Password Reset, Groups, Tags) =======================
 |--------------------------------------------------------------------------
 |

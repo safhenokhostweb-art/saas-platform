@@ -259,6 +259,27 @@
         "reviewed_by": "Owner + Antigravity (approved in session 2026-12-02 for Theme Builder Change Sets & Auto-Publish)",
         "reviewed_at": "2026-12-02",
         "reason": "Create-only guarded migration: up() creates theme_change_sets and theme_change_items behind Schema::hasTable guards with cascade foreign keys and indexes; down() drops child table then parent table via Schema::dropIfExists without affecting any existing tables or data."
+      },
+      {
+        "path": "database/migrations/2026_12_03_100000_create_saas_packages_tables.php",
+        "sha256": "f8b93b0516c66ea609c95316a0defd4ee7cfb48b3a831db30a5493d6e57bed59",
+        "reviewed_by": "Owner (approved in session 2026-12-03 for unified saas_packages module)",
+        "reviewed_at": "2026-12-03",
+        "reason": "Create-only guarded migration: up() creates saas_package_categories, saas_packages and saas_package_orders only when absent (Schema::hasTable), with category/site foreign keys and tenant/site indexes; down() drops only the three tables created by this migration and never touches existing tables or data."
+      },
+      {
+        "path": "database/migrations/2026_12_03_100100_migrate_products_and_support_plans_to_saas_packages.php",
+        "sha256": "de9c6c8d14af5bb306a2dc0704dc782ba12223f2381ccd4af2ad2b7458075a6b",
+        "reviewed_by": "Owner (approved in session 2026-12-03 for unified saas_packages module)",
+        "reviewed_at": "2026-12-03",
+        "reason": "Non-destructive consolidation: idempotent updateOrInsert copies historical products and support_plans rows into saas_packages using deterministic source-derived slugs; source tables are never deleted or modified, and down() intentionally does not reverse the copy."
+      },
+      {
+        "path": "database/migrations/2026_12_03_100200_register_saas_packages_module.php",
+        "sha256": "3b85131fd672f636d2e22a421e96f33c0eb23f9b1d9ce93aa7a166625e1ce818",
+        "reviewed_by": "Owner (approved in session 2026-12-03 for unified saas_packages module)",
+        "reviewed_at": "2026-12-03",
+        "reason": "Idempotent module registration: updateOrInsert registers saas_packages in modules and activates the entitlement only for the owner site (safhenokhost.ir) when found; all table/column access is guarded and down() intentionally preserves commercial history."
       }
     ]
   },

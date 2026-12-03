@@ -13,6 +13,16 @@ use Illuminate\Http\Request;
 class StoreController extends Controller
 {
     /**
+     * Stealth admin mode closes the public platform storefront: all
+     * commercial sales are served from the owner storefront
+     * (safhenokhost.ir), never from the SaaS panel domain.
+     */
+    private function guardStorefront(): void
+    {
+        abort_if(\App\Services\Auth\StealthAdminLoginService::isEnabled(), 404);
+    }
+
+    /**
      * حذف محصولاتی که به ماژول غیر customer-facing (internal/platform-only)
      * وابسته‌اند — چه در لیست فروشگاه، چه در مسیر افزودن به سبد خرید.
      * محصولات بدون module_id (license_template, support_plan) تحت تأثیر
@@ -42,6 +52,8 @@ class StoreController extends Controller
 
     public function index(Request $request, CartService $cart)
     {
+        $this->guardStorefront();
+
         // پیش‌پر کردن سبد از URL (برای لینک از سایت مالک: ?add=product_id&site_id=...)
         if ($request->filled('add')) {
             $productId = (int) $request->add;
@@ -76,6 +88,8 @@ class StoreController extends Controller
      */
     public function modules(Request $request, CartService $cart)
     {
+        $this->guardStorefront();
+
         if ($request->filled('add')) {
             $productId = (int) $request->add;
             $siteId = $request->filled('site_id') ? (int) $request->site_id : null;
@@ -158,6 +172,8 @@ class StoreController extends Controller
 
     public function cart(CartService $cart)
     {
+        $this->guardStorefront();
+
         $details = $cart->details();
         $customer = auth()->user()->customer ?? null;
         $sites = $customer ? $customer->sites : collect();
@@ -166,6 +182,8 @@ class StoreController extends Controller
 
     public function addToCart(Request $request, CartService $cart)
     {
+        $this->guardStorefront();
+
         $request->validate([
             'product_id' => 'required|exists:products,id',
             'quantity' => 'nullable|integer|min:1',
@@ -200,6 +218,8 @@ class StoreController extends Controller
 
     public function removeFromCart(string $key, CartService $cart)
     {
+        $this->guardStorefront();
+
         $cart->remove($key);
         return redirect()->route('store.cart')->with('success', 'از سبد حذف شد.');
     }

@@ -691,6 +691,16 @@ Route::prefix('admin')
         });
 
         Route::resource('products', AdminProductController::class)->except('show');
+
+        // Unified website-design packages / services catalogue and orders.
+        Route::prefix('saas-packages')->name('saas-packages.')->group(function () {
+            Route::resource('categories', \App\Http\Controllers\Admin\SaasPackageCategoryController::class)->except('show');
+            Route::resource('packages', \App\Http\Controllers\Admin\SaasPackageController::class)->except('show');
+            Route::get('orders', [\App\Http\Controllers\Admin\SaasPackageOrderController::class, 'index'])->name('orders.index');
+            Route::get('orders/{order}', [\App\Http\Controllers\Admin\SaasPackageOrderController::class, 'show'])->name('orders.show');
+            Route::patch('orders/{order}', [\App\Http\Controllers\Admin\SaasPackageOrderController::class, 'update'])->name('orders.update');
+        });
+
         Route::resource('resellers', AdminResellerController::class);
         Route::get('reseller-commissions', [AdminResellerCommissionController::class, 'index'])->name('reseller-commissions.index');
         Route::patch('reseller-commissions/{commission}/mark-paid', [AdminResellerCommissionController::class, 'markPaid'])->name('reseller-commissions.mark-paid');

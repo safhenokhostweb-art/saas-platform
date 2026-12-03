@@ -1874,6 +1874,44 @@ class BlockRegistry
                 'defaultProps' => ['placeholder' => 'جستجو در محصولات...', 'style' => 'bar'],
             ],
 
+            // ─── MODULE: پکیج‌ها و خدمات طراحی سایت ──────────────────────────
+            // Unified commercial catalogue driven by the platform's
+            // `saas_packages` module. Live data is fetched and rendered only
+            // on customer-site (ThemeCanvasRenderer); the platform Canvas
+            // shows an honest styled placeholder.
+            'module:saas_packages_grid' => [
+                'name' => 'پکیج‌ها و خدمات طراحی سایت',
+                'category' => self::CATEGORY_MODULE,
+                'icon' => 'layout',
+                'requires' => 'saas_packages',
+                'schema' => [
+                    'title' => ['type' => 'string', 'label' => 'تیتر بخش', 'default' => 'پکیج‌های طراحی سایت'],
+                    'subtitle' => ['type' => 'string', 'label' => 'زیرتیتر', 'default' => 'پکیج مناسب کسب‌وکار خود را انتخاب کنید'],
+                    'category_slug' => ['type' => 'string', 'label' => 'فیلتر دسته‌بندی (اختیاری)', 'default' => ''],
+                    'columns' => ['type' => 'select', 'label' => 'تعداد ستون', 'options' => ['2' => '۲ ستون', '3' => '۳ ستون', '4' => '۴ ستون'], 'default' => '3'],
+                    'limit' => ['type' => 'number', 'label' => 'حداکثر تعداد پکیج', 'default' => 6],
+                    'show_price' => ['type' => 'boolean', 'label' => 'نمایش قیمت', 'default' => true],
+                    'show_discount' => ['type' => 'boolean', 'label' => 'نمایش تخفیف', 'default' => true],
+                    'show_features' => ['type' => 'boolean', 'label' => 'نمایش ویژگی‌ها', 'default' => true],
+                    'highlight_color' => ['type' => 'color', 'label' => 'رنگ برجسته کارت ویژه', 'default' => 'var(--tb-primary, #4f46e5)'],
+                    'button_text' => ['type' => 'string', 'label' => 'متن دکمه سفارش', 'default' => 'ثبت سفارش'],
+                    'empty_text' => ['type' => 'string', 'label' => 'متن حالت خالی', 'default' => 'در حال حاضر پکیج فعالی وجود ندارد.'],
+                ],
+                'defaultProps' => [
+                    'title' => 'پکیج‌های طراحی سایت',
+                    'subtitle' => 'پکیج مناسب کسب‌وکار خود را انتخاب کنید',
+                    'category_slug' => '',
+                    'columns' => '3',
+                    'limit' => 6,
+                    'show_price' => true,
+                    'show_discount' => true,
+                    'show_features' => true,
+                    'highlight_color' => 'var(--tb-primary, #4f46e5)',
+                    'button_text' => 'ثبت سفارش',
+                    'empty_text' => 'در حال حاضر پکیج فعالی وجود ندارد.',
+                ],
+            ],
+
             // ─── MODULE: دوره‌ها ─────────────────────────────────────────────
             'module:courses_grid' => [
                 'name' => 'گرید دوره‌ها',
