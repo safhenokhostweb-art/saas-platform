@@ -13,6 +13,12 @@ use Tests\TestCase;
  */
 class PlatformLandingPageTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['auth.stealth_login_override' => false]);
+    }
+
     public function test_the_landing_page_is_persian_rtl_and_self_contained(): void
     {
         $html = $this->get('/')->assertOk()->getContent();

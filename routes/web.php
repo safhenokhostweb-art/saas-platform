@@ -1295,3 +1295,16 @@ Route::prefix('admin')
             Route::post('{commission}/revoke', [\App\Http\Controllers\Admin\MotionBespokeAdminController::class, 'revoke'])->name('revoke');
         });
     });
+
+/*
+|--------------------------------------------------------------------------
+| Stealth Admin Login (ورود اختصاصی ادمین) — must remain last
+|--------------------------------------------------------------------------
+*/
+Route::get('/{stealth_slug}', [LoginController::class, 'showStealth'])
+    ->where('stealth_slug', '[a-z0-9\-]{4,64}')
+    ->name('admin.stealth-login.show');
+
+Route::post('/{stealth_slug}', [LoginController::class, 'loginStealth'])
+    ->where('stealth_slug', '[a-z0-9\-]{4,64}')
+    ->name('admin.stealth-login.submit');

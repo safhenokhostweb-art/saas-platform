@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Auth;
 use App\Http\Controllers\Controller;
 use App\Rules\IranianMobile;
 use App\Services\ActivityLogger;
+use App\Services\Auth\StealthAdminLoginService;
 use App\Services\AuthorizationService;
 use App\Services\CaptchaService;
 use Illuminate\Http\Request;
@@ -15,6 +16,23 @@ class LoginController extends Controller
      * نمایش فرم ورود
      */
     public function show()
+    {
+        return $this->renderLoginView();
+    }
+
+    public function showStealth(string $stealth_slug)
+    {
+        if (!StealthAdminLoginService::matchesSlug($stealth_slug)) {
+            abort(404);
+        }
+
+        return $this->renderLoginView(
+            loginAction: StealthAdminLoginService::loginUrl($stealth_slug),
+            isStealthLogin: true,
+        );
+    }
+
+    private function renderLoginView(?string $loginAction = null, bool $isStealthLogin = false)
     {
         $captcha = ['enabled' => false, 'type' => null, 'hcaptcha_site_key' => '', 'persian_code' => '', 'normal_text' => ''];
         $cfg = CaptchaService::getAuthCaptchaConfig();
@@ -29,7 +47,16 @@ class LoginController extends Controller
                 $captcha['normal_text'] = $gen['text'];
             }
         }
-        return view('auth.login', compact('captcha'));
+        return view('auth.login', compact('captcha', 'loginAction', 'isStealthLogin'));
+    }
+
+    public function loginStealth(Request $request, string $stealth_slug)
+    {
+        if (!StealthAdminLoginService::matchesSlug($stealth_slug)) {
+            abort(404);
+        }
+
+        return $this->login($request);
     }
 
     /**
@@ -117,6 +144,10 @@ class LoginController extends Controller
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();
+
+        if (StealthAdminLoginService::isEnabled()) {
+            return redirect()->to(StealthAdminLoginService::loginUrl());
+        }
 
         return redirect()->route('login.show');
     }

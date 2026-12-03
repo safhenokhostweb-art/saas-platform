@@ -3,6 +3,8 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Helpers\PlatformSettings;
+use App\Models\Setting;
+use App\Services\Auth\StealthAdminLoginService;
 use Illuminate\Http\Request;
 
 class PlatformSettingsController extends Controller
@@ -21,7 +23,12 @@ class PlatformSettingsController extends Controller
         $apiKeys = PlatformSettings::allApiKeys();
         $featureFlags = PlatformSettings::allFeatureFlags();
         $gapGptStatus = PlatformSettings::gapGptStatus();
-        return view('admin.platform-settings.index', compact('general', 'theme', 'font', 'upload', 'autoExpiry', 'smsExpiry', 'guideWidget', 'email', 'sms', 'apiKeys', 'featureFlags', 'gapGptStatus'));
+        $stealthLogin = [
+            'enabled' => StealthAdminLoginService::isEnabled(),
+            'slug' => StealthAdminLoginService::slug(),
+            'url' => StealthAdminLoginService::loginUrl(),
+        ];
+        return view('admin.platform-settings.index', compact('general', 'theme', 'font', 'upload', 'autoExpiry', 'smsExpiry', 'guideWidget', 'email', 'sms', 'apiKeys', 'featureFlags', 'gapGptStatus', 'stealthLogin'));
     }
 
     public function update(Request $request)
@@ -38,6 +45,19 @@ class PlatformSettingsController extends Controller
             'gapgpt_api_key' => 'nullable|string|max:500',
             'gapgpt_base_url' => 'nullable|url|max:255',
             'gapgpt_model' => 'nullable|string|max:120',
+            'admin_login_slug' => [
+                'nullable',
+                'string',
+                'max:64',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    if (is_string($value) && trim($value) !== '') {
+                        $slugError = StealthAdminLoginService::validateSlug($value);
+                        if ($slugError !== null) {
+                            $fail($slugError);
+                        }
+                    }
+                },
+            ],
         ]));
 
         $data = $request->only(array_merge(
@@ -114,6 +134,17 @@ class PlatformSettingsController extends Controller
         }
 
         PlatformSettings::save($data);
+
+        Setting::updateOrCreate(
+            ['key' => StealthAdminLoginService::SETTING_ENABLED],
+            ['value' => $request->boolean(StealthAdminLoginService::SETTING_ENABLED) ? '1' : '0']
+        );
+        if ($request->filled(StealthAdminLoginService::SETTING_SLUG)) {
+            Setting::updateOrCreate(
+                ['key' => StealthAdminLoginService::SETTING_SLUG],
+                ['value' => trim((string) $request->input(StealthAdminLoginService::SETTING_SLUG))]
+            );
+        }
 
         try {
             PlatformSettings::saveGapGptSettings(

@@ -361,7 +361,6 @@ final class SharedHeaderSchema
             'action_icon_radius'  => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه‌های آیکونی', 'default' => 8, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'cta_glow_enabled'    => ['type' => 'boolean', 'label' => 'افکت نورانی دکمه CTA', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'cta_glow_color'      => ['type' => 'color', 'label' => 'رنگ افکت نورانی CTA', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['cta_glow_enabled' => true]],
-            'cta_radius'          => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه CTA', 'default' => 12, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'phone_glow_enabled'  => ['type' => 'boolean', 'label' => 'افکت نورانی شماره تلفن', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'phone_glow_color'    => ['type' => 'color', 'label' => 'رنگ افکت نورانی تلفن', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['phone_glow_enabled' => true]],
 
@@ -541,6 +540,23 @@ final class SharedHeaderSchema
             'cta_glow_color' => '',
             'phone_glow_enabled' => false,
             'phone_glow_color' => '',
+            // ADR-091: the CTA's own visual surface. '' means "stylesheet
+            // default", so an un-styled header emits no --tb-hdr-cta-* value.
+            'cta_bg_color' => '',
+            'cta_color_start' => '',
+            'cta_color_end' => '',
+            'cta_text_color' => '',
+            'cta_hover_bg_color' => '',
+            'cta_hover_text_color' => '',
+            'cta_border_color' => '',
+            'cta_border_width' => '',
+            'cta_radius' => '',
+            'cta_padding_x' => '',
+            'cta_padding_y' => '',
+            'cta_margin_top' => '',
+            'cta_margin_bottom' => '',
+            'cta_margin_start' => '',
+            'cta_margin_end' => '',
             'header_order' => ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'],
         ];
 

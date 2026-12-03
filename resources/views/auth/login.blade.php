@@ -16,7 +16,7 @@
         </div>
     @endif
 
-    <form method="POST" action="{{ route('login') }}" class="space-y-4">
+    <form method="POST" action="{{ $loginAction ?? route('login') }}" class="space-y-4">
         @csrf
 
         <div>
@@ -38,10 +38,12 @@
 
         <button type="submit" class="btn btn-primary w-full">ورود</button>
 
+        @if(empty($isStealthLogin))
         <p class="auth-login-footer-text">
             حساب ندارید؟
             <a href="{{ route('register') }}">ثبت‌نام</a>
         </p>
+        @endif
     </form>
 </div>
 @if(!empty($captcha['enabled']) && ($captcha['type'] ?? '') === 'hcaptcha' && !empty($captcha['hcaptcha_site_key']))

@@ -70,6 +70,19 @@ final class HeaderStyleVars
         'cta-pad-block' => ['length', '.55rem'],
         'cta-pad-inline' => ['length', '1rem'],
         'cta-radius' => ['length', '.375rem'],
+        // ADR-091: the CTA button's own visual surface. Every one of these is
+        // gated (null default), so a header that sets none renders exactly as
+        // before, and a converted header's authored CSS keeps the last word
+        // until the owner actually changes the control.
+        'cta-bg-start' => ['color', null],
+        'cta-bg-end' => ['color', null],
+        'cta-color-hover' => ['color', null],
+        'cta-border-w' => ['length', null],
+        'cta-border-c' => ['color', null],
+        'cta-mt' => ['length', null],
+        'cta-mb' => ['length', null],
+        'cta-ms' => ['length', null],
+        'cta-me' => ['length', null],
         'glow-duration' => ['time', '2.2s'],
         'logo-anim-dur' => ['time', '5s'],
         'drawer-dur' => ['time', '.38s'],
@@ -226,6 +239,10 @@ final class HeaderStyleVars
         'logo-badge-bg', 'logo-badge-color', 'logo-badge-radius', 'logo-badge-size',
         'cta-bg', 'cta-color', 'cta-bg-hover',
         'cta2-bg', 'cta2-color', 'cta2-border', 'cta2-bg-hover',
+        // ADR-091: the CTA's own surface — gated so authored CSS is untouched
+        // until the owner changes the control.
+        'cta-bg-start', 'cta-bg-end', 'cta-color-hover', 'cta-border-w', 'cta-border-c',
+        'cta-mt', 'cta-mb', 'cta-ms', 'cta-me',
         'scroll-progress-color',
     ];
 
@@ -319,6 +336,20 @@ final class HeaderStyleVars
         'social_icon_size' => ['social-icon-h', null],
         'cta_radius' => ['cta-radius', null],
         'cta_font_size' => ['cta-size', null],
+        // ADR-091: the CTA's full visual surface. Padding and height are the
+        // pre-existing cta-pad-*/cta-h variables, so the Inspector writes the
+        // same properties the stylesheet already reads.
+        'cta_padding_x' => ['cta-pad-inline', null],
+        'cta_padding_y' => ['cta-pad-block', null],
+        'cta_color_start' => ['cta-bg-start', null],
+        'cta_color_end' => ['cta-bg-end', null],
+        'cta_hover_text_color' => ['cta-color-hover', null],
+        'cta_border_width' => ['cta-border-w', null],
+        'cta_border_color' => ['cta-border-c', null],
+        'cta_margin_top' => ['cta-mt', null],
+        'cta_margin_bottom' => ['cta-mb', null],
+        'cta_margin_start' => ['cta-ms', null],
+        'cta_margin_end' => ['cta-me', null],
         'logo_badge_bg' => ['logo-badge-bg', null],
         'logo_badge_color' => ['logo-badge-color', null],
         'logo_badge_radius' => ['logo-badge-radius', null],

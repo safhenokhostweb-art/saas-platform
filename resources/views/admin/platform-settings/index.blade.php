@@ -47,6 +47,67 @@
             </div>
         </div>
 
+        {{-- بخش امنیت ورود و مخفی‌سازی پنل --}}
+        <div class="bg-white rounded-2xl shadow p-6"
+             x-data="{
+                 enabled: {{ old('admin_stealth_login_enabled', ($stealthLogin['enabled'] ?? true) ? '1' : '0') === '1' ? 'true' : 'false' }},
+                 slug: @js(old('admin_login_slug', $stealthLogin['slug'] ?? \App\Services\Auth\StealthAdminLoginService::DEFAULT_SLUG)),
+                 baseUrl: @js(rtrim(url('/'), '/')),
+                 copied: false,
+                 get fullUrl() {
+                     const s = (this.slug || '').trim().replace(/^\/+/, '');
+                     return this.baseUrl + '/' + (s || @js(\App\Services\Auth\StealthAdminLoginService::DEFAULT_SLUG));
+                 },
+                 copyUrl() {
+                     if (navigator.clipboard && navigator.clipboard.writeText) {
+                         navigator.clipboard.writeText(this.fullUrl).then(() => {
+                             this.copied = true;
+                             setTimeout(() => this.copied = false, 2000);
+                         });
+                     }
+                 }
+             }">
+            <h2 class="font-bold text-lg mb-4 border-b border-gray-200 pb-2">امنیت ورود و مخفی‌سازی پنل</h2>
+            <p class="text-gray-500 text-sm mb-4">با فعال‌سازی این بخش، صفحه اصلی (<code class="bg-gray-100 px-1 rounded">/</code>)، ورود پیش‌فرض (<code class="bg-gray-100 px-1 rounded">/login</code>)، ثبت‌نام (<code class="bg-gray-100 px-1 rounded">/register</code>) و درخواست‌های احراز هویت‌نشده به <code class="bg-gray-100 px-1 rounded">/admin/*</code> مستقیماً خطای <code class="bg-gray-100 px-1 rounded">404</code> برمی‌گردانند و ورود ادمین فقط از نشانی اختصاصی زیر انجام می‌شود.</p>
+            <div class="space-y-4">
+                <div>
+                    <label class="inline-flex items-center gap-2 cursor-pointer">
+                        <input type="checkbox" name="admin_stealth_login_enabled" value="1" x-model="enabled" {{ old('admin_stealth_login_enabled', ($stealthLogin['enabled'] ?? true) ? '1' : '0') === '1' ? 'checked' : '' }} class="rounded border-gray-300">
+                        <span class="font-medium text-gray-800">فعال‌سازی ورود اختصاصی ادمین (مخفی‌سازی پنل و صفحه ورود عمومی)</span>
+                    </label>
+                </div>
+
+                <div>
+                    <label class="form-label" for="admin_login_slug">مسیر اختصاصی صفحه ورود ادمین (Slug)</label>
+                    <input
+                        id="admin_login_slug"
+                        type="text"
+                        name="admin_login_slug"
+                        x-model="slug"
+                        value="{{ old('admin_login_slug', $stealthLogin['slug'] ?? \App\Services\Auth\StealthAdminLoginService::DEFAULT_SLUG) }}"
+                        pattern="[a-z0-9\-]{4,64}"
+                        dir="ltr"
+                        class="form-control w-full max-w-md font-mono"
+                        placeholder="safhe-admin-portal">
+                    <p class="text-gray-500 text-xs mt-1">فقط حروف کوچک انگلیسی (<code class="bg-gray-100 px-1 rounded">a-z</code>)، اعداد (<code class="bg-gray-100 px-1 rounded">0-9</code>) و خط تیره (<code class="bg-gray-100 px-1 rounded">-</code>) به طول ۴ تا ۶۴ کاراکتر. نام‌های رزروشده مجاز نیستند.</p>
+                    @error('admin_login_slug')
+                        <p class="text-red-600 text-xs mt-1">{{ $message }}</p>
+                    @enderror
+                </div>
+
+                <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-3 flex-wrap">
+                    <div class="min-w-0">
+                        <div class="text-xs text-slate-500 mb-1">پیش‌نمایش زنده لینک ورود اختصاصی ادمین:</div>
+                        <div class="text-sm font-mono font-bold text-indigo-700 break-all" dir="ltr" x-text="fullUrl"></div>
+                    </div>
+                    <button type="button" @click="copyUrl()" class="px-3.5 py-2 rounded-lg text-xs font-bold bg-indigo-600 hover:bg-indigo-700 text-white transition shrink-0">
+                        <span x-show="!copied">کپی لینک ورود</span>
+                        <span x-show="copied" x-cloak>کپی شد ✓</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
         {{-- بخش ظاهر و رنگ --}}
         @php $colorPalette = ['#4f46e5','#2563eb','#059669','#dc2626','#ea580c','#ca8a04','#7c3aed','#db2777','#0d9488','#1e40af','#374151','#ffffff','#f9fafb','#eff6ff','#111827']; @endphp
         <div class="bg-white rounded-2xl shadow p-6">
