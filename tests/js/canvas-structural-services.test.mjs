@@ -6,7 +6,7 @@ import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 
 const identitySource = fs.readFileSync(new URL('../../packages/saas-platform/modules/theme-runtime/resources/js/canvas-identity.js', import.meta.url), 'utf8');
-const source = fs.readFileSync(new URL('../../resources/views/admin/theme-builder/partials/canvas-structural-services.blade.php', import.meta.url), 'utf8')
+const source = fs.readFileSync(new URL('../../packages/saas-platform/modules/theme-runtime/resources/views/canvas/structural-services.blade.php', import.meta.url), 'utf8')
   .replace(/^<script>\s*/, '').replace(/\s*<\/script>\s*$/, '');
 const context = vm.createContext({ window: {}, globalThis: {}, module: { exports: {} }, console, JSON, Date, Math, Set, Object, Array, Error });
 vm.runInContext(identitySource, context);
@@ -147,14 +147,14 @@ test('structural services are DOM-free and every host page includes the identity
   // Phase 6.1-A: the services partial is pure logic — no DOM access.
   assert.equal(/document\./.test(source), false);
 
-  // Every view that loads canvas-structural-services must load
+  // Every view that loads structural services must load
   // theme-runtime::canvas.identity before it. canvas-live-preview.blade.php
   // shipped without the include and threw 'CanvasIdentity contract is
   // required' at runtime; this pins the include-order dependency.
   //
   // Phase 6.1-B: hosts may instead include the package's own
-  // canvas.editor-bootstrap, which loads runtime -> identity -> host
-  // structural services in the contract-mandated order, so either marker
+  // canvas.editor-bootstrap, which loads capabilities -> runtime -> identity ->
+  // host structural services in the contract-mandated order, so either marker
   // before the services include satisfies the dependency.
   const viewsDir = fileURLToPath(new URL('../../resources/views/admin/theme-builder/', import.meta.url));
   const stack = [viewsDir];
@@ -166,10 +166,10 @@ test('structural services are DOM-free and every host page includes the identity
       if (fs.statSync(full).isDirectory()) { stack.push(full); continue; }
       if (!name.endsWith('.blade.php')) continue;
       const content = fs.readFileSync(full, 'utf8');
-      if (!content.includes('canvas-structural-services')) continue;
+      if (!content.includes('structural-services')) continue;
       const identityPos = content.indexOf('theme-runtime::canvas.identity');
       const bootstrapPos = content.indexOf('theme-runtime::canvas.editor-bootstrap');
-      const servicesPos = content.indexOf('canvas-structural-services');
+      const servicesPos = content.indexOf('structural-services');
       if (bootstrapPos !== -1 && bootstrapPos < servicesPos) continue;
       if (identityPos === -1 || identityPos > servicesPos) offending.push(full);
     }

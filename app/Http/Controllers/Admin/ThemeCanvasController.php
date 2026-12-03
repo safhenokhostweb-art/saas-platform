@@ -10,6 +10,7 @@ use App\Services\ThemeBuilder\BlockRenderer;
 use App\Services\ThemeBuilder\Dependency\ThemeExtensionBlockTypeExtractor;
 use App\Services\ThemeBuilder\Extension\ExtensionCanvasPaletteAdapter;
 use App\Services\ThemeBuilder\GlobalStyleEngine;
+use App\Services\ThemeBuilder\SaasThemeCanvasHost;
 use App\Services\ThemeBuilder\ThemeBuilderService;
 use App\Services\ThemeBuilder\ThemeChangeRecorder;
 use App\Services\ThemeBuilder\ThemeTemplateService;
@@ -18,8 +19,9 @@ use Illuminate\Http\Request;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
-use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use SaaSPlatform\ThemeRuntime\Access\AssetAccessGate;
+use SaaSPlatform\ThemeRuntime\Canvas\CanvasHostCapabilities;
+use SaaSPlatform\ThemeRuntime\Canvas\CanvasHostContract;
 use SaaSPlatform\ThemeRuntime\Canvas\CanvasTreeOperations;
 use SaaSPlatform\ThemeRuntime\Layout\DirectionProjector;
 use SaaSPlatform\ThemeRuntime\Layout\DirectionCompatibilityAdapter;
@@ -44,7 +46,10 @@ class ThemeCanvasController extends Controller
         protected ThemeTemplateService $templateSvc,
         protected ThemeBuilderService $themeBuilder,
         protected ThemeChangeRecorder $themeChanges,
-    ) {}
+        protected ?SaasThemeCanvasHost $host = null,
+    ) {
+        $this->host ??= app(SaasThemeCanvasHost::class);
+    }
 
     /**
      * Phase 2 (Axis 1, part B) — the shape the Canvas editor needs to react:
@@ -73,8 +78,9 @@ class ThemeCanvasController extends Controller
     {
         $themeSlug = $theme->slug ?? ($theme->settings['meta']['id'] ?? null);
         $pages     = $theme->getPageList();
-        $siteEntitlements = app(SiteAssetEntitlementService::class)->forTheme($theme);
-        $unlockedScopes = AssetAccessGate::unlockedThemeScopes($siteEntitlements);
+        $assetScope = $this->host->assetScope(['theme' => $theme]);
+        $siteEntitlements = $assetScope['entitlements'];
+        $unlockedScopes = $assetScope['unlocked_scopes'];
         $registry  = BlockRegistry::forTheme($themeSlug, $unlockedScopes, $siteEntitlements);
         $byCategory = BlockRegistry::byCategory($themeSlug, $unlockedScopes, $siteEntitlements);
         $catLabels  = BlockRegistry::categoryLabels($themeSlug);
@@ -142,11 +148,13 @@ class ThemeCanvasController extends Controller
             'maxNodes' => DocumentValidator::MAX_NODES,
         ];
 
+        $canvasCapabilities = $this->host->capabilities();
+
         return view('admin.theme-builder.canvas', compact(
             'theme', 'pages', 'registry', 'byCategory', 'catLabels', 'catIcons',
             'extensionSelections', 'extensionSelectionErrors', 'availableExtensions',
             'visualGlobalStyles', 'sites', 'layoutEnvelope', 'layoutAttributes',
-            'canvasTreeLimits', 'assetAccess', 'siteEntitlements'
+            'canvasTreeLimits', 'assetAccess', 'siteEntitlements', 'canvasCapabilities'
         ));
     }
 

@@ -1,6 +1,18 @@
 # OPEN TASKS
 > Current epics, features, tasks, status, dependencies, and acceptance criteria.
-> Last Updated: 2026-11-30
+> Last Updated: 2026-12-03
+
+---
+
+## RESOLVED: PHASE 2 — CANVAS ASSET CHANGE LOGS, AUTO-PUBLISH & CANVAS SINGLE SOURCE OF TRUTH — 2026-12-03
+
+| Item | Status |
+|------|--------|
+| Step 1: Persian Canvas asset change logs & customer history modal | ✅ Verified (`60cc03ba`, `3d4a1a5a`, re-verified green) |
+| Step 2: Theme Builder `ThemeChangeSet` auto-publish & fleet propagation | ✅ Verified (`60cc03ba`, re-verified green) |
+| Step 3: `CanvasHostContract` + `SaasThemeCanvasHost` + `TenantCanvasHost` | ✅ Implemented & wired into both controllers |
+| Step 3: Unified `theme-runtime::canvas.editor`, `motion-inspector`, structural partials & `capabilities()` gating | ✅ Implemented across both editors |
+| Step 3: Thin `customer-site` forks (`BlockCatalog`, `BlockRegistry`) & remove `resources/views/canvas/*` | ✅ Completed & byte-synced (`ThemeRuntimePackageDriftTest` PASS) |
 
 ---
 

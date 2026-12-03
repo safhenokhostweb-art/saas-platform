@@ -21,6 +21,8 @@
      disturbing any existing pair.
 
      Contract (do not reorder without bumping both):
+       0. capabilities — host feature flags (window.CanvasCapabilities);
+                       both hosts render the same partials and gate UI on it.
        1. runtime   — version-gated ThemeCanvasRuntime protocol bridge.
        2. block-sdk — version-gated ThemeBlockSDK (requires 1; defines no
                       blocks on its own, so pure preview surfaces are safe).
@@ -39,6 +41,7 @@
      preview surfaces that render, never author.
 --}}
 
+@include('theme-runtime::canvas.capabilities')
 @include('theme-runtime::canvas.runtime')
 @include('theme-runtime::canvas.block-sdk')
 @include('theme-runtime::canvas.identity')
@@ -65,7 +68,7 @@
 })();
 </script>
 
-@foreach($canvasStructuralServices ?? ['admin.theme-builder.partials.canvas-structural-services'] as $__canvasServicePartial)
+@foreach($canvasStructuralServices ?? ['theme-runtime::canvas.structural-services'] as $__canvasServicePartial)
 @include($__canvasServicePartial)
 @endforeach
 

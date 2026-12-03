@@ -27,17 +27,14 @@ $blockSchemaJson = collect($registry)->mapWithKeys(function ($d, $t) use ($siteE
 $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','utility','module'];
 @endphp
 
-<div
-    x-data="themeCanvas()"
-    x-init="init()"
-    x-cloak
-    class="flex flex-col h-screen bg-slate-100 overflow-hidden select-none"
-    @keydown.ctrl.s.window.prevent="saveActiveContext()"
-    @keydown.ctrl.z.window.prevent="onUndoShortcut($event)"
-    @keydown.ctrl.shift.z.window.prevent="onRedoShortcut($event)"
-    @keydown.ctrl.y.window.prevent="onRedoShortcut($event)"
-    {{-- Phase 2C: undo/redo keyboard shortcuts; handlers exclude keys typed
-         into form controls so Inspector editing never triggers undo. --}}
+@component('theme-runtime::canvas.editor', [
+    'alpineComponent' => 'themeCanvas()',
+    'alpineInit' => 'init()',
+    'hostName' => 'platform',
+    'saveShortcut' => 'saveActiveContext()',
+    'extraDirectives' => '@keydown.ctrl.z.window.prevent="onUndoShortcut($event)" @keydown.ctrl.shift.z.window.prevent="onRedoShortcut($event)" @keydown.ctrl.y.window.prevent="onRedoShortcut($event)"',
+    'layoutAttributes' => $layoutAttributes ?? '',
+])
 >
 
     {{-- ═══════════════════════════════════════════════════════
@@ -1173,9 +1170,8 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                     </div>
                                 </template>
 
-                                {{-- string; `motion` is an asset id here — the visual motion
-                                     picker needs a tenant's own permitted assets (customer-site). --}}
-                                <template x-if="schemaDef.type === 'string' || schemaDef.type === 'motion'">
+                                {{-- string --}}
+                                <template x-if="schemaDef.type === 'string'">
                                     <input type="text"
                                         :id="'ctrl-' + propKey"
                                         :value="selectedBlock.props[propKey] ?? schemaDef.default ?? ''"
@@ -1184,15 +1180,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                         :placeholder="schemaDef.default ?? ''">
                                 </template>
 
-                                {{-- motion_params (ADR-079): per-asset runtime parameters come
-                                     from a site's own runtime manifest, so they are edited in
-                                     the site's Canvas; a master template keeps the asset's
-                                     defaults. --}}
-                                <template x-if="schemaDef.type === 'motion_params'">
-                                    <p class="text-xs text-slate-500 leading-6 rounded-lg bg-slate-50 border border-slate-200 px-3 py-2" data-testid="tb-motion-params-hint">
-                                        متن‌ها، رنگ‌ها و تنظیمات انیمیشن هر موشن در ادیتور سایت مشتری و بر اساس موشن انتخاب‌شده تنظیم می‌شوند؛ قالب مادر از مقادیر پیش‌فرض موشن استفاده می‌کند.
-                                    </p>
-                                </template>
+                                @include('theme-runtime::canvas.motion-inspector')
 
                                 {{-- icon (Phase 0.6, ADR-065): the shared searchable SVG icon
                                      picker; a legacy emoji/text value keeps rendering as-is. --}}
@@ -2107,7 +2095,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
         <span x-text="toast.type === 'success' ? '✓' : '✗'"></span>
         <span x-text="toast.msg"></span>
     </div>
-</div>
+@endcomponent
 @endsection
 
 @push('scripts')

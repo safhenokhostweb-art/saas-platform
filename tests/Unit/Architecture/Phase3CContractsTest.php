@@ -252,7 +252,7 @@ class Phase3CContractsTest extends TestCase
     /** @test */
     public function persian_section_library_contains_only_registered_compositions(): void
     {
-        $partial = file_get_contents(dirname(__DIR__, 3).'/resources/views/admin/theme-builder/partials/canvas-section-library.blade.php');
+        $partial = file_get_contents(dirname(__DIR__, 3).'/packages/saas-platform/modules/theme-runtime/resources/views/canvas/section-library.blade.php');
         $this->assertNotFalse($partial);
         $this->assertStringContainsString("key: 'features_showcase_persian'", $partial);
         $this->assertStringContainsString("key: 'stats_trust_persian'", $partial);

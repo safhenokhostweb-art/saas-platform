@@ -1,6 +1,14 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-12-02
+> Last Updated: 2026-12-03
+
+---
+
+## Phase 2 Complete — Canvas Asset Change Logs, Theme Auto-Publish & Canvas Single Source of Truth (2026-12-03)
+
+- **Step 1 & Step 2:** Persian Canvas asset change logs (`canvas_asset_change_logs`, `/api/canvas-marketplace/changes`, customer history modal) and automatic Theme Builder change-set propagation (`theme_change_sets`, `theme_change_items`, `SiteUpdate` / `ThemeFleetUpdate`) verified passing (`CanvasAssetChangeLogTest`, `ThemeChangeSetPropagationTest`, `AssetChangeDiffTest`, `tests/Feature/Canvas`).
+- **Step 3 (`CanvasHostContract` & Unified Canvas Surface):** Added `CanvasHostContract`, `SaasThemeCanvasHost`, `TenantCanvasHost`, `CanvasHostCapabilities::MOTION_PICKER`, `theme-runtime::canvas.editor`, `theme-runtime::canvas.motion-inspector`, and `SaaSPlatform\ThemeRuntime\Canvas\BlockCatalog`. Deleted `customer-site/resources/views/canvas/*` and `resources/views/vendor/theme-runtime/canvas/*`, thinned `customer-site` `BlockCatalog`/`BlockRegistry`, byte-synced `theme-runtime`, and added `ThemeRuntimePackageDriftTest`, `CanvasHostCapabilitiesTest`, and `CanvasSharedSurfaceTest`.
+- **Validation:** `saas-platform` **48 PHPUnit tests (632 assertions)** + **30 Node.js tests** PASS; `customer-site` **42 PHPUnit tests (802 assertions)** + **999/999 `ci-lint.php`** PASS; `pre-push-gate` **0 blocker(s)** in both repos.
 
 ---
 

@@ -36,11 +36,12 @@ test('the identity contract asset and its blade views ship inside the package', 
   );
   assert.match(identityView, /<script>/);
 
-  // The bootstrap is the one-include seam; its default services list must
-  // point at the platform's own partial so the default stays working.
+  // The bootstrap is the one-include seam; capabilities precede the runtime
+  // and the default services list points at the shared theme-runtime partial.
+  assert.match(bootstrapView, /@include\('theme-runtime::canvas.capabilities'\)/);
   assert.match(bootstrapView, /@include\('theme-runtime::canvas.runtime'\)/);
   assert.match(bootstrapView, /@include\('theme-runtime::canvas.identity'\)/);
-  assert.match(bootstrapView, /canvas-structural-services/);
+  assert.match(bootstrapView, /theme-runtime::canvas\.structural-services/);
 });
 
 test('the block SDK contract ships inside the package behind the same provider seam', () => {
@@ -82,15 +83,16 @@ test('the provider resolves both packaged contract paths on disk', () => {
   }
 });
 
-test('the block SDK is included between the runtime and the identity contract', () => {
+test('capabilities load first and the block SDK sits between the runtime and identity', () => {
   const order = [...bootstrapView.matchAll(/@include\('theme-runtime::canvas\.([a-z-]+)'\)/g)]
     .map((m) => m[1]);
 
-  assert.deepEqual(order.slice(0, 3), ['runtime', 'block-sdk', 'identity'],
-    'the SDK wraps the runtime, so it must load after it and before identity');
-  assert.equal(order.indexOf('runtime'), 0, 'the runtime bridge stays first');
-  assert.equal(order.indexOf('block-sdk'), 1);
-  assert.equal(order.indexOf('identity'), 2);
+  assert.deepEqual(order.slice(0, 4), ['capabilities', 'runtime', 'block-sdk', 'identity'],
+    'capabilities gate every host, then the SDK wraps the runtime before identity');
+  assert.equal(order.indexOf('capabilities'), 0, 'host capabilities must be available before any partial');
+  assert.equal(order.indexOf('runtime'), 1, 'the runtime bridge stays first after capabilities');
+  assert.equal(order.indexOf('block-sdk'), 2);
+  assert.equal(order.indexOf('identity'), 3);
 });
 
 test('the bootstrap version gate fails fast on a missing or mismatched contract', () => {

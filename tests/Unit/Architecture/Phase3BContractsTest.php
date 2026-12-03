@@ -301,7 +301,7 @@ class Phase3BContractsTest extends TestCase
             $this->assertArrayHasKey($type, BlockRegistry::all(), "{$type} used by the package must be registered.");
         }
 
-        $partial = file_get_contents(dirname(__DIR__, 3) . '/resources/views/admin/theme-builder/partials/canvas-section-library.blade.php');
+        $partial = file_get_contents(dirname(__DIR__, 3) . '/packages/saas-platform/modules/theme-runtime/resources/views/canvas/section-library.blade.php');
         $this->assertNotFalse($partial, 'Section library partial must exist.');
         $this->assertStringContainsString("key: 'hero_pro_persian'", $partial);
         $this->assertStringContainsString("W('hero_section'", $partial);

@@ -1,7 +1,27 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-12-02
+> Last Updated: 2026-12-03
+
+---
+
+## Phase 2 Step 3 — Canvas Single Source of Truth Unification (`CanvasHostContract`, Shared Editor & Fork Removal) (2026-12-03)
+
+1. **Unified Host Contract & Adapters (`CanvasHostContract`, `SaasThemeCanvasHost`, `TenantCanvasHost`, `CanvasHostCapabilities`):**
+   - Added `SaaSPlatform\ThemeRuntime\Canvas\CanvasHostContract` (`loadDocument`, `saveDocument`, `publishDocument`, `listRevisions`, `capabilities`, `assetScope`) and `CanvasHostCapabilities::MOTION_PICKER` (`false` on platform, `true` on tenant).
+   - Implemented `App\Services\ThemeBuilder\SaasThemeCanvasHost` (`saas-platform`) and `App\Services\ThemeCanvas\TenantCanvasHost` (`customer-site`) and injected them into `ThemeCanvasController` and `ThemeDesignController`.
+2. **Unified Editor Shell, Structural Partials & Capability-Gated Inspector (`theme-runtime::canvas.*`):**
+   - Created `theme-runtime::canvas.editor` and `theme-runtime::canvas.motion-inspector`, and wired both `canvas.blade.php` (`saas-platform`) and `canvas-editor.blade.php` (`customer-site`) to use them alongside `theme-runtime::canvas.capabilities`, `structural-services`, `section-library`, `repeater`, and `css-contract`.
+   - Removed legacy `customer-site` view forks (`resources/views/canvas/*` and `resources/views/vendor/theme-runtime/canvas/*`).
+3. **Host Fork Thinning & Package Drift Guard (`theme-runtime`, `customer-site`):**
+   - Moved `BlockCatalog` into `SaaSPlatform\ThemeRuntime\Canvas\BlockCatalog` (`customer-site/app/Services/ThemeCanvas/BlockCatalog.php` is now a thin delegate) and delegated `customer-site/app/Services/ThemeCanvas/BlockRegistry` (`forTheme`, `byCategory`, `categoryLabels`, `categoryIcons`) directly to `\SaaSPlatform\ThemeRuntime\BlockRegistry`.
+   - Byte-synced `packages/saas-platform/modules/theme-runtime` to `customer-site/vendor/saas-platform/modules-theme-runtime` and verified with `ThemeRuntimePackageDriftTest`.
+4. **Validation Evidence (2026-12-03):**
+   - `php -l` (11 PHP files) & `git diff --check`: **0 errors** in both repos; `customer-site/scripts/ci-lint.php`: **999/999 PASS**.
+   - `saas-platform` Node.js tests (`canvas-editor-bootstrap.test.mjs`, `canvas-structural-services.test.mjs`): **30/30 PASS**.
+   - `saas-platform` PHPUnit (`CanvasHostCapabilitiesTest`, `CanvasAssetChangeLogTest`, `ThemeChangeSetPropagationTest`, `AssetChangeDiffTest`, `Phase3BContractsTest`, `Phase3CContractsTest`): **48 passed (632 assertions)**.
+   - `customer-site` PHPUnit (`CanvasSharedSurfaceTest`, `ThemeRuntimePackageDriftTest`, `tests/Feature/Canvas`, `CanonicalBlockDefinitionParityTest`, `CanvasRuntimeParityTest`, `DefaultHomepageTest`, `HeaderDoubleClickInspectorTest`, `ResponsiveSlotContractTest`, `ThemeCanvasPaletteCompatibilityTest`): **42 passed (802 assertions)**.
+   - `pre-push-gate`: **0 blocker(s)** in both repos.
 
 ---
 
