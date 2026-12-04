@@ -4,6 +4,15 @@
 
 ---
 
+## ADR-091 Follow-up — CTA Ownership on Already-Converted Headers & Repeater Duplicate Identity (2026-12-04)
+
+- **Root cause 1 (render-time cascade, not conversion):** a header converted before the previous fix still stores its authored CTA rules in `custom_css`. `HeaderCustomCss::render()` scopes them as `#tb-<id> .tb-nav-header-cta`, and an id selector outranks the shared sheet no matter what the Style tab writes. The shared CTA rules are now gated **and `!important`**, `cta-pad-inline`/`cta-pad-block`/`cta-radius` joined `HeaderStyleVars::GATED`, and normal-state background/text rules are scoped to `:not(:hover):not(:focus-visible)` so authored hover states survive. `HeaderStyleVars` also resolves the flat colour vs. gradient model: equal/single stops collapse to `cta-bg`, only a real two-stop gradient keeps `cta-bg-start`/`cta-bg-end`, so changing the background control is no longer masked.
+- **Root cause 2 (duplicate x-for keys):** the tenant editor cloned a repeater item but refreshed only `_id`, while its `repeaterItemKey` read `_uid` first. The copy therefore shared the source's Alpine key, `x-for` threw, the Content tab collapsed, and the add button stopped responding. `CanvasControls.cloneRepeaterItem` now deep-clones and refreshes `_id`/`_uid` (`CanvasListPath.cloneWithFreshIds` agrees), and both editors delegate to the shared `repeaterItemKey` (`_id` first, `_uid` legacy fallback, positional otherwise).
+- **Validation (serial):** saas-platform targeted header suites **59 tests / 1458 assertions PASS**; full Node suite **175/175 PASS**; Playwright `header-cta-style-contract.spec.ts` **3/3 PASS** on real Chromium computed styles (normal, hover and gradient); customer-site related suites **20 tests / 192 assertions PASS**; `ci-lint.php` **1006 files PASS**; `theme-runtime` vendor **byte-identical**. Known pre-existing, out-of-scope failure: `ThemeCanvasPaletteCompatibilityTest` pins 171 canonical types while the current registry exposes 172; none of this work changed the palette.
+- **Delivery:** `saas-platform` `4d833648`; `customer-site` `7b042f7`; both pushed to `origin/main`; `pre-push-gate` **READY (0 blockers, 0 warnings)** in both repositories.
+
+---
+
 ## ADR-091 Continuation — CTA Style Tab on Converted Headers & Social Repeater Stability (2026-12-04)
 
 - **CTA Style Surface:** A header converted from HTML/Tailwind maps its authored CTA background/gradient, text, hover, border, radius, padding and margins onto the canonical `cta_*` props. `HeaderStyleVars` emits them as `--tb-hdr-cta-*`, `theme-runtime-header.css` gates the surface on `data-tb-hdr-set`, `HeaderSkinPolicy` no longer strips `cta_color_start/end` as glass-only, and `TailwindCssTokenCompiler` drops inspector-owned CTA declarations from synthesized `custom_css`. Changing a Style-tab control now updates the live preview and the published site.
