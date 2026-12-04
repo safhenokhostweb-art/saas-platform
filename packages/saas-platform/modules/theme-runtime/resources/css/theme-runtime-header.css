@@ -80,6 +80,8 @@
 .tb-nav-header-root .tb-nav-header-search-popover{inset-block-start:calc(100% + var(--tb-hdr-popover-offset-m, .25rem));inset-inline:var(--tb-hdr-popover-inset-m, .75rem);width:auto;}
 .tb-nav-header-root .tb-nav-header-phone{max-width:var(--tb-hdr-phone-max-w-m, 7rem);overflow:hidden;text-overflow:ellipsis;font-size:var(--tb-hdr-phone-size-m, .8rem);}
 .tb-nav-header-root .tb-nav-header-cta{padding-inline:var(--tb-hdr-cta-pad-inline-m, var(--tb-hdr-cta-pad-inline, .65rem));font-size:var(--tb-hdr-cta-size-m, var(--tb-hdr-cta-size, .82rem));}
+.tb-nav-header[data-tb-hdr-set~="cta-pad-inline"] .tb-nav-header-root .tb-nav-header-cta:not(.tb-nav-header-cta--second){padding-inline:var(--tb-hdr-cta-pad-inline-m, var(--tb-hdr-cta-pad-inline, .65rem))!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-pad-block"] .tb-nav-header-root .tb-nav-header-cta:not(.tb-nav-header-cta--second){padding-block:var(--tb-hdr-cta-pad-block, .55rem)!important;}
 .tb-nav-header-root .tb-nav-header-social:not(.tb-nav-header-social--mobile){display:none;}
 }
 @media(prefers-reduced-motion:reduce){.tb-nav-header-root .tb-nav-header-glow{animation:none;}.tb-nav-header-root *{scroll-behavior:auto!important;}}
@@ -2031,29 +2033,38 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header[data-tb-hdr-set~="logo-badge-color"] .tb-nav-header-logo-badge{color:var(--tb-hdr-logo-badge-color);}
 .tb-nav-header[data-tb-hdr-set~="logo-badge-radius"] .tb-nav-header-logo-badge{border-radius:var(--tb-hdr-logo-badge-radius, 8px);}
 .tb-nav-header[data-tb-hdr-set~="logo-badge-size"] .tb-nav-header-logo-badge--svg{width:var(--tb-hdr-logo-badge-size, 32px);height:var(--tb-hdr-logo-badge-size, 32px);}
-.tb-nav-header[data-tb-hdr-set~="cta-bg"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){background:var(--tb-hdr-cta-bg);border-color:var(--tb-hdr-cta-bg);}
-.tb-nav-header[data-tb-hdr-set~="cta-color"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){color:var(--tb-hdr-cta-color);}
-.tb-nav-header[data-tb-hdr-set~="cta-bg-hover"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){background:var(--tb-hdr-cta-bg-hover);border-color:var(--tb-hdr-cta-bg-hover);}
-.tb-nav-header[data-tb-hdr-set~="cta2-bg"] .tb-nav-header-cta--second{background:var(--tb-hdr-cta2-bg);}
-.tb-nav-header[data-tb-hdr-set~="cta2-color"] .tb-nav-header-cta--second{color:var(--tb-hdr-cta2-color);}
-.tb-nav-header[data-tb-hdr-set~="cta2-border"] .tb-nav-header-cta--second{border:1px solid var(--tb-hdr-cta2-border);}
-.tb-nav-header[data-tb-hdr-set~="cta2-bg-hover"] .tb-nav-header-cta--second:is(:hover,:focus-visible){background:var(--tb-hdr-cta2-bg-hover);}
+.tb-nav-header[data-tb-hdr-set~="cta-bg"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):not(:hover):not(:focus-visible){background:var(--tb-hdr-cta-bg)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-bg"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-color:var(--tb-hdr-cta-bg)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-color"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):not(:hover):not(:focus-visible){color:var(--tb-hdr-cta-color)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-bg-hover"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){background:var(--tb-hdr-cta-bg-hover)!important;border-color:var(--tb-hdr-cta-bg-hover)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta2-bg"] .tb-nav-header-cta--second:not(:hover):not(:focus-visible){background:var(--tb-hdr-cta2-bg)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta2-color"] .tb-nav-header-cta--second:not(:hover):not(:focus-visible){color:var(--tb-hdr-cta2-color)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta2-border"] .tb-nav-header-cta--second{border:1px solid var(--tb-hdr-cta2-border)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta2-bg-hover"] .tb-nav-header-cta--second:is(:hover,:focus-visible){background:var(--tb-hdr-cta2-bg-hover)!important;}
 /* ADR-091 — the CTA's own surface from the Style tab. Every rule is gated by
    its own data-tb-hdr-set name, so an imported header keeps its authored CSS
-   until the owner actually changes one of these controls. The gradient is
-   painted as a background-image over whatever background-color the preset or
-   cta-bg sets, so a single stop still renders a flat colour. */
+   until the owner actually changes one of these controls. `!important` is
+   required because an imported header's own custom_css is scoped under its
+   id (#tb-…) and would otherwise outrank this sheet no matter which control
+   the owner changes. The gradient is painted as a background-image over
+   whatever background-color the preset or cta-bg sets, so a single stop still
+   renders a flat colour. */
+.tb-nav-header[data-tb-hdr-set~="cta-radius"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-radius:var(--tb-hdr-cta-radius, .375rem)!important;}
+@media(min-width:768px){
+.tb-nav-header[data-tb-hdr-set~="cta-pad-inline"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){padding-inline:var(--tb-hdr-cta-pad-inline, 1rem)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-pad-block"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){padding-block:var(--tb-hdr-cta-pad-block, .55rem)!important;}
+}
 .tb-nav-header[data-tb-hdr-set~="cta-bg-start"] .tb-nav-header-cta:not(.tb-nav-header-cta--second),
 .tb-nav-header[data-tb-hdr-set~="cta-bg-end"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){
-    background-image:linear-gradient(135deg, var(--tb-hdr-cta-bg-start, var(--tb-hdr-cta-bg-end)), var(--tb-hdr-cta-bg-end, var(--tb-hdr-cta-bg-start)));
+    background-image:linear-gradient(135deg, var(--tb-hdr-cta-bg-start, var(--tb-hdr-cta-bg-end)), var(--tb-hdr-cta-bg-end, var(--tb-hdr-cta-bg-start)))!important;
 }
-.tb-nav-header[data-tb-hdr-set~="cta-color-hover"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){color:var(--tb-hdr-cta-color-hover);}
-.tb-nav-header[data-tb-hdr-set~="cta-border-w"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid;border-width:var(--tb-hdr-cta-border-w);}
-.tb-nav-header[data-tb-hdr-set~="cta-border-c"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid;border-color:var(--tb-hdr-cta-border-c);}
-.tb-nav-header[data-tb-hdr-set~="cta-mt"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-start:var(--tb-hdr-cta-mt);}
-.tb-nav-header[data-tb-hdr-set~="cta-mb"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-end:var(--tb-hdr-cta-mb);}
-.tb-nav-header[data-tb-hdr-set~="cta-ms"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-start:var(--tb-hdr-cta-ms);}
-.tb-nav-header[data-tb-hdr-set~="cta-me"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-end:var(--tb-hdr-cta-me);}
+.tb-nav-header[data-tb-hdr-set~="cta-color-hover"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){color:var(--tb-hdr-cta-color-hover)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-border-w"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid!important;border-width:var(--tb-hdr-cta-border-w)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-border-c"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid!important;border-color:var(--tb-hdr-cta-border-c)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-mt"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-start:var(--tb-hdr-cta-mt)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-mb"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-end:var(--tb-hdr-cta-mb)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-ms"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-start:var(--tb-hdr-cta-ms)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-me"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-end:var(--tb-hdr-cta-me)!important;}
 .tb-hdr-scroll-progress{position:absolute;inset-block-end:0;inset-inline:0;height:2px;pointer-events:none;overflow:hidden;z-index:2;}
 .tb-hdr-scroll-progress-bar{display:block;width:0;height:100%;background:var(--tb-primary,#4f46e5);transition:width 80ms linear;}
 .tb-nav-header[data-tb-hdr-set~="scroll-progress-color"] .tb-hdr-scroll-progress-bar{background:var(--tb-hdr-scroll-progress-color);}

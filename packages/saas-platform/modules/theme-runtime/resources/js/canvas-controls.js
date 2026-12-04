@@ -507,6 +507,39 @@
     return typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : 'legacy-' + index;
   }
 
+  /**
+   * A deep copy of a repeater item in which every object that already carries
+   * an identity gets a fresh `_id`/`_uid` pair, so the copy can never share an
+   * `x-for` key with its source. Duplicating an item that keeps the original
+   * `_uid` makes Alpine see two identical keys; the loop throws and the whole
+   * Content tab is torn down (the reported "the tab empties after duplicate").
+   *
+   * The root item always receives an identity, even when it was legacy and
+   * had none, so the inserted copy is immediately addressable. Nested items
+   * are refreshed only when they already had an id.
+   */
+  function cloneRepeaterItem(value, makeId) {
+    let seq = 0;
+    const nextId = typeof makeId === 'function'
+      ? makeId
+      : () => 'item_' + (Date.now().toString(36) + (seq++).toString(36) + Math.random().toString(36).slice(2));
+
+    const cloneNode = (node, isRoot) => {
+      if (Array.isArray(node)) return node.map((child) => cloneNode(child, false));
+      if (!node || typeof node !== 'object') return node;
+      const out = {};
+      Object.keys(node).forEach((key) => { out[key] = cloneNode(node[key], false); });
+      if (isRoot || typeof out._id === 'string' || typeof out._uid === 'string') {
+        const id = nextId();
+        out._id = id;
+        out._uid = id;
+      }
+      return out;
+    };
+
+    return cloneNode(value, true);
+  }
+
   /* ── Editor mixin ───────────────────────────────────────────────── */
 
   /**
@@ -665,7 +698,7 @@
     SHADOW_LIMITS, SHADOW_PRESETS, SHADOW_PRESET_LABELS,
     isEmpty, panelOf, isResponsive, conditionMet, activeState, visibleFields, panelHasFields,
     groupStart, stateGroupStart, stateOptions,
-    repeaterItems, repeaterItemKey,
+    repeaterItems, repeaterItemKey, cloneRepeaterItem,
     deviceKey, writeKey, read, hasDeviceOverride, overriddenDevices, selectOptions,
     rangeUnits, rangeLimits, rangeParts, rangeStore,
     spacingValue, spacingIsEmpty, spacingSet, spacingSetLinked, spacingSetUnit,

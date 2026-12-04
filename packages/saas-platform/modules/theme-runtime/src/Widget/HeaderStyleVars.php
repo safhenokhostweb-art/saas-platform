@@ -243,7 +243,11 @@ final class HeaderStyleVars
         'cta-bg', 'cta-color', 'cta-bg-hover',
         'cta2-bg', 'cta2-color', 'cta2-border', 'cta2-bg-hover',
         // ADR-091: the CTA's own surface — gated so authored CSS is untouched
-        // until the owner changes the control.
+        // until the owner changes the control. Padding and radius belong here
+        // too: a converted header stores the authored values as custom_css,
+        // and its scoped selector outranks the shared sheet, so the variables
+        // only take effect once the matching data-tb-hdr-set token is present.
+        'cta-pad-inline', 'cta-pad-block', 'cta-radius',
         'cta-bg-start', 'cta-bg-end', 'cta-color-hover', 'cta-border-w', 'cta-border-c',
         'cta-mt', 'cta-mb', 'cta-ms', 'cta-me',
         'scroll-progress-color',
@@ -489,6 +493,36 @@ final class HeaderStyleVars
             $devices['desktop']['max-w'] = '100%';
         } elseif (isset($props['content_max_width']) && $props['content_max_width'] !== '') {
             $devices['desktop']['max-w'] = $props['content_max_width'];
+        }
+
+        // ADR-091: a converted CTA carries the authored background in both
+        // `cta_bg_color` and the two gradient stops. Emitting both would make
+        // one control mask the other (the gradient image always paints over a
+        // flat background colour), so resolve them to a single model: a real
+        // two-stop gradient keeps the stops, an equal/single stop becomes the
+        // flat `cta-bg` colour, and an explicit solid colour wins otherwise.
+        foreach ($devices as $device => $_) {
+            $values = $devices[$device];
+            $hasStart = array_key_exists('cta-bg-start', $values);
+            $hasEnd = array_key_exists('cta-bg-end', $values);
+            if (! $hasStart && ! $hasEnd) {
+                continue;
+            }
+            $start = $hasStart ? self::value('cta-bg-start', $values['cta-bg-start']) : null;
+            $end = $hasEnd ? self::value('cta-bg-end', $values['cta-bg-end']) : null;
+            $solid = array_key_exists('cta-bg', $values) ? self::value('cta-bg', $values['cta-bg']) : null;
+
+            if ($start !== null && $end !== null && $start !== $end) {
+                // A genuine gradient owns the background image; dropping the
+                // flat token keeps the two controls from fighting.
+                unset($devices[$device]['cta-bg']);
+            } else {
+                $flat = $solid ?? $start ?? $end;
+                if ($flat !== null) {
+                    $devices[$device]['cta-bg'] = $flat;
+                }
+                unset($devices[$device]['cta-bg-start'], $devices[$device]['cta-bg-end']);
+            }
         }
 
         $set = [];

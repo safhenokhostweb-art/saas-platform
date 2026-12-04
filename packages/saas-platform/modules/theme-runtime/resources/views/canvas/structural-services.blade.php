@@ -337,14 +337,23 @@
             root[index] = { ...root[index], [key]: childDef?.storage === 'json' ? JSON.stringify(child) : child };
             return root;
         }
-        // Deep copy in which every item that carries an `_id` gets a fresh
-        // one, so a duplicated parent never shares nested identities.
+        // Deep copy in which every item that carries an `_id` (or a legacy
+        // `_uid`) gets a fresh value for each identity key it already uses, so
+        // a duplicated parent never shares nested identities. Both keys are
+        // refreshed together when present because the tenant editor keys x-for
+        // off `_uid` while the SaaS editor keys off `_id`; a copy that kept
+        // either one stale produced duplicate x-for keys and tore the Content
+        // tab down. A legacy item with no identity is left without one.
         static cloneWithFreshIds(value, newId) {
             if (Array.isArray(value)) return value.map(v => CanvasListPath.cloneWithFreshIds(v, newId));
             if (!CanvasListPath.isItem(value)) return value;
             const copy = {};
             for (const [k, v] of Object.entries(value)) copy[k] = CanvasListPath.cloneWithFreshIds(v, newId);
-            if (typeof copy._id === 'string') copy._id = newId();
+            if (typeof copy._id === 'string' || typeof copy._uid === 'string') {
+                const id = newId();
+                if (typeof copy._id === 'string') copy._id = id;
+                if (typeof copy._uid === 'string') copy._uid = id;
+            }
             return copy;
         }
     }

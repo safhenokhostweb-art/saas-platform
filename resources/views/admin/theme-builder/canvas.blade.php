@@ -3198,7 +3198,15 @@ function themeCanvas() {
             const items = this.repeaterItems(path, rootDef).slice();
             if (items[index] === undefined) return;
             const copy = CanvasListPath.cloneWithFreshIds(items[index], () => this.newRepeaterId());
-            if (CanvasListPath.isItem(copy)) copy._id = this.newRepeaterId();
+            if (CanvasListPath.isItem(copy)) {
+                // Keep both identity keys in sync: the shared Inspector and the
+                // tenant editor key x-for off either one, and a copy that keeps
+                // the source's `_uid` gives Alpine two identical keys (the loop
+                // throws and the whole Content tab disappears).
+                const id = this.newRepeaterId();
+                copy._id = id;
+                copy._uid = id;
+            }
             items.splice(index + 1, 0, copy);
             if (this.persistRepeaterItems(path, rootDef, items)) this.setRepeaterItemOpen(path, copy, index + 1, true);
         },
