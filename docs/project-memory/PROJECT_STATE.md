@@ -10,7 +10,7 @@
 - **Social Repeater Stability:** `CanvasAssetContentSanitizer::normalizeRepeaterItems` + `CanvasAssetPayloadNormalizer::normalizeHeaderRepeaters` + `InspectorFieldRegistry::normalizeList` guarantee indexed arrays of complete item objects; `canvas-controls.js` normalizes every stored shape and memoises completed items (the missing `completed` Map was the runtime bug that emptied the Content tab). Adding the first `social_links` item is now safe in both editors.
 - **Access policy:** `safhe-header` restored to the `safhenokhost` exclusive family; `HeaderGlassNimbusTest` aligned with universal CTA gradient stops.
 - **Validation:** Listed header CTA/repeater, header suite and customer-site host tests PASS; full Node JS suite 171/171; `customer-site` `ci-lint.php` 1006 files PASS; `theme-runtime` vendor byte-identical. `AssetAccessCatalogContractTest`'s unclassified-widget failures are pre-existing and unrelated.
-- **Delivery:** To be recorded after commit/push in both repositories.
+- **Delivery:** `saas-platform` pushed `5de8ace5` (ADR-091 CTA/repeater fix); `customer-site` pushed `a4432f3` (tenant editor normalization + host contracts). Both `pre-push-gate` runs are **READY** (0 blockers, 0 warnings).
 
 ---
 
