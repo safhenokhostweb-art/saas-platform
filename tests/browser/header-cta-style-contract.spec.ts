@@ -13,6 +13,11 @@ const css = fs.readFileSync(
   'utf8',
 );
 
+const modernCss = fs.readFileSync(
+  path.resolve(process.cwd(), 'packages/saas-platform/modules/theme-runtime/resources/js/blocks/header-modern/header-modern.css'),
+  'utf8',
+);
+
 const importedRule = `#h .tb-nav-header-cta {
   background: #4f46e5;
   color: #ffffff;
@@ -97,4 +102,28 @@ test('two gradient stops paint a gradient over the imported flat background', as
   expect(s.backgroundImage).toContain('linear-gradient');
   expect(s.backgroundImage).toContain('rgb(14, 165, 233)');
   expect(s.backgroundImage).toContain('rgb(139, 92, 246)');
+});
+
+test('the modern skin CTA follows the same Style-tab controls', async ({ page }) => {
+  await page.setContent(`<!doctype html><html><head>
+    <style>${css}</style>
+    <style>${modernCss}</style>
+    <style>*{transition:none!important;animation:none!important;}</style>
+  </head><body>
+    <div id="h" class="tb-nav-header" data-tb-hdr-set="cta-bg cta-color cta-radius cta-pad-inline cta-pad-block" style="--tb-hdr-cta-bg:#10b981;--tb-hdr-cta-color:#111827;--tb-hdr-cta-radius:3px;--tb-hdr-cta-pad-inline:7px;--tb-hdr-cta-pad-block:5px;">
+      <div class="tb-nav-header-root tb-header-modern">
+        <a class="tb-header-modern__cta" href="/start">try free</a>
+      </div>
+    </div>
+  </body></html>`);
+
+  const s = await page.locator('.tb-header-modern__cta').evaluate((el) => {
+    const cs = getComputedStyle(el);
+    return { bg: cs.backgroundColor, color: cs.color, radius: cs.borderRadius, padX: cs.paddingLeft, padY: cs.paddingTop };
+  });
+  expect(s.bg).toBe('rgb(16, 185, 129)');
+  expect(s.color).toBe('rgb(17, 24, 39)');
+  expect(s.radius).toBe('3px');
+  expect(s.padX).toBe('7px');
+  expect(s.padY).toBe('5px');
 });

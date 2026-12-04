@@ -2065,6 +2065,31 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header[data-tb-hdr-set~="cta-mb"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-end:var(--tb-hdr-cta-mb)!important;}
 .tb-nav-header[data-tb-hdr-set~="cta-ms"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-start:var(--tb-hdr-cta-ms)!important;}
 .tb-nav-header[data-tb-hdr-set~="cta-me"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-end:var(--tb-hdr-cta-me)!important;}
+/* The modern skin renders its primary CTA as .tb-header-modern__cta without
+   the shared .tb-nav-header-cta class, so the gated surface above would not
+   reach it. Same variables, same precedence, modern selector only. */
+.tb-nav-header[data-tb-hdr-set~="cta-bg"] .tb-header-modern__cta:not(.tb-nav-header-cta--second):not(:hover):not(:focus-visible){background:var(--tb-hdr-cta-bg)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-bg"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){border-color:var(--tb-hdr-cta-bg)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-color"] .tb-header-modern__cta:not(.tb-nav-header-cta--second):not(:hover):not(:focus-visible){color:var(--tb-hdr-cta-color)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-bg-hover"] .tb-header-modern__cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){background:var(--tb-hdr-cta-bg-hover)!important;border-color:var(--tb-hdr-cta-bg-hover)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-color-hover"] .tb-header-modern__cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){color:var(--tb-hdr-cta-color-hover)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-radius"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){border-radius:var(--tb-hdr-cta-radius, .375rem)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-bg-start"] .tb-header-modern__cta:not(.tb-nav-header-cta--second),
+.tb-nav-header[data-tb-hdr-set~="cta-bg-end"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){background-image:linear-gradient(135deg, var(--tb-hdr-cta-bg-start, var(--tb-hdr-cta-bg-end)), var(--tb-hdr-cta-bg-end, var(--tb-hdr-cta-bg-start)))!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-border-w"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){border-style:solid!important;border-width:var(--tb-hdr-cta-border-w)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-border-c"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){border-style:solid!important;border-color:var(--tb-hdr-cta-border-c)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-mt"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){margin-block-start:var(--tb-hdr-cta-mt)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-mb"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){margin-block-end:var(--tb-hdr-cta-mb)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-ms"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){margin-inline-start:var(--tb-hdr-cta-ms)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-me"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){margin-inline-end:var(--tb-hdr-cta-me)!important;}
+@media(min-width:768px){
+.tb-nav-header[data-tb-hdr-set~="cta-pad-inline"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){padding-inline:var(--tb-hdr-cta-pad-inline, 1rem)!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-pad-block"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){padding-block:var(--tb-hdr-cta-pad-block, .55rem)!important;}
+}
+@media(max-width:767.98px){
+.tb-nav-header[data-tb-hdr-set~="cta-pad-inline"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){padding-inline:var(--tb-hdr-cta-pad-inline-m, var(--tb-hdr-cta-pad-inline, .65rem))!important;}
+.tb-nav-header[data-tb-hdr-set~="cta-pad-block"] .tb-header-modern__cta:not(.tb-nav-header-cta--second){padding-block:var(--tb-hdr-cta-pad-block, .55rem)!important;}
+}
 .tb-hdr-scroll-progress{position:absolute;inset-block-end:0;inset-inline:0;height:2px;pointer-events:none;overflow:hidden;z-index:2;}
 .tb-hdr-scroll-progress-bar{display:block;width:0;height:100%;background:var(--tb-primary,#4f46e5);transition:width 80ms linear;}
 .tb-nav-header[data-tb-hdr-set~="scroll-progress-color"] .tb-hdr-scroll-progress-bar{background:var(--tb-hdr-scroll-progress-color);}
