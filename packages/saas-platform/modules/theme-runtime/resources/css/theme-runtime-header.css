@@ -2048,12 +2048,12 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
     background-image:linear-gradient(135deg, var(--tb-hdr-cta-bg-start, var(--tb-hdr-cta-bg-end)), var(--tb-hdr-cta-bg-end, var(--tb-hdr-cta-bg-start)));
 }
 .tb-nav-header[data-tb-hdr-set~="cta-color-hover"] .tb-nav-header-cta:not(.tb-nav-header-cta--second):is(:hover,:focus-visible){color:var(--tb-hdr-cta-color-hover);}
-.tb-nav-header[data-tb-hdr-set~="cta-border-w"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid;border-width:var(--tb-hdr-cta-border-w, 1px);}
+.tb-nav-header[data-tb-hdr-set~="cta-border-w"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid;border-width:var(--tb-hdr-cta-border-w);}
 .tb-nav-header[data-tb-hdr-set~="cta-border-c"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){border-style:solid;border-color:var(--tb-hdr-cta-border-c);}
-.tb-nav-header[data-tb-hdr-set~="cta-mt"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-start:var(--tb-hdr-cta-mt, 0);}
-.tb-nav-header[data-tb-hdr-set~="cta-mb"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-end:var(--tb-hdr-cta-mb, 0);}
-.tb-nav-header[data-tb-hdr-set~="cta-ms"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-start:var(--tb-hdr-cta-ms, 0);}
-.tb-nav-header[data-tb-hdr-set~="cta-me"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-end:var(--tb-hdr-cta-me, 0);}
+.tb-nav-header[data-tb-hdr-set~="cta-mt"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-start:var(--tb-hdr-cta-mt);}
+.tb-nav-header[data-tb-hdr-set~="cta-mb"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-block-end:var(--tb-hdr-cta-mb);}
+.tb-nav-header[data-tb-hdr-set~="cta-ms"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-start:var(--tb-hdr-cta-ms);}
+.tb-nav-header[data-tb-hdr-set~="cta-me"] .tb-nav-header-cta:not(.tb-nav-header-cta--second){margin-inline-end:var(--tb-hdr-cta-me);}
 .tb-hdr-scroll-progress{position:absolute;inset-block-end:0;inset-inline:0;height:2px;pointer-events:none;overflow:hidden;z-index:2;}
 .tb-hdr-scroll-progress-bar{display:block;width:0;height:100%;background:var(--tb-primary,#4f46e5);transition:width 80ms linear;}
 .tb-nav-header[data-tb-hdr-set~="scroll-progress-color"] .tb-hdr-scroll-progress-bar{background:var(--tb-hdr-scroll-progress-color);}

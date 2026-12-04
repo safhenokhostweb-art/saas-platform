@@ -451,8 +451,13 @@ final class InspectorFieldRegistry
             $decoded = json_decode($value, true);
             if (json_last_error() === JSON_ERROR_NONE) $value = $decoded;
         }
-        if (!is_array($value) || !array_is_list($value)) throw new InvalidArgumentException('List value must be an array.');
-        return $value;
+        if (!is_array($value)) throw new InvalidArgumentException('List value must be an array.');
+        // ADR-091: a list is an ordered set of items, not a keyed map. A PHP
+        // associative array (an imported or legacy bag keyed by string) is
+        // reindexed rather than rejected: it already serialises to a JSON
+        // object, and the Inspector's x-for would otherwise have nothing
+        // iterable to render — which took the whole Content tab down.
+        return array_values($value);
     }
 
     private static function normalizeSpacing(mixed $value): array

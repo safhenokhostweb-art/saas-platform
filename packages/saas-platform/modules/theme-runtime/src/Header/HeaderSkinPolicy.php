@@ -31,15 +31,19 @@ final class HeaderSkinPolicy
     private const BUILT_IN_PRESETS = [self::GLASS_PRESET, self::CURVED_PRESET, 'header-default'];
 
     private const MODERN_RETAINED_GLASS_PROPS = [
-        'cta_color_start',
-        'cta_color_end',
         'ink_color',
         'backdrop_blur',
     ];
 
+    /**
+     * ADR-091: the skin-exclusive props. `cta_color_start` / `cta_color_end`
+     * are NOT among them: they are the CTA's gradient stops, declared by
+     * SharedHeaderSchema as universal Style-tab controls (no `required_grant`),
+     * so stripping them here made the «دکمه CTA» controls appear dead on any
+     * header that was not the glass skin — including every header converted
+     * from code. The glass skin still reads them for --color-tgn01-cta1/2.
+     */
     private const GLASS_PROPS = [
-        'cta_color_start',
-        'cta_color_end',
         'ink_color',
         'backdrop_blur',
         'glass_bg_opacity',

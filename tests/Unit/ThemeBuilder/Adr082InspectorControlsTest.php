@@ -181,7 +181,13 @@ class Adr082InspectorControlsTest extends TestCase
             'logo_height', 'logo_height_mobile',
             'logo_badge_bg', 'logo_badge_color', 'logo_badge_radius', 'logo_badge_size',
             'topbar_bg', 'topbar_color', 'topbar_height',
-            'cta_style', 'cta_bg_color', 'cta_text_color', 'cta_hover_bg_color',
+            'cta_style', 'cta_bg_color', 'cta_color_start', 'cta_color_end', 'cta_text_color', 'cta_hover_bg_color',
+            // ADR-091: the CTA's full visual surface — border, radius, padding
+            // and margins are real Inspector controls, never frozen into
+            // custom_css, so a converted header stays editable.
+            'cta_hover_text_color', 'cta_border_color', 'cta_border_width', 'cta_radius',
+            'cta_padding_x', 'cta_padding_y',
+            'cta_margin_top', 'cta_margin_bottom', 'cta_margin_start', 'cta_margin_end',
             'cta2_style', 'cta2_bg_color', 'cta2_text_color', 'cta2_border_color', 'cta2_hover_bg_color',
             'header_skin', 'bg_color', 'text_color',
             // Header container and navigation styling.
@@ -190,7 +196,7 @@ class Adr082InspectorControlsTest extends TestCase
             'pointer', 'menu_item_radius', 'menu_icon_size', 'menu_icon_color',
             // Actions and independent CTA/phone glow.
             'social_icon_size', 'action_icon_bg', 'action_icon_border', 'action_icon_color', 'action_icon_radius',
-            'cta_glow_enabled', 'cta_glow_color', 'cta_radius', 'phone_glow_enabled', 'phone_glow_color',
+            'cta_glow_enabled', 'cta_glow_color', 'phone_glow_enabled', 'phone_glow_color',
             // Mobile drawer dimensions and appearance.
             'mobile_drawer_width', 'mobile_drawer_height', 'drawer_width', 'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_overlay_color', 'burger_color', 'burger_size',
             'mobile_glow_enabled', 'mobile_glow_color',

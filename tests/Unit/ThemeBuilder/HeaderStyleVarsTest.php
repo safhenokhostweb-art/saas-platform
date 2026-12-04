@@ -16,7 +16,15 @@ use Tests\TestCase;
  */
 class HeaderStyleVarsTest extends TestCase
 {
-    /** @return array<int, array{string, string}> every var(--tb-hdr-*, fallback) in the sheet */
+    /**
+     * Every `var(--tb-hdr-*, …)` read in the sheet, one entry per *top-level*
+     * read: [name, innermost fallback literal, names reached through a chain].
+     * A chained fallback (`var(--a, var(--b, .5rem))`) is one read of `a` whose
+     * effective literal is `.5rem`; `b` is recorded as reached so the coverage
+     * check below still sees it.
+     *
+     * @return array<int, array{0:string, 1:string, 2:array<int, string>}>
+     */
     private static function usages(string $css): array
     {
         $out = [];
@@ -29,9 +37,24 @@ class HeaderStyleVarsTest extends TestCase
             }
             $inner = substr($css, $start + 4, $i - $start - 4);
             $comma = strpos($inner, ',');
-            $out[] = $comma === false ? [trim($inner), ''] : [trim(substr($inner, 0, $comma)), trim(substr($inner, $comma + 1))];
-            $offset = $start + 4;
+            $name = $comma === false ? trim($inner) : trim(substr($inner, 0, $comma));
+            $fallback = $comma === false ? '' : trim(substr($inner, $comma + 1));
+
+            $chain = [];
+            $bare = false;
+            while (preg_match('/^var\(\s*--tb-hdr-([a-z0-9-]+)\s*(?:,\s*(.+))?\)$/s', $fallback, $m) === 1) {
+                $chain[] = $m[1];
+                $fallback = trim($m[2] ?? '');
+                if ($fallback === '') {
+                    $bare = true;
+                    break;
+                }
+            }
+
+            $out[] = [$name, $bare ? '' : $fallback, $chain];
+            $offset = $i;
         }
+
         return $out;
     }
 
@@ -40,17 +63,39 @@ class HeaderStyleVarsTest extends TestCase
         $css = (string) file_get_contents(ThemeRuntimeServiceProvider::cssHeaderPath());
         // Step 4: the sticky shrink rules (theme-runtime-blocks.css) read two header values too.
         $blocks = (string) file_get_contents(ThemeRuntimeServiceProvider::cssBlocksPath());
-        $blockUsages = array_filter(self::usages($blocks), fn ($u) => in_array(substr($u[0], strlen('--tb-hdr-')), HeaderStyleVars::BLOCK_SHEET_VARS, true));
+        $blockUsages = array_values(array_filter(self::usages($blocks), fn ($u) => in_array(substr($u[0], strlen('--tb-hdr-')), HeaderStyleVars::BLOCK_SHEET_VARS, true)));
         $this->assertCount(2, $blockUsages, 'shrink-h and logo-scale are read by the block sheet');
         $used = [];
-        foreach ([...self::usages($css), ...$blockUsages] as [$property, $fallback]) {
+        foreach ([...self::usages($css), ...$blockUsages] as [$property, $fallback, $chain]) {
             $name = substr($property, strlen('--tb-hdr-'));
             $this->assertArrayHasKey($name, HeaderStyleVars::VARS, "{$property} is not registered");
-            // Step 3: a gated value may also be read without a fallback inside
-            // its gated rule (data-tb-hdr-set guarantees it is defined there).
-            $allowed = in_array($name, HeaderStyleVars::GATED, true) ? [(string) HeaderStyleVars::VARS[$name][1], ''] : [HeaderStyleVars::VARS[$name][1]];
-            $this->assertContains($fallback, $allowed, "{$property} fallback");
+            // The registered default may itself be a chain (the side paddings
+            // read --tb-hdr-pad-block), so both sides are compared by their
+            // innermost literal.
+            $registered = trim((string) HeaderStyleVars::VARS[$name][1]);
+            $registeredChain = [];
+            $registeredBare = false;
+            while (preg_match('/^var\(\s*--tb-hdr-([a-z0-9-]+)\s*(?:,\s*(.+))?\)$/s', $registered, $m) === 1) {
+                $registeredChain[] = $m[1];
+                $registered = trim($m[2] ?? '');
+                if ($registered === '') {
+                    $registeredBare = true;
+                    break;
+                }
+            }
+            // Step 3: a gated value may be read without a fallback inside its
+            // gated rule (data-tb-hdr-set guarantees it is defined there).
+            $bareAllowed = in_array($name, HeaderStyleVars::GATED, true) || $registeredBare;
+            $this->assertTrue(
+                $fallback === ($registeredBare ? '' : $registered) || ($bareAllowed && $fallback === ''),
+                "{$property} fallback '{$fallback}' is not the registered default '{$registered}'"
+            );
             $used[$name] = true;
+            // A chained read still counts as a use of every variable it reaches.
+            foreach ([...$chain, ...$registeredChain] as $reached) {
+                $this->assertArrayHasKey($reached, HeaderStyleVars::VARS, "--tb-hdr-{$reached} is read but not registered");
+                $used[$reached] = true;
+            }
         }
         foreach (HeaderStyleVars::GATED as $name) {
             $this->assertArrayHasKey($name, HeaderStyleVars::VARS);

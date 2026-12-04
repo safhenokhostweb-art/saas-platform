@@ -643,10 +643,16 @@ class TailwindCssTokenCompiler
      * transition, duration-*, ease-*, scale-*, translate-*, border-*, shadow-*,
      * bg-*, text-*) into pure scoped CSS declarations for `$selector`.
      *
+     * `$inspectorOwnedCta` marks the header's primary CTA: its background,
+     * text colour, border, radius and box model are written by the Inspector
+     * as --tb-hdr-cta-* variables (HeaderStyleVars), so emitting them here as
+     * hard declarations on the same selector would silently out-prioritise
+     * every Style-tab change. Only the state/animation utilities survive.
+     *
      * @param  array<int, string>  $classes
      * @param  array<string, mixed>  $themeTokens
      */
-    public function compileElementClassesToCss(string $selector, array $classes, array $themeTokens = []): string
+    public function compileElementClassesToCss(string $selector, array $classes, array $themeTokens = [], bool $inspectorOwnedCta = false): string
     {
         $buckets = [
             '' => [],
@@ -692,6 +698,12 @@ class TailwindCssTokenCompiler
             }
             if ($this->isHeaderOrNavContainerSelector($selector)) {
                 $decls = $this->filterHeaderContainerDeclarations($decls);
+                if ($decls === []) {
+                    continue;
+                }
+            }
+            if ($inspectorOwnedCta) {
+                $decls = $this->filterInspectorOwnedCtaDeclarations($decls);
                 if ($decls === []) {
                     continue;
                 }
@@ -744,7 +756,8 @@ class TailwindCssTokenCompiler
         string $rootIdAttr,
         array $themeTokens,
         string $cleanHtml,
-        array $synthesizedRules = []
+        array $synthesizedRules = [],
+        array $ctaSelectors = []
     ): string {
         $css = $this->cleanCss($css);
 
@@ -759,6 +772,15 @@ class TailwindCssTokenCompiler
 
         if ($kind === 'header' && $css !== '') {
             $css = $this->stripHeaderContainerLayoutDeclarations($css);
+        }
+
+        // ADR-091: an imported CTA keeps its authored look, but the Style tab
+        // must be able to change it. Its colours, border, radius and box model
+        // are rewritten to read the Inspector's --tb-hdr-cta-* variables with
+        // the authored value as the fallback, so the variables win the moment
+        // the owner touches a control and nothing changes until then.
+        if ($kind === 'header' && $css !== '' && $ctaSelectors !== []) {
+            $css = $this->bindCtaDeclarationsToInspectorVars($css, $ctaSelectors);
         }
 
         // Synthesize isolated font-family rule if @theme defined a display/sans font.
@@ -996,6 +1018,238 @@ class TailwindCssTokenCompiler
         }
 
         return $decls;
+    }
+
+    /**
+     * ADR-091: the properties the header's CTA Style-tab controls own. An
+     * imported button's utilities for these are not emitted, so the
+     * `--tb-hdr-cta-*` variables (and therefore the Inspector) always win.
+     *
+     * @param  array<string, mixed>  $decls
+     * @return array<string, mixed>
+     */
+    private function filterInspectorOwnedCtaDeclarations(array $decls): array
+    {
+        $owned = [
+            'background', 'background-color', 'background-image',
+            'color',
+            'border', 'border-color', 'border-width', 'border-style',
+            'border-radius', 'border-top-left-radius', 'border-top-right-radius',
+            'border-bottom-left-radius', 'border-bottom-right-radius',
+            'padding', 'padding-inline', 'padding-block',
+            'padding-inline-start', 'padding-inline-end',
+            'padding-block-start', 'padding-block-end',
+            'padding-left', 'padding-right', 'padding-top', 'padding-bottom',
+            'margin', 'margin-inline', 'margin-block',
+            'margin-inline-start', 'margin-inline-end',
+            'margin-block-start', 'margin-block-end',
+            'margin-left', 'margin-right', 'margin-top', 'margin-bottom',
+        ];
+        foreach ($owned as $prop) {
+            unset($decls[$prop]);
+        }
+
+        return $decls;
+    }
+
+    /**
+     * ADR-091: rewrites the CTA's authored declarations so each one reads the
+     * Inspector variable that owns it, keeping the authored value as the
+     * fallback — `background-color: #4f46e5` becomes
+     * `background-color: var(--tb-hdr-cta-bg, #4f46e5)`.
+     *
+     * The imported header therefore renders exactly as authored until the
+     * owner changes a Style-tab control, and that control then wins without
+     * needing `!important` or a specificity race against `custom_css`.
+     *
+     * @param  list<string>  $ctaSelectors  selectors of the imported CTA element
+     */
+    private function bindCtaDeclarationsToInspectorVars(string $css, array $ctaSelectors): string
+    {
+        $targets = [];
+        foreach ($ctaSelectors as $selector) {
+            $selector = trim((string) $selector);
+            if ($selector !== '') {
+                $targets[$selector] = true;
+            }
+        }
+        if ($targets === []) {
+            return $css;
+        }
+
+        $out = '';
+        $i = 0;
+        $length = strlen($css);
+        while ($i < $length) {
+            $brace = strpos($css, '{', $i);
+            if ($brace === false) {
+                $out .= substr($css, $i);
+                break;
+            }
+            $prelude = trim(substr($css, $i, $brace - $i));
+            $end = $this->findMatchingBraceEnd($css, $brace);
+            $body = substr($css, $brace + 1, max(0, $end - $brace - 2));
+            $i = $end;
+
+            if ($prelude === '') {
+                continue;
+            }
+            if ($prelude[0] === '@') {
+                $atName = strtolower((string) strtok(substr($prelude, 1), " \t\r\n("));
+                if (in_array($atName, ['media', 'supports', 'layer', 'container', 'scope'], true)) {
+                    $inner = $this->bindCtaDeclarationsToInspectorVars($body, $ctaSelectors);
+                    if (trim($inner) !== '') {
+                        $out .= $prelude . ' {' . $inner . "}\n";
+                    }
+                } else {
+                    $out .= $prelude . ' {' . $body . "}\n";
+                }
+                continue;
+            }
+
+            $matchesCta = false;
+            foreach (explode(',', $prelude) as $selector) {
+                if (isset($targets[trim($selector)])) {
+                    $matchesCta = true;
+                    break;
+                }
+            }
+
+            $out .= $matchesCta
+                ? $prelude . ' {' . $this->rewriteCtaBodyToVars($body) . "}\n"
+                : $prelude . ' {' . $body . "}\n";
+        }
+
+        return trim($out);
+    }
+
+    /**
+     * Rewrites one declaration block's CTA-owned properties to
+     * `var(--tb-hdr-cta-*, <authored value>)`. Shorthands are split so each
+     * side keeps its own variable, and a property without an authored value
+     * is left untouched.
+     */
+    private function rewriteCtaBodyToVars(string $body): string
+    {
+        // property => the Inspector variable that owns it
+        $single = [
+            'background-color' => 'cta-bg',
+            'background' => 'cta-bg',
+            'color' => 'cta-color',
+            'border-radius' => 'cta-radius',
+            'border-color' => 'cta-border-c',
+            'border-width' => 'cta-border-w',
+            'margin-top' => 'cta-mt',
+            'margin-bottom' => 'cta-mb',
+            'margin-left' => 'cta-ms',
+            'margin-right' => 'cta-me',
+            'padding-top' => 'cta-pad-block',
+            'padding-bottom' => 'cta-pad-block',
+            'padding-left' => 'cta-pad-inline',
+            'padding-right' => 'cta-pad-inline',
+        ];
+        // shorthand => [variable per logical side, in the order it expands]
+        $shorthand = [
+            'padding' => ['cta-pad-block', 'cta-pad-inline', 'cta-pad-block', 'cta-pad-inline'],
+            'margin' => ['cta-mt', 'cta-me', 'cta-mb', 'cta-ms'],
+        ];
+        $longhand = [
+            'padding' => ['padding-top', 'padding-right', 'padding-bottom', 'padding-left'],
+            'margin' => ['margin-top', 'margin-right', 'margin-bottom', 'margin-left'],
+        ];
+
+        $kept = [];
+        foreach (explode(';', $body) as $declaration) {
+            $declaration = trim($declaration);
+            if ($declaration === '' || ! str_contains($declaration, ':')) {
+                continue;
+            }
+            [$prop, $value] = explode(':', $declaration, 2);
+            $name = strtolower(trim($prop));
+            $value = trim($value);
+            if ($value === '' || stripos($value, 'var(--tb-hdr-cta-') !== false) {
+                $kept[] = trim($prop) . ': ' . $value;
+                continue;
+            }
+
+            if (isset($single[$name])) {
+                $kept[] = trim($prop) . ': var(--tb-hdr-' . $single[$name] . ', ' . $value . ')';
+                continue;
+            }
+
+            if (isset($shorthand[$name])) {
+                $expanded = $this->expandShorthand(preg_split('/\s+/', $value) ?: []);
+                if ($expanded === null) {
+                    $kept[] = trim($prop) . ': ' . $value;
+                    continue;
+                }
+                foreach ($shorthand[$name] as $index => $var) {
+                    $kept[] = $longhand[$name][$index] . ': var(--tb-hdr-' . $var . ', ' . $expanded[$index] . ')';
+                }
+                continue;
+            }
+
+            // `border: 2px solid #312e81` — split into its three owned parts.
+            if ($name === 'border') {
+                $split = $this->splitBorderShorthand($value);
+                if ($split === null) {
+                    $kept[] = trim($prop) . ': ' . $value;
+                    continue;
+                }
+                $kept[] = 'border-style: ' . $split['style'];
+                $kept[] = 'border-width: var(--tb-hdr-cta-border-w, ' . $split['width'] . ')';
+                $kept[] = 'border-color: var(--tb-hdr-cta-border-c, ' . $split['color'] . ')';
+                continue;
+            }
+
+            $kept[] = trim($prop) . ': ' . $value;
+        }
+
+        return $kept === [] ? '' : implode('; ', $kept) . ';';
+    }
+
+    /**
+     * A 1–4 value CSS shorthand expanded to four logical positions
+     * (top, right, bottom, left), or null when it is not a plain shorthand.
+     *
+     * @param  list<string>  $parts
+     * @return array<int, string>|null
+     */
+    private function expandShorthand(array $parts): ?array
+    {
+        return match (count($parts)) {
+            1 => [$parts[0], $parts[0], $parts[0], $parts[0]],
+            2 => [$parts[0], $parts[1], $parts[0], $parts[1]],
+            3 => [$parts[0], $parts[1], $parts[2], $parts[1]],
+            4 => [$parts[0], $parts[1], $parts[2], $parts[3]],
+            default => null,
+        };
+    }
+
+    /**
+     * `border: <width> <style> <color>` in any order, or null when a token is
+     * not one of the three (so the declaration is kept verbatim).
+     *
+     * @return array{width:string, style:string, color:string}|null
+     */
+    private function splitBorderShorthand(string $value): ?array
+    {
+        $width = '1px';
+        $style = 'solid';
+        $color = '';
+        foreach (preg_split('/\s+/', trim($value)) ?: [] as $token) {
+            if (preg_match('/^-?(?:\d+|\d*\.\d+)(?:px|rem|em)$|^0$/', $token) === 1) {
+                $width = $token;
+            } elseif (in_array(strtolower($token), ['none', 'solid', 'dashed', 'dotted', 'double', 'groove', 'ridge', 'inset', 'outset'], true)) {
+                $style = $token;
+            } elseif (HtmlSanitizer::isCssColor($token)) {
+                $color = $token;
+            } else {
+                return null;
+            }
+        }
+
+        return $color === '' ? null : ['width' => $width, 'style' => $style, 'color' => $color];
     }
 
     /**

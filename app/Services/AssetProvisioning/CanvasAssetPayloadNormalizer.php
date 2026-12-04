@@ -403,6 +403,15 @@ class CanvasAssetPayloadNormalizer
 
             $props = $this->sanitizeProps($props, $kind, $warnings);
 
+            // ADR-091: every header repeater is a plain indexed array of item
+            // objects with the schema's own defaults filled in, whatever shape
+            // the payload carried. The Inspector renders these with x-for, and
+            // a keyed bag or a scalar item there threw during render and took
+            // the whole Content tab down with it.
+            if ($kind === 'header') {
+                $props = $this->normalizeHeaderRepeaters($props);
+            }
+
             if ($kind === 'header') {
                 $this->assertHeaderProps($props, $index);
             }
@@ -438,6 +447,27 @@ class CanvasAssetPayloadNormalizer
         }
 
         return $normalized;
+    }
+
+    /**
+     * ADR-091: every repeater the header schema declares, normalized to a plain
+     * indexed array of item objects with valid defaults. Covers social_links,
+     * nav_links, topbar_links and the mega-menu lists alike, so a converted
+     * header can never hand the Inspector a list x-for cannot render.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function normalizeHeaderRepeaters(array $props): array
+    {
+        foreach (SharedHeaderSchema::schema() as $key => $field) {
+            if (($field['type'] ?? null) !== 'repeater' || ! array_key_exists($key, $props)) {
+                continue;
+            }
+            $props[$key] = $this->sanitizer->normalizeRepeaterItems($props[$key], $field['fields'] ?? []);
+        }
+
+        return $props;
     }
 
     private function assertHeaderProps(array $props, int $index): void

@@ -13,9 +13,9 @@ vm.runInContext(source, context);
 const I = context.window.CanvasIcons.load(catalog);
 const names = (list) => list.map((i) => i.name);
 
-test('the five picker categories are in catalog order with real counts', () => {
+test('the six picker categories are in catalog order with real counts', () => {
   const cats = I.categories();
-  assert.deepEqual(cats.map((c) => c.key), ['commerce', 'navigation', 'communication', 'tech', 'ui']);
+  assert.deepEqual(cats.map((c) => c.key), ['commerce', 'navigation', 'communication', 'tech', 'ui', 'social']);
   assert.equal(cats.reduce((n, c) => n + c.count, 0), Object.keys(catalog.icons).length);
   assert.ok(cats.every((c) => c.count >= 10 && /[؀-ۿ]/.test(c.label)));
 });

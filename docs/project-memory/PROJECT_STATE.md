@@ -1,6 +1,16 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-12-03
+> Last Updated: 2026-12-04
+
+---
+
+## ADR-091 Continuation — CTA Style Tab on Converted Headers & Social Repeater Stability (2026-12-04)
+
+- **CTA Style Surface:** A header converted from HTML/Tailwind maps its authored CTA background/gradient, text, hover, border, radius, padding and margins onto the canonical `cta_*` props. `HeaderStyleVars` emits them as `--tb-hdr-cta-*`, `theme-runtime-header.css` gates the surface on `data-tb-hdr-set`, `HeaderSkinPolicy` no longer strips `cta_color_start/end` as glass-only, and `TailwindCssTokenCompiler` drops inspector-owned CTA declarations from synthesized `custom_css`. Changing a Style-tab control now updates the live preview and the published site.
+- **Social Repeater Stability:** `CanvasAssetContentSanitizer::normalizeRepeaterItems` + `CanvasAssetPayloadNormalizer::normalizeHeaderRepeaters` + `InspectorFieldRegistry::normalizeList` guarantee indexed arrays of complete item objects; `canvas-controls.js` normalizes every stored shape and memoises completed items (the missing `completed` Map was the runtime bug that emptied the Content tab). Adding the first `social_links` item is now safe in both editors.
+- **Access policy:** `safhe-header` restored to the `safhenokhost` exclusive family; `HeaderGlassNimbusTest` aligned with universal CTA gradient stops.
+- **Validation:** Listed header CTA/repeater, header suite and customer-site host tests PASS; full Node JS suite 171/171; `customer-site` `ci-lint.php` 1006 files PASS; `theme-runtime` vendor byte-identical. `AssetAccessCatalogContractTest`'s unclassified-widget failures are pre-existing and unrelated.
+- **Delivery:** To be recorded after commit/push in both repositories.
 
 ---
 

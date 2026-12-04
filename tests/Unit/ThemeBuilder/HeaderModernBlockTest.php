@@ -78,12 +78,22 @@ class HeaderModernBlockTest extends TestCase
             'props' => [],
         ]);
 
-        $this->assertMatchesRegularExpression('/class="tb-nav-header tb-header-skin--modern tb-header-modern[^"]*" style="([^"]+)"/', $first);
-        preg_match('/class="tb-nav-header tb-header-skin--modern tb-header-modern[^"]*" style="([^"]+)"/', $first, $styleMatch);
+        // The header element carries class, the gated variable names and style;
+        // they are separate attributes, so read each on its own (the order of
+        // data-tb-hdr-set vs style is not part of the contract).
+        $this->assertMatchesRegularExpression('/class="tb-nav-header tb-header-skin--modern tb-header-modern\b[^"]*"/', $first);
+        preg_match('/class="tb-nav-header tb-header-skin--modern tb-header-modern\b[^"]*"[^>]*\sstyle="([^"]*)"/', $first, $styleMatch);
+        $this->assertNotEmpty($styleMatch, 'the header root still carries its style attribute');
         // The authored colour is rejected outright and the trusted fallback
         // is emitted instead — nothing from the prop reaches the style attr.
         $this->assertStringNotContainsString('position:fixed', $styleMatch[1]);
         $this->assertStringContainsString('background:var(--tb-surface', $styleMatch[1]);
+        // ADR-091: a legacy ctaColor is a real Style-tab value, so it is
+        // honoured through the gated CTA variable rather than an inline rule —
+        // still nowhere near the header's own inline style.
+        $this->assertStringContainsString('data-tb-hdr-set="cta-bg-start"', $first);
+        $this->assertStringContainsString('--tb-hdr-cta-bg-start:#ffffff', $first);
+        $this->assertStringNotContainsString('cta-bg-start:#ffffff;position', $first);
         // One shared asset per renderer instance, not one per header.
         $this->assertSame(1, substr_count($first . $second, 'data-tb-block-asset="site_header"'));
     }

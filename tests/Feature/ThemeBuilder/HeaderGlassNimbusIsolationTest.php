@@ -259,9 +259,17 @@ class HeaderGlassNimbusIsolationTest extends TestCase
             $definition,
             SiteAssetEntitlements::make(null, [], ['header:header-glass-nimbus'])
         );
-        foreach (['cta_color_start', 'cta_color_end', 'ink_color', 'backdrop_blur', 'glass_bg_opacity', 'glass_floating_top', 'glass_shadow'] as $key) {
+        foreach (['ink_color', 'backdrop_blur', 'glass_bg_opacity', 'glass_floating_top', 'glass_shadow'] as $key) {
             $this->assertArrayNotHasKey($key, $denied['schema']);
             $this->assertArrayHasKey($key, $granted['schema']);
+        }
+        // ADR-091: the CTA's gradient stops are universal Style-tab controls,
+        // not glass-exclusive ones — they must stay available on a header that
+        // was converted from code, whatever the skin policy decides.
+        foreach (['cta_color_start', 'cta_color_end'] as $key) {
+            $this->assertArrayHasKey($key, $denied['schema'], $key . ' is not glass-exclusive');
+            $this->assertArrayHasKey($key, $granted['schema']);
+            $this->assertSame('style', $denied['schema'][$key]['panel'] ?? null);
         }
     }
 

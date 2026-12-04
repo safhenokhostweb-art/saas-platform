@@ -426,6 +426,87 @@
     return { style, responsive: Object.keys(responsive).length ? responsive : undefined };
   }
 
+  /* ── Repeater lists ─────────────────────────────────────────────── */
+
+  // Source item => completed copy, so a partially authored item keeps its
+  // identity (and its x-for key) across renders. Reset never needed: an editor
+  // session holds a bounded set of repeater items.
+  const completed = new Map();
+
+  /**
+   * A repeater prop's value as a plain indexed array of item objects.
+   *
+   * The Inspector's repeater renders with `x-for`, which is only safe over a
+   * real array of objects. A converted header can carry the prop as a JSON
+   * string, a list of scalars, or a PHP associative array that serialised to a
+   * JSON *object* — and a non-iterable or scalar item inside the loop throws
+   * while the tab is rendering, which tears down the whole Content tab (the
+   * reported "the tab empties after adding a social icon"). Normalising here
+   * means the loop always receives `[{…}, {…}]`, whatever was stored.
+   *
+   * Every item gets the schema's own defaults filled in, so a partially
+   * authored item (`{url: '#'}` only) never leaves a control reading
+   * `undefined`. Unknown keys and the item's `_id` are preserved.
+   *
+   * Identity is part of the contract: an item that is already complete is
+   * returned as the *same* object, and a completed copy is memoised against
+   * its source item. `x-for` keys off `repeaterItemKey`, which for an item
+   * with no `_id` falls back to its index — so returning a freshly built
+   * object on every read would hand the loop a new key set on every render
+   * and re-create its DOM (an Alpine update loop, not just churn).
+   */
+  function repeaterItems(raw, def) {
+    let list = raw;
+    if (typeof list === 'string') {
+      try {
+        list = list.trim() === '' ? [] : JSON.parse(list);
+      } catch (_) {
+        list = [];
+      }
+    }
+    if (list instanceof Map) list = Array.from(list.values());
+    if (list instanceof Set) list = Array.from(list);
+    // A {0: {...}, 1: {...}} object (associative array → JSON object) is still
+    // a list; only its values matter and their order is the stored order.
+    if (list && typeof list === 'object' && !Array.isArray(list)) {
+      list = Object.values(list);
+    }
+    if (! Array.isArray(list)) return [];
+
+    const fields = def?.fields && typeof def.fields === 'object' ? def.fields : {};
+    const firstField = Object.keys(fields)[0];
+
+    return list.map((item) => {
+      // Legacy scalar items (['a', 'b']) become {firstField: value}, the shape
+      // the renderers already accept.
+      if (typeof item === 'string' || typeof item === 'number') {
+        item = firstField ? { [firstField]: item } : {};
+        if (Object.keys(fields).length === 0) return item;
+      }
+      if (! item || typeof item !== 'object' || Array.isArray(item)) item = {};
+
+      const missing = Object.keys(fields).filter((key) => item[key] === undefined);
+      if (missing.length === 0) return item;
+
+      // Memoised: the same stored item yields the same completed object, so a
+      // re-render keeps x-for's keys and DOM stable.
+      const cached = completed.get(item);
+      if (cached) return cached;
+
+      const out = {};
+      Object.keys(item).forEach((key) => { out[key] = item[key]; });
+      missing.forEach((key) => { out[key] = fields[key]?.default ?? ''; });
+      completed.set(item, out);
+      return out;
+    });
+  }
+
+  /** A stable, render-safe key for a repeater item (never mutates the item). */
+  function repeaterItemKey(item, index) {
+    const id = item && typeof item === 'object' ? (item._id ?? item._uid) : undefined;
+    return typeof id === 'string' && /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : 'legacy-' + index;
+  }
+
   /* ── Editor mixin ───────────────────────────────────────────────── */
 
   /**
@@ -451,6 +532,18 @@
       },
       fieldStateStart(propKey) {
         return stateGroupStart(this.panelFields(this.selectedTab), propKey);
+      },
+      /**
+       * A repeater prop's items, always a plain indexed array of objects (see
+       * repeaterItems above). The Inspector's x-for loops read this, so a
+       * stored JSON string, a scalar list or an associative array can never
+       * break the tab's render.
+       */
+      repeaterItems(propKey) {
+        return repeaterItems(this.selectedBlock?.props?.[propKey], this.selectedSchema?.[propKey]);
+      },
+      repeaterItemKey(item, index) {
+        return repeaterItemKey(item, index);
       },
       ctlDef(propKey) {
         return this.selectedSchema?.[propKey] ?? {};
@@ -572,6 +665,7 @@
     SHADOW_LIMITS, SHADOW_PRESETS, SHADOW_PRESET_LABELS,
     isEmpty, panelOf, isResponsive, conditionMet, activeState, visibleFields, panelHasFields,
     groupStart, stateGroupStart, stateOptions,
+    repeaterItems, repeaterItemKey,
     deviceKey, writeKey, read, hasDeviceOverride, overriddenDevices, selectOptions,
     rangeUnits, rangeLimits, rangeParts, rangeStore,
     spacingValue, spacingIsEmpty, spacingSet, spacingSetLinked, spacingSetUnit,

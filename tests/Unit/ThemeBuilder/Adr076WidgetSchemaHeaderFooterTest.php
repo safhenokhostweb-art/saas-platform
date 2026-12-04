@@ -89,16 +89,25 @@ class Adr076WidgetSchemaHeaderFooterTest extends TestCase
             $network = BlockRegistry::all()[$type]['schema']['social_links']['fields']['network'];
             $this->assertSame(['auto', ...SocialNetworks::keys()], array_keys($network['options']), $type);
         }
-        // Every field sits in a group and each group is contiguous, so it
-        // opens exactly one sidebar section.
-        $runs = [];
+        // Every field sits in a group and each group is contiguous *within its
+        // tab*, so it opens exactly one sidebar section. The Inspector renders
+        // one panel at a time (CanvasControls.visibleFields filters by panel),
+        // so a style section may legitimately sit between two content sections
+        // in the schema's own order.
+        $byPanel = [];
         foreach ($schema as $key => $field) {
             $this->assertArrayHasKey('group', $field, $key);
-            if (end($runs) !== $field['group']) {
-                $runs[] = $field['group'];
-            }
+            $byPanel[$field['panel'] ?? 'content'][] = $field['group'];
         }
-        $this->assertSame(array_values(array_unique($runs)), $runs);
+        foreach ($byPanel as $panel => $groups) {
+            $runs = [];
+            foreach ($groups as $group) {
+                if (end($runs) !== $group) {
+                    $runs[] = $group;
+                }
+            }
+            $this->assertSame(array_values(array_unique($runs)), $runs, "groups repeat inside the {$panel} tab");
+        }
     }
 
     public function test_the_logo_image_renders_with_clamped_heights_alt_text_and_brand_name(): void

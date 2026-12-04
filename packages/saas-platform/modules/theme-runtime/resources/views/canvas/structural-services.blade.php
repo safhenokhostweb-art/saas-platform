@@ -263,18 +263,47 @@
     class CanvasListPath {
         static parse(raw) {
             if (Array.isArray(raw)) return raw;
-            if (typeof raw !== 'string' || raw.trim() === '') return [];
-            try {
-                const parsed = JSON.parse(raw);
-                return Array.isArray(parsed) ? parsed : [];
-            } catch (_) {
-                return [];
+            if (raw instanceof Map) return Array.from(raw.values());
+            if (raw instanceof Set) return Array.from(raw);
+            if (typeof raw === 'string') {
+                if (raw.trim() === '') return [];
+                try {
+                    const parsed = JSON.parse(raw);
+                    return Array.isArray(parsed) ? parsed : (parsed && typeof parsed === 'object' ? Object.values(parsed) : []);
+                } catch (_) {
+                    return [];
+                }
             }
+            // A PHP associative array serialises to a JSON object; its values
+            // are still the list, in stored order.
+            if (raw && typeof raw === 'object') return Object.values(raw);
+            return [];
         }
         static adopt(items, def) {
-            const key = Object.keys(def?.fields ?? {})[0];
-            if (!key) return items;
-            return items.map(it => (typeof it === 'string' || typeof it === 'number') ? { [key]: it } : it);
+            const fields = def?.fields && typeof def.fields === 'object' ? def.fields : {};
+            const key = Object.keys(fields)[0];
+            // Shape only: a scalar becomes {firstField: value}, anything else
+            // non-object becomes {}. Object items keep their identity, because
+            // the write path relies on untouched siblings surviving unchanged.
+            return items.map(it => {
+                if (typeof it === 'string' || typeof it === 'number') return key ? { [key]: it } : {};
+                if (!it || typeof it !== 'object' || Array.isArray(it)) return {};
+                return it;
+            });
+        }
+        // Read-side completion: every schema field the item does not carry gets
+        // its default, so no Inspector control reads `undefined`. An item that
+        // already carries all of them is returned as-is (identity preserved).
+        static fillDefaults(items, def) {
+            const fields = def?.fields && typeof def.fields === 'object' ? def.fields : {};
+            return items.map(it => {
+                if (!it || typeof it !== 'object' || Array.isArray(it)) return it;
+                const missing = Object.entries(fields).filter(([field]) => it[field] === undefined);
+                if (missing.length === 0) return it;
+                const out = { ...it };
+                missing.forEach(([field, fieldDef]) => { out[field] = fieldDef?.default ?? ''; });
+                return out;
+            });
         }
         static isItem(value) {
             return value !== null && typeof value === 'object' && !Array.isArray(value);

@@ -259,14 +259,16 @@ class HeaderGlassNimbusTest extends TestCase
     public function test_inspector_isolation_glass_fields_conditioned_and_hidden_on_default(): void
     {
         $schema = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema();
+        // ADR-091: the CTA's gradient stops are universal Style-tab controls,
+        // not glass-exclusive props. Every header (including one converted from
+        // code) must keep them editable, so they are no longer scoped to this
+        // skin; only the truly glass-specific fields stay conditioned here.
         $glassScopedKeys = [
             'ink_color',
             'backdrop_blur',
             'glass_bg_opacity',
             'glass_floating_top',
             'glass_shadow',
-            'cta_color_start',
-            'cta_color_end',
         ];
 
         foreach ($glassScopedKeys as $key) {
@@ -277,6 +279,13 @@ class HeaderGlassNimbusTest extends TestCase
                 "Field [{$key}] must be strictly conditioned on the Glass preset"
             );
             $this->assertSame('header:header-glass-nimbus', $schema[$key]['required_grant'] ?? null);
+        }
+
+        // The CTA's gradient stops stay available on every skin: they are
+        // ordinary Style-tab controls, not a glass grant.
+        foreach (['cta_color_start', 'cta_color_end'] as $key) {
+            $this->assertSame('style', $schema[$key]['panel'] ?? null, "{$key} lives on the Style tab");
+            $this->assertArrayNotHasKey('required_grant', $schema[$key], "{$key} is not grant-scoped");
         }
 
         $this->assertSame(
@@ -291,6 +300,9 @@ class HeaderGlassNimbusTest extends TestCase
         );
         foreach ($glassScopedKeys as $key) {
             $this->assertArrayNotHasKey($key, $withoutGrant['schema']);
+        }
+        foreach (['cta_color_start', 'cta_color_end'] as $key) {
+            $this->assertArrayHasKey($key, $withoutGrant['schema'], "{$key} is not glass-exclusive");
         }
 
         $withGrant = \SaaSPlatform\ThemeRuntime\Inspector\InspectorFieldRegistry::normalizeDefinition(

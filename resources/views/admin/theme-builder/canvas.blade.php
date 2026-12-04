@@ -3147,7 +3147,18 @@ function themeCanvas() {
         },
         repeaterItems(path, rootDef) {
             const [rootKey, ...rest] = this.repeaterPath(path);
-            return CanvasListPath.itemsAt(this.selectedBlock?.props?.[rootKey], rootDef, rest);
+            // ADR-091: always a plain indexed array of item objects, whatever
+            // was stored (JSON string, scalar list, associative array). The
+            // Inspector's x-for throws on anything else and the whole Content
+            // tab disappears with it.
+            const raw = this.selectedBlock?.props?.[rootKey];
+            if (rest.length === 0) return window.CanvasControls.repeaterItems(raw, rootDef);
+            // A nested list: same shape guarantee, with that list's own
+            // defaults (read-side only — nothing is written back here).
+            return CanvasListPath.fillDefaults(
+                CanvasListPath.itemsAt(raw, rootDef, rest),
+                this.repeaterDef(path, rootDef),
+            );
         },
         repeaterDef(path, rootDef) {
             return CanvasListPath.defAt(rootDef, this.repeaterPath(path).slice(1));

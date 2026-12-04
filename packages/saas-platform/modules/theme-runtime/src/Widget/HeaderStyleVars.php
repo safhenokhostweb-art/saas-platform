@@ -107,6 +107,9 @@ final class HeaderStyleVars
         'popover-inset-m' => ['length', '.75rem'],
         'phone-max-w-m' => ['length', '7rem'],
         'phone-size-m' => ['length', '.8rem'],
+        // The phone rule chains the desktop value, exactly like pad-*-m below,
+        // so a device without its own value inherits desktop; the registered
+        // default is the innermost literal, reached only when neither is set.
         'cta-pad-inline-m' => ['length', '.65rem'],
         'cta-size-m' => ['length', '.82rem'],
         // ADR-082 step 3: one padding value per logical side, per device.

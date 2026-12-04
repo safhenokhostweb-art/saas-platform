@@ -477,6 +477,59 @@ class CanvasAssetContentSanitizer
     }
 
     /**
+     * ADR-091: a header repeater (social_links, nav_links, topbar_links, …) as
+     * a plain indexed array of item objects. A converted or imported header can
+     * carry the list as a JSON string, a bag of scalars, or a PHP associative
+     * array that serialises to a JSON *object*; the Inspector's x-for throws on
+     * a non-iterable or scalar item and the whole Content tab goes with it.
+     *
+     * Each item is guaranteed to hold a value for every field the schema
+     * declares, so an added item always has valid defaults (a social item keeps
+     * network / url / label / icon) and no control ever reads `undefined`.
+     *
+     * @param  array<string, array<string, mixed>>  $fields  the schema's item fields
+     * @return array<int, array<string, mixed>>
+     */
+    public function normalizeRepeaterItems(mixed $items, array $fields, int $max = 50): array
+    {
+        if (is_string($items)) {
+            $decoded = json_decode($items, true);
+            $items = json_last_error() === JSON_ERROR_NONE ? $decoded : null;
+        }
+        if (! is_array($items)) {
+            return [];
+        }
+
+        $normalized = [];
+        $firstField = array_key_first($fields);
+
+        // A keyed bag is still a list: only its values matter, in stored order.
+        foreach (array_values($items) as $item) {
+            if (is_string($item) || is_int($item) || is_float($item)) {
+                $item = $firstField !== null ? [$firstField => $item] : [];
+            }
+            if (! is_array($item)) {
+                continue;
+            }
+
+            $row = $item;
+            foreach ($fields as $key => $field) {
+                if (! array_key_exists($key, $row)) {
+                    $row[$key] = $field['default'] ?? '';
+                }
+            }
+
+            $normalized[] = $row;
+
+            if (count($normalized) >= $max) {
+                break;
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
      * Sanitize inline SVG geometry for brand logos and custom icons without
      * letting cleanText() strip the SVG elements.
      */

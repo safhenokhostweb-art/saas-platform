@@ -1,7 +1,24 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-12-03
+> Last Updated: 2026-12-04
+
+---
+
+## ADR-091 Continuation — CTA Style Tab on Code-Converted Headers & Social Repeater Stability (2026-12-04)
+
+1. **CTA Style Surface (`SharedHeaderSchema`, `HeaderStyleVars`, `HeaderSkinPolicy`, `theme-runtime-header.css`, `HtmlTailwindToCanvasAdapter`, `TailwindCssTokenCompiler`):**
+   - A header converted from authored HTML/Tailwind now maps its CTA background/gradient, text, hover, border, radius, padding and margins onto the canonical `cta_*` props the Style tab writes (`cta_color_start/end`, `cta_text_color`, `cta_hover_bg/text_color`, `cta_border_color/width`, `cta_radius`, `cta_padding_x/y`, `cta_margin_top/bottom/start/end`).
+   - `HeaderStyleVars::FIELDS` emits each value as a `--tb-hdr-cta-*` variable; the shipped `theme-runtime-header.css` gates the CTA surface on `data-tb-hdr-set`, so a converted header keeps its authored look until the owner changes a control.
+   - `cta_color_start/end` are no longer stripped as glass-exclusive in `HeaderSkinPolicy`, so the gradient stops remain editable on every skin. `HeaderGlassNimbusTest` was aligned with the updated `HeaderGlassNimbusIsolationTest`.
+   - `TailwindCssTokenCompiler::compileElementClassesToCss(..., $inspectorOwnedCta)` drops inspector-owned CTA declarations from synthesized custom CSS, so authored Tailwind never out-prioritises the Style tab.
+2. **Social Repeater Stability (`CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`, `InspectorFieldRegistry`, `canvas-controls.js`, `structural-services.blade.php`, `canvas.blade.php`, `canvas-editor.blade.php`):**
+   - Every header repeater is normalized to an indexed array of complete item objects with schema defaults (`normalizeRepeaterItems`, `normalizeHeaderRepeaters`, `array_values` in `normalizeList`).
+   - The Inspector normalizes any stored shape (JSON string, scalar list, associative array) and memoises completed items. The `completed` Map declaration was the missing piece that had made `repeaterItems` throw and emptied the entire Content tab after adding a social icon.
+   - `social_links` and `nav_links` therefore always reach Alpine's `x-for` as `[{…}, {…}]`; an added item carries valid `url`/`label`/`network`/`custom_color` defaults.
+3. **Access policy:** restored `safhe-header` to its `safhenokhost` exclusive family (commit `f9fd44c1` had over-broadly reassigned every template to `canvas-library`), which also restores the `safhenokhost_exclusive` entitlement path.
+4. **Validation (serial runs):** `saas-platform` — `CanvasHeaderCtaAndRepeatersTest` (7), `HtmlTailwindToCanvasAdapterTest` (12), `HeaderStyleVarsTest` (14), `HeaderModernBlockTest` (4), `Adr076` (13), `Adr082` (12), `HeaderStylePanelPlacement` (3), `HeaderGlassNimbusIsolation` (12), `SafheHeaderAccess` (5), `Phase01RepeaterContract` (15), `HeaderSkinPolicy`/`SharedHeaderCore` (10), `HeaderCurved`/`HeaderGlassNimbus` (17), `ElementorToCanvasAdapter` (5) PASS; full Node JS suite 171/171 PASS. `customer-site` — `HeaderCtaStyleContract` (4), `HeaderSocialRepeaterContract` (5), `HeaderCurvedRuntime` (8), `Adr082InspectorControlsHost` (7), `ThemeRuntimePackageDriftTest` (1), `ci-lint.php` 1006 files PASS; vendor byte-identical.
+   - Known pre-existing, out-of-scope failure: `AssetAccessCatalogContractTest` reports unclassified widgets `button_list`, `icon_list`, `module:saas_packages_grid`; this predates the ADR-091 work and is unrelated to the header CTA/repeater changes.
 
 ---
 

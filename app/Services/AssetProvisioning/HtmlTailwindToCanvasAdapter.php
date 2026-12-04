@@ -328,6 +328,11 @@ class HtmlTailwindToCanvasAdapter
             'cta_hover_bg_color' => '',
             'cta_color_start' => '',
             'cta_color_end' => '',
+            // ADR-091: a converted header carries these lists as real arrays
+            // from the start. An empty list is [] (never a keyed bag), so the
+            // Content tab's repeater can add its first item safely.
+            'social_links' => [],
+            'social_style' => 'mono',
             'cta2_text' => '',
             'cta2_url' => '',
             'cta2_style' => 'outline',
@@ -371,8 +376,37 @@ class HtmlTailwindToCanvasAdapter
             if ($primary['hover_bg_color'] !== '') {
                 $props['cta_hover_bg_color'] = $primary['hover_bg_color'];
             }
+            if ($primary['hover_text_color'] !== '') {
+                $props['cta_hover_text_color'] = $primary['hover_text_color'];
+            }
+            if ($primary['border_color'] !== '') {
+                $props['cta_border_color'] = $primary['border_color'];
+            }
             if ($primary['radius'] !== null) {
                 $props['cta_radius'] = max(0, min(40, $primary['radius']));
+            }
+            // ADR-091: the CTA's spacing/geometry is authored code, so it is
+            // mapped onto the same props the Style tab's inspector controls
+            // write — never frozen into custom_css. A value the Style tab
+            // changes therefore always wins over the imported stylesheet.
+            if ($primary['border_width'] !== null) {
+                $props['cta_border_width'] = max(0, min(8, $primary['border_width']));
+            }
+            if ($primary['padding_inline'] !== null) {
+                $props['cta_padding_x'] = max(0, min(80, $primary['padding_inline']));
+            }
+            if ($primary['padding_block'] !== null) {
+                $props['cta_padding_y'] = max(0, min(60, $primary['padding_block']));
+            }
+            foreach ([
+                'margin_top' => 'cta_margin_top',
+                'margin_bottom' => 'cta_margin_bottom',
+                'margin_start' => 'cta_margin_start',
+                'margin_end' => 'cta_margin_end',
+            ] as $source => $target) {
+                if ($primary[$source] !== null) {
+                    $props[$target] = max(0, min(60, $primary[$source]));
+                }
             }
         }
 
@@ -1561,6 +1595,11 @@ class HtmlTailwindToCanvasAdapter
     {
         $classes = $this->classTokens($el);
         $text = $this->textWithoutSvgOrHidden($el, 60);
+        // ADR-091: converted output is canonical RTL (see convertHeader's
+        // direction note), so a physical margin-left/right utility has to land
+        // on the logical start/end the Style tab's controls write. An explicit
+        // dir="ltr" on an ancestor still wins.
+        $rtl = strtolower((string) ($el->getAttribute('dir') ?: $xpath->query('./ancestor-or-self::*[@dir][1]', $el)->item(0)?->getAttribute('dir'))) !== 'ltr';
         $url = strtolower($el->tagName) === 'a'
             ? $this->sanitizer->sanitizeUrl($el->getAttribute('href'), '#')
             : '#';
@@ -1604,9 +1643,28 @@ class HtmlTailwindToCanvasAdapter
             'bg_color' => $bgColor,
             'text_color' => $textColor,
             'border_color' => $borderColor,
+            'border_width' => $this->inlineLength($el, 'border-width') ?? $this->classBorderWidth($classes),
             'hover_bg_color' => $hoverBg,
             'hover_text_color' => $hoverText,
             'radius' => $this->compiler->resolveRadius($classes, $themeTokens),
+            'padding_inline' => $this->inlineLength($el, 'padding-inline-start')
+                ?? $this->inlineLength($el, 'padding-left')
+                ?? $this->inlineLength($el, 'padding-inline')
+                ?? $this->classSpacing($classes, 'px', $themeTokens),
+            'padding_block' => $this->inlineLength($el, 'padding-block-start')
+                ?? $this->inlineLength($el, 'padding-top')
+                ?? $this->inlineLength($el, 'padding-block')
+                ?? $this->classSpacing($classes, 'py', $themeTokens),
+            'margin_top' => $this->inlineLength($el, 'margin-top') ?? $this->classSpacing($classes, 'mt', $themeTokens),
+            'margin_bottom' => $this->inlineLength($el, 'margin-bottom') ?? $this->classSpacing($classes, 'mb', $themeTokens),
+            'margin_start' => $this->inlineLength($el, 'margin-inline-start')
+                ?? $this->classSpacing($classes, 'ms', $themeTokens)
+                ?? $this->inlineLength($el, $rtl ? 'margin-right' : 'margin-left')
+                ?? $this->classSpacing($classes, $rtl ? 'mr' : 'ml', $themeTokens),
+            'margin_end' => $this->inlineLength($el, 'margin-inline-end')
+                ?? $this->classSpacing($classes, 'me', $themeTokens)
+                ?? $this->inlineLength($el, $rtl ? 'margin-left' : 'margin-right')
+                ?? $this->classSpacing($classes, $rtl ? 'ml' : 'mr', $themeTokens),
             'transition_duration' => $btnTransDuration,
         ];
     }
@@ -1734,7 +1792,7 @@ class HtmlTailwindToCanvasAdapter
             $ctaClasses = [];
             foreach ($xpath->query('.//a | .//button', $root) as $btn) {
                 if ($btn instanceof DOMElement && $this->hasButtonStyling($btn)) {
-                    $compiled = $this->compiler->compileElementClassesToCss('.tb-nav-header-cta', $this->classTokens($btn), $themeTokens);
+                    $compiled = $this->compiler->compileElementClassesToCss('.tb-nav-header-cta', $this->classTokens($btn), $themeTokens, true);
                     if ($compiled !== '') {
                         $rules[] = $compiled;
                     }
@@ -2121,6 +2179,77 @@ class HtmlTailwindToCanvasAdapter
                 return $val;
             }
             return $this->sanitizer->cleanColor($val);
+        }
+
+        return null;
+    }
+
+    /** An inline `style` length in px, or null when absent / non-px. */
+    private function inlineLength(?DOMElement $element, string $property): ?int
+    {
+        if (! $element instanceof DOMElement) {
+            return null;
+        }
+        $style = $element->getAttribute('style');
+        if ($style === '') {
+            return null;
+        }
+        if (preg_match('/(?:^|;)\s*' . preg_quote($property, '/') . '\s*:\s*([^;]+)/i', $style, $m) !== 1) {
+            return null;
+        }
+        $value = trim($m[1]);
+        if (preg_match('/^(-?\d+(?:\.\d+)?)px$/', $value, $px) === 1) {
+            return (int) round((float) $px[1]);
+        }
+        if (preg_match('/^(-?\d+(?:\.\d+)?)rem$/', $value, $rem) === 1) {
+            return (int) round((float) $rem[1] * 16);
+        }
+        if ($value === '0') {
+            return 0;
+        }
+
+        return null;
+    }
+
+    /**
+     * A Tailwind spacing prefix (`px`, `py`, `mt`, `ms`, …) as whole px, for
+     * just the base (unprefixed) utilities — a hover: or md: variant must not
+     * become the button's resting size.
+     *
+     * @param  array<int, string>  $classes
+     * @param  array<string, mixed>  $themeTokens
+     */
+    private function classSpacing(array $classes, string $prefix, array $themeTokens): ?int
+    {
+        $base = array_values(array_filter(
+            $classes,
+            static fn (string $c): bool => ! str_contains($c, ':') && preg_match('/^' . preg_quote($prefix, '/') . '-/', $c) === 1
+        ));
+
+        return $base === [] ? null : $this->compiler->resolveSpacing($base, $prefix, $themeTokens);
+    }
+
+    /**
+     * A Tailwind border thickness (`border`, `border-2`, `border-[3px]`) as
+     * px; a border *colour* utility is ignored.
+     *
+     * @param  array<int, string>  $classes
+     */
+    private function classBorderWidth(array $classes): ?int
+    {
+        foreach ($classes as $class) {
+            if (str_contains($class, ':')) {
+                continue;
+            }
+            if ($class === 'border') {
+                return 1;
+            }
+            if (preg_match('/^border-(\d{1,2})$/', $class, $m) === 1) {
+                return (int) $m[1];
+            }
+            if (preg_match('/^border-\[(\d+(?:\.\d+)?)px\]$/', $class, $m) === 1) {
+                return (int) round((float) $m[1]);
+            }
         }
 
         return null;

@@ -446,4 +446,126 @@ CODE;
         $this->assertStringContainsString('.tb-nav-header[dir="ltr"] .tb-nav-header-root:not(.tb-nav-header-root--drawer) .tb-nav-header-links{display:flex;flex:1 1 auto;justify-content:center;align-items:center;min-width:0;overflow:visible;margin-inline:0;}', $headerCss);
         $this->assertStringNotContainsString('.tb-nav-header-links { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; margin-inline-start: auto; }', $blocksCss);
     }
+
+    /**
+     * ADR-091 bug 1: a converted header's CTA must be styled by the Style
+     * tab's own props, never by frozen custom_css. Every value authored in the
+     * code lands on the prop the Inspector writes, and the emitted stylesheet
+     * leaves those properties to the `--tb-hdr-cta-*` variables.
+     */
+    private function ctaHeaderHtml(): string
+    {
+        return <<<'HTML'
+<header class="sticky top-0 bg-white">
+    <div class="brand">فروشگاه نمونه</div>
+    <nav class="menu"><ul><li><a href="/">خانه</a></li></ul></nav>
+    <a href="/start" class="btn bg-indigo-600 text-white rounded-2xl px-8 py-3 mt-2 mb-4 mr-3 ml-5 border-2 border-indigo-300 hover:bg-indigo-700 hover:text-amber-200">شروع خرید</a>
+</header>
+HTML;
+    }
+
+    public function test_a_converted_cta_maps_its_full_style_surface_onto_inspector_props(): void
+    {
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+        $props = $adapter->convert(['html' => $this->ctaHeaderHtml(), 'kind' => 'header'])['blocks'][0]['props'];
+
+        $this->assertSame('شروع خرید', $props['cta_text']);
+        $this->assertStringStartsWith('#4f46e5', (string) $props['cta_color_start']);
+        $this->assertSame('#ffffff', $props['cta_text_color']);
+        $this->assertStringStartsWith('#4338ca', (string) $props['cta_hover_bg_color']);
+        $this->assertStringStartsWith('#fde68a', (string) $props['cta_hover_text_color']);
+        $this->assertStringStartsWith('#a5b4fc', (string) $props['cta_border_color']);
+        $this->assertSame(2, $props['cta_border_width']);
+        $this->assertSame(16, $props['cta_radius']);
+        $this->assertSame(32, $props['cta_padding_x'], 'px-8');
+        $this->assertSame(12, $props['cta_padding_y'], 'py-3');
+        $this->assertSame(8, $props['cta_margin_top'], 'mt-2');
+        $this->assertSame(16, $props['cta_margin_bottom'], 'mb-4');
+        $this->assertSame(12, $props['cta_margin_start'], 'mr-3 (RTL start)');
+        $this->assertSame(20, $props['cta_margin_end'], 'ml-5 (RTL end)');
+    }
+
+    public function test_the_converted_ctas_custom_css_never_locks_the_style_tab_properties(): void
+    {
+        // The stylesheet below is exactly the reported failure: authored code
+        // pins the button's background, padding, margin, radius and colour with
+        // high-specificity rules. None of them may survive into custom_css.
+        $html = <<<'HTML'
+<style>
+.btn { display: inline-flex; background: #4f46e5; color: #ffffff; padding: 12px 32px; margin: 8px 20px 16px 12px; border-radius: 16px; border: 2px solid #a5b4fc; white-space: nowrap; letter-spacing: .02em; }
+.btn:hover { background: #4338ca; color: #fde68a; }
+</style>
+<header class="sticky top-0 bg-white">
+    <div class="brand">فروشگاه نمونه</div>
+    <nav class="menu"><ul><li><a href="/">خانه</a></li></ul></nav>
+    <a href="/start" class="btn bg-indigo-600 text-white rounded-2xl px-8 py-3 mt-2 mb-4 mr-3 ml-5 border-2 border-indigo-300 hover:bg-indigo-700 hover:text-amber-200">شروع خرید</a>
+</header>
+HTML;
+
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+        $customCss = (string) $adapter->convert(['html' => $html, 'kind' => 'header'])['blocks'][0]['props']['custom_css'];
+
+        // Everything the Style tab owns is gone from every CTA-targeting rule,
+        // so changing a control changes the button immediately.
+        $this->assertDoesNotMatchRegularExpression('/\.tb-nav-header-cta[^{]*\{[^}]*\bbackground(-color)?\s*:/s', $customCss);
+        $this->assertDoesNotMatchRegularExpression('/\.tb-nav-header-cta[^{]*\{[^}]*\bpadding[^:]*\s*:/s', $customCss);
+        $this->assertDoesNotMatchRegularExpression('/\.tb-nav-header-cta[^{]*\{[^}]*\bmargin[^:]*\s*:/s', $customCss);
+        $this->assertDoesNotMatchRegularExpression('/\.tb-nav-header-cta[^{]*\{[^}]*\bborder(-color|-width|-radius)?\s*:/s', $customCss);
+        $this->assertDoesNotMatchRegularExpression('/\.tb-nav-header-cta[^{]*\{[^}]*[^-]\bcolor\s*:/s', $customCss);
+
+        // What is NOT inspector-owned still survives, so the imported look keeps
+        // whatever the Style tab has no control for.
+        $this->assertStringContainsString('white-space', $customCss);
+        $this->assertStringContainsString('letter-spacing', $customCss);
+    }
+
+    public function test_the_cta_style_variables_are_wired_into_the_shipped_stylesheet(): void
+    {
+        $headerCss = (string) file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssHeaderPath());
+
+        foreach (['cta-bg-start', 'cta-bg-end', 'cta-color-hover', 'cta-border-w', 'cta-border-c', 'cta-mt', 'cta-mb', 'cta-ms', 'cta-me'] as $name) {
+            $this->assertStringContainsString('data-tb-hdr-set~="' . $name . '"', $headerCss, $name . ' has a gated rule');
+        }
+        $this->assertStringContainsString('padding:var(--tb-hdr-cta-pad-block, .55rem) var(--tb-hdr-cta-pad-inline, 1rem)', $headerCss);
+        $this->assertStringContainsString('border-radius:var(--tb-hdr-cta-radius, .375rem)', $headerCss);
+    }
+
+    /**
+     * ADR-091 bug 2: adding a social icon must never tear the Content tab down.
+     * The adapter has to hand the Inspector a real indexed list of item objects
+     * with valid defaults, whatever shape the source markup produced.
+     */
+    public function test_a_converted_header_always_ships_indexed_repeater_lists(): void
+    {
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+
+        // A header with no social markup at all: the key must exist as [].
+        $props = $adapter->convert(['html' => $this->ctaHeaderHtml(), 'kind' => 'header'])['blocks'][0]['props'];
+        $this->assertArrayHasKey('social_links', $props);
+        $this->assertSame([], $props['social_links']);
+        $this->assertSame(range(0, count($props['nav_links']) - 1), array_keys($props['nav_links']), 'nav_links is a list');
+
+        // A header whose socials are icon-only anchors outside the nav list.
+        $withSocial = <<<'HTML'
+<header class="sticky top-0 bg-white">
+    <div class="brand">فروشگاه نمونه</div>
+    <a href="https://instagram.com/shop" aria-label="اینستاگرام"><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></a>
+    <a href="https://t.me/shop" aria-label="تلگرام"><svg viewBox="0 0 24 24"><path d="M0 0h24v24H0z"/></svg></a>
+    <a href="/start" class="btn bg-indigo-600 text-white">شروع خرید</a>
+</header>
+HTML;
+        $socialProps = $adapter->convert(['html' => $withSocial, 'kind' => 'header'])['blocks'][0]['props'];
+        $this->assertIsArray($socialProps['social_links']);
+        $this->assertSame(
+            $socialProps['social_links'] === [] ? [] : range(0, count($socialProps['social_links']) - 1),
+            array_keys($socialProps['social_links']),
+            'indexed, never a keyed bag'
+        );
+        foreach ($socialProps['social_links'] as $item) {
+            $this->assertIsArray($item);
+            foreach (['url', 'label', 'network', 'custom_color'] as $field) {
+                $this->assertArrayHasKey($field, $item, 'every item carries ' . $field);
+            }
+        }
+    }
 }

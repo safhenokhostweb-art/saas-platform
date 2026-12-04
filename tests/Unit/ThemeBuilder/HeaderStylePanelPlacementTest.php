@@ -44,13 +44,22 @@ class HeaderStylePanelPlacementTest extends TestCase
     public function test_the_style_groups_of_the_moved_fields_are_contiguous(): void
     {
         $schema = $this->schema();
-        $runs = [];
+        // Contiguity is per tab: the Inspector renders one panel at a time, so
+        // a Style section may sit between two Content sections in schema order
+        // (the CTA's style group follows the CTA's content fields).
+        $byPanel = [];
         foreach ($schema as $key => $field) {
-            if (end($runs) !== ($field['group'] ?? null)) {
-                $runs[] = $field['group'] ?? null;
-            }
+            $byPanel[$field['panel'] ?? 'content'][] = $field['group'] ?? null;
         }
-        $this->assertSame(array_values(array_unique($runs)), $runs, 'group contiguity broken');
+        foreach ($byPanel as $panel => $groups) {
+            $runs = [];
+            foreach ($groups as $group) {
+                if (end($runs) !== $group) {
+                    $runs[] = $group;
+                }
+            }
+            $this->assertSame(array_values(array_unique($runs)), $runs, "group contiguity broken in the {$panel} tab");
+        }
 
         // All three glow families live under the same style groups as their
         // siblings so the sidebar never fragments.
