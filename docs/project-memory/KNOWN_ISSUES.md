@@ -2,7 +2,13 @@
 > Known bugs, technical debt, temporary workarounds, and future improvements.
 > Severity: CRITICAL | HIGH | MEDIUM | LOW
 > Status: OPEN | WORKAROUND | DEFERRED | RESOLVED
-> Last Updated: 2026-11-30
+> Last Updated: 2026-12-05
+
+---
+
+## RESOLVED (2026-12-05) — AssetAccessCatalog widget classification
+
+The three widgets `button_list`, `icon_list`, and `module:saas_packages_grid` were missing from `resources/access/policy.json` and made `AssetAccessCatalogContractTest` red. They are now classified as `public`; the contract suite passes.
 
 ---
 

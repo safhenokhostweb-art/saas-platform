@@ -111,6 +111,7 @@
         "blog_posts": "public",
         "breadcrumb": "public",
         "button": "public",
+        "button_list": "public",
         "cart_icon": "public",
         "category_slider": "public",
         "client_logos": "public",
@@ -142,6 +143,7 @@
         "hero_trust": "public",
         "icon": "public",
         "icon_box": "public",
+        "icon_list": "public",
         "image": "public",
         "image_box": "public",
         "language_switcher": "public",
@@ -173,6 +175,7 @@
         "module:pricing_table": "public",
         "module:referral_widget": "public",
         "module:reviews_grid": "public",
+        "module:saas_packages_grid": "public",
         "module:services_section": "public",
         "module:shop_cart_button": "public",
         "module:shop_categories": "public",
@@ -227,7 +230,15 @@
         "solar_calculator": "solar-calculator"
     },
     "headers": {
+        "header-classic-default": "public",
+        "header-modern": "public",
         "header-glass-nimbus": "header-glass-nimbus",
-        "header-curved": "header-curved"
+        "header-curved": "header-curved",
+        "header-glass": "canvas-library",
+        "header-mega-store": "public",
+        "header-mobile-standard": "public",
+        "header-promo-two-tier": "public",
+        "solar-header": "solar-industry",
+        "safhe-header": "safhenokhost"
     }
 }

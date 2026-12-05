@@ -291,16 +291,12 @@ final class SharedHeaderSchema
             'header_skin'        => [
                 'type' => 'select',
                 'label' => 'پوسته ظاهری هدر',
-                'options' => [
-                    'default' => 'کلاسیک / استاندارد',
-                    'modern' => 'مدرن مینیمال',
-                ],
-                'option_grants' => [
-                    'curved' => [
-                        'label' => 'هدر منحنی',
-                        'required_grant' => HeaderSkinPolicy::CURVED_GRANT,
-                    ],
-                ],
+                // ADR-091: options are built from HeaderStyleCatalog. No
+                // static skin list lives here; a purchased/granted style is
+                // added by the common grant filter, so the editor, platform
+                // preview and tenant marketplace can never drift apart.
+                'options' => HeaderStyleCatalog::baseOptions(),
+                'option_grants' => HeaderStyleCatalog::optionGrants(),
                 'default' => 'default',
                 'panel' => 'style',
                 'group' => 'رنگ‌ها و کانتینر',

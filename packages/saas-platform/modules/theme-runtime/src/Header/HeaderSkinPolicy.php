@@ -20,13 +20,17 @@ final class HeaderSkinPolicy
 
     private const CURVED_SKINS = ['curved', 'header_curved', 'header-curved'];
 
-    private const LOCKED_SKIN_GRANTS = [
-        'curved' => self::CURVED_GRANT,
-        'header_curved' => self::CURVED_GRANT,
-        'header-curved' => self::CURVED_GRANT,
-        'glass_nimbus' => self::GLASS_GRANT,
-        'header_glass_nimbus' => self::GLASS_GRANT,
-    ];
+    /**
+     * ADR-091: the skin -> grant map is owned by HeaderStyleCatalog. This
+     * method is the one compatibility accessor for callers that used to read
+     * the old private array.
+     *
+     * @return array<string, string>
+     */
+    public static function lockedSkinGrants(): array
+    {
+        return HeaderStyleCatalog::lockedSkinGrants();
+    }
 
     private const BUILT_IN_PRESETS = [self::GLASS_PRESET, self::CURVED_PRESET, 'header-default'];
 
@@ -100,7 +104,8 @@ final class HeaderSkinPolicy
             return false;
         }
 
-        return $site?->hasGrant('header:'.$slug) === true;
+        return $site?->hasGrant('header:'.$slug) === true
+            || $site?->hasGrant('template:'.$slug) === true;
     }
 
     public static function isGlassNimbus(array $props, ?SiteAssetEntitlements $site): bool
@@ -160,7 +165,18 @@ final class HeaderSkinPolicy
             }
         }
 
-        $props['header_skin'] = $effectiveSkin;
+        // Style packs are base-rendered, but their selected key must survive
+        // so the inspector keeps showing the purchased pack and a later edit
+        // does not silently fall back to "default". A style pack is only
+        // preserved when the site is entitled to it.
+        $styleKey = HeaderStyleCatalog::normalizeStyleKey($props);
+        if (HeaderStyleCatalog::isStylePack($styleKey)
+            && HeaderStyleCatalog::isAllowed($styleKey, $site, $props)
+        ) {
+            $props['header_skin'] = $styleKey;
+        } else {
+            $props['header_skin'] = $effectiveSkin;
+        }
 
         return $props;
     }
@@ -185,7 +201,7 @@ final class HeaderSkinPolicy
 
         foreach ($options as $optKey => $label) {
             $skinKey = (string) $optKey;
-            $requiredGrant = self::LOCKED_SKIN_GRANTS[$skinKey] ?? null;
+            $requiredGrant = HeaderStyleCatalog::grantFor($skinKey);
             if ($requiredGrant !== null && ! self::isSkinKeyAllowed($skinKey, $requiredGrant, $site, $props)) {
                 continue;
             }
@@ -214,19 +230,13 @@ final class HeaderSkinPolicy
         ?SiteAssetEntitlements $site,
         array $props = [],
     ): bool {
-        if ($site?->hasGrant($requiredGrant) === true) {
+        // ADR-091: one catalog decision covers direct header grants,
+        // template:<slug> sibling grants after the entitlement projection,
+        // platform-designer access and the legacy preset-grant path.
+        if (HeaderStyleCatalog::isAllowed($skinKey, $site, $props)) {
             return true;
         }
 
-        if ($props !== []) {
-            if (in_array($skinKey, self::CURVED_SKINS, true)) {
-                return self::isCurved($props, $site);
-            }
-            if (in_array($skinKey, self::GLASS_SKINS, true)) {
-                return self::isGlassNimbus($props, $site);
-            }
-        }
-
-        return false;
+        return $site?->hasGrant($requiredGrant) === true;
     }
 }

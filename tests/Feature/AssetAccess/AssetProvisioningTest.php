@@ -152,7 +152,11 @@ class AssetProvisioningTest extends TestCase
         $this->post(route('admin.sites.asset-access.grant', $siteA), ['asset' => 'template:solar-footer', 'source' => 'purchase', 'reference' => 'ORD-7'])
             ->assertRedirect()->assertSessionHas('success');
 
-        $this->assertSame(['template:solar-footer'], $this->fetch($keyA, $domainA)['grants']);
+        $this->assertEqualsCanonicalizing(
+            ['footer:solar-footer', 'template:solar-footer'],
+            $this->fetch($keyA, $domainA)['grants'],
+            'ADR-091: a template grant projects to its matching footer sibling.'
+        );
         $this->assertSame([], $this->fetch($keyB, $domainB)['grants'], 'a grant never leaks to another tenant');
         $grant = SiteAssetGrant::query()->sole();
         $this->assertSame([SiteAssetGrant::SOURCE_PURCHASE, 'ORD-7', $admin->id], [$grant->source, $grant->reference, $grant->granted_by]);

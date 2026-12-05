@@ -6082,3 +6082,22 @@ Prior to this decision, novel visual design variants of Canvas blocks (such as t
 - Future block variants across all families must adhere to this "Base Engine + Scoped Skin" pattern.
 - Pure CSS with zero Tailwind dependency guarantees instant rendering in Canvas previews and live frontends without missing utility styles.
 
+---
+
+## ADR-092 — Header Style Catalog, Marketplace Live Preview, and Non-Destructive Style Application (2026-12-05)
+
+**Context:** The header asset table exposed ten presets, but the editor's `header_skin` select only knew `default`/`modern` (plus `curved` with a grant). `glass_nimbus` could not be selected on a base header even after purchase, and the marketplace had no live preview or style-only apply path. Free `safhe-header` / `solar-header` rows also bypassed their family policy because the `header:` access kind was ungoverned.
+
+**Decision:**
+1. **One catalog.** `HeaderStyleCatalog` is the single registry for header skins and style packs. It owns the key, asset slug, Persian title, kind (`skin`/`style_pack`/`template`/`deprecated`), render skin, grant, scope, visual defaults and content-safe allow-list. `SharedHeaderSchema` and `HeaderSkinPolicy` read it; no static skin list or ad-hoc grant array remains.
+2. **Base-only rendering.** Every style pack is an additive visual layer on the canonical `nav_header`. It never creates a standalone block type and never replaces the base structure. Skins select a renderer skin; style packs keep `render_skin = default` and apply only allow-listed props.
+3. **Content preservation.** Style application never writes authored content keys (`logo_*` text/URL, `nav_links`, menu source, CTA copy/URL, social links, topbar copy). Visual defaults fill missing props; purchased preset props override only allow-listed visual/feature keys.
+4. **Policy before claim.** All header presets are classified in `policy.json`. Free claims are subject to the same `AssetAccessCatalog` decision as use. `safhe-header` is `safhenokhost`; `solar-header` is `solar-industry`. Paid purchase remains the explicit acquisition path.
+5. **Symmetric grants.** `SiteAssetEntitlementService` projects `header:`/`footer:`/`section:` grants to the matching library `template:` grant and vice versa, so a purchase or panel grant is immediately visible in the tenant editor.
+6. **Preview is read-only.** The tenant marketplace preview uses the canonical renderer + shared CSS with demo content, desktop/tablet/mobile widths and light/dark. Paid ungranted assets are watermarked; the apply endpoint is the only write path and it is grant-checked.
+7. **Draft safety.** Apply writes only `canvas_draft_data`, records an immutable `ThemeInstanceRevision` draft snapshot and a Canvas change log entry. Published theme state is untouched until the customer publishes.
+
+**Consequences:**
+- A purchased/granted style appears in «پوسته ظاهری هدر» immediately and can be applied without losing the customer's logo, navigation or CTA copy.
+- `theme-runtime` remains the single renderer; no second preview implementation exists.
+- Duplicate/deprecated rows (`header-glass`) remain visible to the read-only audit and are retired only by a later owner-approved migration with grant preservation.

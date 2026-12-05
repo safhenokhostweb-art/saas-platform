@@ -156,6 +156,61 @@ class CanvasAssetMarketplaceApiTest extends TestCase
         ]);
     }
 
+    public function test_free_exclusive_header_cannot_be_claimed_outside_its_family(): void
+    {
+        [$site, $key, $domain] = $this->licensedSite('exclusive-header.test');
+
+        CanvasHeaderPreset::updateOrCreate(['slug' => 'safhe-header'], [
+            'title' => 'هدر اختصاصی صفحه نخست',
+            'slug' => 'safhe-header',
+            'component_alias' => 'nav_header',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+        ]);
+
+        $response = $this->withToken($key)->postJson('/api/canvas-marketplace/claim?domain=' . $domain, [
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_key' => 'safhe-header',
+        ]);
+
+        $response->assertStatus(403);
+        $this->assertFalse($response->json('success'));
+        $this->assertDatabaseMissing('site_asset_grants', [
+            'site_id' => $site->id,
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_key' => 'safhe-header',
+        ]);
+    }
+
+    public function test_free_solar_header_cannot_be_claimed_without_the_solar_family(): void
+    {
+        [$site, $key, $domain] = $this->licensedSite('solar-header.test');
+
+        CanvasHeaderPreset::updateOrCreate(['slug' => 'solar-header'], [
+            'title' => 'هدر صنعتی انرژی',
+            'slug' => 'solar-header',
+            'component_alias' => 'nav_header',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+        ]);
+
+        $response = $this->withToken($key)->postJson('/api/canvas-marketplace/claim?domain=' . $domain, [
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_key' => 'solar-header',
+        ]);
+
+        $response->assertStatus(403);
+        $this->assertDatabaseMissing('site_asset_grants', [
+            'site_id' => $site->id,
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_key' => 'solar-header',
+        ]);
+    }
+
     public function test_tenant_can_purchase_and_activate_paid_asset(): void
     {
         [$site, $key, $domain] = $this->licensedSite('purchase.test');

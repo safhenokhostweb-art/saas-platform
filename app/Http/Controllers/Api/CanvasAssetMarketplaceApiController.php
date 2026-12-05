@@ -16,6 +16,7 @@ use App\Models\PaymentGateway;
 use App\Models\Site;
 use App\Models\SiteAssetGrant;
 use App\Services\AssetProvisioning\CanvasAssetProvisioningService;
+use App\Services\AssetProvisioning\SiteAssetEntitlementService;
 use App\Services\Payment\PaymentGatewayResolver;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +26,7 @@ use Illuminate\Validation\Rule;
 use Hekmatinasser\Verta\Verta;
 use SaaSPlatform\CoreUtils\Contracts\SiteContextContract;
 use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
+use SaaSPlatform\ThemeRuntime\Access\AssetAccessCatalog;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
 use SaaSPlatform\ThemeRuntime\TemplateLibrary;
 
@@ -41,6 +43,7 @@ class CanvasAssetMarketplaceApiController extends Controller
         protected SiteContextContract $siteContext,
         protected CanvasAssetProvisioningService $provisioningService,
         protected PaymentGatewayResolver $gatewayResolver,
+        protected SiteAssetEntitlementService $siteEntitlements,
     ) {}
 
     /**
@@ -598,6 +601,10 @@ class CanvasAssetMarketplaceApiController extends Controller
         $kind = (string) $request->input('asset_kind');
         $key = (string) $request->input('asset_key');
 
+        if ($denied = $this->claimAccessDenial($site, $kind, $key)) {
+            return $denied;
+        }
+
         [$isFree, $version] = $this->verifyAssetAccess($kind, $key);
         if (!$isFree) {
             return response()->json([
@@ -647,8 +654,14 @@ class CanvasAssetMarketplaceApiController extends Controller
 
         [$isFree, $version, $priceToman, $title] = $this->resolveAssetDetails($kind, $key);
 
-        // 1. Free asset claim fallback
+        // 1. Free asset claim fallback. A free row is still subject to the
+        // same family/entitlement policy as the claim endpoint; otherwise a
+        // free exclusive header would be claimable through purchase too.
         if ($isFree || $priceToman <= 0) {
+            if ($denied = $this->claimAccessDenial($site, $kind, $key)) {
+                return $denied;
+            }
+
             $grant = $this->provisioningService->grantToSite(
                 $site,
                 $kind,
@@ -847,6 +860,36 @@ class CanvasAssetMarketplaceApiController extends Controller
             })(),
             default => [false, '1.0.0', 0, 'نامشخص'],
         };
+    }
+
+    /**
+     * ADR-087/ADR-091: a free claim must still pass the central policy.
+     * This is what keeps `safhe-header` and `solar-header` from being
+     * claimed by every tenant merely because their preset row says "free".
+     * Paid purchases remain the explicit acquisition path (the policy gates
+     * use, not the commercial checkout).
+     */
+    protected function claimAccessDenial(Site $site, string $kind, string $key): ?JsonResponse
+    {
+        if (! AssetAccessCatalog::isGoverned($kind, $key)) {
+            return null;
+        }
+
+        $decision = AssetAccessCatalog::decide(
+            $kind,
+            $key,
+            $this->siteEntitlements->forSite($site)
+        );
+
+        if ($decision === null || $decision->allowed()) {
+            return null;
+        }
+
+        return response()->json([
+            'success' => false,
+            'message' => 'این دارایی در محدوده مجاز این سایت نیست و دریافت رایگان آن ممکن نیست.',
+            'reason' => $decision->reason,
+        ], 403);
     }
 
     /**

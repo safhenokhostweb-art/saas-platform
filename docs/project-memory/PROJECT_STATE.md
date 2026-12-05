@@ -1,6 +1,18 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-12-04
+> Last Updated: 2026-12-05
+
+---
+
+## ADR-092 Implementation — Unified Header Style Catalog, Marketplace Live Preview, and Non-Destructive Apply (2026-12-05)
+
+- **Unified catalog (`theme-runtime/src/Header/HeaderStyleCatalog.php`):** one registry for `default`, `modern`, `glass_nimbus`, `curved` and the allowed style packs (`header-mega-store`, `header-mobile-standard`, `solar-header`, `safhe-header`), with Persian titles, `grant_ref`, `kind`, `render_skin`, `asset_slug`, scope, visual default props and a content-safe patch allow-list. `SharedHeaderSchema::header_skin` options and `HeaderSkinPolicy` now read this registry instead of a static list; glass becomes selectable only with its grant, and style packs preserve their selected key while rendering on the canonical base.
+- **Access and grant symmetry (`policy.json`, `CanvasAssetMarketplaceApiController`, `SiteAssetEntitlementService`):** every header preset is classified in the `headers` policy section; `safhe-header` and `solar-header` can no longer be claimed for free outside `safhenokhost` / `solar-industry`; header and template grants now project in both directions so a paid template purchase immediately appears in the tenant header-skin list.
+- **Tenant live preview (`CanvasMarketplaceController::previewHeader` + `header-demo`):** `GET /admin/canvas-marketplace/preview?kind=header&slug=...&device=desktop|tablet|mobile&theme=light|dark` renders the purchased preset through the canonical `BlockRenderer` with full defaults, demo nav/search/CTA/social/hero content, desktop/tablet/mobile widths and real light/dark switching. Paid ungranted assets are watermarked; nothing is persisted.
+- **Non-destructive apply (`HeaderStyleService`, `apply-header-style`):** merges only allow-listed style props into the existing `nav_header` in the draft, preserves `logo_text`, `logo_url`, `nav_links`, CTA copy, social links and menu source, records an immutable draft snapshot plus Canvas change log, and redirects to the live editor's header zone.
+- **Editor integration:** the customer marketplace modal exposes device/theme/scroll controls and buy/claim/apply actions; the tenant editor's `header_skin` change now fetches server-approved visual defaults and applies them without replacing authored content.
+- **Read-only cleanup audit:** `php artisan canvas:header-audit [--json]` lists each preset, its catalog kind, active grants and whether it is a safe retirement candidate. It never writes.
+- **Validation (serial):** saas header catalog/curved/glass/isolation suites, marketplace API and provisioning suites PASS; customer preview/apply/marketplace/runtime suites PASS; targeted Playwright Chromium header-preview spec PASS (desktop/mobile + light/dark); `theme-runtime` vendor copies verified byte-identical and the two stale non-autoloaded vendor copies removed.
 
 ---
 

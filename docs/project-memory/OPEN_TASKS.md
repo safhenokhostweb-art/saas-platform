@@ -1,6 +1,21 @@
 # OPEN TASKS
 > Current epics, features, tasks, status, dependencies, and acceptance criteria.
-> Last Updated: 2026-12-03
+> Last Updated: 2026-12-05
+
+---
+
+## RESOLVED: ADR-092 — UNIFIED HEADER STYLE CATALOG, MARKETPLACE LIVE PREVIEW & NON-DESTRUCTIVE APPLY — 2026-12-05
+
+| Item | Status |
+|------|--------|
+| `HeaderStyleCatalog` for skins/style packs + dynamic `header_skin` options | Implemented in `theme-runtime`; `SharedHeaderSchema`/`HeaderSkinPolicy` read it |
+| Glass and purchased/granted styles visible in «پوسته ظاهری هدر» | Implemented; `glass_nimbus` is now a real option with its grant |
+| `policy.json` classifies all header presets; exclusive `safhe`/`solar` claims blocked | Implemented; API returns `403` outside family |
+| Header/template grant symmetry | Implemented in `SiteAssetEntitlementService`; existing grants preserved |
+| Tenant live preview endpoint + marketplace modal (desktop/tablet/mobile, light/dark, watermark) | Implemented and Playwright-verified |
+| Non-destructive `apply-header-style` + revision snapshot + content preservation | Implemented and feature-tested |
+| Read-only duplicate/retirement audit | `php artisan canvas:header-audit [--json]` |
+| Final cleanup migration for `header-glass`/duplicates | **Open follow-up** — execute only after production grant audit and owner approval |
 
 ---
 

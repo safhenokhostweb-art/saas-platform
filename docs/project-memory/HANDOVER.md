@@ -1,7 +1,18 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-12-04
+> Last Updated: 2026-12-05
+
+---
+
+## ADR-092 — Unified Header Style Catalog, Live Preview & Non-Destructive Apply (2026-12-05)
+
+1. **Canonical styles:** `packages/saas-platform/modules/theme-runtime/src/Header/HeaderStyleCatalog.php` is the one registry for header skins and style packs. `SharedHeaderSchema` builds `header_skin` options from it; `HeaderSkinPolicy` uses its `grantFor`/`renderSkin`/`isAllowed` map. A style pack is always rendered on the `nav_header` base, never as a new block type.
+2. **Grant/access:** `site_asset_grants` are projected both ways (`header:<slug>` ↔ `template:<slug>`) by `SiteAssetEntitlementService`. `policy.json` classifies all 10 header presets; `safhe-header` is `safhenokhost`, `solar-header` is `solar-industry`, and free claims outside those families are rejected by `CanvasAssetMarketplaceApiController::claimAccessDenial`.
+3. **Preview/apply:** tenant route `admin.canvas-marketplace.preview` renders the canonical header with demo content in a read-only iframe (paid ungranted = watermark). `HeaderStyleService` previews/applies only allow-listed visual props; `apply-header-style` preserves authored content, records `ThemeInstanceRevision` draft snapshot + Canvas change log, and redirects to the live editor header zone.
+4. **Editor:** a `header_skin` change in `canvas-editor.blade.php` fetches `header-style-defaults` and injects visual defaults (`fill` for skins, `overwrite` for style packs) without touching logo/nav/CTA/social/menu content.
+5. **Audit:** `php artisan canvas:header-audit [--json]` is read-only and flags `header-glass` as the current retirement candidate. Final data cleanup is intentionally not executed in this unit.
+6. **Environment:** canonical package mirrors `customer-site/vendor/saas-platform/modules-theme-runtime`; stale `vendor/saas-platform/smodules/theme-runtime` and `vendor/saas-platform/theme-runtime` were removed because only `modules-theme-runtime` is autoloaded.
 
 ---
 

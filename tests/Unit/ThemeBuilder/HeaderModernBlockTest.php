@@ -88,12 +88,12 @@ class HeaderModernBlockTest extends TestCase
         // is emitted instead — nothing from the prop reaches the style attr.
         $this->assertStringNotContainsString('position:fixed', $styleMatch[1]);
         $this->assertStringContainsString('background:var(--tb-surface', $styleMatch[1]);
-        // ADR-091: a legacy ctaColor is a real Style-tab value, so it is
-        // honoured through the gated CTA variable rather than an inline rule —
-        // still nowhere near the header's own inline style.
-        $this->assertStringContainsString('data-tb-hdr-set="cta-bg-start"', $first);
-        $this->assertStringContainsString('--tb-hdr-cta-bg-start:#ffffff', $first);
-        $this->assertStringNotContainsString('cta-bg-start:#ffffff;position', $first);
+        // ADR-091: a legacy ctaColor maps to cta_color_start; without a
+        // corresponding cta_color_end the gradient resolves to a flat
+        // cta-bg colour, which is emitted as a gated variable.
+        $this->assertStringContainsString('data-tb-hdr-set="cta-bg"', $first);
+        $this->assertStringContainsString('--tb-hdr-cta-bg:#ffffff', $first);
+        $this->assertStringNotContainsString('cta-bg:#ffffff;position', $first);
         // One shared asset per renderer instance, not one per header.
         $this->assertSame(1, substr_count($first . $second, 'data-tb-block-asset="site_header"'));
     }

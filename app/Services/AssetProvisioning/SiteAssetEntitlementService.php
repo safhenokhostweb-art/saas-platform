@@ -103,6 +103,26 @@ class SiteAssetEntitlementService
             if (in_array($kind, [AssetRef::KIND_HEADER, AssetRef::KIND_FOOTER, AssetRef::KIND_SECTION], true) && isset($libraryDocs[$key])) {
                 $expandedGrants[] = AssetRef::make(AssetRef::KIND_TEMPLATE, $key);
             }
+
+            // ADR-091: the reverse projection matters just as much. A paid
+            // template grant (template:<slug>) must unlock the matching
+            // header/footer/section preset immediately, otherwise buying a
+            // header from the paid-templates tab would show as active in the
+            // marketplace while the live editor's "header appearance" list
+            // stayed empty. Existing grants are preserved; this only adds the
+            // matching sibling ref.
+            if ($kind === AssetRef::KIND_TEMPLATE) {
+                $type = (string) ($libraryDocs[$key]['type'] ?? '');
+                $siblingKind = match ($type) {
+                    'header' => AssetRef::KIND_HEADER,
+                    'footer' => AssetRef::KIND_FOOTER,
+                    'section' => AssetRef::KIND_SECTION,
+                    default => null,
+                };
+                if ($siblingKind !== null) {
+                    $expandedGrants[] = AssetRef::make($siblingKind, $key);
+                }
+            }
         }
         $grants = array_values(array_unique($expandedGrants));
 
