@@ -1264,13 +1264,13 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                     </div>
                                 </template>
 
-                                {{-- Schema-driven repeater, nested to the registry depth cap
-                                     (Phase 0.1 / 0.2b) — see the partial for the contract. --}}
-                                <template x-if="schemaDef.type === 'repeater'">
-                                    <div>
-                                        @include('theme-runtime::canvas.repeater', ['d' => 0, 'list' => '[propKey]', 'def' => 'schemaDef'])
-                                    </div>
-                                </template>
+                                 {{-- Schema-driven repeater, nested to the registry depth cap
+                                      (Phase 0.1 / 0.2b) — see the partial for the contract. --}}
+                                 <template x-if="schemaDef.type === 'repeater'">
+                                     <div>
+                                         @include('theme-runtime::canvas.repeater', ['d' => 0, 'list' => 'selectedBlock.props[propKey]', 'def' => 'schemaDef'])
+                                     </div>
+                                 </template>
 
                                 {{-- Header component order — visual Drag & Drop sortable list --}}
                                 <template x-if="schemaDef.type === 'array' && propKey === 'header_order'">

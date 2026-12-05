@@ -5,6 +5,42 @@
 
 ---
 
+## Mobile Bottom Bar for nav_header Base Structure (2026-12-05)
+
+1. **Schema (`SharedHeaderSchema`):** Added `mobile_bottom_bar` section with:
+   - `mobile_bottom_bar_enable` (boolean) — toggle the entire feature
+   - `mobile_bottom_bar_items` (repeater) — each item has `label`, `url`, `page_id` (for site page selection), `page_id_source` (custom/site_page), `icon`, `custom_icon` (upload), `icon_active`, `custom_icon_active` (upload), `badge`, `badge_variant`
+   - Style controls: `mobile_bottom_bar_position` (fixed/sticky), `mobile_bottom_bar_bg`, `mobile_bottom_bar_text_color`, `mobile_bottom_bar_active_color`, `mobile_bottom_bar_border_color`, `mobile_bottom_bar_border_width`, `mobile_bottom_bar_height`, `mobile_bottom_bar_item_padding`, `mobile_bottom_bar_icon_size`, `mobile_bottom_bar_label_size`, `mobile_bottom_bar_shadow`, `mobile_bottom_bar_blur`, `mobile_bottom_bar_safe_area`, `mobile_bottom_bar_z_index`
+   - Advanced: `mobile_bottom_bar_smart` (hide on scroll down, show on scroll up)
+   - All fields conditioned on `mobile_bottom_bar_enable` and properly assigned to Content/Style/Advanced panels.
+
+2. **Renderer (`BlockRenderer::renderMobileBottomBar`):**
+   - Emits `<nav class="tb-mobile-bottom-bar">` with CSS custom properties for all visual controls
+   - Active state detection via `current_url` context — adds `aria-current="page"` and `tb-mbb-item--active` class
+   - Supports standard icons, custom uploaded icons, and separate active-state icons (default + active swap via CSS)
+   - Badge variants (primary/accent/success/warning/neutral) rendered on items
+   - Inspector section targets (`data-tb-inspector-target`) on each item for Canvas editing
+
+3. **Styles (`theme-runtime-header.css`):**
+   - `.tb-mobile-bottom-bar` visible only on mobile (< 768px)
+   - Fixed/sticky positioning with safe-area inset support (`env(safe-area-inset-bottom)`)
+   - Backdrop blur via `--tb-mbb-blur`, box-shadow via `--tb-mbb-shadow`
+   - RTL/LTR direction support, dark mode via `prefers-color-scheme`
+   - Reduced motion support (`prefers-reduced-motion: reduce`)
+   - Smart hide/show animation: `.tb-mbb--hidden` translates bar down on scroll
+
+4. **JavaScript (`site-header.js`):**
+   - `initMobileBottomBar()` initializes active state sync on `tb:route-changed` (SPA navigation) and `popstate` (browser back/forward)
+   - Optional smart scroll behavior: hides bar on scroll down past 56px, shows on scroll up
+
+5. **Tests:** Updated `Adr082InspectorControlsTest::test_the_header_splits_its_fields_into_content_style_and_advanced` to include all new fields in expected content/style/advanced arrays and their conditions.
+
+6. **Validation:** All 205 header tests PASS; `theme-runtime` synced to `customer-site` via Composer path repository; `pre-push-gate` READY (0 blockers) in both repositories.
+
+7. **Delivery:** `saas-platform` commit `af905352` pushed to `origin/main`; `customer-site` automatically receives changes via path repository (no separate commit needed).
+
+---
+
 ## ADR-092 — Unified Header Style Catalog, Live Preview & Non-Destructive Apply (2026-12-05)
 
 1. **Canonical styles:** `packages/saas-platform/modules/theme-runtime/src/Header/HeaderStyleCatalog.php` is the one registry for header skins and style packs. `SharedHeaderSchema` builds `header_skin` options from it; `HeaderSkinPolicy` uses its `grantFor`/`renderSkin`/`isAllowed` map. A style pack is always rendered on the `nav_header` base, never as a new block type.

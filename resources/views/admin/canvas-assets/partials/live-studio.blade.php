@@ -584,6 +584,7 @@
         var unit = field.unit ? ' <span style="font-size:10px;color:#94a3b8;">' + escapeHtml(field.unit) + '</span>' : '';
 
         if (key === 'nav_links' && Array.isArray(value)) { return navLinksControl(value); }
+        if (key === 'mobile_bottom_bar_items' && Array.isArray(value)) { return mobileBottomBarItemsControl(value); }
 
         if (type === 'toggle' || type === 'boolean') {
             var boolVal = value === true || value === 1 || value === '1' || value === 'true';
@@ -635,6 +636,26 @@
             '</div>';
         }).join('');
         return '<div class="tb-studio-field"><label><span>آیتم‌های منو</span><code>nav_links</code></label><div class="tb-studio-repeater" data-repeater="nav_links">' + rows + '<button type="button" data-action="add-link">+ افزودن آیتم منو</button></div></div>';
+    }
+
+    function mobileBottomBarItemsControl(items) {
+        var rows = items.map(function (item, index) {
+            item = item && typeof item === 'object' ? item : {};
+            var pageIdSource = item.page_id_source || 'custom';
+            var pageIdOptions = pageIdSource === 'site_page' ? 'selected' : '';
+            var customOptions = pageIdSource === 'custom' ? 'selected' : '';
+            return '<div class="tb-studio-repeater-row" data-mbb-row="' + index + '" style="grid-template-columns: 1fr 1fr 1fr 80px 28px;">' +
+                '<input type="text" data-mbb-index="' + index + '" data-mbb-key="label" value="' + escapeAttr(item.label || '') + '" placeholder="برچسب">' +
+                '<input type="text" data-mbb-index="' + index + '" data-mbb-key="url" value="' + escapeAttr(item.url || '#') + '" placeholder="لینک" dir="ltr">' +
+                '<select data-mbb-index="' + index + '" data-mbb-key="page_id_source" class="tb-studio-select" style="font-size:11px;">' +
+                    '<option value="custom" ' + customOptions + '>لینک سفارشی</option>' +
+                    '<option value="site_page" ' + pageIdOptions + '>صفحه از سایت</option>' +
+                '</select>' +
+                '<input type="text" data-mbb-index="' + index + '" data-mbb-key="icon" value="' + escapeAttr(item.icon || '') + '" placeholder="آیکن" style="font-size:11px;">' +
+                '<button type="button" data-action="remove-mbb-item" data-mbb-index="' + index + '" title="حذف آیتم" style="font-size:11px;">✕</button>' +
+            '</div>';
+        }).join('');
+        return '<div class="tb-studio-field"><label><span>آیتم‌های نوار پایین موبایل</span><code>mobile_bottom_bar_items</code></label><div class="tb-studio-repeater" data-repeater="mobile_bottom_bar_items">' + rows + '<button type="button" data-action="add-mbb-item">+ افزودن آیتم</button></div></div>';
     }
 
     function escapeHtml(value) {
@@ -1065,6 +1086,22 @@
             renderVisual(); syncJson(true); schedulePreview();
             return;
         }
+        if (action === 'add-mbb-item') {
+            var items = props().mobile_bottom_bar_items;
+            if (!Array.isArray(items)) { items = []; }
+            items.push({ label: 'آیتم جدید', url: '#', icon: '', page_id_source: 'custom', page_id: '' });
+            props().mobile_bottom_bar_items = items;
+            renderVisual(); syncJson(true); schedulePreview();
+            return;
+        }
+        if (action === 'remove-mbb-item') {
+            var index = Number(target.getAttribute('data-mbb-index'));
+            var list = props().mobile_bottom_bar_items;
+            if (Array.isArray(list) && index >= 0) { list.splice(index, 1); }
+            props().mobile_bottom_bar_items = list;
+            renderVisual(); syncJson(true); schedulePreview();
+            return;
+        }
     });
 
     el.fields.addEventListener('input', function (event) {
@@ -1073,6 +1110,14 @@
             var index = Number(input.getAttribute('data-link-index'));
             var key = input.getAttribute('data-link-key');
             var list = props().nav_links;
+            if (Array.isArray(list) && list[index]) { list[index][key] = input.value; }
+            syncJson(true); schedulePreview();
+            return;
+        }
+        if (input.hasAttribute('data-mbb-index')) {
+            var index = Number(input.getAttribute('data-mbb-index'));
+            var key = input.getAttribute('data-mbb-key');
+            var list = props().mobile_bottom_bar_items;
             if (Array.isArray(list) && list[index]) { list[index][key] = input.value; }
             syncJson(true); schedulePreview();
             return;
@@ -1096,6 +1141,13 @@
         }
         if (target.tagName === 'SELECT' && target.hasAttribute('data-prop')) {
             updateProp(target.getAttribute('data-prop'), target.value, target.getAttribute('data-type') || 'select', target);
+        }
+        if (target.tagName === 'SELECT' && target.hasAttribute('data-mbb-key')) {
+            var index = Number(target.getAttribute('data-mbb-index'));
+            var key = target.getAttribute('data-mbb-key');
+            var list = props().mobile_bottom_bar_items;
+            if (Array.isArray(list) && list[index]) { list[index][key] = target.value; }
+            syncJson(true); schedulePreview();
         }
     });
 

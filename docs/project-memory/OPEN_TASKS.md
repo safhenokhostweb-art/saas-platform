@@ -4,6 +4,20 @@
 
 ---
 
+## RESOLVED: Mobile Bottom Bar for nav_header Base Structure — 2026-12-05
+
+| Item | Status |
+|------|--------|
+| Schema: `mobile_bottom_bar` section in `SharedHeaderSchema` (enable, items repeater with page_id/icon/custom_icon/active_icon/badge, style controls, smart scroll) | ✅ Implemented |
+| Renderer: `BlockRenderer::renderMobileBottomBar()` with CSS variables, active state detection, icon/active_icon swap, badges, inspector targets | ✅ Implemented |
+| Styles: `.tb-mobile-bottom-bar` in `theme-runtime-header.css` (fixed/sticky, safe-area, blur, RTL/LTR, dark mode, reduced motion, smart animation) | ✅ Implemented |
+| JavaScript: `initMobileBottomBar()` in `site-header.js` (SPA route sync, popstate, smart scroll hide/show) | ✅ Implemented |
+| Tests: `Adr082InspectorControlsTest` updated with new field panel/condition assertions | ✅ Implemented |
+| Validation: 205 header tests PASS; theme-runtime synced to customer-site; pre-push-gate READY (0 blockers) | ✅ Verified |
+| Delivery: `saas-platform` `af905352` → `origin/main`; `customer-site` auto-synced via path repo | ✅ Complete |
+
+---
+
 ## RESOLVED: ADR-092 — UNIFIED HEADER STYLE CATALOG, MARKETPLACE LIVE PREVIEW & NON-DESTRUCTIVE APPLY — 2026-12-05
 
 | Item | Status |

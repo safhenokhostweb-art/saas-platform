@@ -4,6 +4,18 @@
 
 ---
 
+## Mobile Bottom Bar for nav_header Base Structure (2026-12-05)
+
+- **Schema (`SharedHeaderSchema`):** Added `mobile_bottom_bar` section with enable/disable toggle, item repeater (label, URL, page_id for site page selection, icon, custom_icon upload, active_icon for selected state, badge), positioning (fixed/sticky), styling (bg, text/active colors, border, height, padding, icon/label size, shadow, blur, safe_area, z_index), and smart hide-on-scroll behavior (`mobile_bottom_bar_smart`).
+- **Renderer (`BlockRenderer::renderMobileBottomBar`):** Builds the bottom bar with CSS custom properties, active state detection via current URL, standard/custom icons with active-state swap, badge variants, and inspector section targets.
+- **Styles (`theme-runtime-header.css`):** `.tb-mobile-bottom-bar` with fixed/sticky positioning, safe-area inset support, backdrop blur, RTL/LTR direction, dark mode, reduced motion, and smart hide/show animation (`tb-mbb--hidden`).
+- **JavaScript (`site-header.js`):** `initMobileBottomBar()` syncs active state on SPA navigation (`tb:route-changed`), `popstate`, and implements optional smart scroll behavior (hide on scroll down, show on scroll up).
+- **Test Coverage:** Updated `Adr082InspectorControlsTest` to assert new fields in content/style/advanced panels and their conditions.
+- **Validation (serial):** All 205 header tests PASS; `theme-runtime` synced to `customer-site` via Composer path repository; `pre-push-gate` READY (0 blockers) in both repositories.
+- **Delivery:** `saas-platform` commit `af905352` pushed to `origin/main`; `customer-site` automatically receives changes via path repository (no separate commit needed).
+
+---
+
 ## ADR-092 Implementation — Unified Header Style Catalog, Marketplace Live Preview, and Non-Destructive Apply (2026-12-05)
 
 - **Unified catalog (`theme-runtime/src/Header/HeaderStyleCatalog.php`):** one registry for `default`, `modern`, `glass_nimbus`, `curved` and the allowed style packs (`header-mega-store`, `header-mobile-standard`, `solar-header`, `safhe-header`), with Persian titles, `grant_ref`, `kind`, `render_skin`, `asset_slug`, scope, visual default props and a content-safe patch allow-list. `SharedHeaderSchema::header_skin` options and `HeaderSkinPolicy` now read this registry instead of a static list; glass becomes selectable only with its grant, and style packs preserve their selected key while rendering on the canonical base.
