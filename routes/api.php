@@ -131,6 +131,8 @@ Route::prefix('canvas-marketplace')->middleware(['throttle:60,1', 'tenant.api'])
     Route::get('/changes', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'changes'])->name('api.canvas-marketplace.changes');
     Route::post('/claim', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'claim'])->name('api.canvas-marketplace.claim');
     Route::post('/purchase', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'purchase'])->name('api.canvas-marketplace.purchase');
+    // Editor style-to-asset: register a live-editor header style as a grantable preset
+    Route::post('/headers/create-from-editor', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'createHeaderFromEditor'])->name('api.canvas-marketplace.headers.create-from-editor');
 });
 Route::get('/paid-templates', [\App\Http\Controllers\Api\CanvasAssetMarketplaceApiController::class, 'paidTemplatesPublic'])
     ->middleware('throttle:60,1')

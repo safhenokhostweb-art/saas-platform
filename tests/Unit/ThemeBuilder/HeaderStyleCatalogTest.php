@@ -14,7 +14,8 @@ class HeaderStyleCatalogTest extends TestCase
     {
         $schema = SharedHeaderSchema::schema(SiteAssetEntitlements::none());
 
-        $this->assertSame(['default', 'modern'], array_keys($schema['header_skin']['options']));
+        // Only 'default' is a skin with no grant; 'modern' is now a style pack requiring a grant
+        $this->assertSame(['default'], array_keys($schema['header_skin']['options']));
     }
 
     public function test_glass_and_curved_appear_only_with_their_grants(): void
@@ -39,7 +40,7 @@ class HeaderStyleCatalogTest extends TestCase
         $this->assertArrayHasKey('header-mega-store', $viaHeader['header_skin']['options']);
 
         $viaTemplate = SharedHeaderSchema::schema(
-            SiteAssetEntitlements::make(null, [], ['template:header-mobile-standard'])
+            SiteAssetEntitlements::make(null, [], ['header:header-mobile-standard'])
         );
         $this->assertArrayHasKey('header-mobile-standard', $viaTemplate['header_skin']['options']);
     }

@@ -901,4 +901,119 @@ class CanvasAssetMarketplaceApiController extends Controller
         [$isFree, $version] = $this->resolveAssetDetails($kind, $key);
         return [$isFree, $version];
     }
+
+    /**
+     * POST /api/canvas-marketplace/headers/create-from-editor
+     *
+     * Register a live-editor header style as a grantable CanvasHeaderPreset.
+     * Called from the customer-site's live editor when a user saves a custom
+     * header style as a reusable asset.
+     *
+     * Payload:
+     * - title: string (required)
+     * - slug: string (required, unique)
+     * - base_skin: string (required) - the base render skin (default, glass_nimbus, curved)
+     * - blocks: array (required) - the header block(s) with props
+     * - access_type: free|paid (default: paid)
+     * - price: integer (required if paid)
+     * - category_label: string (optional)
+     * - preview_image: string (optional)
+     * - scope: general|solar_industry|safhenokhost (default: general)
+     */
+    public function createHeaderFromEditor(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => 'required|string|max:191',
+            'slug' => 'required|string|max:100',
+            'base_skin' => ['required', 'string', Rule::in(['default', 'glass_nimbus', 'curved'])],
+            'blocks' => 'required|array|min:1',
+            'access_type' => ['sometimes', Rule::in(['free', 'paid'])],
+            'price' => 'nullable|required_if:access_type,paid|numeric|min:0',
+            'discount_price' => 'nullable|numeric|min:0',
+            'category_label' => 'nullable|string|max:100',
+            'preview_image' => 'nullable|string|max:255',
+            'scope' => ['sometimes', Rule::in(['general', 'solar_industry', 'safhenokhost'])],
+        ]);
+
+        $site = $request->user()->site;
+
+        // Ensure slug is unique
+        $baseSlug = Str::slug($data['slug']);
+        $slug = $baseSlug;
+        $counter = 1;
+        while (CanvasHeaderPreset::where('slug', $slug)->exists()) {
+            $slug = $baseSlug . '-' . $counter++;
+        }
+
+        // Validate that the base skin is allowed for this site's scope
+        $styleKey = HeaderStyleCatalog::keyForAssetSlug('header-' . $data['base_skin']);
+        if ($styleKey !== null && ! HeaderStyleCatalog::isAllowed($styleKey, $this->siteEntitlements->forSite($site))) {
+            return response()->json([
+                'success' => false,
+                'message' => 'پایه انتخاب‌شده برای این سایت مجاز نیست.',
+            ], 403);
+        }
+
+        $presetData = [
+            'title' => $data['title'],
+            'slug' => $slug,
+            'category_label' => $data['category_label'] ?? 'ناوبری',
+            'preview_image' => $data['preview_image'],
+            'access_type' => $data['access_type'] ?? 'paid',
+            'price' => (int) ($data['price'] ?? 0),
+            'discount_price' => $data['discount_price'] !== null ? (int) $data['discount_price'] : null,
+            'blocks' => $data['blocks'],
+            'current_version' => '1.0.0',
+            'is_active' => true,
+            'sort_order' => CanvasHeaderPreset::max('sort_order') + 1,
+        ];
+
+        try {
+            $preset = CanvasHeaderPreset::create($presetData);
+
+            // Record initial version
+            CanvasAssetVersion::firstOrCreate(
+                [
+                    'asset_kind' => AssetRef::KIND_HEADER,
+                    'asset_slug' => $preset->slug,
+                    'version' => $preset->current_version,
+                ],
+                [
+                    'changelog' => 'ایجاد شده از ویرایشگر زنده',
+                    'published_by_admin_id' => $request->user()->id,
+                    'published_at' => now(),
+                ]
+            );
+
+            // Also register in HeaderStyleCatalog if it's a new style pack
+            // This allows it to appear in the editor's skin selector
+            $styleKey = 'editor-' . $slug;
+            // Note: The catalog is code-defined; dynamic entries would need a database-backed catalog.
+            // For now, the preset is available in the marketplace and can be granted to sites.
+
+            return response()->json([
+                'success' => true,
+                'message' => 'قالب هدر به‌عنوان دارایی ثبت شد.',
+                'preset' => [
+                    'slug' => $preset->slug,
+                    'title' => $preset->title,
+                    'asset_slug' => $preset->slug,
+                    'kind' => AssetRef::KIND_HEADER,
+                    'access_type' => $preset->access_type,
+                    'price' => $preset->price,
+                    'current_version' => $preset->current_version,
+                ],
+            ]);
+        } catch (\Throwable $e) {
+            Log::error('Create header from editor failed', [
+                'site_id' => $site->id,
+                'error' => $e->getMessage(),
+            ]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'خطا در ثبت قالب هدر: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
 }
