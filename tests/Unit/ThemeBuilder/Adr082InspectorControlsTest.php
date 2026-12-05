@@ -189,6 +189,11 @@ class Adr082InspectorControlsTest extends TestCase
             'cta_padding_x', 'cta_padding_y',
             'cta_margin_top', 'cta_margin_bottom', 'cta_margin_start', 'cta_margin_end',
             'cta2_style', 'cta2_bg_color', 'cta2_text_color', 'cta2_border_color', 'cta2_hover_bg_color',
+            // Mobile Bottom Bar (style panel)
+            'mobile_bottom_bar_position', 'mobile_bottom_bar_bg', 'mobile_bottom_bar_text_color', 'mobile_bottom_bar_active_color',
+            'mobile_bottom_bar_border_color', 'mobile_bottom_bar_border_width', 'mobile_bottom_bar_height',
+            'mobile_bottom_bar_item_padding', 'mobile_bottom_bar_icon_size', 'mobile_bottom_bar_label_size',
+            'mobile_bottom_bar_shadow', 'mobile_bottom_bar_blur',
             'header_skin', 'bg_color', 'text_color',
             // Header container and navigation styling.
             'min_height', 'padding', 'items_gap', 'content_width', 'content_max_width', 'border_bottom_width', 'border_bottom_color', 'header_shadow', 'header_radius',
@@ -206,6 +211,8 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame(['menu_color', 'menu_color_hover', 'menu_color_active'], array_keys(array_filter($schema, fn ($f) => ($f['state_group'] ?? null) === 'menu_text')));
         $this->assertSame([
             'topbar_hide_mobile', 'search_scope',
+            // Mobile Bottom Bar (advanced panel)
+            'mobile_bottom_bar_safe_area', 'mobile_bottom_bar_z_index', 'mobile_bottom_bar_smart',
             'sticky', 'sticky_hide_on_scroll',
             'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink',
             'z_index', 'transparent_over_hero', 'transparent_text_color',
@@ -228,6 +235,8 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertNotContains('header_social_display', $byPanel['advanced']);
 
         $this->assertContains('logo_image', $byPanel['content']);
+        $this->assertContains('mobile_bottom_bar_enable', $byPanel['content']);
+        $this->assertContains('mobile_bottom_bar_items', $byPanel['content']);
         $this->assertSame(true, $definition['editor']['hideGenericStyle']);
 
         $this->assertSame(['menu_source' => 'custom_links'], $schema['nav_links']['condition']);
@@ -235,6 +244,10 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame(['sticky' => true], $schema['sticky_hide_on_scroll']['condition']);
         $this->assertSame(['transparent_over_hero' => true], $schema['transparent_text_color']['condition']);
         $this->assertSame(['cta_glow_enabled' => true], $schema['cta_glow_color']['condition']);
+        $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_items']['condition']);
+        $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_position']['condition']);
+        $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_bg']['condition']);
+        $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_safe_area']['condition']);
         $this->assertSame(['range', 'px'], [$schema['logo_height']['type'], $schema['logo_height']['unit']]);
     }
 

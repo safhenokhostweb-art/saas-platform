@@ -323,10 +323,68 @@
     return cleanupController ? function () { cleanupController.abort(); } : null;
   }
 
+  /* ── Mobile Bottom Bar ────────────────────────────────────────────── */
+  function initMobileBottomBar(block) {
+    if (block.dataset.tbMbbInit) return;
+    block.dataset.tbMbbInit = '1';
+    const mbb = block.querySelector('.tb-mobile-bottom-bar');
+    if (!mbb) return;
+    const items = mbb.querySelectorAll('.tb-mbb-item[href]');
+    if (!items.length) return;
+
+    // Set active state based on current URL on init and on navigation
+    function updateActiveState() {
+      const here = location.pathname.replace(/\/+$/, '') || '/';
+      items.forEach((item) => {
+        try {
+          const u = new URL(item.getAttribute('href') || '', location.href);
+          if (u.origin === location.origin && (u.pathname.replace(/\/+$/, '') || '/') === here) {
+            item.setAttribute('aria-current', 'page');
+            item.classList.add('tb-mbb-item--active');
+          } else {
+            item.removeAttribute('aria-current');
+            item.classList.remove('tb-mbb-item--active');
+          }
+        } catch (e) {}
+      });
+    }
+    updateActiveState();
+
+    // Listen for SPA navigation events if the host emits them
+    document.addEventListener('tb:route-changed', updateActiveState);
+    // Also listen for popstate (browser back/forward)
+    root.addEventListener('popstate', updateActiveState);
+
+    // Optional: hide on scroll down, show on scroll up (smart behavior)
+    const smart = mbb.dataset.tbMbbSmart === 'true';
+    if (smart) {
+      let prevY = root.scrollY;
+      let hidden = false;
+      let ticking = false;
+      function update() {
+        ticking = false;
+        const y = root.scrollY;
+        if (y > prevY + 6 && y > 56) {
+          hidden = true;
+        } else if (y < prevY - 6) {
+          hidden = false;
+        }
+        mbb.classList.toggle('tb-mbb--hidden', hidden);
+        prevY = y;
+      }
+      root.addEventListener('scroll', () => {
+        if (!ticking) {
+          ticking = true;
+          root.requestAnimationFrame(update);
+        }
+      }, { passive: true });
+    }
+  }
+
   const headerCleanups = new WeakMap();
   function initBlock(block) {
     if (headerCleanups.has(block)) return;
-    const cleanups = [init(block), initNavigation(block)].filter(Boolean);
+    const cleanups = [init(block), initNavigation(block), initMobileBottomBar(block)].filter(Boolean);
     if (cleanups.length) headerCleanups.set(block, () => cleanups.forEach((cleanup) => cleanup()));
   }
   function destroyBlock(block) {

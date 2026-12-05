@@ -2093,3 +2093,188 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-hdr-scroll-progress{position:absolute;inset-block-end:0;inset-inline:0;height:2px;pointer-events:none;overflow:hidden;z-index:2;}
 .tb-hdr-scroll-progress-bar{display:block;width:0;height:100%;background:var(--tb-primary,#4f46e5);transition:width 80ms linear;}
 .tb-nav-header[data-tb-hdr-set~="scroll-progress-color"] .tb-hdr-scroll-progress-bar{background:var(--tb-hdr-scroll-progress-color);}
+
+/* ══════════════════════════════════════════════════════════════════
+   Mobile Bottom Bar (tb-mobile-bottom-bar)
+   ══════════════════════════════════════════════════════════════════ */
+
+/* Base: only visible on mobile (< 768px). The host page must ensure the
+   main content has bottom padding equal to the bar's height so content
+   isn't obscured. The bar is positioned fixed/sticky at the bottom. */
+.tb-mobile-bottom-bar{
+  display:none;
+  position:fixed;
+  inset-inline:0;
+  bottom:0;
+  z-index:var(--tb-mbb-z-index, 1000);
+  direction:var(--tb-direction, rtl);
+  isolation:isolate;
+}
+@media (max-width: 767.98px){
+  .tb-mobile-bottom-bar{display:block;}
+}
+.tb-mobile-bottom-bar.tb-mbb--sticky{
+  position:sticky;
+  bottom:auto;
+}
+
+/* Safe-area inset for devices with home indicator (iPhone X+, Android gesture nav).
+   The --tb-mbb-safe-area variable is set to 1 when enabled. */
+.tb-mobile-bottom-bar.tb-mbb--safe-area{
+  padding-bottom:env(safe-area-inset-bottom, 0);
+}
+
+/* Blur backdrop layer behind the bar content. */
+.tb-mobile-bottom-bar::before{
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:-1;
+  pointer-events:none;
+  background:var(--tb-mbb-bg, var(--tb-surface, #fff));
+  border-block-start:var(--tb-mbb-border-width, 1px) solid var(--tb-mbb-border-color, var(--tb-border, #e5e7eb));
+  box-shadow:var(--tb-mbb-shadow, 0 -4px 20px -4px rgb(15 23 42 / 15%));
+  -webkit-backdrop-filter:blur(var(--tb-mbb-blur, 0));
+  backdrop-filter:blur(var(--tb-mbb-blur, 0));
+}
+
+/* Inner flex container: items distributed evenly. */
+.tb-mobile-bottom-bar-inner{
+  display:flex;
+  align-items:center;
+  justify-content:space-around;
+  width:100%;
+  min-height:var(--tb-mbb-height, 56px);
+  padding-inline:env(safe-area-inset-left, 8px) env(safe-area-inset-right, 8px);
+}
+
+/* Each item: icon + label, vertically stacked. */
+.tb-mbb-item{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  gap:2px;
+  flex:1 1 auto;
+  min-width:0;
+  max-width:100%;
+  text-decoration:none;
+  color:var(--tb-mbb-color, var(--tb-text, #172033));
+  padding:4px 8px;
+  border-radius:8px;
+  transition:color .2s ease, background-color .2s ease;
+  position:relative;
+}
+.tb-mbb-item:focus-visible{
+  outline:2px solid var(--tb-mbb-active-color, var(--tb-primary, #4f46e5));
+  outline-offset:2px;
+}
+
+/* Icon wrapper: positions the default and active icons. */
+.tb-mbb-item-icon-wrap{
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  justify-content:center;
+  width:var(--tb-mbb-icon-size, 24px);
+  height:var(--tb-mbb-icon-size, 24px);
+  position:relative;
+}
+.tb-mbb-item-icon{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  height:100%;
+  color:inherit;
+  transition:opacity .2s ease, transform .2s ease;
+}
+.tb-mbb-item-icon--active{
+  position:absolute;
+  inset:0;
+  opacity:0;
+  transform:translateY(4px);
+  pointer-events:none;
+}
+
+/* Active state: show active icon, hide default icon, apply active color. */
+.tb-mbb-item--active .tb-mbb-item-icon:not(.tb-mbb-item-icon--active){
+  opacity:0;
+  transform:translateY(-4px);
+}
+.tb-mbb-item--active .tb-mbb-item-icon--active{
+  opacity:1;
+  transform:translateY(0);
+}
+.tb-mbb-item--active{
+  color:var(--tb-mbb-active-color, var(--tb-primary, #4f46e5));
+}
+.tb-mbb-item--active .tb-mbb-item-label{
+  font-weight:600;
+}
+
+/* Smart hide/show on scroll. */
+.tb-mobile-bottom-bar.tb-mbb--hidden{
+  transform:translateY(calc(100% + var(--tb-mbb-height, 56px)));
+  transition:transform .35s cubic-bezier(.16,1,.3,1);
+}
+
+/* Label styling. */
+.tb-mbb-item-label{
+  font-size:var(--tb-mbb-label-size, 11px);
+  line-height:1.2;
+  white-space:nowrap;
+  overflow:hidden;
+  text-overflow:ellipsis;
+  max-width:100%;
+}
+
+/* Badge on item. */
+.tb-mbb-badge{
+  position:absolute;
+  top:-4px;
+  inset-inline-end:-4px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:16px;
+  height:16px;
+  padding-inline:4px;
+  font-size:10px;
+  font-weight:700;
+  line-height:1;
+  border-radius:999px;
+  color:#fff;
+  background:var(--tb-primary, #4f46e5);
+  box-shadow:0 0 0 2px var(--tb-surface, #fff);
+}
+.tb-mbb-badge--accent{background:var(--tb-accent, #f59e0b);}
+.tb-mbb-badge--success{background:var(--tb-success, #16a34a);}
+.tb-mbb-badge--warning{background:var(--tb-warning, #d97706);}
+.tb-mbb-badge--neutral{background:color-mix(in srgb, currentColor 20%, transparent);color:inherit;}
+
+/* RTL/LTR direction support. */
+.tb-mobile-bottom-bar[dir="rtl"] .tb-mobile-bottom-bar-inner{direction:rtl;}
+.tb-mobile-bottom-bar[dir="ltr"] .tb-mobile-bottom-bar-inner{direction:ltr;}
+
+/* Reduced motion. */
+@media (prefers-reduced-motion: reduce){
+  .tb-mbb-item,
+  .tb-mbb-item-icon,
+  .tb-mbb-item-icon--active{transition:none !important;}
+}
+
+/* Dark mode support (uses CSS custom properties from the host). */
+@media (prefers-color-scheme: dark){
+  .tb-mobile-bottom-bar::before{
+    background:var(--tb-mbb-bg, var(--tb-surface-dark, #111827));
+    border-block-start-color:var(--tb-mbb-border-color, var(--tb-border-dark, #374151));
+  }
+  .tb-mbb-item{
+    color:var(--tb-mbb-color, var(--tb-text-dark, #f9fafb));
+  }
+  .tb-mbb-item--active{
+    color:var(--tb-mbb-active-color, var(--tb-primary-light, #818cf8));
+  }
+  .tb-mbb-badge{box-shadow:0 0 0 2px var(--tb-surface-dark, #111827);}
+}

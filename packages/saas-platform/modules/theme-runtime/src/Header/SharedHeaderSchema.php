@@ -281,6 +281,46 @@ final class SharedHeaderSchema
             // (افکت‌های نورانی و مقادیر ظاهری دیگر منوی موبایل به تب استایل
             // منتقل شدند — گروه «استایل منوی موبایل» در انتهای همین اسکیما.)
 
+            // ─── Mobile Bottom Bar ─────────────────────────────────────────────────────
+            'mobile_bottom_bar_enable' => ['type' => 'boolean', 'label' => 'فعال‌سازی نوار پایین موبایل', 'default' => false, 'panel' => 'content', 'group' => 'نوار پایین موبایل'],
+            'mobile_bottom_bar_items' => [
+                'type' => 'repeater',
+                'label' => 'آیتم‌های نوار پایین موبایل',
+                'item_label' => 'آیتم',
+                'storage' => 'array',
+                'fields' => [
+                    'label' => ['type' => 'string', 'label' => 'برچسب / عنوان کوتاه', 'default' => ''],
+                    'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'],
+                    'page_id' => ['type' => 'string', 'label' => 'شناسه صفحه (برای انتخاب از صفحات سایت)', 'default' => ''],
+                    'page_id_source' => ['type' => 'select', 'label' => 'منبع انتخاب صفحه', 'options' => ['custom' => 'لینک سفارشی', 'site_page' => 'صفحه از سایت'], 'default' => 'custom'],
+                    'icon' => ['type' => 'icon', 'label' => 'آیکون', 'default' => ''],
+                    'custom_icon' => ['type' => 'image', 'label' => 'آیکون سفارشی (آپلود)', 'default' => ''],
+                    'icon_active' => ['type' => 'icon', 'label' => 'آیکون حالت فعال (اختیاری)', 'default' => ''],
+                    'custom_icon_active' => ['type' => 'image', 'label' => 'آیکون فعال سفارشی (آپلود)', 'default' => ''],
+                    'badge' => ['type' => 'string', 'label' => 'نشان (Badge) کنار آیتم', 'default' => ''],
+                    'badge_variant' => ['type' => 'select', 'label' => 'رنگ نشان', 'options' => ['primary' => 'رنگ اصلی', 'accent' => 'رنگ تأکیدی', 'success' => 'سبز', 'warning' => 'هشدار', 'neutral' => 'خنثی'], 'default' => 'primary'],
+                ],
+                'default' => [],
+                'panel' => 'content',
+                'group' => 'نوار پایین موبایل',
+                'condition' => ['mobile_bottom_bar_enable' => true],
+            ],
+            'mobile_bottom_bar_position' => ['type' => 'select', 'ui' => 'segmented', 'label' => 'موقعیت نوار', 'options' => ['fixed' => 'ثابت در پایین صفحه', 'sticky' => 'چسبان به پایین'], 'default' => 'fixed', 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_bg' => ['type' => 'color', 'label' => 'رنگ پس‌زمینه نوار', 'default' => '', 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_text_color' => ['type' => 'color', 'label' => 'رنگ متن و آیکون‌ها', 'default' => '', 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_active_color' => ['type' => 'color', 'label' => 'رنگ آیتم فعال', 'default' => '', 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_border_color' => ['type' => 'color', 'label' => 'رنگ خط بالا', 'default' => '', 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_border_width' => ['type' => 'range', 'unit' => 'px', 'label' => 'ضخامت خط بالا', 'default' => 1, 'min' => 0, 'max' => 4, 'step' => 1, 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_height' => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع نوار', 'default' => 56, 'min' => 44, 'max' => 80, 'step' => 1, 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_item_padding' => ['type' => 'spacing', 'label' => 'پدینگ آیتم‌ها', 'units' => ['px'], 'responsive' => false, 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_icon_size' => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه آیکون', 'default' => 24, 'min' => 16, 'max' => 32, 'step' => 1, 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_label_size' => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه فونت برچسب', 'default' => 11, 'min' => 9, 'max' => 14, 'step' => 1, 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_shadow' => ['type' => 'shadow', 'label' => 'سایه نوار', 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_blur' => ['type' => 'range', 'unit' => 'px', 'label' => 'محوشدگی پس‌زمینه (Backdrop Blur)', 'default' => 0, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_safe_area' => ['type' => 'boolean', 'label' => 'احترام به Safe Area (نوار_home/گیز موبایل)', 'default' => true, 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_z_index' => ['type' => 'number', 'label' => 'زایندکس (z-index)', 'default' => 1000, 'min' => 100, 'max' => 9999, 'step' => 1, 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_smart' => ['type' => 'boolean', 'label' => 'پنهان در اسکرول پایین، آشکار در اسکرول بالا', 'default' => false, 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+
             // ─── Curved Skin Scoped Content (ADR-091) ─────────────────────────────────
             'curved_show_badge'  => ['type' => 'boolean', 'label' => 'نمایش نشانگر ویژه هدر', 'default' => true, 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
             'curved_badge_text'  => ['type' => 'string', 'label' => 'متن نشانگر ویژه', 'default' => 'ارسال روز', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],

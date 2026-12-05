@@ -5634,6 +5634,9 @@ class BlockRenderer
             ? '<div class="tb-hdr-scroll-progress" aria-hidden="true"><span class="tb-hdr-scroll-progress-bar"></span></div>'
             : '';
 
+        // Mobile Bottom Bar
+        $mobileBottomBarHtml = $this->renderMobileBottomBar($props, $safeId, $resolvedHeader);
+
         if ($isCurved) {
             $curvedBody = $this->renderCurvedNavHeaderBody(
                 $props,
@@ -5664,6 +5667,7 @@ class BlockRenderer
                 . $curvedBody
                 . $scrollProgressHtml
                 . '</div></div>'
+                . $mobileBottomBarHtml
                 . $searchAssets
                 . $scripts;
         }
@@ -5678,6 +5682,7 @@ class BlockRenderer
             // The backdrop is pointer-only: the drawer's own close button is the keyboard path.
             . ($hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>' : '')
             . '</div>' . $scrollProgressHtml . '</div></div>'
+            . $mobileBottomBarHtml
             . $searchAssets
             . $scripts;
     }
@@ -5896,6 +5901,165 @@ class BlockRenderer
             . '<line x1="1" y1="12.5" x2="4.5" y2="12.5"/>'
             . '<line x1="2.5" y1="16" x2="5.5" y2="16"/>'
             . '</svg>';
+    }
+
+    /**
+     * Render the Mobile Bottom Bar for nav_header.
+     *
+     * @param array<string, mixed> $props
+     * @param string $safeId
+     * @param array<string, mixed> $resolvedHeader
+     * @return string
+     */
+    private function renderMobileBottomBar(array $props, string $safeId, array $resolvedHeader): string
+    {
+        $enable = $this->flag($props['mobile_bottom_bar_enable'] ?? false);
+        if (!$enable) {
+            return '';
+        }
+
+        $items = is_array($props['mobile_bottom_bar_items'] ?? null) ? $props['mobile_bottom_bar_items'] : [];
+        if (empty($items)) {
+            return '';
+        }
+
+        $position = in_array($props['mobile_bottom_bar_position'] ?? 'fixed', ['fixed', 'sticky'], true)
+            ? $props['mobile_bottom_bar_position']
+            : 'fixed';
+        $bg = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_bg'] ?? null, ''));
+        $textColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_text_color'] ?? null, ''));
+        $activeColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_active_color'] ?? null, ''));
+        $borderColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_border_color'] ?? null, ''));
+        $borderWidth = isset($props['mobile_bottom_bar_border_width']) && is_numeric($props['mobile_bottom_bar_border_width'])
+            ? max(0, min(4, (int) $props['mobile_bottom_bar_border_width']))
+            : 1;
+        $height = isset($props['mobile_bottom_bar_height']) && is_numeric($props['mobile_bottom_bar_height'])
+            ? max(44, min(80, (int) $props['mobile_bottom_bar_height']))
+            : 56;
+        $iconSize = isset($props['mobile_bottom_bar_icon_size']) && is_numeric($props['mobile_bottom_bar_icon_size'])
+            ? max(16, min(32, (int) $props['mobile_bottom_bar_icon_size']))
+            : 24;
+        $labelSize = isset($props['mobile_bottom_bar_label_size']) && is_numeric($props['mobile_bottom_bar_label_size'])
+            ? max(9, min(14, (int) $props['mobile_bottom_bar_label_size']))
+            : 11;
+        $shadow = $this->formatShadowValue($props['mobile_bottom_bar_shadow'] ?? null, '');
+        $blur = isset($props['mobile_bottom_bar_blur']) && is_numeric($props['mobile_bottom_bar_blur'])
+            ? max(0, min(40, (int) $props['mobile_bottom_bar_blur']))
+            : 0;
+        $safeArea = $this->flag($props['mobile_bottom_bar_safe_area'] ?? true);
+        $smart = $this->flag($props['mobile_bottom_bar_smart'] ?? false);
+        $zIndex = isset($props['mobile_bottom_bar_z_index']) && is_numeric($props['mobile_bottom_bar_z_index'])
+            ? max(100, min(9999, (int) $props['mobile_bottom_bar_z_index']))
+            : 1000;
+
+        // Current URL for active state detection
+        $currentUrl = trim($this->stringify($this->context['current_url'] ?? ''));
+
+        // Build CSS custom properties for the bottom bar
+        $styleVars = [];
+        if ($bg !== '') $styleVars[] = '--tb-mbb-bg:' . $bg;
+        if ($textColor !== '') $styleVars[] = '--tb-mbb-color:' . $textColor;
+        if ($activeColor !== '') $styleVars[] = '--tb-mbb-active-color:' . $activeColor;
+        if ($borderColor !== '') $styleVars[] = '--tb-mbb-border-color:' . $borderColor;
+        $styleVars[] = '--tb-mbb-border-width:' . $borderWidth . 'px';
+        $styleVars[] = '--tb-mbb-height:' . $height . 'px';
+        $styleVars[] = '--tb-mbb-icon-size:' . $iconSize . 'px';
+        $styleVars[] = '--tb-mbb-label-size:' . $labelSize . 'px';
+        if ($shadow !== '') $styleVars[] = '--tb-mbb-shadow:' . $shadow;
+        if ($blur > 0) $styleVars[] = '--tb-mbb-blur:' . $blur . 'px';
+        $styleVars[] = '--tb-mbb-z-index:' . $zIndex;
+        if ($safeArea) $styleVars[] = '--tb-mbb-safe-area:1';
+
+        $styleAttr = $styleVars !== [] ? ' style="' . implode(';', $styleVars) . '"' : '';
+
+        // Position class
+        $positionClass = $position === 'sticky' ? ' tb-mbb--sticky' : '';
+
+        // Safe area class
+        $safeAreaClass = $safeArea ? ' tb-mbb--safe-area' : '';
+
+        // Smart behavior data attribute
+        $smartAttr = $smart ? ' data-tb-mbb-smart="true"' : '';
+
+        $barId = 'tb-' . $safeId . '-mbb';
+        $itemsHtml = '';
+
+        foreach ($items as $index => $item) {
+            if (!is_array($item)) {
+                continue;
+            }
+            $label = $this->escape(mb_substr(trim($this->stringify($item['label'] ?? '')), 0, 20));
+            if ($label === '') {
+                continue;
+            }
+
+            // Determine URL: page_id takes precedence if page_id_source is 'site_page'
+            $pageIdSource = $item['page_id_source'] ?? 'custom';
+            $pageId = trim($this->stringify($item['page_id'] ?? ''));
+            $url = '#';
+            if ($pageIdSource === 'site_page' && $pageId !== '') {
+                // In a real implementation, this would resolve to the page URL
+                // For now, we use the custom URL field
+                $url = $this->linkHref($item['url'] ?? '#', '#');
+            } else {
+                $url = $this->linkHref($item['url'] ?? '#', '#');
+            }
+
+            // Check if this item is active (current page)
+            $isActive = false;
+            if ($currentUrl !== '' && $url !== '#') {
+                $normalizedCurrent = rtrim($currentUrl, '/');
+                $normalizedUrl = rtrim($url, '/');
+                $isActive = $normalizedCurrent === $normalizedUrl;
+            }
+
+            // Icon handling
+            $iconName = trim($this->stringify($item['icon'] ?? ''));
+            $customIcon = $this->escapeUrl($this->mediaSrc($item['custom_icon'] ?? ''), '');
+            $iconActiveName = trim($this->stringify($item['icon_active'] ?? ''));
+            $customIconActive = $this->escapeUrl($this->mediaSrc($item['custom_icon_active'] ?? ''), '');
+
+            $iconHtml = '';
+            $iconActiveHtml = '';
+            if ($customIcon !== '') {
+                $iconHtml = '<img src="' . $customIcon . '" alt="" class="tb-mbb-item-icon tb-mbb-item-icon--custom" aria-hidden="true" style="width:var(--tb-mbb-icon-size);height:var(--tb-mbb-icon-size);object-fit:contain;">';
+            } elseif ($iconName !== '') {
+                $iconHtml = '<span class="tb-mbb-item-icon tb-mbb-item-icon--standard" aria-hidden="true">' . $this->iconHtml($iconName) . '</span>';
+            }
+
+            if ($customIconActive !== '') {
+                $iconActiveHtml = '<img src="' . $customIconActive . '" alt="" class="tb-mbb-item-icon tb-mbb-item-icon--custom tb-mbb-item-icon--active" aria-hidden="true" style="width:var(--tb-mbb-icon-size);height:var(--tb-mbb-icon-size);object-fit:contain;">';
+            } elseif ($iconActiveName !== '') {
+                $iconActiveHtml = '<span class="tb-mbb-item-icon tb-mbb-item-icon--standard tb-mbb-item-icon--active" aria-hidden="true">' . $this->iconHtml($iconActiveName) . '</span>';
+            }
+
+            // Badge
+            $badgeHtml = '';
+            $badge = trim($this->stringify($item['badge'] ?? ''));
+            if ($badge !== '') {
+                $badgeVariant = in_array($item['badge_variant'] ?? 'primary', ['primary', 'accent', 'success', 'warning', 'neutral'], true)
+                    ? $item['badge_variant']
+                    : 'primary';
+                $badgeHtml = '<span class="tb-mbb-badge tb-mbb-badge--' . $badgeVariant . '">' . $this->escape($badge) . '</span>';
+            }
+
+            $activeClass = $isActive ? ' tb-mbb-item--active' : '';
+            $ariaCurrent = $isActive ? ' aria-current="page"' : '';
+
+            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '">'
+                . '<span class="tb-mbb-item-icon-wrap">' . $iconHtml . $iconActiveHtml . '</span>'
+                . '<span class="tb-mbb-item-label">' . $label . '</span>'
+                . $badgeHtml
+                . '</a>';
+        }
+
+        if ($itemsHtml === '') {
+            return '';
+        }
+
+        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($safeId) . '" data-tb-block-type="nav_header_mobile_bottom_bar">'
+            . '<div class="tb-mobile-bottom-bar-inner">' . $itemsHtml . '</div>'
+            . '</nav>';
     }
 
     /** ADR-084: a header button's optional leading icon. */
