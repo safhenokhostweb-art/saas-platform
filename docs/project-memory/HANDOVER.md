@@ -33,11 +33,21 @@
    - `initMobileBottomBar()` initializes active state sync on `tb:route-changed` (SPA navigation) and `popstate` (browser back/forward)
    - Optional smart scroll behavior: hides bar on scroll down past 56px, shows on scroll up
 
-5. **Tests:** Updated `Adr082InspectorControlsTest::test_the_header_splits_its_fields_into_content_style_and_advanced` to include all new fields in expected content/style/advanced arrays and their conditions.
+5. **Inspector Visual Control Fix (2026-12-05 follow-up):**
+   - **Canvas Editor (`canvas.blade.php`):** Fixed repeater `list` parameter from literal `'[propKey]'` to correct JS expression `'selectedBlock.props[propKey]'` so the generic `theme-runtime::canvas.repeater` partial receives the actual array path.
+   - **Live Asset Studio (`live-studio.blade.php`):** Added `mobileBottomBarItemsControl()` with visual repeater UI:
+     - Row inputs: label, URL, page source selector (custom ↔ site_page), icon
+     - Add/remove item buttons with `data-action="add-mbb-item"` / `remove-mbb-item`
+     - Input event handlers for `data-mbb-index`/`data-mbb-key` syncing item properties
+     - Change handler for `page_id_source` select with JSON editor sync
+     - All changes trigger `syncJson(true)` and `schedulePreview()` for live updates
+   - Result: users can now visually add/edit/remove/reorder mobile bottom bar items without writing JSON in both the Canvas editor and Live Asset Studio.
 
-6. **Validation:** All 205 header tests PASS; `theme-runtime` synced to `customer-site` via Composer path repository; `pre-push-gate` READY (0 blockers) in both repositories.
+6. **Tests:** Updated `Adr082InspectorControlsTest::test_the_header_splits_its_fields_into_content_style_and_advanced` to include all new fields in expected content/style/advanced arrays and their conditions.
 
-7. **Delivery:** `saas-platform` commit `af905352` pushed to `origin/main`; `customer-site` automatically receives changes via path repository (no separate commit needed).
+7. **Validation:** All 205 header tests PASS; `ThemeRuntimePackageDriftTest` PASS; `theme-runtime` synced to `customer-site` via Composer path repository; `pre-push-gate` READY (0 blockers) in both repositories.
+
+8. **Delivery:** `saas-platform` commit `97b46dac` pushed to `origin/main`; `customer-site` automatically receives changes via path repository (no separate commit needed).
 
 ---
 

@@ -12,9 +12,10 @@
 | Renderer: `BlockRenderer::renderMobileBottomBar()` with CSS variables, active state detection, icon/active_icon swap, badges, inspector targets | ✅ Implemented |
 | Styles: `.tb-mobile-bottom-bar` in `theme-runtime-header.css` (fixed/sticky, safe-area, blur, RTL/LTR, dark mode, reduced motion, smart animation) | ✅ Implemented |
 | JavaScript: `initMobileBottomBar()` in `site-header.js` (SPA route sync, popstate, smart scroll hide/show) | ✅ Implemented |
+| Inspector Visual Control: `canvas.blade.php` repeater `list` fix (`selectedBlock.props[propKey]`); Live Asset Studio `mobileBottomBarItemsControl()` with visual add/edit/remove/reorder UI | ✅ Implemented |
 | Tests: `Adr082InspectorControlsTest` updated with new field panel/condition assertions | ✅ Implemented |
-| Validation: 205 header tests PASS; theme-runtime synced to customer-site; pre-push-gate READY (0 blockers) | ✅ Verified |
-| Delivery: `saas-platform` `af905352` → `origin/main`; `customer-site` auto-synced via path repo | ✅ Complete |
+| Validation: 205 header tests PASS; `ThemeRuntimePackageDriftTest` PASS; theme-runtime synced to customer-site; pre-push-gate READY (0 blockers) | ✅ Verified |
+| Delivery: `saas-platform` `97b46dac` → `origin/main`; `customer-site` auto-synced via path repo | ✅ Complete |
 
 ---
 

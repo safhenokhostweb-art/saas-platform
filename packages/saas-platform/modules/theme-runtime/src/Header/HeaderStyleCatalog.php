@@ -61,6 +61,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         'topbar_address',
         'topbar_links',
         'search_placeholder',
+        'mobile_bottom_bar_items',
     ];
 
     /** @var array<string, array<string, mixed>>|null */
