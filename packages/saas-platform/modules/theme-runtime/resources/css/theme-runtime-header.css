@@ -2160,7 +2160,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   max-width:100%;
   text-decoration:none;
   color:var(--tb-mbb-color, var(--tb-text, #172033));
-  padding:4px 8px;
+  padding:var(--tb-mbb-item-padding, 4px 8px);
   border-radius:8px;
   transition:color .2s ease, background-color .2s ease;
   position:relative;

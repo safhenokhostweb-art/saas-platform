@@ -5946,6 +5946,18 @@ class BlockRenderer
         $blur = isset($props['mobile_bottom_bar_blur']) && is_numeric($props['mobile_bottom_bar_blur'])
             ? max(0, min(40, (int) $props['mobile_bottom_bar_blur']))
             : 0;
+        $itemPadding = '';
+        $rawItemPadding = $props['mobile_bottom_bar_item_padding'] ?? null;
+        if (is_array($rawItemPadding)) {
+            $unit = in_array($rawItemPadding['unit'] ?? 'px', ['px', 'rem', 'em'], true) ? $rawItemPadding['unit'] : 'px';
+            $top = is_numeric($rawItemPadding['top'] ?? null) ? (float) $rawItemPadding['top'] : 4;
+            $right = is_numeric($rawItemPadding['right'] ?? null) ? (float) $rawItemPadding['right'] : 8;
+            $bottom = is_numeric($rawItemPadding['bottom'] ?? null) ? (float) $rawItemPadding['bottom'] : 4;
+            $left = is_numeric($rawItemPadding['left'] ?? null) ? (float) $rawItemPadding['left'] : 8;
+            $itemPadding = $top . $unit . ' ' . $right . $unit . ' ' . $bottom . $unit . ' ' . $left . $unit;
+        } elseif (is_string($rawItemPadding) && trim($rawItemPadding) !== '') {
+            $itemPadding = $this->escapeAttr(trim($rawItemPadding));
+        }
         $safeArea = $this->flag($props['mobile_bottom_bar_safe_area'] ?? true);
         $smart = $this->flag($props['mobile_bottom_bar_smart'] ?? false);
         $zIndex = isset($props['mobile_bottom_bar_z_index']) && is_numeric($props['mobile_bottom_bar_z_index'])
@@ -5967,6 +5979,7 @@ class BlockRenderer
         $styleVars[] = '--tb-mbb-label-size:' . $labelSize . 'px';
         if ($shadow !== '') $styleVars[] = '--tb-mbb-shadow:' . $shadow;
         if ($blur > 0) $styleVars[] = '--tb-mbb-blur:' . $blur . 'px';
+        if ($itemPadding !== '') $styleVars[] = '--tb-mbb-item-padding:' . $itemPadding;
         $styleVars[] = '--tb-mbb-z-index:' . $zIndex;
         if ($safeArea) $styleVars[] = '--tb-mbb-safe-area:1';
 
@@ -6046,7 +6059,7 @@ class BlockRenderer
             $activeClass = $isActive ? ' tb-mbb-item--active' : '';
             $ariaCurrent = $isActive ? ' aria-current="page"' : '';
 
-            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '">'
+            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
                 . '<span class="tb-mbb-item-icon-wrap">' . $iconHtml . $iconActiveHtml . '</span>'
                 . '<span class="tb-mbb-item-label">' . $label . '</span>'
                 . $badgeHtml
@@ -6057,7 +6070,7 @@ class BlockRenderer
             return '';
         }
 
-        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($safeId) . '" data-tb-block-type="nav_header_mobile_bottom_bar">'
+        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($safeId) . '" data-tb-block-type="nav_header_mobile_bottom_bar" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
             . '<div class="tb-mobile-bottom-bar-inner">' . $itemsHtml . '</div>'
             . '</nav>';
     }
