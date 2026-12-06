@@ -5923,9 +5923,8 @@ class BlockRenderer
             return '';
         }
 
-        $position = in_array($props['mobile_bottom_bar_position'] ?? 'fixed', ['fixed', 'sticky'], true)
-            ? $props['mobile_bottom_bar_position']
-            : 'fixed';
+        $rawPosition = $props['mobile_bottom_bar_position'] ?? 'fixed';
+        $position = in_array($rawPosition, ['fixed', 'sticky'], true) ? $rawPosition : 'fixed';
         $bg = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_bg'] ?? null, ''));
         $textColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_text_color'] ?? null, ''));
         $activeColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_active_color'] ?? null, ''));
@@ -6050,8 +6049,9 @@ class BlockRenderer
             $badgeHtml = '';
             $badge = trim($this->stringify($item['badge'] ?? ''));
             if ($badge !== '') {
-                $badgeVariant = in_array($item['badge_variant'] ?? 'primary', ['primary', 'accent', 'success', 'warning', 'neutral'], true)
-                    ? $item['badge_variant']
+                $rawBadgeVariant = $item['badge_variant'] ?? 'primary';
+                $badgeVariant = in_array($rawBadgeVariant, ['primary', 'accent', 'success', 'warning', 'neutral'], true)
+                    ? $rawBadgeVariant
                     : 'primary';
                 $badgeHtml = '<span class="tb-mbb-badge tb-mbb-badge--' . $badgeVariant . '">' . $this->escape($badge) . '</span>';
             }
