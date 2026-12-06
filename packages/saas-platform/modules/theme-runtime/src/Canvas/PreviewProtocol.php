@@ -5,10 +5,10 @@ namespace SaaSPlatform\ThemeRuntime\Canvas;
 final class PreviewProtocol
 {
     public const VERSION = 1;
-    public const TO_PREVIEW = ['select', 'updateBlock', 'setProp', 'showDropZones', 'setDropTarget', 'setContainerTarget', 'getDropIndex', 'setStructuralDrop', 'setColumnWidths', 'updateHeaderLogoAnim'];
+    public const TO_PREVIEW = ['select', 'selectMbbItem', 'updateBlock', 'setProp', 'showDropZones', 'setDropTarget', 'setContainerTarget', 'getDropIndex', 'setStructuralDrop', 'setColumnWidths', 'updateHeaderLogoAnim'];
     public const TO_EDITOR = [
         'ready', 'iframeHeight', 'blockSelected', 'blockDblClicked', 'dropIndexResult', 'inlinePropChange',
-        'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize',
+        'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize', 'reorderMbbItems',
     ];
 
     public static function validate(array $message, string $direction): bool
@@ -18,6 +18,7 @@ final class PreviewProtocol
         if (!in_array($message['action'], $allowed, true)) return false;
         return match ($message['action']) {
             'select' => !isset($message['blockId']) || is_string($message['blockId']),
+            'selectMbbItem' => $message['index'] === null || is_int($message['index'] ?? null),
             'updateBlock' => is_string($message['blockId'] ?? null) && is_string($message['html'] ?? null),
             'setProp' => is_string($message['blockId'] ?? null) && $message['blockId'] !== ''
                 && is_string($message['propKey'] ?? null) && $message['propKey'] !== '',
@@ -62,6 +63,10 @@ final class PreviewProtocol
                 && (!isset($message['position']) || in_array($message['position'], ['before', 'after', 'inside'], true))
                 && is_bool($message['valid'] ?? null),
             'updateHeaderLogoAnim' => is_string($message['logoAnimation'] ?? null),
+            'reorderMbbItems' => is_string($message['blockId'] ?? null)
+                && $message['blockId'] !== ''
+                && is_int($message['fromIndex'] ?? null)
+                && is_int($message['toIndex'] ?? null),
             default => true,
         };
     }

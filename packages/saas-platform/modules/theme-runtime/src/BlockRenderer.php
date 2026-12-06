@@ -5918,7 +5918,12 @@ class BlockRenderer
             return '';
         }
 
-        $items = is_array($props['mobile_bottom_bar_items'] ?? null) ? $props['mobile_bottom_bar_items'] : [];
+        $rawItems = $props['mobile_bottom_bar_items'] ?? null;
+        if (is_string($rawItems) && trim($rawItems) !== '') {
+            $decodedItems = json_decode($rawItems, true);
+            $rawItems = is_array($decodedItems) ? $decodedItems : [];
+        }
+        $items = is_array($rawItems) ? array_values($rawItems) : [];
         if (empty($items)) {
             return '';
         }
@@ -6023,6 +6028,8 @@ class BlockRenderer
                 $normalizedCurrent = rtrim($currentUrl, '/');
                 $normalizedUrl = rtrim($url, '/');
                 $isActive = $normalizedCurrent === $normalizedUrl;
+            } elseif ($this->isEditorRendering() && $index === 0) {
+                $isActive = true;
             }
 
             // Icon handling
@@ -6059,7 +6066,7 @@ class BlockRenderer
             $activeClass = $isActive ? ' tb-mbb-item--active' : '';
             $ariaCurrent = $isActive ? ' aria-current="page"' : '';
 
-            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
+            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '" data-tb-logical-group="mobile_bottom_bar_items" data-tb-logical-index="' . $index . '" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
                 . '<span class="tb-mbb-item-icon-wrap">' . $iconHtml . $iconActiveHtml . '</span>'
                 . '<span class="tb-mbb-item-label">' . $label . '</span>'
                 . $badgeHtml

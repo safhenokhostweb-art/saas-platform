@@ -14,6 +14,7 @@
         if (!(direction === 'to-preview' ? TO_PREVIEW : TO_EDITOR).has(data.action)) return false;
         switch (data.action) {
             case 'select': return data.blockId == null || typeof data.blockId === 'string';
+            case 'selectMbbItem': return data.index == null || Number.isInteger(data.index);
             case 'updateBlock': return typeof data.blockId === 'string' && typeof data.html === 'string';
             case 'setProp': return typeof data.blockId === 'string' && data.blockId !== ''
                 && typeof data.propKey === 'string' && data.propKey !== '';
@@ -44,6 +45,8 @@
                 && typeof data.targetParentId === 'string'
                 && Number.isInteger(data.targetIndex)
                 && ['before', 'after', 'inside'].includes(data.position);
+            case 'reorderMbbItems': return typeof data.blockId === 'string' && data.blockId !== ''
+                && Number.isInteger(data.fromIndex) && Number.isInteger(data.toIndex);
             default: return true;
         }
     }

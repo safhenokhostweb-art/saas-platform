@@ -2115,7 +2115,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 }
 .tb-mobile-bottom-bar.tb-mbb--sticky{
   position:sticky;
-  bottom:auto;
+  bottom:0;
 }
 
 /* Safe-area inset for devices with home indicator (iPhone X+, Android gesture nav).
@@ -2168,6 +2168,11 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-mbb-item:focus-visible{
   outline:2px solid var(--tb-mbb-active-color, var(--tb-primary, #4f46e5));
   outline-offset:2px;
+}
+.tb-mbb-item.tb-mbb-item--selected{
+  outline:2px solid var(--tb-primary, #4f46e5);
+  outline-offset:2px;
+  background:color-mix(in srgb, var(--tb-primary, #4f46e5) 10%, transparent);
 }
 
 /* Icon wrapper: positions the default and active icons. */
