@@ -580,6 +580,76 @@ body.tb-drag-active .tb-drop-zone {
         }
     })();
 
+    function syncMbbStyles(blockId, props) {
+        if (!props || typeof props !== 'object') return;
+        var bar = document.querySelector('.tb-mobile-bottom-bar[data-tb-block-id="' + CSS.escape(blockId) + '"]')
+            || document.querySelector('.tb-mobile-bottom-bar[data-tb-block-type="nav_header_mobile_bottom_bar"]')
+            || document.querySelector('.tb-mobile-bottom-bar');
+        if (!bar) return;
+
+        var setVar = function (name, val) {
+            if (val !== undefined && val !== null && String(val).trim() !== '') {
+                bar.style.setProperty(name, String(val).trim());
+            } else {
+                bar.style.removeProperty(name);
+            }
+        };
+        var extractNum = function (val) {
+            if (typeof val === 'number' && Number.isFinite(val)) return val;
+            if (val && typeof val === 'object' && val.size !== undefined && Number.isFinite(Number(val.size))) return Number(val.size);
+            if (typeof val === 'string') {
+                var m = val.trim().match(/^(-?\d+(?:\.\d+)?)\s*(?:px|rem|em)?$/i);
+                if (m) return Number(m[1]);
+            }
+            return null;
+        };
+
+        setVar('--tb-mbb-bg', props.mobile_bottom_bar_bg);
+        setVar('--tb-mbb-color', props.mobile_bottom_bar_text_color);
+        setVar('--tb-mbb-active-color', props.mobile_bottom_bar_active_color);
+        setVar('--tb-mbb-border-color', props.mobile_bottom_bar_border_color);
+
+        var bw = extractNum(props.mobile_bottom_bar_border_width);
+        setVar('--tb-mbb-border-width', (bw !== null ? Math.max(0, Math.min(4, Math.round(bw))) : 1) + 'px');
+
+        var h = extractNum(props.mobile_bottom_bar_height);
+        setVar('--tb-mbb-height', (h !== null ? Math.max(44, Math.min(80, Math.round(h))) : 56) + 'px');
+
+        var isz = extractNum(props.mobile_bottom_bar_icon_size);
+        setVar('--tb-mbb-icon-size', (isz !== null ? Math.max(16, Math.min(32, Math.round(isz))) : 24) + 'px');
+
+        var lsz = extractNum(props.mobile_bottom_bar_label_size);
+        setVar('--tb-mbb-label-size', (lsz !== null ? Math.max(9, Math.min(14, Math.round(lsz))) : 11) + 'px');
+
+        var blur = extractNum(props.mobile_bottom_bar_blur);
+        setVar('--tb-mbb-blur', blur !== null && blur > 0 ? Math.max(0, Math.min(40, Math.round(blur))) + 'px' : '');
+
+        var z = extractNum(props.mobile_bottom_bar_z_index);
+        setVar('--tb-mbb-z-index', z !== null ? Math.max(100, Math.min(9999, Math.round(z))) : 1000);
+
+        var pad = props.mobile_bottom_bar_item_padding;
+        if (pad && typeof pad === 'object') {
+            var u = ['px', 'rem', 'em'].includes(pad.unit) ? pad.unit : 'px';
+            var t = pad.top ?? pad['block-start']; var r = pad.right ?? pad['inline-start'];
+            var b = pad.bottom ?? pad['block-end']; var l = pad.left ?? pad['inline-end'];
+            setVar('--tb-mbb-item-padding', (t ?? 4) + u + ' ' + (r ?? 8) + u + ' ' + (b ?? 4) + u + ' ' + (l ?? 8) + u);
+        } else if (typeof pad === 'string') {
+            setVar('--tb-mbb-item-padding', pad);
+        }
+
+        var sh = props.mobile_bottom_bar_shadow;
+        if (typeof sh === 'string') {
+            setVar('--tb-mbb-shadow', sh);
+        } else if (sh && typeof sh === 'object') {
+            var sx = Number(sh.x ?? 0), sy = Number(sh.y ?? 0), sb = Number(sh.blur ?? 0), ss = Number(sh.spread ?? 0), sc = sh.color || 'rgba(15,23,42,0.15)';
+            setVar('--tb-mbb-shadow', (sh.inset ? 'inset ' : '') + sx + 'px ' + sy + 'px ' + sb + 'px ' + ss + 'px ' + sc);
+        }
+
+        bar.classList.toggle('tb-mbb--sticky', props.mobile_bottom_bar_position === 'sticky');
+        var safeArea = props.mobile_bottom_bar_safe_area === undefined ? true : !!props.mobile_bottom_bar_safe_area;
+        bar.classList.toggle('tb-mbb--safe-area', safeArea);
+    }
+
     function updateBlockHtml(blockId, html) {
         disableInlineEditing();
         var replaced = ThemeCanvasRuntime.replaceNode(blockId, html);
@@ -987,6 +1057,9 @@ body.tb-drag-active .tb-drop-zone {
             case 'updateBlock':
                 updateBlockHtml(d.blockId, d.html || '');
                 sendHeight();
+                break;
+            case 'syncMbbStyles':
+                syncMbbStyles(d.blockId, d.props || {});
                 break;
             case 'updateHeaderLogoAnim': {
                 var anim = d.logoAnimation || 'none';

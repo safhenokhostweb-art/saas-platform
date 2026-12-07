@@ -4060,6 +4060,15 @@ function themeCanvas() {
 
         // Debounced per-block re-render on prop change
         schedulePropUpdate(immediate = false) {
+            if (this.selectedBlock?.type === 'nav_header' && this.iframeReady) {
+                try {
+                    this.sendToIframe({
+                        action: 'syncMbbStyles',
+                        blockId: this.selectedBlock.id,
+                        props: JSON.parse(JSON.stringify(this.selectedBlock.props || {}))
+                    });
+                } catch (_) {}
+            }
             clearTimeout(this.propUpdateTimer);
             if (immediate) {
                 this.pushPropUpdate();

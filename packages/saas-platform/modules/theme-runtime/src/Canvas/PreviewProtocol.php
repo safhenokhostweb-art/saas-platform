@@ -5,7 +5,7 @@ namespace SaaSPlatform\ThemeRuntime\Canvas;
 final class PreviewProtocol
 {
     public const VERSION = 1;
-    public const TO_PREVIEW = ['select', 'selectMbbItem', 'updateBlock', 'setProp', 'showDropZones', 'setDropTarget', 'setContainerTarget', 'getDropIndex', 'setStructuralDrop', 'setColumnWidths', 'updateHeaderLogoAnim'];
+    public const TO_PREVIEW = ['select', 'selectMbbItem', 'updateBlock', 'setProp', 'showDropZones', 'setDropTarget', 'setContainerTarget', 'getDropIndex', 'setStructuralDrop', 'setColumnWidths', 'updateHeaderLogoAnim', 'syncMbbStyles'];
     public const TO_EDITOR = [
         'ready', 'iframeHeight', 'blockSelected', 'blockDblClicked', 'dropIndexResult', 'inlinePropChange',
         'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize', 'reorderMbbItems',
@@ -18,6 +18,7 @@ final class PreviewProtocol
         if (!in_array($message['action'], $allowed, true)) return false;
         return match ($message['action']) {
             'select' => !isset($message['blockId']) || is_string($message['blockId']),
+            'syncMbbStyles' => is_string($message['blockId'] ?? null),
             'selectMbbItem' => $message['index'] === null || is_int($message['index'] ?? null),
             'updateBlock' => is_string($message['blockId'] ?? null) && is_string($message['html'] ?? null),
             'setProp' => is_string($message['blockId'] ?? null) && $message['blockId'] !== ''
