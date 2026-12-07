@@ -55,6 +55,51 @@ abstract class BaseStructureStyleAsset
     abstract public static function styles(): array;
 
     /**
+     * Get all styles enriched with canonical `unique_id`, `is_base_structure`, and `display_title`.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function all(): array
+    {
+        $out = [];
+        foreach (static::styles() as $key => $style) {
+            $slug = (string) ($style['asset_slug'] ?? $style['preset_slug'] ?? $key);
+            $isBase = $key === 'default' || BaseStructureRegistry::isBasePresetSlug(static::$assetKind, $slug);
+            $uniqueId = $isBase
+                ? (BaseStructureRegistry::baseIdForFamily(static::$assetKind) ?? (static::$assetKind . ':' . $slug))
+                : (static::$assetKind . ':' . $slug);
+            $title = (string) ($style['title'] ?? $key);
+
+            $style['unique_id'] = $uniqueId;
+            $style['is_base_structure'] = $isBase;
+            $style['display_title'] = BaseStructureRegistry::formatDisplayName($title, $uniqueId, $isBase);
+            $out[$key] = $style;
+        }
+
+        return $out;
+    }
+
+    public static function uniqueIdFor(string $key): string
+    {
+        $all = static::all();
+        if (isset($all[$key]['unique_id'])) {
+            return (string) $all[$key]['unique_id'];
+        }
+
+        return static::$assetKind . ':' . $key;
+    }
+
+    public static function displayTitleFor(string $key): string
+    {
+        $all = static::all();
+        if (isset($all[$key]['display_title'])) {
+            return (string) $all[$key]['display_title'];
+        }
+
+        return $key;
+    }
+
+    /**
      * Find a style by key or asset/preset slug.
      *
      * @return array<string, mixed>|null
@@ -65,12 +110,14 @@ abstract class BaseStructureStyleAsset
         if ($keyOrSlug === '') {
             return null;
         }
-        $styles = static::styles();
+        $styles = static::all();
         if (isset($styles[$keyOrSlug])) {
             return $styles[$keyOrSlug];
         }
         foreach ($styles as $style) {
-            if (($style['asset_slug'] ?? null) === $keyOrSlug || ($style['preset_slug'] ?? null) === $keyOrSlug) {
+            if (($style['asset_slug'] ?? null) === $keyOrSlug
+                || ($style['preset_slug'] ?? null) === $keyOrSlug
+                || ($style['unique_id'] ?? null) === $keyOrSlug) {
                 return $style;
             }
         }

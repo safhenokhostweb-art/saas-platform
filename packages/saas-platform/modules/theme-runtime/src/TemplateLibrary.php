@@ -98,10 +98,14 @@ final class TemplateLibrary
             if ($term !== '' && !str_contains(mb_strtolower($doc['name'] . ' ' . ($doc['description'] ?? '') . ' ' . implode(' ', $doc['tags'] ?? [])), mb_strtolower($term))) {
                 continue;
             }
+            $uniqueId = self::ID_PREFIX . $key;
             $cards[] = [
-                'id' => self::ID_PREFIX . $key,
+                'id' => $uniqueId,
+                'unique_id' => $uniqueId,
+                'is_base_structure' => false,
                 'source' => 'library',
                 'name' => $doc['name'],
+                'display_name' => Canvas\BaseStructureRegistry::formatDisplayName((string) $doc['name'], $uniqueId, false),
                 'description' => $doc['description'] ?? '',
                 'type' => $doc['type'],
                 'type_label' => self::TYPE_LABELS[$doc['type']] ?? $doc['type'],

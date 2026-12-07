@@ -35,6 +35,7 @@ use SaaSPlatform\Modules\MotionGraphics\Models\MotionGraphic;
 use SaaSPlatform\ThemeRuntime\Access\AssetAccessCatalog;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
 use SaaSPlatform\ThemeRuntime\BlockRegistry;
+use SaaSPlatform\ThemeRuntime\Canvas\BaseStructureRegistry;
 use SaaSPlatform\ThemeRuntime\Contracts\AssetVersionMetadata;
 use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 use SaaSPlatform\ThemeRuntime\TemplateLibrary;
@@ -702,6 +703,11 @@ class CanvasAssetAdminController extends Controller
 
     public function destroyHeaderPreset(CanvasHeaderPreset $preset): RedirectResponse
     {
+        if (BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_HEADER, (string) $preset->slug)) {
+            return redirect()->route('admin.canvas-assets.index', ['tab' => 'headers'])
+                ->with('error', 'ساختار پایه («' . $preset->title . '» — ' . BaseStructureRegistry::baseIdForFamily('header') . ') قابل حذف نیست و در برابر حذف محافظت شده است.');
+        }
+
         $title = $preset->title;
         $slug = $preset->slug;
 
@@ -857,6 +863,11 @@ class CanvasAssetAdminController extends Controller
 
     public function destroyFooterPreset(CanvasFooterPreset $preset): RedirectResponse
     {
+        if (BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_FOOTER, (string) $preset->slug)) {
+            return redirect()->route('admin.canvas-assets.index', ['tab' => 'footers'])
+                ->with('error', 'ساختار پایه («' . $preset->title . '» — ' . BaseStructureRegistry::baseIdForFamily('footer') . ') قابل حذف نیست و در برابر حذف محافظت شده است.');
+        }
+
         $title = $preset->title;
         $slug = $preset->slug;
 
@@ -1011,6 +1022,11 @@ class CanvasAssetAdminController extends Controller
 
     public function destroySectionPreset(CanvasSectionPreset $preset): RedirectResponse
     {
+        if (BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_SECTION, (string) $preset->slug)) {
+            return redirect()->route('admin.canvas-assets.index', ['tab' => 'sections'])
+                ->with('error', 'ساختار پایه («' . $preset->title . '» — ' . BaseStructureRegistry::baseIdForFamily('section') . ') قابل حذف نیست و در برابر حذف محافظت شده است.');
+        }
+
         $title = $preset->title;
         $slug = $preset->slug;
 
@@ -1512,7 +1528,10 @@ class CanvasAssetAdminController extends Controller
                 $tab = 'headers';
                 $presets = CanvasHeaderPreset::whereIn('id', $ids)->get();
                 foreach ($presets as $preset) {
-                    $slug = $preset->slug;
+                    $slug = (string) $preset->slug;
+                    if (BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_HEADER, $slug)) {
+                        continue;
+                    }
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_HEADER)
                         ->where('asset_slug', $slug)
                         ->delete();
@@ -1535,7 +1554,10 @@ class CanvasAssetAdminController extends Controller
                 $tab = 'footers';
                 $presets = CanvasFooterPreset::whereIn('id', $ids)->get();
                 foreach ($presets as $preset) {
-                    $slug = $preset->slug;
+                    $slug = (string) $preset->slug;
+                    if (BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_FOOTER, $slug)) {
+                        continue;
+                    }
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_FOOTER)
                         ->where('asset_slug', $slug)
                         ->delete();
@@ -1558,7 +1580,10 @@ class CanvasAssetAdminController extends Controller
                 $tab = 'sections';
                 $presets = CanvasSectionPreset::whereIn('id', $ids)->get();
                 foreach ($presets as $preset) {
-                    $slug = $preset->slug;
+                    $slug = (string) $preset->slug;
+                    if (BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_SECTION, $slug)) {
+                        continue;
+                    }
                     CanvasAssetVersion::where('asset_kind', AssetRef::KIND_SECTION)
                         ->where('asset_slug', $slug)
                         ->delete();

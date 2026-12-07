@@ -268,6 +268,14 @@ final class BlockCatalog
             ],
         ];
 
+        foreach (self::$presets as $key => &$preset) {
+            $uniqueId = 'catalog:' . $key;
+            $preset['unique_id'] = $uniqueId;
+            $preset['is_base_structure'] = false;
+            $preset['display_label'] = BaseStructureRegistry::formatDisplayName((string) ($preset['label'] ?? $key), $uniqueId, false);
+        }
+        unset($preset);
+
         return self::$presets;
     }
 

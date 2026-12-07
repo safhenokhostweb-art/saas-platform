@@ -553,7 +553,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                         @pointercancel.window="cancelPointerLibraryDrag($event)"
                                         @dragstart="startDragBlock($event, '{{ $blockType }}')"
                                         @dragend="endDragBlock()"
-                                        x-show="isBlockVisible('{{ $blockType }}', '{{ $blockDef['name'] }}', '{{ $blockDef['description'] ?? '' }}')"
+                                        x-show="isBlockVisible('{{ $blockType }}', '{{ addslashes($blockDef['display_label'] ?? $blockDef['name']) }}', '{{ addslashes($blockDef['description'] ?? '') }}')"
                                         class="flex flex-col items-start gap-1 p-2 rounded-lg border border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50 hover:shadow-sm transition text-right cursor-grab active:cursor-grabbing group"
                                         title="{{ $blockDef['description'] ?? $blockDef['name'] }}"
                                     >
@@ -577,7 +577,11 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                                 @default 🧩
                                             @endswitch
                                         </div>
-                                        <span class="text-[10px] font-medium text-slate-700 group-hover:text-indigo-700 leading-tight line-clamp-2">{{ $blockDef['name'] }}</span>
+                                        @if($blockDef['is_base_structure'] ?? false)
+                                            <span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold leading-none">ساختار پایه</span>
+                                        @endif
+                                        <span class="text-[10px] font-medium text-slate-700 group-hover:text-indigo-700 leading-tight line-clamp-2">{{ $blockDef['display_label'] ?? ($blockDef['name'] . ' [' . ($blockDef['unique_id'] ?? ('block:' . $blockType)) . ']') }}</span>
+                                        <span class="text-[9px] font-mono text-slate-400 leading-none" dir="ltr">{{ $blockDef['unique_id'] ?? ('block:' . $blockType) }}</span>
                                         @if(!empty($blockDef['description']))
                                             <span class="text-[9px] text-slate-400 leading-tight line-clamp-1">{{ $blockDef['description'] }}</span>
                                         @endif
@@ -721,13 +725,14 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                             </template>
                         </div>
                         <div class="flex items-center justify-between">
-                            <div class="flex items-center gap-2">
+                            <div class="flex items-center gap-2 flex-wrap">
                                 <div :class="blockCategoryColor(selectedBlock.type)" class="w-2 h-2 rounded-full"></div>
-                                <span class="text-sm font-bold text-slate-800" x-text="blockLabel(selectedBlock.type)"></span>
+                                <span x-show="isBaseStructureBlock(selectedBlock)" class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 border border-amber-300 font-bold">ساختار پایه</span>
+                                <span class="text-sm font-bold text-slate-800" x-text="blockDisplayTitle(selectedBlock)"></span>
                             </div>
                             <button @click="selectBlockById(null); sendToIframe({action:'select', blockId:null})" class="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
                         </div>
-                        <p class="text-[11px] text-slate-400 mt-0.5 font-mono" x-text="selectedBlock.type"></p>
+                        <p class="text-[11px] text-slate-400 mt-0.5 font-mono" dir="ltr" x-text="blockUniqueId(selectedBlock) + ' · ' + selectedBlock.type"></p>
                     </div>
 
                     {{-- Block Actions (Move / Duplicate / Delete) — TB4: path-aware --}}
@@ -1718,7 +1723,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 </div>
                             </div>
                             <div class="p-3 w-full">
-                                <p class="text-xs font-semibold text-slate-800 truncate" x-text="tpl.name"></p>
+                                <p class="text-xs font-semibold text-slate-800 truncate" x-text="tpl.display_name || tpl.name"></p>
                                 <p class="text-[10px] text-slate-400 mt-0.5" x-text="tpl.category_label"></p>
                                 <p x-show="tpl.description" class="text-[10px] leading-relaxed text-slate-500 mt-1 line-clamp-2" x-text="tpl.description"></p>
                             </div>
@@ -2149,6 +2154,9 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
             'defaultProps' => $definition['defaultProps'] ?? [],
             'editor' => $definition['editor'],
             'is_container' => !empty($definition['is_container']),
+            'unique_id' => $d['unique_id'] ?? ('block:' . $t),
+            'is_base_structure' => !empty($d['is_base_structure']),
+            'display_label' => $d['display_label'] ?? ($d['label'] ?? $t),
         ]];
     });
 @endphp
@@ -2524,9 +2532,38 @@ function themeCanvas() {
             this.addBlock(type, -1, this.selectedPath);
         },
 
+        isBaseStructureBlock(block) {
+            if (!block) return false;
+            return !!(block.is_base_structure || block.base_id || BLOCK_SCHEMAS[block.type]?.is_base_structure);
+        },
+        blockUniqueId(block) {
+            if (!block) return '';
+            return block.asset_id || block.base_id || BLOCK_SCHEMAS[block.type]?.unique_id || ('block:' + block.type);
+        },
+        blockDisplayTitle(block) {
+            if (!block) return '';
+            const uid = this.blockUniqueId(block);
+            const label = this.blockLabel(block.type);
+            if (!uid || label.includes('[' + uid + ']')) return label;
+            return label + ' [' + uid + ']';
+        },
+        isProtectedBaseBlock(block) {
+            if (!block || !this.isBaseStructureBlock(block)) return false;
+            const zone = this.activePageKey;
+            if ((zone === '__header__' && block.type === 'nav_header') || (zone === '__footer__' && block.type === 'nav_footer')) {
+                const sameTypeCount = (this.blocks || []).filter(b => b?.type === block.type).length;
+                return sameTypeCount <= 1;
+            }
+            return false;
+        },
+
         // Remove block at selectedPath
         removeSelected() {
             if (!this.selectedPath || this.selectedEditorCapabilities.lockedStructure) return;
+            if (this.isProtectedBaseBlock(this.selectedBlock)) {
+                this.showToast?.('ساختار پایه قابل حذف نیست.', 'error');
+                return;
+            }
             const nodeId = this.selectedBlock.id;
             try {
                 const operation = this.treeOperations.deleteNode(this.blocks, nodeId);

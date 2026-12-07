@@ -2893,6 +2893,13 @@ class BlockRegistry
                 $def['schema'] = $schema;
             }
 
+            $baseEntry = Canvas\BaseStructureRegistry::forBlockType($type);
+            $isBase = $baseEntry !== null;
+            $uniqueId = $isBase ? (string) $baseEntry['base_id'] : ('block:' . $type);
+            $def['unique_id'] = $uniqueId;
+            $def['is_base_structure'] = $isBase;
+            $def['display_label'] = Canvas\BaseStructureRegistry::formatDisplayName((string) ($def['label'] ?? $type), $uniqueId, $isBase);
+
             $filtered[$type] = $def;
         }
 

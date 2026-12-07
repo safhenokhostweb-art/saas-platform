@@ -462,8 +462,29 @@ class BlockRenderer
         $containerAttr = $this->isStructuralContainer($type)
             ? ' data-tb-container="1"' : '';
         return "<div class=\"tb-block\" data-tb-block-id=\"{$idEsc}\" data-tb-block-type=\"{$esc}\" data-widget-type=\"{$esc}\"{$containerAttr}"
+            . $this->blockIdentityAttrs($type, $props)
             . $this->blockPropsAttr($props)
             . ">{$html}</div>";
+    }
+
+    private function blockIdentityAttrs(string $type, array $props = []): string
+    {
+        $baseId = Canvas\BaseStructureRegistry::baseIdForBlockType($type);
+        $explicitAssetId = isset($props['asset_id']) && is_string($props['asset_id']) && $props['asset_id'] !== ''
+            ? $props['asset_id']
+            : null;
+        if ($baseId === null && $explicitAssetId === null) {
+            return '';
+        }
+        $assetId = $explicitAssetId ?? $baseId;
+        $attrs = '';
+        if (is_string($baseId) && $baseId !== '') {
+            $attrs .= ' data-tb-base-id="' . $this->escapeAttr($baseId) . '"';
+        }
+        if (is_string($assetId) && $assetId !== '') {
+            $attrs .= ' data-tb-asset-id="' . $this->escapeAttr($assetId) . '"';
+        }
+        return $attrs;
     }
 
     /**
@@ -734,6 +755,7 @@ class BlockRenderer
         $containerAttr = $this->isStructuralContainer($type)
             ? ' data-tb-container="1"' : '';
         return "<div class=\"tb-canvas-block\" data-tb-block-id=\"{$idEsc}\" data-tb-block-type=\"{$esc}\" data-widget-type=\"{$esc}\"{$containerAttr}"
+            . $this->blockIdentityAttrs($type, $props)
             . $this->blockPropsAttr($props)
             . ">"
             . "<button type=\"button\" class=\"tb-drag-handle\" aria-label=\"Move {$esc}\" title=\"Drag to move\">⋮⋮</button>"
@@ -5660,9 +5682,11 @@ class BlockRenderer
                 $hasMenu
             );
 
+            $headerAssetId = Header\HeaderStyleCatalog::uniqueIdFor($skin);
+
             return $headerStyle['style']
                 . $customCssStyle
-                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
+                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header" data-tb-base-id="base:header" data-tb-asset-id="' . $this->escapeAttr($headerAssetId) . '"' . $headerAttrs . $motionInspectorAttrs . '>'
                 . '<div class="' . $rootClass . '">'
                 . $curvedBody
                 . $scrollProgressHtml
@@ -5672,9 +5696,11 @@ class BlockRenderer
                 . $scripts;
         }
 
+        $headerAssetId = Header\HeaderStyleCatalog::uniqueIdFor($skin);
+
         return $headerStyle['style']
             . $customCssStyle
-            . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header"' . $headerAttrs . $motionInspectorAttrs . '>'
+            . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header" data-tb-base-id="base:header" data-tb-asset-id="' . $this->escapeAttr($headerAssetId) . '"' . $headerAttrs . $motionInspectorAttrs . '>'
             . '<div class="' . $rootClass . '">'
             . $topbarHtml
             . '<div class="tb-nav-header-inner">'
@@ -6080,7 +6106,7 @@ class BlockRenderer
         $dataBlockId = $blockId !== null && $blockId !== '' ? $blockId : $safeId;
         $mbbCustomCssStyle = Header\HeaderCustomCss::renderForMobileBottomBar($barId, $props['mobile_bottom_bar_custom_css'] ?? '');
 
-        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($dataBlockId) . '" data-tb-block-type="nav_header_mobile_bottom_bar" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
+        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($dataBlockId) . '" data-tb-block-type="nav_header_mobile_bottom_bar" data-tb-base-id="base:mobile-bottom-bar" data-tb-asset-id="base:mobile-bottom-bar" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
             . $mbbCustomCssStyle
             . '<div class="tb-mobile-bottom-bar-inner">' . $itemsHtml . '</div>'
             . '</nav>';
@@ -6455,7 +6481,9 @@ class BlockRenderer
             data-hide-on-mobile=\"{$hideOnMobile}\"
             data-tb-block-id=\"{$id}\"
             data-canvas-block-id=\"{$id}\"
-            data-tb-block-type=\"nav_footer\">
+            data-tb-block-type=\"nav_footer\"
+            data-tb-base-id=\"base:footer\"
+            data-tb-asset-id=\"base:footer\">
             <div class=\"tb-container\">
                 {$brandHtml}
                 {$colsHtml}

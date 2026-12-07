@@ -1,6 +1,15 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-12-05
+> Last Updated: 2026-12-07
+
+---
+
+## Canvas Asset Unique IDs, Base Structure Registry & Protection, Collapsed Accordions, and Mobile Bottom Bar (2026-12-07)
+
+- **Base Structure & Unique IDs (`theme-runtime`):** Added `BaseStructureRegistry` (`base:header`, `base:footer`, `base:section`, `base:mobile-bottom-bar`, `base:button-list`, `base:icon-list`), `formatDisplayName()`, and `ensureZoneHasBaseStructure()`. Enriched `BaseStructureStyleAsset`, `BlockRegistry`, `BlockCatalog`, `TemplateLibrary`, and `BlockRenderer` (`data-tb-base-id` / `data-tb-asset-id`).
+- **UI & Protection:** Added visible `[unique_id]` + `ساختار پایه` badges across `canvas-assets/index.blade.php`, `canvas.blade.php`, `canvas-editor.blade.php`, `block-library.blade.php`, and `canvas-marketplace/index.blade.php`, plus delete protection in `CanvasAssetAdminController` and both editors, and Base Structure fallback in `ThemeDesignController::activeVariantBlocks()`.
+- **Collapsed Accordions & Mobile Bottom Bar:** Both editors start with all inspector groups collapsed (`openInspectorGroups: {}`, `styleSection` all `false`); Mobile Bottom Bar renders cleanly outside `.canvas-site-header`, fits all items in mobile inspect, and is isolated from pagination `nav[role="navigation"]` CSS on non-homepage pages.
+- **Permanent Rule:** Added permanent artifact delivery rule to `AGENTS.md`.
 
 ---
 

@@ -5,6 +5,7 @@
 
 @php
     use SaaSPlatform\ThemeRuntime\Access\AssetRef;
+    use SaaSPlatform\ThemeRuntime\Canvas\BaseStructureRegistry;
 @endphp
 
 @section('content')
@@ -141,6 +142,28 @@
         </div>
     </div>
 
+    <!-- Base Structures Registry Strip -->
+    <div class="bg-amber-50/60 border border-amber-200 rounded-2xl p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+                <span class="text-xs px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">ساختار پایه</span>
+                <h2 class="text-sm font-bold text-gray-900">ساختارهای پایه استاندارد Canvas (محافظت‌شده در برابر حذف)</h2>
+            </div>
+            <span class="text-[11px] text-amber-800">این شناسه‌ها اسکلت اصلی هر عنصر هستند و استایل‌ها/تمپلیت‌ها روی آن‌ها سوار می‌شوند.</span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            @foreach(BaseStructureRegistry::all() as $baseItem)
+                <div class="bg-white border border-amber-200/80 rounded-xl px-3 py-2.5 flex items-center justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold text-gray-900 truncate">{{ BaseStructureRegistry::formatDisplayName($baseItem['label'], $baseItem['base_id'], true) }}</div>
+                        <div class="text-[11px] text-gray-500 font-mono mt-0.5" dir="ltr">{{ $baseItem['base_id'] }} · {{ $baseItem['block_type'] }}</div>
+                    </div>
+                    <span class="shrink-0 text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 font-semibold">محافظت‌شده</span>
+                </div>
+            @endforeach
+        </div>
+    </div>
+
     <!-- ===================================================================== -->
     <!-- TAB 1: BUTTON PACKS -->
     <!-- ===================================================================== -->
@@ -193,8 +216,8 @@
                                 <input type="checkbox" :value="{{ $pack->id }}" x-model="selectedButtons" class="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                 <div>
                                     <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 font-medium">{{ $pack->category_label ?: 'عمومی' }}</span>
-                                    <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ $pack->title }}</h3>
-                                    <div class="text-xs text-gray-400 font-mono mt-0.5">{{ $pack->slug }}</div>
+                                    <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ BaseStructureRegistry::formatDisplayName($pack->title, AssetRef::KIND_BUTTON_PACK . ':' . $pack->slug, BaseStructureRegistry::isBasePresetSlug('button_list', $pack->slug)) }}</h3>
+                                    <div class="text-xs text-gray-400 font-mono mt-0.5">{{ AssetRef::KIND_BUTTON_PACK }}:{{ $pack->slug }}</div>
                                 </div>
                             </div>
                             <div class="flex flex-col items-end gap-1">
@@ -221,7 +244,7 @@
                             <div class="flex flex-wrap gap-1.5">
                                 @forelse($pack->presets as $preset)
                                     <span class="inline-flex items-center gap-1 text-xs px-2 py-1 rounded-lg bg-white border border-gray-200 shadow-2xs">
-                                        <span>{{ $preset->title }}</span>
+                                        <span>{{ BaseStructureRegistry::formatDisplayName($preset->title, $preset->slug, false) }}</span>
                                         <button type="button"
                                                 @click="openSingleDeleteModal('{{ route('admin.canvas-assets.button-presets.destroy', $preset) }}', '{{ $preset->title }}', 'پریست دکمه', 0)"
                                                 class="text-gray-400 hover:text-rose-600 ml-0.5">×</button>
@@ -490,8 +513,8 @@
                                 <input type="checkbox" :value="{{ $pack->id }}" x-model="selectedIcons" class="mt-1 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                 <div>
                                     <span class="text-xs px-2 py-0.5 rounded-md bg-gray-100 text-gray-600 font-medium">{{ $pack->category_label ?: 'عمومی' }}</span>
-                                    <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ $pack->title }}</h3>
-                                    <div class="text-xs text-gray-400 font-mono mt-0.5">{{ $pack->slug }}</div>
+                                    <h3 class="font-bold text-gray-900 text-base mt-1.5">{{ BaseStructureRegistry::formatDisplayName($pack->title, AssetRef::KIND_ICON_PACK . ':' . $pack->slug, BaseStructureRegistry::isBasePresetSlug('icon_list', $pack->slug)) }}</h3>
+                                    <div class="text-xs text-gray-400 font-mono mt-0.5">{{ AssetRef::KIND_ICON_PACK }}:{{ $pack->slug }}</div>
                                 </div>
                             </div>
                             <div class="flex flex-col items-end gap-1">
@@ -799,14 +822,25 @@
                     @forelse($headerPresets as $header)
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_HEADER . ':' . $header->slug, 0);
+                            $isBaseHeader = BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_HEADER, (string) $header->slug);
+                            $headerUniqueId = $isBaseHeader ? BaseStructureRegistry::baseIdForFamily('header') : (AssetRef::KIND_HEADER . ':' . $header->slug);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition" :class="selectedHeaders.includes({{ $header->id }}) ? 'bg-indigo-50/20' : ''">
+                        <tr class="hover:bg-gray-50/60 transition {{ $isBaseHeader ? 'bg-amber-50/30' : '' }}" :class="selectedHeaders.includes({{ $header->id }}) ? 'bg-indigo-50/20' : ''">
                             <td class="py-3.5 px-4 text-center">
-                                <input type="checkbox" :value="{{ $header->id }}" x-model="selectedHeaders" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                @if($isBaseHeader)
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold" title="ساختار پایه — محافظت‌شده">🔒</span>
+                                @else
+                                    <input type="checkbox" :value="{{ $header->id }}" x-model="selectedHeaders" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                @endif
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="font-bold text-gray-900">{{ $header->title }}</div>
-                                <div class="text-xs text-gray-400 font-mono">{{ $header->slug }}</div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if($isBaseHeader)
+                                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">ساختار پایه</span>
+                                    @endif
+                                    <div class="font-bold text-gray-900">{{ BaseStructureRegistry::formatDisplayName($header->title, (string) $headerUniqueId, $isBaseHeader) }}</div>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono">{{ $headerUniqueId }} · {{ $header->slug }}</div>
                             </td>
                             <td class="py-3.5 px-4 text-xs font-mono text-gray-600">
                                 {{ $header->component_alias ?: ($header->category_label ?: 'nav_header') }}
@@ -855,9 +889,13 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
-                                    <button type="button"
-                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.header-presets.destroy', $header) }}', '{{ $header->title }}', 'قالب هدر', {{ $grantCount }})"
-                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
+                                    @if($isBaseHeader)
+                                        <span class="text-[10px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-semibold" title="ساختار پایه قابل حذف نیست">محافظت‌شده</span>
+                                    @else
+                                        <button type="button"
+                                                @click="openSingleDeleteModal('{{ route('admin.canvas-assets.header-presets.destroy', $header) }}', '{{ $header->title }}', 'قالب هدر', {{ $grantCount }})"
+                                                class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -990,14 +1028,25 @@
                     @forelse($footerPresets as $footer)
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_FOOTER . ':' . $footer->slug, 0);
+                            $isBaseFooter = BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_FOOTER, (string) $footer->slug);
+                            $footerUniqueId = $isBaseFooter ? BaseStructureRegistry::baseIdForFamily('footer') : (AssetRef::KIND_FOOTER . ':' . $footer->slug);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition" :class="selectedFooters.includes({{ $footer->id }}) ? 'bg-indigo-50/20' : ''">
+                        <tr class="hover:bg-gray-50/60 transition {{ $isBaseFooter ? 'bg-amber-50/30' : '' }}" :class="selectedFooters.includes({{ $footer->id }}) ? 'bg-indigo-50/20' : ''">
                             <td class="py-3.5 px-4 text-center">
-                                <input type="checkbox" :value="{{ $footer->id }}" x-model="selectedFooters" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                @if($isBaseFooter)
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold" title="ساختار پایه — محافظت‌شده">🔒</span>
+                                @else
+                                    <input type="checkbox" :value="{{ $footer->id }}" x-model="selectedFooters" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                @endif
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="font-bold text-gray-900">{{ $footer->title }}</div>
-                                <div class="text-xs text-gray-400 font-mono">{{ $footer->slug }}</div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if($isBaseFooter)
+                                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">ساختار پایه</span>
+                                    @endif
+                                    <div class="font-bold text-gray-900">{{ BaseStructureRegistry::formatDisplayName($footer->title, (string) $footerUniqueId, $isBaseFooter) }}</div>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono">{{ $footerUniqueId }} · {{ $footer->slug }}</div>
                             </td>
                             <td class="py-3.5 px-4 text-xs text-gray-600">
                                 {{ $footer->category_label }}
@@ -1046,9 +1095,13 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
-                                    <button type="button"
-                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.footer-presets.destroy', $footer) }}', '{{ $footer->title }}', 'قالب فوتر', {{ $grantCount }})"
-                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
+                                    @if($isBaseFooter)
+                                        <span class="text-[10px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-semibold" title="ساختار پایه قابل حذف نیست">محافظت‌شده</span>
+                                    @else
+                                        <button type="button"
+                                                @click="openSingleDeleteModal('{{ route('admin.canvas-assets.footer-presets.destroy', $footer) }}', '{{ $footer->title }}', 'قالب فوتر', {{ $grantCount }})"
+                                                class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -1179,14 +1232,25 @@
                     @forelse($sectionPresets as $section)
                         @php
                             $grantCount = $grantCounts->get(AssetRef::KIND_SECTION . ':' . $section->slug, 0);
+                            $isBaseSection = BaseStructureRegistry::isBasePresetSlug(AssetRef::KIND_SECTION, (string) $section->slug);
+                            $sectionUniqueId = $isBaseSection ? BaseStructureRegistry::baseIdForFamily('section') : (AssetRef::KIND_SECTION . ':' . $section->slug);
                         @endphp
-                        <tr class="hover:bg-gray-50/60 transition" :class="selectedSections.includes({{ $section->id }}) ? 'bg-indigo-50/20' : ''">
+                        <tr class="hover:bg-gray-50/60 transition {{ $isBaseSection ? 'bg-amber-50/30' : '' }}" :class="selectedSections.includes({{ $section->id }}) ? 'bg-indigo-50/20' : ''">
                             <td class="py-3.5 px-4 text-center">
-                                <input type="checkbox" :value="{{ $section->id }}" x-model="selectedSections" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                @if($isBaseSection)
+                                    <span class="inline-flex items-center justify-center w-5 h-5 rounded bg-amber-100 text-amber-700 text-[10px] font-bold" title="ساختار پایه — محافظت‌شده">🔒</span>
+                                @else
+                                    <input type="checkbox" :value="{{ $section->id }}" x-model="selectedSections" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
+                                @endif
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="font-bold text-gray-900">{{ $section->title }}</div>
-                                <div class="text-xs text-gray-400 font-mono">{{ $section->slug }}</div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    @if($isBaseSection)
+                                        <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300 font-bold">ساختار پایه</span>
+                                    @endif
+                                    <div class="font-bold text-gray-900">{{ BaseStructureRegistry::formatDisplayName($section->title, (string) $sectionUniqueId, $isBaseSection) }}</div>
+                                </div>
+                                <div class="text-xs text-gray-400 font-mono">{{ $sectionUniqueId }} · {{ $section->slug }}</div>
                             </td>
                             <td class="py-3.5 px-4 text-xs text-gray-600">
                                 {{ $section->category_label }}
@@ -1235,9 +1299,13 @@
                                             class="text-xs px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-700 font-medium transition">
                                         انتشار نسخه
                                     </button>
-                                    <button type="button"
-                                            @click="openSingleDeleteModal('{{ route('admin.canvas-assets.section-presets.destroy', $section) }}', '{{ $section->title }}', 'سکشن آماده', {{ $grantCount }})"
-                                            class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
+                                    @if($isBaseSection)
+                                        <span class="text-[10px] px-2 py-1 rounded-lg bg-amber-50 text-amber-700 border border-amber-200 font-semibold" title="ساختار پایه قابل حذف نیست">محافظت‌شده</span>
+                                    @else
+                                        <button type="button"
+                                                @click="openSingleDeleteModal('{{ route('admin.canvas-assets.section-presets.destroy', $section) }}', '{{ $section->title }}', 'سکشن آماده', {{ $grantCount }})"
+                                                class="p-1 text-gray-400 hover:text-rose-600 transition" title="حذف">✕</button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
@@ -1375,8 +1443,8 @@
                                 <input type="checkbox" :value="{{ $motion->id }}" x-model="selectedMotions" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="font-bold text-gray-900">{{ $motion->name }}</div>
-                                <div class="text-xs text-gray-400 font-mono">{{ $motion->slug }}</div>
+                                <div class="font-bold text-gray-900">{{ BaseStructureRegistry::formatDisplayName($motion->name, AssetRef::KIND_MOTION . ':' . $motion->slug, false) }}</div>
+                                <div class="text-xs text-gray-400 font-mono">{{ AssetRef::KIND_MOTION }}:{{ $motion->slug }}</div>
                             </td>
                             <td class="py-3.5 px-4 text-xs font-mono text-gray-600">
                                 {{ $motion->engine ?? 'lottie' }} / {{ $motion->asset_type ?? 'json' }}
@@ -1539,8 +1607,8 @@
                                 <input type="checkbox" value="{{ $template['key'] }}" x-model="selectedTemplates" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                             </td>
                             <td class="py-3.5 px-4">
-                                <div class="font-bold text-gray-900">{{ $template['name'] }}</div>
-                                <div class="text-xs text-gray-400 font-mono">{{ $template['key'] }}</div>
+                                <div class="font-bold text-gray-900">{{ $template['display_name'] ?? BaseStructureRegistry::formatDisplayName($template['name'], $template['id'] ?? ('lib:' . $template['key']), false) }}</div>
+                                <div class="text-xs text-gray-400 font-mono">{{ $template['id'] ?? ('lib:' . $template['key']) }}</div>
                             </td>
                             <td class="py-3.5 px-4 text-xs text-gray-600">{{ $template['type_label'] }}</td>
                             <td class="py-3.5 px-4 text-xs text-gray-600">{{ $template['category_label'] }}</td>

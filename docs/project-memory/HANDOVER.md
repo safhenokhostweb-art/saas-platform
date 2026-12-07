@@ -1,7 +1,23 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-12-05
+> Last Updated: 2026-12-07
+
+---
+
+## Canvas Asset Unique IDs, Base Structure Registry & Protection, Collapsed Accordions, and Mobile Bottom Bar (2026-12-07)
+
+1. **Canonical Base Structure Registry & Unique Display IDs (`BaseStructureRegistry`, `BaseStructureStyleAsset`, `BlockRegistry`, `BlockCatalog`, `TemplateLibrary`, `BlockRenderer`):**
+   - Added `SaaSPlatform\ThemeRuntime\Canvas\BaseStructureRegistry` defining distinct, protected `base:*` IDs (`base:header`, `base:footer`, `base:section`, `base:mobile-bottom-bar`, `base:button-list`, `base:icon-list`) with the `ساختار پایه` badge, `formatDisplayName()`, `defaultBlockForZone()`, and `ensureZoneHasBaseStructure()`.
+   - Enriched `BaseStructureStyleAsset`, `BlockRegistry`, `BlockCatalog`, and `TemplateLibrary` with `unique_id`, `is_base_structure`, and `display_label` / `display_name` / `display_title`.
+   - `BlockRenderer` emits `data-tb-base-id` and `data-tb-asset-id` on rendered blocks (including `nav_header`, `nav_footer`, `nav_header_mobile_bottom_bar`, `section`, `button_list`, `icon_list`).
+2. **Base Structure Protection & Visible IDs Across Admin/Editors/Marketplace:**
+   - `CanvasAssetAdminController` (`destroyHeaderPreset`, `destroyFooterPreset`, `destroySectionPreset`, `bulkDestroyAssets`) protects Base Structure presets from deletion; `canvas-assets/index.blade.php` displays a Base Structures summary strip, `ساختار پایه` badges, and `[unique_id]` in every asset title.
+   - Both Canvas editors (`canvas.blade.php` & `canvas-editor.blade.php`), `block-library.blade.php`, and `canvas-marketplace/index.blade.php` show `[unique_id]` + `ساختار پایه` badges and protect sole zone Base Structures from accidental deletion. `ThemeDesignController::activeVariantBlocks()` falls back to `BaseStructureRegistry::ensureZoneHasBaseStructure()`.
+3. **Collapsed Property Menus & Mobile Bottom Bar Polish:**
+   - Both editors initialize all inspector accordions (`openInspectorGroups: {}`, `styleSection` all `false`) collapsed on entry and open targeted groups on double-click (`focusInspectorTarget`).
+   - Mobile Bottom Bar (`runtime.blade.php`, `theme-runtime-header.css`, `canvas-live-preview.blade.php`, `themes/default/layout.blade.php`, `themes/solar-industry/layout.blade.php`) renders outside `.canvas-site-header`, fits all items evenly in mobile inspect mode, and is isolated from generic `nav[role="navigation"]` pagination CSS on non-homepage pages.
+4. **Validation:** `CanvasBaseStructureAndIdentityTest` (6/6 PASS), `HeaderStyleCatalogTest` (7/7 PASS), `Adr082InspectorControlsTest` (PASS), `customer-site` `CanvasBaseStructureAndMobileBottomBarContractTest` (4/4 PASS), `CanvasSharedSurfaceTest` (4/4 PASS), `ThemeRuntimePackageDriftTest` (1/1 PASS), `ci-lint.php` (1011/1011 PASS).
 
 ---
 
