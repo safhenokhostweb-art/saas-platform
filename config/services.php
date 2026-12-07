@@ -47,6 +47,13 @@ return [
         'sandbox' => filter_var(env('IDPAY_SANDBOX', true), FILTER_VALIDATE_BOOLEAN),
     ],
 
+    'melli' => [
+        'merchant_id' => env('MELLI_MERCHANT_ID', ''),
+        'terminal_id' => env('MELLI_TERMINAL_ID', ''),
+        'transaction_key' => env('MELLI_TRANSACTION_KEY', ''),
+        'sandbox' => filter_var(env('MELLI_SANDBOX', false), FILTER_VALIDATE_BOOLEAN),
+    ],
+
     /*
     | آدرس دامنهٔ اصلی برای callback بانک (مثلاً https://safhenokhost.ir).
     | اگر تنظیم شود، بانک کاربر را به این آدرس برمی‌گرداند و سایت مالک

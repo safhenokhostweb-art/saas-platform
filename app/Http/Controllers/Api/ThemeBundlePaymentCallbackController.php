@@ -3,6 +3,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ThemeBundleOrder;
+use App\Services\Payment\PaymentCallbackParser;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentGatewayResolver;
 use Illuminate\Http\Request;
@@ -16,10 +17,16 @@ class ThemeBundlePaymentCallbackController extends Controller
 
     public function handle(Request $request)
     {
-        // Detect gateway and authority from query string
-        $authority = $request->query('Authority') ?? $request->query('id') ?? '';
-        $status    = $request->query('Status')    ?? $request->query('status') ?? '';
-        $orderId   = $request->query('order_id')  ?? null;
+        // Detect gateway and authority from query or POST body
+        $authority = $request->input('Authority')
+            ?? $request->input('id')
+            ?? $request->input('Token')
+            ?? $request->input('token')
+            ?? '';
+        $orderId = $request->input('order_id')
+            ?? $request->input('OrderId')
+            ?? $request->input('orderId')
+            ?? null;
 
         // Find pending order by gateway authority
         $order = ThemeBundleOrder::where('gateway_authority', $authority)
@@ -52,19 +59,14 @@ class ThemeBundlePaymentCallbackController extends Controller
             $gateway = $this->gatewayResolver->resolveForSite($order->site_id);
         }
 
-        // IDPay cancel/fail check
-        if ($gateway->name() === 'idpay') {
-            if ((int) $status !== 100 || empty($authority)) {
-                $order->update(['status' => ThemeBundleOrder::STATUS_FAILED]);
-                return redirect($redirectBack)->with('error', 'پرداخت باندل لغو یا ناموفق بود.');
-            }
-        } else {
-            // Zarinpal
-            if (strtoupper($status) !== 'OK' || empty($authority)) {
-                $order->update(['status' => ThemeBundleOrder::STATUS_FAILED]);
-                return redirect($redirectBack)->with('error', 'پرداخت باندل لغو شد.');
-            }
+        $parsed = PaymentCallbackParser::parse($request, $gateway->name());
+        if (!$parsed['ok']) {
+            $order->update(['status' => ThemeBundleOrder::STATUS_FAILED]);
+            return redirect($redirectBack)->with('error', $parsed['error'] ?? 'پرداخت باندل لغو یا ناموفق بود.');
         }
+
+        $authority = (string) $parsed['authority'];
+        $orderId = $parsed['order_id'] ?? $orderId;
 
         try {
             $verify = $gateway->verify($authority, $order->amount_rial, $orderId);

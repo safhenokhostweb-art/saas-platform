@@ -8,6 +8,7 @@ class PaymentGatewayFactory
     protected array $driverMap = [
         PaymentGatewayModel::DRIVER_ZARINPAL => ZarinpalGateway::class,
         PaymentGatewayModel::DRIVER_IDPAY => IdpayGateway::class,
+        PaymentGatewayModel::DRIVER_MELLI => MelliGateway::class,
     ];
 
     public function fromModel(PaymentGatewayModel $model): PaymentGatewayInterface

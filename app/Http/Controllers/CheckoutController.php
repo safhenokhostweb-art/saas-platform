@@ -7,6 +7,7 @@ use App\Models\PaymentGateway;
 use App\Models\Product;
 use App\Services\CartService;
 use App\Services\OrderFulfillmentService;
+use App\Services\Payment\PaymentCallbackParser;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentGatewayInterface;
 use App\Services\Payment\PaymentGatewayResolver;
@@ -118,27 +119,15 @@ class CheckoutController extends Controller
         $this->guardStorefront();
 
         $gateway = $this->resolveGatewayForInvoice($invoice);
-        $gatewayName = $gateway->name();
+        $parsed = PaymentCallbackParser::parse($request, $gateway->name());
 
-        $authority = null;
-        $orderId = null;
-
-        if ($gatewayName === 'idpay') {
-            $authority = $request->query('id') ?? $request->input('id');
-            $orderId = $request->query('order_id') ?? $request->input('order_id');
-            $status = $request->query('status') ?? $request->input('status');
-            if ((int) $status !== 100 || empty($authority)) {
-                $invoice->update(['status' => Invoice::STATUS_FAILED]);
-                return redirect()->route('store.cart')->with('error', 'پرداخت لغو یا ناموفق بود.');
-            }
-        } else {
-            $authority = $request->query('Authority');
-            $status = $request->query('Status');
-            if ($status !== 'OK' || empty($authority)) {
-                $invoice->update(['status' => Invoice::STATUS_FAILED]);
-                return redirect()->route('store.cart')->with('error', 'پرداخت لغو یا ناموفق بود.');
-            }
+        if (!$parsed['ok']) {
+            $invoice->update(['status' => Invoice::STATUS_FAILED]);
+            return redirect()->route('store.cart')->with('error', $parsed['error'] ?? 'پرداخت لغو یا ناموفق بود.');
         }
+
+        $authority = (string) $parsed['authority'];
+        $orderId = $parsed['order_id'];
 
         if ($invoice->status === Invoice::STATUS_PAID) {
             return redirect()->route('dashboard')->with('success', 'این فاکتور قبلاً پرداخت شده است.');

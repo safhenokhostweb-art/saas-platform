@@ -234,13 +234,13 @@ Route::middleware('auth')->group(function () {
     Route::post('/store/cart/add', [StoreController::class, 'addToCart'])->name('store.cart.add');
     Route::get('/store/cart/remove/{key}', [StoreController::class, 'removeFromCart'])->name('store.cart.remove');
     Route::post('/checkout', [CheckoutController::class, 'process'])->name('checkout.process');
-    Route::get('/checkout/callback/{invoice}', [CheckoutController::class, 'callback'])->name('checkout.callback');
+    Route::match(['get', 'post'], '/checkout/callback/{invoice}', [CheckoutController::class, 'callback'])->name('checkout.callback')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
     // Theme Marketplace payment callback (no CSRF, public — called by payment gateway)
-    Route::get('/theme-marketplace/callback', [ThemeMarketplacePaymentController::class, 'callback'])->name('theme-marketplace.payment-callback')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+    Route::match(['get', 'post'], '/theme-marketplace/callback', [ThemeMarketplacePaymentController::class, 'callback'])->name('theme-marketplace.payment-callback')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
     // Theme Bundle payment callback
-    Route::get('/theme-bundles/payment-callback', [\App\Http\Controllers\Api\ThemeBundlePaymentCallbackController::class, 'handle'])->name('theme-bundles.payment-callback')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
+    Route::match(['get', 'post'], '/theme-bundles/payment-callback', [\App\Http\Controllers\Api\ThemeBundlePaymentCallbackController::class, 'handle'])->name('theme-bundles.payment-callback')->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class]);
 
     // موشن گرافیک (پنل مشتری) — Phase 11
     Route::prefix('dashboard/motion-graphics')->name('customer.motion-graphics.')->middleware(EnsureProfileIsComplete::class)->group(function () {

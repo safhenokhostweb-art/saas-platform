@@ -205,4 +205,203 @@ class PaymentGatewayModuleTest extends TestCase
         $site->refresh();
         $this->assertTrue($site->hasBankGatewayModule());
     }
+
+    public function test_admin_can_create_and_update_melli_gateway_with_scoped_config(): void
+    {
+        $this->actingAs($this->admin);
+
+        $key = base64_encode(str_repeat('A', 24));
+        $response = $this->post(route('admin.payment-gateways.store'), [
+            'name' => 'بانک ملی سداد',
+            'driver' => PaymentGateway::DRIVER_MELLI,
+            'sort_order' => 3,
+            'config' => [
+                'melli' => [
+                    'merchant_id' => '000000140224193',
+                    'terminal_id' => '24001234',
+                    'transaction_key' => $key,
+                    'sandbox' => '1',
+                ],
+            ],
+            'is_active' => '1',
+            'is_default' => '1',
+        ]);
+
+        $response->assertRedirect(route('admin.payment-gateways.index'));
+        $response->assertSessionHas('success');
+
+        $gw = PaymentGateway::where('driver', PaymentGateway::DRIVER_MELLI)->first();
+        $this->assertNotNull($gw);
+        $this->assertSame('بانک ملی سداد', $gw->name);
+        $this->assertSame(3, $gw->sort_order);
+        $this->assertTrue($gw->is_active);
+        $this->assertTrue($gw->is_default);
+        $this->assertSame('000000140224193', $gw->config['merchant_id']);
+        $this->assertSame('24001234', $gw->config['terminal_id']);
+        $this->assertSame($key, $gw->config['transaction_key']);
+        $this->assertTrue($gw->config['sandbox']);
+
+        $resolved = app(\App\Services\Payment\PaymentGatewayFactory::class)->fromModel($gw);
+        $this->assertInstanceOf(\App\Services\Payment\MelliGateway::class, $resolved);
+        $this->assertSame('melli', $resolved->name());
+
+        // Update: uncheck sandbox and is_default and is_active
+        $updateResponse = $this->put(route('admin.payment-gateways.update', $gw), [
+            'name' => 'بانک ملی اصلی',
+            'driver' => PaymentGateway::DRIVER_MELLI,
+            'sort_order' => 1,
+            'config' => [
+                'melli' => [
+                    'merchant_id' => '000000140224193',
+                    'terminal_id' => '24009999',
+                    'transaction_key' => $key,
+                    'sandbox' => '0',
+                ],
+            ],
+            'is_active' => '0',
+            'is_default' => '0',
+        ]);
+
+        $updateResponse->assertRedirect(route('admin.payment-gateways.edit', $gw));
+        $updateResponse->assertSessionHas('success');
+
+        $gw->refresh();
+        $this->assertSame('بانک ملی اصلی', $gw->name);
+        $this->assertSame(1, $gw->sort_order);
+        $this->assertSame('24009999', $gw->config['terminal_id']);
+        $this->assertFalse($gw->config['sandbox']);
+        $this->assertFalse($gw->is_active);
+        $this->assertFalse($gw->is_default);
+    }
+
+    public function test_melli_gateway_validation_requires_credentials_and_blocks_inactive_default(): void
+    {
+        $this->actingAs($this->admin);
+
+        $response = $this->post(route('admin.payment-gateways.store'), [
+            'name' => 'بانک ملی ناقص',
+            'driver' => PaymentGateway::DRIVER_MELLI,
+            'config' => [
+                'melli' => [
+                    'merchant_id' => '',
+                    'terminal_id' => '',
+                    'transaction_key' => '',
+                ],
+            ],
+            'is_active' => '0',
+            'is_default' => '1',
+        ]);
+
+        $response->assertSessionHasErrors([
+            'config.melli.merchant_id',
+            'config.melli.terminal_id',
+            'config.melli.transaction_key',
+            'is_default',
+        ]);
+    }
+
+    public function test_melli_gateway_request_and_verify_with_http_fake(): void
+    {
+        $key = base64_encode(str_repeat('K', 24));
+        $gateway = new \App\Services\Payment\MelliGateway([
+            'merchant_id' => '000000140224193',
+            'terminal_id' => '24001234',
+            'transaction_key' => $key,
+            'sandbox' => false,
+        ]);
+
+        \Illuminate\Support\Facades\Http::fake([
+            'https://sadad.shaparak.ir/vpg/api/v0/Request/PaymentRequest' => \Illuminate\Support\Facades\Http::response([
+                'ResCode' => 0,
+                'Token' => 'SADAD_TOKEN_12345',
+                'Description' => 'موفق',
+            ], 200),
+            'https://sadad.shaparak.ir/vpg/api/v0/Advice/Verify' => \Illuminate\Support\Facades\Http::response([
+                'ResCode' => 0,
+                'Amount' => 150000,
+                'RetrivalRefNo' => '9876543210',
+                'SystemTraceNo' => '112233',
+            ], 200),
+        ]);
+
+        $req = $gateway->request(150000, 'https://panel.safhenokhost.ir/callback', 'خرید تست', '501');
+        $this->assertTrue($req['success']);
+        $this->assertSame('SADAD_TOKEN_12345', $req['authority']);
+        $this->assertStringContainsString('SADAD_TOKEN_12345', $req['redirect_url']);
+
+        $ver = $gateway->verify('SADAD_TOKEN_12345', 150000, '501');
+        $this->assertTrue($ver['verified']);
+        $this->assertSame('9876543210', $ver['ref']);
+
+        // Amount mismatch must fail closed
+        $mismatch = $gateway->verify('SADAD_TOKEN_12345', 999999, '501');
+        $this->assertFalse($mismatch['verified']);
+    }
+
+    public function test_payment_callback_parser_handles_zarinpal_idpay_and_melli(): void
+    {
+        $melliReq = \Illuminate\Http\Request::create('/callback', 'POST', [
+            'ResCode' => '0',
+            'Token' => 'TOK-99',
+            'OrderId' => '42',
+        ]);
+        $melliParsed = \App\Services\Payment\PaymentCallbackParser::parse($melliReq, 'melli');
+        $this->assertTrue($melliParsed['ok']);
+        $this->assertSame('TOK-99', $melliParsed['authority']);
+        $this->assertSame('42', $melliParsed['order_id']);
+
+        $idpayReq = \Illuminate\Http\Request::create('/callback', 'GET', [
+            'status' => '100',
+            'id' => 'IDP-77',
+            'order_id' => '12',
+        ]);
+        $idpayParsed = \App\Services\Payment\PaymentCallbackParser::parse($idpayReq, 'idpay');
+        $this->assertTrue($idpayParsed['ok']);
+        $this->assertSame('IDP-77', $idpayParsed['authority']);
+
+        $zarinReq = \Illuminate\Http\Request::create('/callback', 'GET', [
+            'Status' => 'OK',
+            'Authority' => 'A000123',
+        ]);
+        $zarinParsed = \App\Services\Payment\PaymentCallbackParser::parse($zarinReq, 'zarinpal');
+        $this->assertTrue($zarinParsed['ok']);
+        $this->assertSame('A000123', $zarinParsed['authority']);
+    }
+
+    public function test_admin_payment_gateway_views_render_melli_and_secret_toggles(): void
+    {
+        $this->actingAs($this->admin);
+
+        $createRes = $this->get(route('admin.payment-gateways.create'));
+        $createRes->assertOk();
+        $createRes->assertSee('بانک ملی (سداد)');
+        $createRes->assertSee('config[melli][merchant_id]', false);
+        $createRes->assertSee('config[melli][terminal_id]', false);
+        $createRes->assertSee('config[melli][transaction_key]', false);
+        $createRes->assertSee('pg-toggle-secret', false);
+
+        $gw = PaymentGateway::create([
+            'name' => 'ملی نمایش',
+            'driver' => PaymentGateway::DRIVER_MELLI,
+            'config' => [
+                'merchant_id' => '000000140224193',
+                'terminal_id' => '24001234',
+                'transaction_key' => base64_encode(str_repeat('B', 24)),
+                'sandbox' => false,
+            ],
+            'is_active' => true,
+            'is_default' => false,
+            'sort_order' => 2,
+        ]);
+
+        $indexRes = $this->get(route('admin.payment-gateways.index'));
+        $indexRes->assertOk();
+        $indexRes->assertSee('ملی نمایش');
+        $indexRes->assertSee('بانک ملی (سداد)');
+
+        $editRes = $this->get(route('admin.payment-gateways.edit', $gw));
+        $editRes->assertOk();
+        $editRes->assertSee('000000140224193');
+        $editRes->assertSee('24001234');
+    }
 }

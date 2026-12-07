@@ -5,6 +5,7 @@ use App\Models\Theme;
 use App\Models\ThemeLicense;
 use App\Models\ThemeMarketplace;
 use App\Models\ThemePurchaseOrder;
+use App\Services\Payment\PaymentCallbackParser;
 use App\Services\Payment\PaymentGatewayFactory;
 use App\Services\Payment\PaymentGatewayResolver;
 use App\Services\PublishedThemeAssignmentService;
@@ -44,28 +45,18 @@ class ThemeMarketplacePaymentController extends Controller
             $gateway = $this->gatewayResolver->resolveForSite($purchaseOrder->site_id);
         }
 
-        $authority = null;
-        $orderId   = null;
+        $parsed = PaymentCallbackParser::parse($request, $gateway->name());
 
-        if ($gateway->name() === 'idpay') {
-            $status   = $request->query('status') ?? $request->input('status');
-            $authority = $request->query('id') ?? $request->input('id');
-            $orderId   = $request->query('order_id') ?? $request->input('order_id');
-
-            if ((int) $status !== 100 || empty($authority)) {
-                $purchaseOrder->update(['status' => ThemePurchaseOrder::STATUS_FAILED]);
-                return $this->redirectBack($purchaseOrder, false, 'پرداخت لغو یا ناموفق بود.');
-            }
-        } else {
-            // zarinpal
-            $authority = $request->query('Authority');
-            $status    = $request->query('Status');
-
-            if ($status !== 'OK' || empty($authority)) {
-                $purchaseOrder->update(['status' => ThemePurchaseOrder::STATUS_CANCELLED]);
-                return $this->redirectBack($purchaseOrder, false, 'پرداخت لغو شد.');
-            }
+        if (!$parsed['ok']) {
+            $statusValue = $gateway->name() === 'zarinpal'
+                ? ThemePurchaseOrder::STATUS_CANCELLED
+                : ThemePurchaseOrder::STATUS_FAILED;
+            $purchaseOrder->update(['status' => $statusValue]);
+            return $this->redirectBack($purchaseOrder, false, $parsed['error'] ?? 'پرداخت لغو یا ناموفق بود.');
         }
+
+        $authority = (string) $parsed['authority'];
+        $orderId = $parsed['order_id'];
 
         $verify = $gateway->verify($authority, $purchaseOrder->amount_rial, $orderId);
 

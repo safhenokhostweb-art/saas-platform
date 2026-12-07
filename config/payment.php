@@ -7,7 +7,7 @@ return [
     | درگاه پرداخت پیش‌فرض
     |--------------------------------------------------------------------------
     |
-    | مقدار: zarinpal (فعلاً تنها درگاه پشتیبانی‌شده)
+    | مقدار: zarinpal | idpay | melli
     | برای افزودن درگاه جدید: کلاس را در gateways ثبت و این مقدار را تغییر دهید.
     |
     */
@@ -23,6 +23,8 @@ return [
     */
     'gateways' => [
         'zarinpal' => \App\Services\Payment\ZarinpalGateway::class,
+        'idpay' => \App\Services\Payment\IdpayGateway::class,
+        'melli' => \App\Services\Payment\MelliGateway::class,
     ],
 
 ];
