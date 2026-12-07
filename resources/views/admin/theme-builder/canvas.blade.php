@@ -1063,18 +1063,26 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                     </div>
 
                     {{-- ── ADVANCED TAB ───────────────────────────────────────── --}}
-                    <div x-show="selectedTab === 'advanced'" class="px-4 py-4 space-y-5">
-                        <div data-inspector-group="advanced" data-inspector-field="customClass">
-                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">کلاس CSS سفارشی</label>
-                            <input type="text"
-                                :value="selectedBlock?.style?.customClass ?? ''"
-                                @input.debounce.300ms="updateStyle('customClass', $event.target.value)"
-                                placeholder="مثال: my-hero featured-section"
-                                class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300 font-mono">
+                    <div x-show="selectedTab === 'advanced'" class="px-4 py-4 space-y-3">
+                        <div class="rounded-lg border border-slate-200 overflow-hidden" data-inspector-group="advanced" data-inspector-field="customClass">
+                            <button type="button" @click="toggleInspectorGroup('__adv_custom_css')" class="w-full flex items-center justify-between px-3 py-2 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 text-right" :aria-expanded="isInspectorGroupOpen('__adv_custom_css') ? 'true' : 'false'">
+                                <span>کلاس CSS سفارشی</span>
+                                <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="isInspectorGroupOpen('__adv_custom_css') ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="isInspectorGroupOpen('__adv_custom_css')" class="p-3 border-t border-slate-100">
+                                <input type="text"
+                                    :value="selectedBlock?.style?.customClass ?? ''"
+                                    @input.debounce.300ms="updateStyle('customClass', $event.target.value)"
+                                    placeholder="مثال: my-hero featured-section"
+                                    class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300 font-mono">
+                            </div>
                         </div>
-                        <div data-inspector-group="visibility">
-                            <label class="block text-xs font-semibold text-slate-600 mb-2">نمایش در دستگاه‌ها</label>
-                            <div class="space-y-2">
+                        <div class="rounded-lg border border-slate-200 overflow-hidden" data-inspector-group="visibility">
+                            <button type="button" @click="toggleInspectorGroup('__adv_visibility')" class="w-full flex items-center justify-between px-3 py-2 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 text-right" :aria-expanded="isInspectorGroupOpen('__adv_visibility') ? 'true' : 'false'">
+                                <span>نمایش در دستگاه‌ها</span>
+                                <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="isInspectorGroupOpen('__adv_visibility') ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="isInspectorGroupOpen('__adv_visibility')" class="p-3 border-t border-slate-100 space-y-2">
                                 <label class="flex items-center gap-2.5 cursor-pointer" data-inspector-field="hideDesktop">
                                     <input type="checkbox" :checked="selectedBlock?.style?.hideDesktop" @change="updateStyle('hideDesktop', $event.target.checked || '')" class="rounded text-indigo-600">
                                     <span class="text-xs text-slate-700">پنهان در دسکتاپ</span>
@@ -1089,27 +1097,32 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                 </label>
                             </div>
                         </div>
-                        <div data-inspector-group="animation" data-inspector-field="animation">
-                            <label class="block text-xs font-semibold text-slate-600 mb-1.5">انیمیشن ورود</label>
-                            <select :value="selectedBlock?.style?.animation ?? 'none'"
-                                @change="updateStyle('animation', $event.target.value === 'none' ? '' : $event.target.value)"
-                                class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300 mb-2">
-                                <option value="none">بدون انیمیشن</option>
-                                <option value="fade-in">محو شدن (Fade In)</option>
-                                <option value="slide-up">از پایین (Slide Up)</option>
-                                <option value="slide-right">از راست (Slide Right)</option>
-                                <option value="zoom-in">بزرگ‌شدن (Zoom In)</option>
-                                <option value="bounce-in">جهش (Bounce In)</option>
-                            </select>
-                            <template x-if="selectedBlock?.style?.animation && selectedBlock.style.animation !== 'none'">
-                                <div data-inspector-field="animationDuration">
-                                    <label class="block text-[10px] text-slate-500 mb-1">مدت زمان انیمیشن (ms)</label>
-                                    <input type="number" min="200" max="3000" step="100"
-                                        :value="selectedBlock?.style?.animationDuration ?? 600"
-                                        @input.debounce.300ms="updateStyle('animationDuration', Number($event.target.value))"
-                                        class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300">
-                                </div>
-                            </template>
+                        <div class="rounded-lg border border-slate-200 overflow-hidden" data-inspector-group="animation" data-inspector-field="animation">
+                            <button type="button" @click="toggleInspectorGroup('__adv_animation')" class="w-full flex items-center justify-between px-3 py-2 bg-slate-50 text-xs font-bold text-slate-700 hover:bg-slate-100 text-right" :aria-expanded="isInspectorGroupOpen('__adv_animation') ? 'true' : 'false'">
+                                <span>انیمیشن ورود</span>
+                                <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-400 transition-transform" :class="isInspectorGroupOpen('__adv_animation') ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                            </button>
+                            <div x-show="isInspectorGroupOpen('__adv_animation')" class="p-3 border-t border-slate-100 space-y-2">
+                                <select :value="selectedBlock?.style?.animation ?? 'none'"
+                                    @change="updateStyle('animation', $event.target.value === 'none' ? '' : $event.target.value)"
+                                    class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                                    <option value="none">بدون انیمیشن</option>
+                                    <option value="fade-in">محو شدن (Fade In)</option>
+                                    <option value="slide-up">از پایین (Slide Up)</option>
+                                    <option value="slide-right">از راست (Slide Right)</option>
+                                    <option value="zoom-in">بزرگ‌شدن (Zoom In)</option>
+                                    <option value="bounce-in">جهش (Bounce In)</option>
+                                </select>
+                                <template x-if="selectedBlock?.style?.animation && selectedBlock.style.animation !== 'none'">
+                                    <div data-inspector-field="animationDuration">
+                                        <label class="block text-[10px] text-slate-500 mb-1">مدت زمان انیمیشن (ms)</label>
+                                        <input type="number" min="200" max="3000" step="100"
+                                            :value="selectedBlock?.style?.animationDuration ?? 600"
+                                            @input.debounce.300ms="updateStyle('animationDuration', Number($event.target.value))"
+                                            class="w-full text-xs px-2 py-1.5 rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-300">
+                                    </div>
+                                </template>
+                            </div>
                         </div>
                     </div>
 
@@ -1132,8 +1145,12 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                      where it first appears, so a widget organises its own
                                      Inspector without editor changes. --}}
                                 <template x-if="fieldGroupStart(propKey)">
-                                    <p class="mt-2 mb-3 pb-1 border-b border-slate-100 text-xs font-bold tracking-wide text-indigo-700" x-text="schemaDef.group" :data-testid="'tb-field-group-' + propKey" :data-inspector-group="schemaDef.group || ''"></p>
+                                    <button type="button" @click="toggleInspectorGroup(schemaDef.group)" class="w-full flex items-center justify-between mt-2 mb-3 pb-1 border-b border-slate-100 text-xs font-bold tracking-wide text-indigo-700 hover:text-indigo-900 text-right" :data-testid="'tb-field-group-' + propKey" :data-inspector-group="schemaDef.group || ''" :aria-expanded="isInspectorGroupOpen(schemaDef.group) ? 'true' : 'false'">
+                                        <span x-text="schemaDef.group"></span>
+                                        <svg aria-hidden="true" class="w-3.5 h-3.5 text-slate-400 transition-transform shrink-0" :class="isInspectorGroupOpen(schemaDef.group) ? 'rotate-180' : ''" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+                                    </button>
                                 </template>
+                                <div x-show="!schemaDef.group || isInspectorGroupOpen(schemaDef.group)">
                                 {{-- ADR-082: Normal / Hover / Active above a state_group --}}
                                 <template x-if="fieldStateStart(propKey)">
                                     @include('theme-runtime::canvas.control-states')
@@ -1415,6 +1432,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                         </template>
                                     </div>
                                 </template>
+                                </div>
                             </div>
                         </template>
 
@@ -2249,7 +2267,32 @@ function themeCanvas() {
         navigator:      null,
         historyVersion: 0,
         // TB3-05: style panel sections (open/closed)
-        styleSection: { typography: true, colors: true, spacing: false, border: false, shadow: false },
+        styleSection: { typography: false, colors: false, spacing: false, border: false, shadow: false, opacity: false },
+        openInspectorGroups: {},
+        isInspectorGroupOpen(groupName) {
+            if (!groupName) return true;
+            return this.openInspectorGroups[groupName] === true;
+        },
+        toggleInspectorGroup(groupName) {
+            if (!groupName) return;
+            this.openInspectorGroups = {
+                ...this.openInspectorGroups,
+                [groupName]: this.openInspectorGroups[groupName] !== true,
+            };
+        },
+        openInspectorGroup(groupName) {
+            if (!groupName) return;
+            if (this.openInspectorGroups[groupName] !== true) {
+                this.openInspectorGroups = {
+                    ...this.openInspectorGroups,
+                    [groupName]: true,
+                };
+            }
+        },
+        resetInspectorAccordions() {
+            this.openInspectorGroups = {};
+            this.styleSection = { typography: false, colors: false, spacing: false, border: false, shadow: false, opacity: false };
+        },
         // TB3-04: inline edit auto-save
         inlineAutoSaveTimer: null,
         // TB3-07: media manager
@@ -2513,6 +2556,9 @@ function themeCanvas() {
             const isSameBlock = path && this.selectedPath && path.join(',') === this.selectedPath.join(',');
             const selected = CanvasIdentity.nodeAtPath(this.blocks, path);
             this.documentState?.select(selected?.id ?? null, this.blocks);
+            if (!isSameBlock) {
+                this.resetInspectorAccordions();
+            }
             if (!preserveTab && !isSameBlock) {
                 this.selectedTab = 'content';
             }
@@ -2711,6 +2757,7 @@ function themeCanvas() {
                 'curved_badge': { content: 'curved_badge_text', style: 'curved_topbar_social_bg', advanced: 'curved_badge_url' },
                 'curved_menu_start': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
                 'curved_menu_end': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
+                'mobile_bottom_bar': { content: 'mobile_bottom_bar_items', style: 'mobile_bottom_bar_bg', advanced: 'mobile_bottom_bar_safe_area', altContent: 'mobile_bottom_bar_enable' },
                 // ADR-091: the header's own surface opens Transitions & Scroll
                 // Motion directly; the blockDblClicked handler selects the
                 // Style tab for this target so the transition field resolves.
@@ -2735,6 +2782,10 @@ function themeCanvas() {
                 this.selectedTab = 'content';
             }
 
+            const targetGroup = this.selectedSchema?.[targetField]?.group || this.selectedSchema?.[altField]?.group;
+            if (targetGroup) {
+                this.openInspectorGroup(targetGroup);
+            }
             if (this.styleSection) {
                 const styleSectionMap = {
                     'fontSize': 'typography', 'fontWeight': 'typography', 'lineHeight': 'typography',

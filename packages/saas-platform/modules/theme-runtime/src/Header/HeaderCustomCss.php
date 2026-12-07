@@ -39,6 +39,37 @@ final class HeaderCustomCss
      */
     public static function render(string $rootId, mixed $css): string
     {
+        return self::renderScoped($rootId, $css, self::rootAttr($rootId), '--tb-hdr-custom-css:1;', 'tb-hdr-' . $rootId . '-');
+    }
+
+    /**
+     * Scoped <style> tag for the mobile bottom bar, isolated to its own #barId.
+     * Selectors targeting `.tb-mobile-bottom-bar` rewrite to `#barId` so authored
+     * rules apply to the bar without leaking to the header or other sections.
+     */
+    public static function renderForMobileBottomBar(string $barId, mixed $css): string
+    {
+        return self::renderScoped(
+            $barId,
+            $css,
+            'data-tb-mbb-css="' . $barId . '"',
+            '--tb-mbb-custom-css:1;',
+            'tb-mbb-' . $barId . '-',
+            ['nav.tb-mobile-bottom-bar', '.tb-mobile-bottom-bar']
+        );
+    }
+
+    /**
+     * @param list<string> $selfClasses
+     */
+    private static function renderScoped(
+        string $rootId,
+        mixed $css,
+        string $attr,
+        string $flagDeclaration,
+        string $keyframePrefix,
+        array $selfClasses = []
+    ): string {
         if (!is_string($css) || trim($css) === '') {
             return '';
         }
@@ -49,12 +80,12 @@ final class HeaderCustomCss
         if ($clean === '') {
             return '';
         }
-        $clean = self::namespaceKeyframes($clean, $rootId);
-        $scoped = self::scope($clean, '#' . $rootId);
+        $clean = self::namespaceKeyframes($clean, $keyframePrefix);
+        $scoped = self::scope($clean, '#' . $rootId, $selfClasses);
         if (trim($scoped) === '') {
             return '';
         }
-        return '<style ' . self::rootAttr($rootId) . '>#' . $rootId . '{--tb-hdr-custom-css:1;}' . $scoped . '</style>';
+        return '<style ' . $attr . '>#' . $rootId . '{' . $flagDeclaration . '}' . $scoped . '</style>';
     }
 
     public static function sanitize(string $css): string
@@ -72,13 +103,12 @@ final class HeaderCustomCss
         return trim($css);
     }
 
-    /** Prefix every @keyframes name and its animation references with the root id. */
-    private static function namespaceKeyframes(string $css, string $rootId): string
+    /** Prefix every @keyframes name and its animation references with the given prefix. */
+    private static function namespaceKeyframes(string $css, string $prefix): string
     {
         if (preg_match_all('/@(?:-webkit-)?keyframes\s+([A-Za-z_][\w-]*)/i', $css, $m) === 0) {
             return $css;
         }
-        $prefix = 'tb-hdr-' . $rootId . '-';
         $names = array_values(array_unique($m[1]));
         foreach ($names as $name) {
             $css = (string) preg_replace('/@((?:-webkit-)?keyframes\s+)' . preg_quote($name, '/') . '\b/', '@$1' . $prefix . $name, $css);
@@ -98,7 +128,10 @@ final class HeaderCustomCss
         return $css;
     }
 
-    private static function scope(string $css, string $scope): string
+    /**
+     * @param list<string> $selfClasses
+     */
+    private static function scope(string $css, string $scope, array $selfClasses = []): string
     {
         $out = '';
         $i = 0;
@@ -135,7 +168,7 @@ final class HeaderCustomCss
                 if ($name === 'theme') {
                     $out .= $scope . '{' . $body . '}';
                 } elseif (in_array($name, ['media', 'supports', 'layer', 'container', 'scope'], true)) {
-                    $out .= $prelude . '{' . self::scope($body, $scope) . '}';
+                    $out .= $prelude . '{' . self::scope($body, $scope, $selfClasses) . '}';
                 } elseif ($name === 'keyframes' || $name === '-webkit-keyframes' || $name === 'page') {
                     $out .= $prelude . '{' . $body . '}';
                 }
@@ -143,7 +176,7 @@ final class HeaderCustomCss
             }
             $selectors = [];
             foreach (explode(',', $prelude) as $selector) {
-                $mapped = self::scopeSelector(trim($selector), $scope);
+                $mapped = self::scopeSelector(trim($selector), $scope, $selfClasses);
                 if ($mapped !== null) {
                     $selectors[] = $mapped;
                 }
@@ -156,8 +189,12 @@ final class HeaderCustomCss
         return $out;
     }
 
-    /** One selector, scoped under #root, or null when it targets the page shell. */
-    private static function scopeSelector(string $selector, string $scope): ?string
+    /**
+     * One selector, scoped under #root, or null when it targets the page shell.
+     *
+     * @param list<string> $selfClasses
+     */
+    private static function scopeSelector(string $selector, string $scope, array $selfClasses = []): ?string
     {
         if ($selector === '' || str_contains($selector, '{') || str_contains($selector, '}')) {
             return null;
@@ -170,6 +207,12 @@ final class HeaderCustomCss
         }
         if (str_contains($selector, ':root')) {
             return null;
+        }
+        foreach ($selfClasses as $selfClass) {
+            if ($selfClass !== '' && preg_match('/^' . preg_quote($selfClass, '/') . '(?=$|[\s.:\[>+~])/', $selector) === 1) {
+                $prefix = str_starts_with($selfClass, 'nav.') ? 'nav' . $scope : $scope;
+                return $prefix . substr($selector, strlen($selfClass));
+            }
         }
         // A selector with no element (e.g. * or .class) is scoped as a descendant.
         return $scope . ' ' . $selector;

@@ -320,6 +320,7 @@ final class SharedHeaderSchema
             'mobile_bottom_bar_safe_area' => ['type' => 'boolean', 'label' => 'احترام به Safe Area (نوار_home/گیز موبایل)', 'default' => true, 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
             'mobile_bottom_bar_z_index' => ['type' => 'number', 'label' => 'زایندکس (z-index)', 'default' => 1000, 'min' => 100, 'max' => 9999, 'step' => 1, 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
             'mobile_bottom_bar_smart' => ['type' => 'boolean', 'label' => 'پنهان در اسکرول پایین، آشکار در اسکرول بالا', 'default' => false, 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
+            'mobile_bottom_bar_custom_css' => ['type' => 'textarea', 'label' => 'CSS سفارشی نوار پایین موبایل', 'default' => '', 'panel' => 'advanced', 'group' => 'نوار پایین موبایل', 'condition' => ['mobile_bottom_bar_enable' => true]],
 
             // ─── Curved Skin Scoped Content (ADR-091) ─────────────────────────────────
             'curved_show_badge'  => ['type' => 'boolean', 'label' => 'نمایش نشانگر ویژه هدر', 'default' => true, 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],

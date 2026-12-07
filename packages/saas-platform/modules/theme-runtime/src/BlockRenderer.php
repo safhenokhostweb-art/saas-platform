@@ -5635,7 +5635,7 @@ class BlockRenderer
             : '';
 
         // Mobile Bottom Bar
-        $mobileBottomBarHtml = $this->renderMobileBottomBar($props, $safeId, $resolvedHeader);
+        $mobileBottomBarHtml = $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
 
         if ($isCurved) {
             $curvedBody = $this->renderCurvedNavHeaderBody(
@@ -5911,7 +5911,7 @@ class BlockRenderer
      * @param array<string, mixed> $resolvedHeader
      * @return string
      */
-    private function renderMobileBottomBar(array $props, string $safeId, array $resolvedHeader): string
+    private function renderMobileBottomBar(array $props, string $safeId, array $resolvedHeader, ?string $blockId = null): string
     {
         $enable = $this->flag($props['mobile_bottom_bar_enable'] ?? false);
         if (!$enable) {
@@ -6077,7 +6077,11 @@ class BlockRenderer
             return '';
         }
 
-        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($safeId) . '" data-tb-block-type="nav_header_mobile_bottom_bar" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
+        $dataBlockId = $blockId !== null && $blockId !== '' ? $blockId : $safeId;
+        $mbbCustomCssStyle = Header\HeaderCustomCss::renderForMobileBottomBar($barId, $props['mobile_bottom_bar_custom_css'] ?? '');
+
+        return '<nav id="' . $this->escapeAttr($barId) . '" class="tb-mobile-bottom-bar' . $positionClass . $safeAreaClass . '"' . $styleAttr . $smartAttr . ' role="navigation" aria-label="نوار دسترسی سریع موبایل" data-tb-block-id="' . $this->escapeAttr($dataBlockId) . '" data-tb-block-type="nav_header_mobile_bottom_bar" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
+            . $mbbCustomCssStyle
             . '<div class="tb-mobile-bottom-bar-inner">' . $itemsHtml . '</div>'
             . '</nav>';
     }

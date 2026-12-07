@@ -327,7 +327,10 @@
   function initMobileBottomBar(block) {
     if (block.dataset.tbMbbInit) return;
     block.dataset.tbMbbInit = '1';
-    const mbb = block.querySelector('.tb-mobile-bottom-bar');
+    const blockId = block.getAttribute('data-tb-block-id') || '';
+    const mbb = block.querySelector('.tb-mobile-bottom-bar')
+      || (blockId ? document.querySelector('.tb-mobile-bottom-bar[data-tb-block-id="' + CSS.escape(blockId) + '"]') : null)
+      || document.querySelector('.tb-mobile-bottom-bar');
     if (!mbb) return;
     const items = mbb.querySelectorAll('.tb-mbb-item[href]');
     if (!items.length) return;
@@ -335,6 +338,15 @@
     // Set active state based on current URL on init and on navigation
     function updateActiveState() {
       const here = location.pathname.replace(/\/+$/, '') || '/';
+      const hasMatch = Array.from(items).some((item) => {
+        try {
+          const u = new URL(item.getAttribute('href') || '', location.href);
+          return u.origin === location.origin && (u.pathname.replace(/\/+$/, '') || '/') === here;
+        } catch (e) {
+          return false;
+        }
+      });
+      if (!hasMatch && root !== root.parent) return;
       items.forEach((item) => {
         try {
           const u = new URL(item.getAttribute('href') || '', location.href);

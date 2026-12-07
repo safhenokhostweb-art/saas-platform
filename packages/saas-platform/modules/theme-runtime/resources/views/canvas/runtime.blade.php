@@ -180,12 +180,13 @@
     // Assets that travel with the root on a live update: styles and
     // stylesheets (a <script> parsed from a template would never run).
     function isStyleAsset(el) { return tagOf(el) === 'STYLE' || (tagOf(el) === 'LINK' && el.getAttribute('rel') === 'stylesheet'); }
+    function isMbbSibling(el) { return !!(el && el.classList && el.classList.contains('tb-mobile-bottom-bar')); }
 
     function replaceNode(blockId, html) {
         if (typeof blockId !== 'string' || typeof html !== 'string') return null;
         const selector = '[data-tb-block-id="' + CSS.escape(blockId) + '"]';
         const hooked = Array.from(document.querySelectorAll(selector));
-        const current = hooked.find((el) => !isAsset(el)) || hooked[0];
+        const current = hooked.find((el) => !isAsset(el) && !isMbbSibling(el)) || hooked.find((el) => !isAsset(el)) || hooked[0];
         if (!current) return null;
         const template = document.createElement('template');
         template.innerHTML = html.trim();
@@ -193,14 +194,22 @@
         const nodes = content.children ? Array.from(content.children) : (content.firstElementChild ? [content.firstElementChild] : []);
         // The root is the first rendered element carrying the block id, not
         // simply the first element (which may be the block's own <style>).
-        const replacement = nodes.find((el) => !isAsset(el) && el.getAttribute('data-tb-block-id') === blockId) || null;
+        const replacement = nodes.find((el) => !isAsset(el) && !isMbbSibling(el) && el.getAttribute('data-tb-block-id') === blockId)
+            || nodes.find((el) => !isAsset(el) && el.getAttribute('data-tb-block-id') === blockId)
+            || null;
         if (!replacement) return null;
         const at = nodes.indexOf(replacement);
         const leading = nodes.slice(0, at).filter(isStyleAsset);
         const trailing = nodes.slice(at + 1).filter(isStyleAsset);
+        const trailingMbb = nodes.slice(at + 1).filter(isMbbSibling);
         const selected = current.classList.contains('tb-selected');
         const scroll = { x: window.scrollX, y: window.scrollY };
         lifecycle('destroy', current, { blockId });
+        const staleBars = Array.from(document.querySelectorAll('.tb-mobile-bottom-bar[data-tb-block-id="' + CSS.escape(blockId) + '"]'));
+        const staleBarAnchor = staleBars.find((el) => el !== current && !current.contains(el)) || null;
+        const staleBarParent = staleBarAnchor ? staleBarAnchor.parentNode : null;
+        const staleBarNext = staleBarAnchor ? staleBarAnchor.nextSibling : null;
+        staleBars.forEach((el) => { if (el !== current && el.parentNode) el.parentNode.removeChild(el); });
         if (leading.length || trailing.length) {
             // Retire the block's previous assets: the ones an earlier live
             // update tagged, else the untagged run the server rendered right
@@ -221,6 +230,20 @@
         current.replaceWith(replacement);
         let anchor = replacement;
         trailing.forEach((el) => { el.setAttribute('data-tb-block-asset', blockId); anchor.after(el); anchor = el; });
+        trailingMbb.forEach((el) => {
+            if (staleBarParent && staleBarParent.isConnected && !replacement.closest('.canvas-site-header')?.contains(staleBarParent)) {
+                staleBarParent.insertBefore(el, staleBarNext && staleBarNext.parentNode === staleBarParent ? staleBarNext : null);
+            } else if (replacement.closest('.canvas-site-header')) {
+                replacement.closest('.canvas-site-header').after(el);
+            } else {
+                anchor.after(el);
+                anchor = el;
+            }
+        });
+        const embeddedMbb = replacement.querySelector('.tb-mobile-bottom-bar[data-tb-block-id="' + CSS.escape(blockId) + '"]');
+        if (embeddedMbb && replacement.closest('.canvas-site-header')) {
+            replacement.closest('.canvas-site-header').after(embeddedMbb);
+        }
         if (selected) replacement.classList.add('tb-selected');
         lifecycle('update', replacement, { blockId });
         window.scrollTo(scroll.x, scroll.y);

@@ -212,7 +212,7 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame([
             'topbar_hide_mobile', 'search_scope',
             // Mobile Bottom Bar (advanced panel)
-            'mobile_bottom_bar_safe_area', 'mobile_bottom_bar_z_index', 'mobile_bottom_bar_smart',
+            'mobile_bottom_bar_safe_area', 'mobile_bottom_bar_z_index', 'mobile_bottom_bar_smart', 'mobile_bottom_bar_custom_css',
             'sticky', 'sticky_hide_on_scroll',
             'sticky_devices', 'sticky_offset', 'scroll_threshold', 'sticky_shrink',
             'z_index', 'transparent_over_hero', 'transparent_text_color',
@@ -248,6 +248,7 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_position']['condition']);
         $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_bg']['condition']);
         $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_safe_area']['condition']);
+        $this->assertSame(['mobile_bottom_bar_enable' => true], $schema['mobile_bottom_bar_custom_css']['condition']);
         $this->assertSame(['range', 'px'], [$schema['logo_height']['type'], $schema['logo_height']['unit']]);
     }
 

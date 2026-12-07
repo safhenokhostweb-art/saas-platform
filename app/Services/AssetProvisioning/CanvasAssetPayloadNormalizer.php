@@ -583,7 +583,7 @@ class CanvasAssetPayloadNormalizer
                 // Authored CSS, SVGs, and rich HTML are code, not prose: cleaning or
                 // truncating them at the text limit would silently break the
                 // 1:1 fidelity the HTML adapter promised.
-                if ($key === 'custom_css') {
+                if ($key === 'custom_css' || $key === 'mobile_bottom_bar_custom_css') {
                     $clean[$key] = mb_substr($value, 0, 200000);
                     continue;
                 }

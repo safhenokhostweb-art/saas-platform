@@ -108,6 +108,20 @@ class HeaderDoubleClickInspectorTest extends TestCase
         $this->assertStringContainsString("targetEl.getAttribute('data-inspector-section')", $preview);
     }
 
+    public function test_all_inspector_accordions_start_collapsed_and_reset_on_block_change(): void
+    {
+        $editor = $this->editor();
+
+        $this->assertStringContainsString('styleSection: { typography: false, colors: false, spacing: false, border: false, shadow: false, opacity: false }', $editor);
+        $this->assertStringContainsString('openInspectorGroups: {}', $editor);
+        $this->assertStringContainsString('return this.openInspectorGroups[groupName] === true;', $editor);
+        $this->assertStringContainsString('this.resetInspectorAccordions();', $editor);
+        $this->assertStringContainsString('this.openInspectorGroup(targetGroup);', $editor);
+        $this->assertStringContainsString("toggleInspectorGroup('__adv_custom_css')", $editor);
+        $this->assertStringContainsString("toggleInspectorGroup('__adv_visibility')", $editor);
+        $this->assertStringContainsString("toggleInspectorGroup('__adv_animation')", $editor);
+    }
+
     private function editor(): string
     {
         return (string) file_get_contents(resource_path('views/admin/theme-builder/canvas.blade.php'));
