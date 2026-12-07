@@ -1290,7 +1290,10 @@ class TailwindCssTokenCompiler
 
             $targetsContainer = false;
             foreach (explode(',', $prelude) as $sel) {
-                if ($this->isHeaderOrNavContainerSelector(trim($sel)) || preg_match('/\.(?:nav|menu|header)(?:[-_][a-z0-9-]+)*$/i', trim($sel))) {
+                $trimmedSel = trim($sel);
+                if ($this->isHeaderOrNavContainerSelector($trimmedSel)
+                    || preg_match('/(?:^|\s)(?:nav|ul|ol|li)$/i', $trimmedSel)
+                    || preg_match('/\.(?:nav|menu|header|mm-nav|mm-list|mm-links)(?:[-_][a-z0-9-]+)*$/i', $trimmedSel)) {
                     $targetsContainer = true;
                     break;
                 }

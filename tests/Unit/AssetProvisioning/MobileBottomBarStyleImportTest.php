@@ -136,4 +136,74 @@ HTML;
         $this->assertArrayNotHasKey('bg_color', $mbbOnly);
         $this->assertArrayNotHasKey('mobile_bottom_bar_items', $mbbOnly);
     }
+
+    public function test_megamenu_header_mm12_preserves_columns_without_flattening_sublinks_before_save(): void
+    {
+        /** @var HtmlTailwindToCanvasAdapter $adapter */
+        $adapter = app(HtmlTailwindToCanvasAdapter::class);
+        /** @var \App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer $normalizer */
+        $normalizer = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class);
+
+        $mm12Html = <<<'HTML'
+<header class="mm-12 bg-white text-slate-900 h-20">
+    <a href="/" class="mm-brand">پلتفرم صفحه‌نخست</a>
+    <nav class="mm-nav">
+        <ul class="mm-list">
+            <li class="mm-item">
+                <button type="button" class="mm-trigger">محصولات</button>
+                <div class="mm-panel bg-slate-50 border-slate-200">
+                    <div class="mm-col">
+                        <h4>فروشگاه‌ساز</h4>
+                        <a href="/shop-builder">ساخت فروشگاه</a>
+                        <a href="/payments">درگاه پرداخت</a>
+                        <a href="/shipping">ارسال کالا</a>
+                    </div>
+                    <div class="mm-col">
+                        <h4>امکانات</h4>
+                        <a href="/seo">سئو حرفه‌ای</a>
+                        <a href="/analytics">تحلیل آمار</a>
+                    </div>
+                </div>
+            </li>
+            <li class="mm-item"><a href="/pricing">تعرفه‌ها</a></li>
+            <li class="mm-item"><a href="/contact">تماس با ما</a></li>
+        </ul>
+    </nav>
+    <a href="/start" class="btn bg-indigo-600 text-white">شروع رایگان</a>
+</header>
+<style>
+.mm-12 nav { position: fixed; width: 100%; }
+.mm-12 ul { display: block; }
+.mm-12 .mm-panel { background: #f8fafc; }
+</style>
+HTML;
+
+        $converted = $adapter->convert(['kind' => 'header', 'html' => $mm12Html]);
+        $props = $converted['blocks'][0]['props'];
+
+        // Top-level nav_links has ONLY the 3 top items, not the 5 sub-links inside .mm-panel
+        $this->assertCount(3, $props['nav_links']);
+        $this->assertSame('محصولات', $props['nav_links'][0]['label']);
+        $this->assertTrue($props['nav_links'][0]['mega_enabled']);
+        $this->assertCount(2, $props['nav_links'][0]['mega_columns']);
+        $this->assertSame('فروشگاه‌ساز', $props['nav_links'][0]['mega_columns'][0]['title']);
+        $this->assertCount(3, $props['nav_links'][0]['mega_columns'][0]['items']);
+
+        // Trigger button did NOT leak into CTA
+        $this->assertSame('شروع رایگان', $props['cta_text']);
+
+        // Before-save livePreview normalization preserves mega_enabled and mega_columns
+        $normalized = $normalizer->normalize($converted['blocks'], 'header');
+        $normProps = $normalized['blocks'][0]['props'];
+        $this->assertCount(3, $normProps['nav_links']);
+        $this->assertTrue($normProps['nav_links'][0]['mega_enabled']);
+        $this->assertCount(2, $normProps['nav_links'][0]['mega_columns']);
+
+        // BlockRenderer renders native Canvas megamenu structure
+        $renderer = app(\SaaSPlatform\ThemeRuntime\BlockRenderer::class);
+        $rendered = $renderer->renderBlock($normalized['blocks'][0], 0);
+        $this->assertStringContainsString('tb-mega-menu-item', $rendered);
+        $this->assertStringContainsString('tb-mega-menu-panel', $rendered);
+        $this->assertStringContainsString('فروشگاه‌ساز', $rendered);
+    }
 }

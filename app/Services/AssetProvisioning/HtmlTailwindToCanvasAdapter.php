@@ -251,13 +251,13 @@ class HtmlTailwindToCanvasAdapter
             // 2) Brand / Logo (first brand link/box outside <ul>/<nav> links)
             $brand = $this->extractHeaderBrand($xpath, $root, $claimedNodes, $themeTokens);
 
-            // 3) Trailing CTAs & Search (outside <ul>, separated from brand & nav)
-            $search = $this->extractHeaderSearch($xpath, $root, $claimedNodes);
-            $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens);
-
-            // 4) Navigation links strictly from <ul> or non-claimed <nav> links
+            // 3) Navigation links (including megamenu triggers & columns) before trailing actions
             $navLinks = $this->extractHeaderNavLinks($xpath, $root, $claimedNodes);
             $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens);
+
+            // 4) Trailing CTAs & Search (outside <ul>/megamenu, separated from brand & nav)
+            $search = $this->extractHeaderSearch($xpath, $root, $claimedNodes);
+            $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens);
 
             // 5) Platform assets always default to RTL; user may override in Canvas inspector.
             $direction = 'rtl';
@@ -461,6 +461,18 @@ class HtmlTailwindToCanvasAdapter
                 $props['cta2_text_color'] = $secondary['text_color'];
                 $props['cta2_border_color'] = $secondary['border_color'];
                 $props['cta2_hover_bg_color'] = $secondary['hover_bg_color'];
+            }
+
+            $megaCount = count(array_filter($navLinks, static fn (array $l): bool => ! empty($l['mega_enabled'])));
+            if ($megaCount > 0) {
+                $props['mega_layout'] = 'mega-columns';
+                $megaStyle = $this->extractMegaPanelStyle($xpath, $root, $themeTokens);
+                foreach ($megaStyle as $mk => $mv) {
+                    if ($mv !== null && $mv !== '') {
+                        $props[$mk] = $mv;
+                    }
+                }
+                $warnings[] = sprintf('%d آیتم مگامنو با ساختار ستون‌بندی استخراج شد.', $megaCount);
             }
 
             if ($navLinks === []) {
@@ -1272,55 +1284,327 @@ class HtmlTailwindToCanvasAdapter
         $items = [];
         $seen = [];
 
-        // Priority 1: links inside <ul> elements within header (never inside footer/promo)
-        $linkNodes = $xpath->query('.//ul//a[@href]', $root);
-        // Priority 2: links inside <nav> if no <ul> was used
-        if ($linkNodes === false || $linkNodes->length === 0) {
-            $linkNodes = $xpath->query('.//nav//a[@href]', $root);
-        }
-
-        if ($linkNodes === false) {
+        if (! $root instanceof DOMElement) {
             return [];
         }
 
-        foreach ($linkNodes as $link) {
-            if (! $link instanceof DOMElement || $claimed->contains($link)) {
-                continue;
-            }
-            if ($this->hasAnyClass($this->classTokens($link), ['btn', 'button', 'cta'])) {
-                continue;
-            }
-            $label = $this->textWithoutSvgOrHidden($link, 60);
-            if ($label === '') {
-                continue;
-            }
-            $url = $this->sanitizer->sanitizeUrl($link->getAttribute('href'), '#');
-            $dedupe = mb_strtolower($label) . '|' . $url;
-            if (isset($seen[$dedupe])) {
-                continue;
-            }
-            $seen[$dedupe] = true;
+        // Priority 1: top-level <li> items inside top-level <ul> elements (supports both <a> and <button> triggers, and extracts child/linked megamenu panels without flattening sub-links)
+        $topListItems = $xpath->query('.//ul[not(ancestor::ul) and not(ancestor::*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"])]/li', $root);
+        if ($topListItems !== false && $topListItems->length > 0) {
+            foreach ($topListItems as $li) {
+                if (! $li instanceof DOMElement || $this->isInsideClaimed($li, $claimed) || $this->isInsideMegaPanel($li)) {
+                    continue;
+                }
 
-            $classes = $this->classTokens($link);
-            $parentClasses = $link->parentNode instanceof DOMElement ? $this->classTokens($link->parentNode) : [];
-            $ariaCurrent = strtolower(trim($link->getAttribute('aria-current')));
-            $dataActive = strtolower(trim($link->getAttribute('data-active')));
+                $trigger = $this->findDirectNavTrigger($xpath, $li, $claimed);
+                if (! $trigger instanceof DOMElement) {
+                    continue;
+                }
 
-            $isActive = in_array($ariaCurrent, ['page', 'true', 'step'], true)
-                || $dataActive === 'true'
-                || $this->hasAnyClass($classes, ['active', 'is-active', 'current', 'current-menu-item'])
-                || $this->hasAnyClass($parentClasses, ['active', 'is-active', 'current', 'current-menu-item']);
+                $triggerClasses = $this->classTokens($trigger);
+                if ($this->hasAnyClass($triggerClasses, ['btn', 'button', 'cta', 'menu-toggle', 'burger', 'hamburger']) && ! $this->hasAnyClass($triggerClasses, ['mm-trigger', 'mega-trigger', 'nav-link'])) {
+                    continue;
+                }
 
-            $claimed->attach($link);
-            $items[] = array_filter([
-                'label' => $label,
-                'url' => $url,
-                'icon' => '',
-                'active' => $isActive ? true : null,
-            ], fn ($v) => $v !== null);
+                $label = $this->textWithoutSvgOrHidden($trigger, 60);
+                if ($label === '') {
+                    continue;
+                }
+
+                $url = strtolower($trigger->tagName) === 'a'
+                    ? $this->sanitizer->sanitizeUrl($trigger->getAttribute('href'), '#')
+                    : '#';
+                $dedupe = mb_strtolower($label) . '|' . $url;
+                if (isset($seen[$dedupe])) {
+                    continue;
+                }
+                $seen[$dedupe] = true;
+
+                $liClasses = $this->classTokens($li);
+                $ariaCurrent = strtolower(trim($trigger->getAttribute('aria-current')));
+                $dataActive = strtolower(trim($trigger->getAttribute('data-active')));
+                $isActive = in_array($ariaCurrent, ['page', 'true', 'step'], true)
+                    || $dataActive === 'true'
+                    || $this->hasAnyClass($triggerClasses, ['active', 'is-active', 'current', 'current-menu-item'])
+                    || $this->hasAnyClass($liClasses, ['active', 'is-active', 'current', 'current-menu-item']);
+
+                $claimed->attach($trigger);
+
+                $panel = $this->findMegaPanelForItem($xpath, $root, $li, $trigger);
+                $megaColumns = $panel instanceof DOMElement ? $this->extractMegaColumnsFromPanel($xpath, $panel) : [];
+                if ($panel instanceof DOMElement) {
+                    $claimed->attach($panel);
+                }
+
+                $item = array_filter([
+                    'label' => $label,
+                    'url' => $url,
+                    'icon' => '',
+                    'active' => $isActive ? true : null,
+                ], static fn ($v): bool => $v !== null);
+
+                if ($megaColumns !== []) {
+                    $item['mega_enabled'] = true;
+                    $item['mega_columns'] = $megaColumns;
+                }
+
+                $items[] = $item;
+            }
+        }
+
+        // Priority 2: links/triggers directly inside <nav> if no <ul>/<li> was used
+        if ($items === []) {
+            $linkNodes = $xpath->query('.//nav//a[@href] | .//nav//button', $root);
+            if ($linkNodes !== false) {
+                foreach ($linkNodes as $link) {
+                    if (! $link instanceof DOMElement || $this->isInsideClaimed($link, $claimed) || $this->isInsideMegaPanel($link)) {
+                        continue;
+                    }
+                    $classes = $this->classTokens($link);
+                    if ($this->hasAnyClass($classes, ['btn', 'button', 'cta', 'menu-toggle', 'burger', 'hamburger']) && ! $this->hasAnyClass($classes, ['mm-trigger', 'mega-trigger', 'nav-link'])) {
+                        continue;
+                    }
+                    $label = $this->textWithoutSvgOrHidden($link, 60);
+                    if ($label === '') {
+                        continue;
+                    }
+                    $url = strtolower($link->tagName) === 'a'
+                        ? $this->sanitizer->sanitizeUrl($link->getAttribute('href'), '#')
+                        : '#';
+                    $dedupe = mb_strtolower($label) . '|' . $url;
+                    if (isset($seen[$dedupe])) {
+                        continue;
+                    }
+                    $seen[$dedupe] = true;
+
+                    $parentClasses = $link->parentNode instanceof DOMElement ? $this->classTokens($link->parentNode) : [];
+                    $ariaCurrent = strtolower(trim($link->getAttribute('aria-current')));
+                    $dataActive = strtolower(trim($link->getAttribute('data-active')));
+
+                    $isActive = in_array($ariaCurrent, ['page', 'true', 'step'], true)
+                        || $dataActive === 'true'
+                        || $this->hasAnyClass($classes, ['active', 'is-active', 'current', 'current-menu-item'])
+                        || $this->hasAnyClass($parentClasses, ['active', 'is-active', 'current', 'current-menu-item']);
+
+                    $claimed->attach($link);
+
+                    $panel = $this->findMegaPanelForItem($xpath, $root, $link->parentNode instanceof DOMElement ? $link->parentNode : null, $link);
+                    $megaColumns = $panel instanceof DOMElement ? $this->extractMegaColumnsFromPanel($xpath, $panel) : [];
+                    if ($panel instanceof DOMElement) {
+                        $claimed->attach($panel);
+                    }
+
+                    $item = array_filter([
+                        'label' => $label,
+                        'url' => $url,
+                        'icon' => '',
+                        'active' => $isActive ? true : null,
+                    ], static fn ($v): bool => $v !== null);
+
+                    if ($megaColumns !== []) {
+                        $item['mega_enabled'] = true;
+                        $item['mega_columns'] = $megaColumns;
+                    }
+
+                    $items[] = $item;
+                }
+            }
+        }
+
+        // Claim any remaining standalone megamenu panels in the header so their sub-links never leak into CTAs
+        $remainingPanels = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"]', $root);
+        if ($remainingPanels !== false) {
+            foreach ($remainingPanels as $p) {
+                if ($p instanceof DOMElement) {
+                    $claimed->attach($p);
+                }
+            }
         }
 
         return $items;
+    }
+
+    private function isInsideMegaPanel(DOMElement $el): bool
+    {
+        $curr = $el->parentNode;
+        while ($curr instanceof DOMElement) {
+            $cls = ' ' . strtolower($curr->getAttribute('class')) . ' ';
+            $role = strtolower(trim($curr->getAttribute('role')));
+            if ($role === 'menu'
+                || str_contains($cls, 'mm-panel')
+                || str_contains($cls, 'mega-menu')
+                || str_contains($cls, 'megamenu')
+                || str_contains($cls, 'mega-panel')
+                || str_contains($cls, 'dropdown-menu')) {
+                return true;
+            }
+            $curr = $curr->parentNode;
+        }
+
+        return false;
+    }
+
+    private function findDirectNavTrigger(DOMXPath $xpath, DOMElement $li, \SplObjectStorage $claimed): ?DOMElement
+    {
+        $candidates = $xpath->query('.//a[@href] | .//button', $li);
+        if ($candidates === false) {
+            return null;
+        }
+        foreach ($candidates as $node) {
+            if (! $node instanceof DOMElement || $this->isInsideClaimed($node, $claimed)) {
+                continue;
+            }
+            // Must not be inside a nested <ul> or megamenu panel inside this <li>
+            $nested = false;
+            $curr = $node->parentNode;
+            while ($curr instanceof DOMElement && $curr !== $li) {
+                $tag = strtolower($curr->tagName);
+                $cls = ' ' . strtolower($curr->getAttribute('class')) . ' ';
+                if ($tag === 'ul'
+                    || str_contains($cls, 'mm-panel')
+                    || str_contains($cls, 'mega-menu')
+                    || str_contains($cls, 'megamenu')
+                    || str_contains($cls, 'mega-panel')
+                    || str_contains($cls, 'dropdown-menu')
+                    || strtolower(trim($curr->getAttribute('role'))) === 'menu') {
+                    $nested = true;
+                    break;
+                }
+                $curr = $curr->parentNode;
+            }
+            if (! $nested) {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    private function findMegaPanelForItem(DOMXPath $xpath, DOMElement $root, ?DOMElement $li, DOMElement $trigger): ?DOMElement
+    {
+        foreach (['aria-controls', 'data-target', 'data-panel', 'data-mega-panel'] as $attr) {
+            $targetId = ltrim(trim($trigger->getAttribute($attr)), '#');
+            if ($targetId !== '') {
+                $panel = $xpath->query('.//*[@id="' . str_replace('"', '', $targetId) . '"]', $root)->item(0);
+                if ($panel instanceof DOMElement && $panel !== $trigger) {
+                    return $panel;
+                }
+            }
+        }
+
+        if ($li instanceof DOMElement) {
+            $panel = $xpath->query('./*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"] | ./ul', $li)->item(0);
+            if ($panel instanceof DOMElement) {
+                return $panel;
+            }
+            $deepPanel = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu")]', $li)->item(0);
+            if ($deepPanel instanceof DOMElement) {
+                return $deepPanel;
+            }
+        }
+
+        return null;
+    }
+
+    /** @return list<array{title: string, items: list<array<string, string>>}> */
+    private function extractMegaColumnsFromPanel(DOMXPath $xpath, DOMElement $panel): array
+    {
+        $columns = [];
+        $colNodes = $xpath->query('.//*[contains(@class,"col") or contains(@class,"column") or contains(@class,"group") or contains(@class,"section")] | ./ul', $panel);
+
+        if ($colNodes !== false && $colNodes->length > 0) {
+            $usedLinks = new \SplObjectStorage();
+            foreach ($colNodes as $colNode) {
+                if (! $colNode instanceof DOMElement) {
+                    continue;
+                }
+                $links = $xpath->query('.//a[@href]', $colNode);
+                if ($links === false || $links->length === 0) {
+                    continue;
+                }
+                $titleNode = $xpath->query('.//h2 | .//h3 | .//h4 | .//h5 | .//strong | .//*[contains(@class,"title") or contains(@class,"heading")]', $colNode)->item(0);
+                $title = $titleNode instanceof DOMElement ? $this->textWithoutSvgOrHidden($titleNode, 40) : '';
+
+                $colItems = [];
+                foreach ($links as $a) {
+                    if (! $a instanceof DOMElement || $usedLinks->contains($a)) {
+                        continue;
+                    }
+                    $label = $this->textWithoutSvgOrHidden($a, 45);
+                    if ($label === '') {
+                        continue;
+                    }
+                    $usedLinks->attach($a);
+                    $colItems[] = [
+                        'label' => $label,
+                        'url' => $this->sanitizer->sanitizeUrl($a->getAttribute('href'), '#'),
+                    ];
+                }
+                if ($colItems !== []) {
+                    $columns[] = [
+                        'title' => $title,
+                        'items' => $colItems,
+                    ];
+                }
+            }
+        }
+
+        if ($columns === []) {
+            $allLinks = $xpath->query('.//a[@href]', $panel);
+            $flatItems = [];
+            if ($allLinks !== false) {
+                foreach ($allLinks as $a) {
+                    if (! $a instanceof DOMElement) {
+                        continue;
+                    }
+                    $label = $this->textWithoutSvgOrHidden($a, 45);
+                    if ($label === '') {
+                        continue;
+                    }
+                    $flatItems[] = [
+                        'label' => $label,
+                        'url' => $this->sanitizer->sanitizeUrl($a->getAttribute('href'), '#'),
+                    ];
+                }
+            }
+            if ($flatItems !== []) {
+                $chunkSize = count($flatItems) > 6 ? (int) ceil(count($flatItems) / 3) : max(1, count($flatItems));
+                foreach (array_chunk($flatItems, $chunkSize) as $idx => $chunk) {
+                    $columns[] = [
+                        'title' => count($flatItems) > 6 ? 'دسته ' . ($idx + 1) : '',
+                        'items' => $chunk,
+                    ];
+                }
+            }
+        }
+
+        return $columns;
+    }
+
+    /** @return array<string, mixed> */
+    private function extractMegaPanelStyle(DOMXPath $xpath, DOMElement $root, array $themeTokens): array
+    {
+        $panel = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel")]', $root)->item(0);
+        if (! $panel instanceof DOMElement) {
+            return [];
+        }
+        $classes = $this->classTokens($panel);
+        $scan = $this->headerScanClasses($xpath, $panel, $classes);
+
+        $bg = $this->inlineColor($panel, 'background-color')
+            ?? $this->inlineColor($panel, 'background')
+            ?? $this->compiler->resolveColor($scan, 'bg', $themeTokens);
+        $border = $this->inlineColor($panel, 'border-color')
+            ?? $this->compiler->resolveColor($scan, 'border', $themeTokens);
+        $linkColor = $this->firstDescendantColor($xpath, $panel, 'text', $themeTokens, './/a[@href]');
+        $titleColor = $this->firstDescendantColor($xpath, $panel, 'text', $themeTokens, './/h3 | .//h4 | .//*[contains(@class,"title")]');
+
+        return array_filter([
+            'mega_bg' => $bg,
+            'mega_border_color' => $border,
+            'mega_link_color' => $linkColor,
+            'mega_title_color' => $titleColor,
+        ], static fn ($v): bool => $v !== null && $v !== '');
     }
 
     private function extractHeaderNavStyle(DOMXPath $xpath, ?DOMElement $root, array $themeTokens): array

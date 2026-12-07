@@ -440,8 +440,22 @@ class CanvasAssetContentSanitizer
                 if (! empty($link['active'])) {
                     $item['active'] = true;
                 }
+                if (! empty($link['mega_enabled'])) {
+                    $item['mega_enabled'] = true;
+                }
                 if (isset($link['mega_columns']) && is_array($link['mega_columns'])) {
                     $item['mega_columns'] = $link['mega_columns'];
+                }
+                if (isset($link['mega_promo_cards']) && is_array($link['mega_promo_cards'])) {
+                    $item['mega_promo_cards'] = $link['mega_promo_cards'];
+                }
+                foreach (['mega_banner_image', 'mega_banner_url', 'mega_banner_text', 'mega_banner_cta', 'mega_mobile_behavior'] as $megaStrKey) {
+                    if (isset($link[$megaStrKey]) && is_string($link[$megaStrKey]) && $link[$megaStrKey] !== '') {
+                        $item[$megaStrKey] = $link[$megaStrKey];
+                    }
+                }
+                if (array_key_exists('mega_show_desktop', $link)) {
+                    $item['mega_show_desktop'] = (bool) $link['mega_show_desktop'];
                 }
 
                 $normalized[] = $item;
