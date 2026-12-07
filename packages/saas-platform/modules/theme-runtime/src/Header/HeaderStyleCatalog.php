@@ -26,6 +26,17 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
     protected static string $assetKind = 'header';
     protected static string $presetModel = 'App\\Models\\CanvasHeaderPreset';
 
+    public const TARGET_BOTH = 'both';
+    public const TARGET_TOP_HEADER = 'top_header';
+    public const TARGET_MOBILE_BOTTOM_BAR = 'mobile_bottom_bar';
+
+    /** @var list<string> */
+    public const TARGETS = [
+        self::TARGET_BOTH,
+        self::TARGET_TOP_HEADER,
+        self::TARGET_MOBILE_BOTTOM_BAR,
+    ];
+
     /**
      * Text, link, media and identity props that a style application must
      * never overwrite. Style packs may change layout, colors and capability
@@ -300,5 +311,99 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         }
 
         return $out;
+    }
+
+    public static function normalizeTarget(?string $target): string
+    {
+        $target = is_string($target) ? trim($target) : '';
+
+        return in_array($target, self::TARGETS, true) ? $target : self::TARGET_BOTH;
+    }
+
+    public static function isMobileBottomBarKey(string $key): bool
+    {
+        return str_starts_with($key, 'mobile_bottom_bar_') && $key !== 'mobile_bottom_bar_items';
+    }
+
+    public static function keyMatchesTarget(string $key, string $target): bool
+    {
+        $target = self::normalizeTarget($target);
+        if ($target === self::TARGET_BOTH) {
+            return true;
+        }
+        if ($target === self::TARGET_MOBILE_BOTTOM_BAR) {
+            return self::isMobileBottomBarKey($key);
+        }
+
+        return ! self::isMobileBottomBarKey($key);
+    }
+
+    /**
+     * Filter a style patch for a specific target (`both`, `top_header`, `mobile_bottom_bar`).
+     *
+     * @param  array<string, mixed>  $patch
+     * @return array<string, mixed>
+     */
+    public static function filterPatchForTarget(array $patch, string $styleKey, string $target = self::TARGET_BOTH): array
+    {
+        $filtered = self::filterPatch($patch, $styleKey);
+        $target = self::normalizeTarget($target);
+        if ($target === self::TARGET_BOTH) {
+            return $filtered;
+        }
+
+        return array_filter(
+            $filtered,
+            static fn (mixed $value, string|int $key): bool => self::keyMatchesTarget((string) $key, $target),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * Get visual defaults for a style scoped to a specific target.
+     *
+     * @return array<string, mixed>
+     */
+    public static function defaultPropsForTarget(string $styleKey, string $target = self::TARGET_BOTH): array
+    {
+        $defaults = self::defaultProps($styleKey);
+        $target = self::normalizeTarget($target);
+        if ($target === self::TARGET_BOTH) {
+            return $defaults;
+        }
+
+        return array_filter(
+            $defaults,
+            static fn (mixed $value, string|int $key): bool => self::keyMatchesTarget((string) $key, $target),
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * Canonical Base Style visual/advanced props for a target (`base:header` / `base:mobile-bottom-bar`).
+     *
+     * @return array<string, mixed>
+     */
+    public static function baseStylePropsForTarget(string $target = self::TARGET_BOTH): array
+    {
+        $target = self::normalizeTarget($target);
+        $mbbBase = SharedHeaderSchema::mobileBottomBarBaseDefaults();
+        if ($target === self::TARGET_MOBILE_BOTTOM_BAR) {
+            return $mbbBase;
+        }
+
+        $topBase = self::filterPatchForTarget(
+            SharedHeaderSchema::topHeaderBaseDefaults('default'),
+            'default',
+            self::TARGET_TOP_HEADER
+        );
+        $topBase['header_skin'] = 'default';
+        $topBase['custom_css'] = '';
+
+        if ($target === self::TARGET_TOP_HEADER) {
+            return $topBase;
+        }
+
+        return array_replace($topBase, $mbbBase);
     }
 }

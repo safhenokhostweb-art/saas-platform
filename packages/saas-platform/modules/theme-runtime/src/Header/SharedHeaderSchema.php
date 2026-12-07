@@ -750,4 +750,68 @@ final class SharedHeaderSchema
 
         return array_replace($full, self::defaultProps($skin));
     }
+
+    /**
+     * Sample items for Mobile Bottom Bar live preview when enabled without authored items.
+     *
+     * @return list<array<string, string>>
+     */
+    public static function defaultMobileBottomBarItems(): array
+    {
+        return [
+            ['label' => 'خانه', 'url' => '/', 'icon' => 'home'],
+            ['label' => 'محصولات', 'url' => '/shop', 'icon' => 'shopping-bag'],
+            ['label' => 'سبد خرید', 'url' => '/cart', 'icon' => 'shopping-cart'],
+            ['label' => 'حساب کاربری', 'url' => '/account', 'icon' => 'user'],
+        ];
+    }
+
+    /**
+     * Canonical Base Style visual/advanced props for Mobile Bottom Bar (`base:mobile-bottom-bar`).
+     * Excludes `mobile_bottom_bar_items` (authored content) and `mobile_bottom_bar_enable`.
+     *
+     * @return array<string, mixed>
+     */
+    public static function mobileBottomBarBaseDefaults(): array
+    {
+        $out = [
+            'mobile_bottom_bar_position' => 'fixed',
+            'mobile_bottom_bar_bg' => '',
+            'mobile_bottom_bar_text_color' => '',
+            'mobile_bottom_bar_active_color' => '',
+            'mobile_bottom_bar_border_color' => '',
+            'mobile_bottom_bar_border_width' => 1,
+            'mobile_bottom_bar_height' => 56,
+            'mobile_bottom_bar_item_padding' => ['top' => 4, 'right' => 8, 'bottom' => 4, 'left' => 8, 'unit' => 'px'],
+            'mobile_bottom_bar_icon_size' => 24,
+            'mobile_bottom_bar_label_size' => 11,
+            'mobile_bottom_bar_shadow' => null,
+            'mobile_bottom_bar_blur' => 0,
+            'mobile_bottom_bar_safe_area' => true,
+            'mobile_bottom_bar_z_index' => 1000,
+            'mobile_bottom_bar_smart' => false,
+            'mobile_bottom_bar_custom_css' => '',
+        ];
+
+        return $out;
+    }
+
+    /**
+     * Canonical Base Style visual/advanced props for Top Header (`base:header`),
+     * isolated from Mobile Bottom Bar props.
+     *
+     * @return array<string, mixed>
+     */
+    public static function topHeaderBaseDefaults(string $skin = 'default'): array
+    {
+        $full = self::fullDefaultProps($skin);
+        foreach (array_keys($full) as $key) {
+            if (str_starts_with((string) $key, 'mobile_bottom_bar_')) {
+                unset($full[$key]);
+            }
+        }
+        $full['custom_css'] = '';
+
+        return $full;
+    }
 }

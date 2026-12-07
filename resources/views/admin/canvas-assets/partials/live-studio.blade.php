@@ -153,6 +153,25 @@
                             </div>
                         </div>
 
+                        <div class="tb-studio-code-row" data-code-header-target-wrap>
+                            <div>
+                                <label class="tb-studio-code-label" for="tb-studio-code-import-target">بخش هدف ورود استایل هدر</label>
+                                <select id="tb-studio-code-import-target" data-code-import-target>
+                                    <option value="both">هم‌زمان: منوی بالا + منوی پایین موبایل</option>
+                                    <option value="top_header">فقط منوی بالا (منوی پایین موبایل مستقل بماند)</option>
+                                    <option value="mobile_bottom_bar">فقط منوی پایین موبایل (منوی بالا مستقل بماند)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="tb-studio-code-label" for="tb-studio-style-preset-select">اعمال سریع استایل روی هر بخش</label>
+                                <div style="display:flex;gap:4px;">
+                                    <select id="tb-studio-style-preset-select" data-studio-style-select style="flex:1;"></select>
+                                    <button type="button" data-action="apply-style-top" title="اعمال روی منوی بالا" style="padding:4px 8px;font-size:11px;">منوی بالا</button>
+                                    <button type="button" data-action="apply-style-mbb" title="اعمال روی منوی پایین موبایل" style="padding:4px 8px;font-size:11px;">پایین موبایل</button>
+                                </div>
+                            </div>
+                        </div>
+
                         <div class="tb-studio-code-mode" role="group" aria-label="حالت ورود کد">
                             <button type="button" data-code-mode="unified" class="is-active">کادر ترکیبی (HTML+CSS+JS+JSON)</button>
                             <button type="button" data-code-mode="split">کادرهای مجزا (HTML / CSS / JS)</button>
@@ -171,6 +190,17 @@
                             </div>
                             <textarea data-code-input data-code-unified dir="ltr" spellcheck="false" placeholder="@theme { --color-brand: #10b981; }&#10;&lt;header class=&quot;sticky top-0 ...&quot;&gt;...&lt;/header&gt;&#10;const observer = new IntersectionObserver(...);"></textarea>
                         </div>
+
+                        <details class="tb-studio-group" data-code-mbb-box>
+                            <summary>کد اختصاصی منوی پایین موبایل (اختیاری — در صورت جدا بودن از کد هدر)</summary>
+                            <div class="tb-studio-group-body">
+                                <textarea data-code-input data-code-mbb-payload class="is-compact" dir="ltr" spellcheck="false" placeholder="&lt;nav class=&quot;tb-mobile-bottom-bar fixed bottom-0 ...&quot;&gt;...&lt;/nav&gt;&#10;&lt;style&gt;.tb-mobile-bottom-bar { ... }&lt;/style&gt;"></textarea>
+                                <div class="tb-studio-json-tools" style="margin-bottom:0;">
+                                    <button type="button" data-action="reset-base-top">بازنشانی منوی بالا به استایل پایه</button>
+                                    <button type="button" data-action="reset-base-mbb">بازنشانی منوی پایین موبایل به استایل پایه</button>
+                                </div>
+                            </div>
+                        </details>
 
                         <div data-code-box="split" hidden class="tb-studio-code-stack">
                             <div>
@@ -231,6 +261,12 @@
         icon: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('icon')),
         motion: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::fullDefaultProps('module:motion'))
     };
+    var BASE_STYLES = {
+        top_header: @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::baseStylePropsForTarget('top_header')),
+        mobile_bottom_bar: @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::baseStylePropsForTarget('mobile_bottom_bar')),
+        mbb_items: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::defaultMobileBottomBarItems())
+    };
+    var HEADER_STYLE_CATALOG = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::all());
     var SITES = @json($grantSites ?? []);
     var GRANTS = @json($siteGrantsByAsset ?? []);
     var ROUTES = {
@@ -278,6 +314,9 @@
         applyJsonBtn: dialog.querySelector('[data-action="apply-json"]'),
         codeKind: dialog.querySelector('[data-code-kind]'),
         codeTitle: dialog.querySelector('[data-code-title]'),
+        codeImportTarget: dialog.querySelector('[data-code-import-target]'),
+        codeMbbPayload: dialog.querySelector('[data-code-mbb-payload]'),
+        studioStyleSelect: dialog.querySelector('[data-studio-style-select]'),
         codeUnified: dialog.querySelector('[data-code-unified]'),
         codeHtml: dialog.querySelector('[data-code-html]'),
         codeCss: dialog.querySelector('[data-code-css]'),
@@ -872,7 +911,14 @@
 
         var chosenKind = el.codeKind ? el.codeKind.value : state.kind;
         var chosenTitle = el.codeTitle ? el.codeTitle.value.trim() : '';
-        var payloadObj = { kind: chosenKind, title: chosenTitle };
+        var importTarget = el.codeImportTarget ? el.codeImportTarget.value : 'both';
+        var mbbPayload = el.codeMbbPayload ? el.codeMbbPayload.value : '';
+        var payloadObj = {
+            kind: chosenKind,
+            title: chosenTitle,
+            import_target: importTarget,
+            mbb_payload: mbbPayload
+        };
 
         if (state.codeMode === 'split') {
             payloadObj.html = el.codeHtml ? el.codeHtml.value : '';
@@ -916,19 +962,47 @@
                 state.title = data.suggested_title;
             }
             el.title.textContent = state.title || 'استودیوی زندهٔ دارایی';
-            state.blocks = normalizeStudioBlocks(data.blocks, state.kind);
-            state.props = state.blocks[0].props;
+
+            var convertedBlocks = normalizeStudioBlocks(data.blocks, state.kind);
+            if (state.kind === 'header' && (importTarget === 'top_header' || importTarget === 'mobile_bottom_bar') && state.blocks[0]) {
+                var currentProps = clone(props());
+                var incomingProps = convertedBlocks[0] && convertedBlocks[0].props ? convertedBlocks[0].props : {};
+                Object.keys(incomingProps).forEach(function (k) {
+                    var isMbbKey = k.indexOf('mobile_bottom_bar_') === 0;
+                    if (importTarget === 'top_header' && !isMbbKey) {
+                        currentProps[k] = incomingProps[k];
+                    } else if (importTarget === 'mobile_bottom_bar' && isMbbKey) {
+                        currentProps[k] = incomingProps[k];
+                    }
+                });
+                state.blocks[0].props = currentProps;
+                state.props = currentProps;
+            } else {
+                state.blocks = convertedBlocks;
+                state.props = state.blocks[0].props;
+            }
+
+            if (importTarget === 'mobile_bottom_bar' && state.viewport !== 'mobile') {
+                applyViewport('mobile');
+            }
 
             el.jsonError.textContent = '';
-            el.json.value = data.json || JSON.stringify(state.blocks, null, 2);
+            el.json.value = JSON.stringify(state.blocks, null, 2);
             syncCodeInputsMeta();
             renderVisual();
 
             var warnings = Array.isArray(data.warnings) ? data.warnings : [];
-            var summary = 'تبدیل انجام شد (' + (data.source || 'canvas') + ').';
-            if (warnings.length) {
-                summary += ' ' + warnings.join(' | ');
+            var partStatus = data.part_status || {};
+            var statusParts = [];
+            if (partStatus.top_header) {
+                statusParts.push('منوی بالا: ' + (partStatus.top_header === 'imported' ? 'استایل واردشده' : 'استایل پایه'));
             }
+            if (partStatus.mobile_bottom_bar) {
+                statusParts.push('منوی پایین موبایل: ' + (partStatus.mobile_bottom_bar === 'imported' ? 'استایل واردشده' : 'استایل پایه'));
+            }
+            var summary = 'تبدیل انجام شد (' + (data.source || 'canvas') + ').';
+            if (statusParts.length) { summary += ' [' + statusParts.join(' | ') + ']'; }
+            if (warnings.length) { summary += ' ' + warnings.join(' | '); }
             if (el.codeFeedback) { el.codeFeedback.textContent = summary; }
 
             return requestPreview();
@@ -938,6 +1012,92 @@
             setStatus(msg, true);
             setLoading(false);
         });
+    }
+
+    function populateStyleSelect() {
+        if (!el.studioStyleSelect || !HEADER_STYLE_CATALOG) { return; }
+        var html = [];
+        Object.keys(HEADER_STYLE_CATALOG).forEach(function (key) {
+            var item = HEADER_STYLE_CATALOG[key];
+            if (!item || item.deprecated) { return; }
+            html.push('<option value="' + escapeHtml(key) + '">' + escapeHtml(item.title || key) + '</option>');
+        });
+        el.studioStyleSelect.innerHTML = html.join('');
+    }
+    populateStyleSelect();
+
+    function applyStyleToTarget(styleKey, target) {
+        if (state.kind !== 'header') {
+            setMessage('اعمال مجزای استایل منوی بالا / پایین موبایل فقط برای خانواده هدر است.', true);
+            return;
+        }
+        var current = clone(props());
+        var styleInfo = HEADER_STYLE_CATALOG && HEADER_STYLE_CATALOG[styleKey] ? HEADER_STYLE_CATALOG[styleKey] : null;
+        if (target === 'top_header') {
+            Object.keys(BASE_STYLES.top_header).forEach(function (k) {
+                if (k !== 'logo_text' && k !== 'nav_links' && k !== 'cta_text' && k !== 'cta_url' && k !== 'social_links') {
+                    current[k] = clone(BASE_STYLES.top_header[k]);
+                }
+            });
+            current.header_skin = styleKey || 'default';
+            if (styleInfo && styleInfo.asset_slug) { current._preset_slug = styleInfo.asset_slug; }
+            setMessage('استایل انتخابی روی منوی بالا اعمال شد.', false);
+        } else if (target === 'mobile_bottom_bar') {
+            Object.keys(BASE_STYLES.mobile_bottom_bar).forEach(function (k) {
+                current[k] = clone(BASE_STYLES.mobile_bottom_bar[k]);
+            });
+            current.mobile_bottom_bar_enable = true;
+            if (!Array.isArray(current.mobile_bottom_bar_items) || !current.mobile_bottom_bar_items.length) {
+                current.mobile_bottom_bar_items = clone(BASE_STYLES.mbb_items || []);
+            }
+            if (styleKey === 'glass_nimbus') {
+                current.mobile_bottom_bar_bg = 'rgba(255, 255, 255, 0.72)';
+                current.mobile_bottom_bar_blur = 16;
+                current.mobile_bottom_bar_active_color = '#e20c35';
+            } else if (styleKey === 'modern') {
+                current.mobile_bottom_bar_bg = '#0f172a';
+                current.mobile_bottom_bar_text_color = '#cbd5e1';
+                current.mobile_bottom_bar_active_color = '#38bdf8';
+            } else if (styleKey === 'curved') {
+                current.mobile_bottom_bar_bg = '#ffffff';
+                current.mobile_bottom_bar_active_color = '#4f46e5';
+            }
+            if (state.viewport !== 'mobile') { applyViewport('mobile'); }
+            setMessage('استایل انتخابی روی منوی پایین موبایل اعمال شد.', false);
+        }
+        state.blocks[0].props = current;
+        state.props = current;
+        syncJson(true);
+        renderVisual();
+        requestPreview();
+    }
+
+    function resetTargetToBase(target) {
+        if (state.kind !== 'header') { return; }
+        var current = clone(props());
+        var baseMap = BASE_STYLES[target] || {};
+        Object.keys(baseMap).forEach(function (k) {
+            if (target === 'top_header' && (k === 'logo_text' || k === 'nav_links' || k === 'cta_text' || k === 'cta_url' || k === 'social_links')) {
+                return;
+            }
+            current[k] = clone(baseMap[k]);
+        });
+        if (target === 'top_header') {
+            current.header_skin = 'default';
+            current.custom_css = '';
+            setMessage('منوی بالا به استایل پایه (Base Style) بازنشانی شد.', false);
+        } else {
+            current.mobile_bottom_bar_enable = true;
+            if (!Array.isArray(current.mobile_bottom_bar_items) || !current.mobile_bottom_bar_items.length) {
+                current.mobile_bottom_bar_items = clone(BASE_STYLES.mbb_items || []);
+            }
+            setMessage('منوی پایین موبایل به استایل پایه (Base Style) بازنشانی شد.', false);
+        }
+        state.blocks[0].props = current;
+        state.props = current;
+        syncJson(true);
+        renderVisual();
+        requestPreview();
     }
 
     function postToFrame(payload) {
@@ -1061,11 +1221,16 @@
         }
         if (action === 'apply-json') { applyJsonEditor({ immediate: true }); return; }
         if (action === 'convert-and-apply') { convertAndApply(); return; }
+        if (action === 'apply-style-top') { applyStyleToTarget(el.studioStyleSelect ? el.studioStyleSelect.value : 'default', 'top_header'); return; }
+        if (action === 'apply-style-mbb') { applyStyleToTarget(el.studioStyleSelect ? el.studioStyleSelect.value : 'default', 'mobile_bottom_bar'); return; }
+        if (action === 'reset-base-top') { resetTargetToBase('top_header'); return; }
+        if (action === 'reset-base-mbb') { resetTargetToBase('mobile_bottom_bar'); return; }
         if (action === 'clear-code') {
             if (el.codeUnified) { el.codeUnified.value = ''; }
             if (el.codeHtml) { el.codeHtml.value = ''; }
             if (el.codeCss) { el.codeCss.value = ''; }
             if (el.codeJs) { el.codeJs.value = ''; }
+            if (el.codeMbbPayload) { el.codeMbbPayload.value = ''; }
             if (el.codeError) { el.codeError.textContent = ''; }
             if (el.codeFeedback) { el.codeFeedback.textContent = ''; }
             return;

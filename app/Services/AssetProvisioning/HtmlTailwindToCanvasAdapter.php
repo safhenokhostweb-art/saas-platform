@@ -40,9 +40,10 @@ class HtmlTailwindToCanvasAdapter
 
     public function supports(array $raw): bool
     {
-        $html = $raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? $raw['payload'] ?? null;
+        $html = $raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? $raw['payload'] ?? $raw['mbb_html'] ?? $raw['mbb_payload'] ?? null;
         if (! is_string($html) || trim($html) === '') {
-            return false;
+            $mbbCss = $raw['mbb_css'] ?? null;
+            return is_string($mbbCss) && trim($mbbCss) !== '';
         }
 
         if (($raw['format'] ?? '') === 'html' || ($raw['source'] ?? '') === 'html') {
@@ -74,12 +75,26 @@ class HtmlTailwindToCanvasAdapter
         $rawHtml = (string) ($raw['html'] ?? $raw['markup'] ?? $raw['tailwind_html'] ?? $raw['code'] ?? $raw['payload'] ?? '');
         $rawCss = (string) ($raw['css'] ?? $raw['custom_css'] ?? '');
         $rawJs = (string) ($raw['js'] ?? $raw['javascript'] ?? '');
+        $rawMbbHtml = (string) ($raw['mbb_html'] ?? $raw['mbb_payload'] ?? '');
+        $rawMbbCss = (string) ($raw['mbb_css'] ?? '');
+        $rawMbbJs = (string) ($raw['mbb_js'] ?? '');
+        $importTarget = strtolower(trim((string) ($raw['import_target'] ?? 'both')));
+        if (! in_array($importTarget, ['both', 'top_header', 'mobile_bottom_bar'], true)) {
+            $importTarget = 'both';
+        }
 
         $split = $this->compiler->splitCombinedCode($rawHtml);
         $combinedCss = trim($split['css'] . "\n" . $rawCss);
         $combinedJs = trim($split['js'] . "\n" . $rawJs);
         $sourceHtml = $split['html'] !== '' ? $split['html'] : $rawHtml;
         $hadJs = $split['had_script_tag'] || $combinedJs !== '';
+
+        $hasDedicatedMbb = trim($rawMbbHtml) !== '' || trim($rawMbbCss) !== '' || trim($rawMbbJs) !== '';
+        if (trim($sourceHtml) === '' && $hasDedicatedMbb) {
+            $sourceHtml = '<div class="tb-mbb-only-placeholder"></div>';
+        } elseif (trim($sourceHtml) === '' && trim($combinedCss) !== '' && $importTarget === 'mobile_bottom_bar') {
+            $sourceHtml = '<div class="tb-mbb-only-placeholder"></div>';
+        }
 
         if (trim($sourceHtml) === '') {
             throw ValidationException::withMessages([
@@ -104,7 +119,9 @@ class HtmlTailwindToCanvasAdapter
 
         $xpath = new DOMXPath($dom);
         $requestedKind = strtolower(trim((string) ($raw['kind'] ?? 'auto')));
-        $detectedKind = $this->detectKindFromDom($xpath, $cleanHtml, $combinedCss);
+        $detectedKind = $hasDedicatedMbb && trim($rawHtml) === ''
+            ? 'header'
+            : $this->detectKindFromDom($xpath, $cleanHtml, $combinedCss);
         $kind = $this->resolveKind($requestedKind, $detectedKind);
 
         $root = $this->findRoot($xpath, $kind);
@@ -124,6 +141,7 @@ class HtmlTailwindToCanvasAdapter
             $synthesizedRules
         );
 
+        $partStatus = [];
         if ($kind === 'footer') {
             $block = $this->convertFooter($xpath, $root, $rootClasses, $cleanHtml, $preparedCss, $themeTokens, $warnings);
         } elseif ($kind === 'slider') {
@@ -147,7 +165,11 @@ class HtmlTailwindToCanvasAdapter
                 $preparedCss,
                 $features,
                 $themeTokens,
-                $warnings
+                $warnings,
+                $raw,
+                $combinedCss,
+                $importTarget,
+                $partStatus
             );
         }
 
@@ -177,6 +199,7 @@ class HtmlTailwindToCanvasAdapter
                 'theme_tokens' => count($themeTokens['colors']) + count($themeTokens['fonts']),
                 'keyframes' => count($keyframes),
                 'has_custom_css' => $preparedCss !== '',
+                'part_status' => $partStatus,
             ],
         ];
     }
@@ -193,237 +216,269 @@ class HtmlTailwindToCanvasAdapter
         string $preparedCss,
         array $features,
         array $themeTokens,
-        array &$warnings
+        array &$warnings,
+        array $raw = [],
+        string $combinedCss = '',
+        string $importTarget = 'both',
+        array &$partStatus = []
     ): array {
         $skin = $features['glass'] ? 'modern' : 'default';
         $baseDefaults = SharedHeaderSchema::fullDefaultProps($skin);
         unset($baseDefaults['_preset_slug']);
 
-        // Track already-classified DOM nodes so logo/actions never leak into nav_links.
+        // Track already-classified DOM nodes so logo/actions/MBB never leak into nav_links.
         $claimedNodes = new \SplObjectStorage();
-
-        // 1) Topbar (optional promo bar above main row)
-        $topbar = $this->extractHeaderTopbar($xpath, $root, $claimedNodes);
-
-        // 2) Brand / Logo (first brand link/box outside <ul>/<nav> links)
-        $brand = $this->extractHeaderBrand($xpath, $root, $claimedNodes, $themeTokens);
-
-        // 3) Trailing CTAs & Search (outside <ul>, separated from brand & nav)
-        $search = $this->extractHeaderSearch($xpath, $root, $claimedNodes);
-        $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens);
-
-        // 4) Navigation links strictly from <ul> or non-claimed <nav> links
-        $navLinks = $this->extractHeaderNavLinks($xpath, $root, $claimedNodes);
-        $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens);
-
-        // 5) Platform assets always default to RTL; user may override in Canvas inspector.
-        $direction = 'rtl';
-
-        // 6) Colors, dimensions & scroll motion
-        $bgColor = $this->inlineColor($root, 'background-color')
-            ?? $this->inlineColor($root, 'background')
-            ?? $this->compiler->resolveColor($scanClasses, 'bg', $themeTokens)
-            ?? ($features['dark'] ? '#0f172a' : '#ffffff');
-        $textColor = $this->inlineColor($root, 'color')
-            ?? $this->compiler->resolveColor($scanClasses, 'text', $themeTokens)
-            ?? ($this->isDarkColor($bgColor) ? '#f8fafc' : '#111827');
-        $borderColor = $this->inlineColor($root, 'border-color')
-            ?? $this->compiler->resolveColor($scanClasses, 'border', $themeTokens);
-        $borderWidth = $this->hasAnyClass($scanClasses, ['border-b', 'border']) ? 1 : 0;
-
-        $blur = $features['blur'] ?? 0;
-        $radius = $this->compiler->resolveRadius($scanClasses, $themeTokens) ?? ($features['glass'] ? 16 : 0);
-        $maxWidth = $this->maxWidth($scanClasses) ?? 1280;
-        $minHeight = $this->firstPositiveInt([
-            $this->compiler->resolveSpacing($rootClasses, 'h', $themeTokens),
-            $this->compiler->resolveSpacing($rootClasses, 'min-h', $themeTokens),
-            $this->compiler->resolveSpacing($scanClasses, 'h', $themeTokens),
-            $this->compiler->resolveSpacing($scanClasses, 'min-h', $themeTokens),
-        ]) ?? 72;
-
-        $shrinkHeight = $this->firstPositiveInt([
-            $this->compiler->resolveSpacing($scanClasses, 'h', $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])'),
-            $this->compiler->resolveSpacing($scanClasses, 'min-h', $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])'),
-            $this->cssShrinkHeight($preparedCss),
-        ]);
-        $shrinkScale = $this->extractShrinkScale($this->allDocumentClasses($xpath, $root), $preparedCss);
-        $shrinkOnScroll = (bool) $features['sticky'] && ($shrinkHeight !== null || $shrinkScale !== null || $features['shrink']);
-        if ($shrinkOnScroll && $shrinkHeight === null) {
-            $shrinkHeight = max(48, $minHeight - 16);
+        $mbbRoot = $this->findMobileBottomBarRoot($xpath);
+        if ($mbbRoot instanceof DOMElement) {
+            $claimedNodes->attach($mbbRoot);
         }
 
-        $scrolledBg = $this->compiler->resolveColor($scanClasses, 'bg', $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])');
-        $scrolledShadow = $this->compiler->resolveShadow($scanClasses, $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])')
-            ?? $this->compiler->resolveShadow($scanClasses, $themeTokens);
+        $hasTopHeader = $this->hasTopHeaderMarkup($xpath, $root, $mbbRoot);
+        $useTopBaseFallback = ($importTarget === 'mobile_bottom_bar') || ! $hasTopHeader;
 
-        [$transitionDuration, $transitionEasing] = $this->compiler->resolveTransition($scanClasses, $themeTokens);
-        $headerShadow = $this->compiler->resolveShadow($rootClasses);
-        $scrollProgress = $this->extractScrollProgress($xpath, $root, $cleanHtml, $preparedCss, $themeTokens);
+        if ($useTopBaseFallback) {
+            $props = array_replace($baseDefaults, SharedHeaderSchema::topHeaderBaseDefaults('default'));
+            $props['header_skin'] = 'default';
+            $props['custom_css'] = '';
+            $partStatus['top_header'] = 'base_fallback';
+            if ($importTarget !== 'mobile_bottom_bar') {
+                $warnings[] = 'منوی بالا در کد ورودی یافت نشد؛ استایل پایه (Base Style) به‌صورت مستقل روی منوی بالا اعمال شد.';
+            }
+        } else {
+            // 1) Topbar (optional promo bar above main row)
+            $topbar = $this->extractHeaderTopbar($xpath, $root, $claimedNodes);
 
-        $props = array_replace($baseDefaults, [
-            'header_skin' => $skin,
-            'direction' => $direction,
-            'bg_color' => $bgColor,
-            'text_color' => $textColor,
-            'ink_color' => $textColor,
-            'border_bottom_width' => $borderWidth,
-            'border_bottom_color' => $borderColor ?? '',
-            'min_height' => max(32, min(240, $minHeight)),
-            'header_radius' => max(0, min(80, $radius)),
-            'header_shadow' => $headerShadow ? $this->shadowToStructured($headerShadow) : null,
-            'backdrop_blur' => $blur > 0 ? max(0, min(40, $blur)) : 0,
-            'glass_bg_opacity' => $features['glass'] ? (int) round(($this->sanitizer->colorAlpha($bgColor) ?: 0.8) * 100) : 52,
-            'glass_floating_top' => $features['glass'] ? 12 : 0,
-            'content_width' => $maxWidth >= 1400 ? 'full' : 'boxed',
-            'content_max_width' => max(600, min(2400, $maxWidth)),
-            'sticky' => (bool) $features['sticky'],
-            'shrink_on_scroll' => $shrinkOnScroll,
-            'sticky_shrink' => $shrinkOnScroll,
-            'shrink_height' => $shrinkHeight !== null ? max(32, min(160, $shrinkHeight)) : 56,
-            'shrink_logo_scale' => $shrinkScale ?? 80,
-            'scrolled_bg_color' => $scrolledBg ?? '',
-            'scrolled_box_shadow' => $scrolledShadow ? $this->shadowToStructured($scrolledShadow) : null,
-            'transition_duration' => $transitionDuration ?? 300,
-            'transition_easing' => $transitionEasing ?? 'ease-in-out',
-            'scroll_progress_enabled' => $scrollProgress['enabled'],
-            'scroll_progress_color' => $scrollProgress['color'],
-            'menu_source' => 'custom_links',
-            'nav_links' => $navLinks,
-            'menu_align' => $this->detectMenuAlign($xpath, $root),
-            'menu_gap' => $navStyle['gap'] ?? 16,
-            'menu_color' => $navStyle['color'] ?? $textColor,
-            'menu_color_hover' => $navStyle['color_hover'] ?? '',
-            'menu_color_active' => $navStyle['color_active'] ?? '',
-            'menu_bg_active' => $navStyle['bg_active'] ?? '',
-            'pointer' => $navStyle['pointer'] ?? 'underline',
-            'menu_item_radius' => $navStyle['item_radius'] ?? 8,
-            // Brand: zero-overwrite! Empty strings stay empty rather than "برند شما".
-            'logo_text' => $brand['logo_text'],
-            'brand_name' => $brand['logo_text'],
-            'logo_alt' => $brand['logo_text'] !== '' ? $brand['logo_text'] : $brand['logo_alt'],
-            'logo_url' => $brand['logo_url'],
-            'logo_image' => $brand['logo_image'],
-            'logo_svg' => $brand['logo_svg'],
-            'logo_tagline' => $brand['tagline'],
-            'logo_badge_symbol' => '',
-            'logo_badge_bg' => $brand['badge_bg'],
-            'logo_badge_color' => $brand['badge_color'],
-            'logo_badge_radius' => $brand['badge_radius'],
-            'logo_badge_size' => $brand['badge_size'],
-            // Topbar
-            'topbar_enable' => $topbar['enabled'],
-            'topbar_text' => $topbar['text'],
-            // Search
-            'show_search' => $search['enabled'],
-            'search_mode' => $search['mode'],
-            'search_placeholder' => $search['placeholder'],
-            // CTAs: zero-overwrite! Empty when absent, full colors when present.
-            'cta_text' => '',
-            'cta_url' => '',
-            'ctaLabel' => '',
-            'ctaUrl' => '',
-            'cta_style' => 'primary',
-            'cta_bg_color' => '',
-            'cta_text_color' => '',
-            'cta_hover_bg_color' => '',
-            'cta_color_start' => '',
-            'cta_color_end' => '',
-            // ADR-091: a converted header carries these lists as real arrays
-            // from the start. An empty list is [] (never a keyed bag), so the
-            // Content tab's repeater can add its first item safely.
-            'social_links' => [],
-            'social_style' => 'mono',
-            'cta2_text' => '',
-            'cta2_url' => '',
-            'cta2_style' => 'outline',
-            'cta2_bg_color' => '',
-            'cta2_text_color' => '',
-            'cta2_border_color' => '',
-            'cta2_hover_bg_color' => '',
-            // Isolation
-            'custom_class' => $this->isolatedSkinClass($rootIdAttr, $cleanHtml),
-            'custom_css' => $preparedCss,
-        ]);
+            // 2) Brand / Logo (first brand link/box outside <ul>/<nav> links)
+            $brand = $this->extractHeaderBrand($xpath, $root, $claimedNodes, $themeTokens);
 
-        // Populate CTA1 (primary / solid filled button) & CTA2 (secondary / outline button)
-        $primary = null;
-        $secondary = null;
-        if (count($buttons) === 1) {
-            $primary = $buttons[0];
-        } elseif ($buttons !== []) {
-            $solidButtons = array_values(array_filter($buttons, static fn (array $b): bool => (bool) $b['is_solid']));
-            $nonSolidButtons = array_values(array_filter($buttons, static fn (array $b): bool => ! $b['is_solid']));
-            $primary = $solidButtons[0] ?? ($nonSolidButtons[0] ?? null);
-            $secondary = $solidButtons !== []
-                ? ($nonSolidButtons[0] ?? ($solidButtons[1] ?? null))
-                : ($nonSolidButtons[1] ?? null);
-        }
+            // 3) Trailing CTAs & Search (outside <ul>, separated from brand & nav)
+            $search = $this->extractHeaderSearch($xpath, $root, $claimedNodes);
+            $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens);
 
-        if ($primary !== null) {
-            $props['cta_text'] = $primary['text'];
-            $props['cta_url'] = $primary['url'];
-            $props['ctaLabel'] = $primary['text'];
-            $props['ctaUrl'] = $primary['url'];
-            $props['cta_style'] = $primary['style'];
-            if ($primary['bg_color'] !== '') {
-                $props['cta_bg_color'] = $primary['bg_color'];
-                $props['cta_color_start'] = $primary['bg_color'];
-                $props['cta_color_end'] = $primary['bg_color'];
+            // 4) Navigation links strictly from <ul> or non-claimed <nav> links
+            $navLinks = $this->extractHeaderNavLinks($xpath, $root, $claimedNodes);
+            $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens);
+
+            // 5) Platform assets always default to RTL; user may override in Canvas inspector.
+            $direction = 'rtl';
+
+            // 6) Colors, dimensions & scroll motion
+            $bgColor = $this->inlineColor($root, 'background-color')
+                ?? $this->inlineColor($root, 'background')
+                ?? $this->compiler->resolveColor($scanClasses, 'bg', $themeTokens)
+                ?? ($features['dark'] ? '#0f172a' : '#ffffff');
+            $textColor = $this->inlineColor($root, 'color')
+                ?? $this->compiler->resolveColor($scanClasses, 'text', $themeTokens)
+                ?? ($this->isDarkColor($bgColor) ? '#f8fafc' : '#111827');
+            $borderColor = $this->inlineColor($root, 'border-color')
+                ?? $this->compiler->resolveColor($scanClasses, 'border', $themeTokens);
+            $borderWidth = $this->hasAnyClass($scanClasses, ['border-b', 'border']) ? 1 : 0;
+
+            $blur = $features['blur'] ?? 0;
+            $radius = $this->compiler->resolveRadius($scanClasses, $themeTokens) ?? ($features['glass'] ? 16 : 0);
+            $maxWidth = $this->maxWidth($scanClasses) ?? 1280;
+            $minHeight = $this->firstPositiveInt([
+                $this->compiler->resolveSpacing($rootClasses, 'h', $themeTokens),
+                $this->compiler->resolveSpacing($rootClasses, 'min-h', $themeTokens),
+                $this->compiler->resolveSpacing($scanClasses, 'h', $themeTokens),
+                $this->compiler->resolveSpacing($scanClasses, 'min-h', $themeTokens),
+            ]) ?? 72;
+
+            $shrinkHeight = $this->firstPositiveInt([
+                $this->compiler->resolveSpacing($scanClasses, 'h', $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])'),
+                $this->compiler->resolveSpacing($scanClasses, 'min-h', $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])'),
+                $this->cssShrinkHeight($preparedCss),
+            ]);
+            $shrinkScale = $this->extractShrinkScale($this->allDocumentClasses($xpath, $root), $preparedCss);
+            $shrinkOnScroll = (bool) $features['sticky'] && ($shrinkHeight !== null || $shrinkScale !== null || $features['shrink']);
+            if ($shrinkOnScroll && $shrinkHeight === null) {
+                $shrinkHeight = max(48, $minHeight - 16);
             }
-            if ($primary['text_color'] !== '') {
-                $props['cta_text_color'] = $primary['text_color'];
+
+            $scrolledBg = $this->compiler->resolveColor($scanClasses, 'bg', $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])');
+            $scrolledShadow = $this->compiler->resolveShadow($scanClasses, $themeTokens, '(?:group-)?data-(?:shrunk|\[shrunk=true\])')
+                ?? $this->compiler->resolveShadow($scanClasses, $themeTokens);
+
+            [$transitionDuration, $transitionEasing] = $this->compiler->resolveTransition($scanClasses, $themeTokens);
+            $headerShadow = $this->compiler->resolveShadow($rootClasses);
+            $scrollProgress = $this->extractScrollProgress($xpath, $root, $cleanHtml, $preparedCss, $themeTokens);
+
+            $props = array_replace($baseDefaults, [
+                'header_skin' => $skin,
+                'direction' => $direction,
+                'bg_color' => $bgColor,
+                'text_color' => $textColor,
+                'ink_color' => $textColor,
+                'border_bottom_width' => $borderWidth,
+                'border_bottom_color' => $borderColor ?? '',
+                'min_height' => max(32, min(240, $minHeight)),
+                'header_radius' => max(0, min(80, $radius)),
+                'header_shadow' => $headerShadow ? $this->shadowToStructured($headerShadow) : null,
+                'backdrop_blur' => $blur > 0 ? max(0, min(40, $blur)) : 0,
+                'glass_bg_opacity' => $features['glass'] ? (int) round(($this->sanitizer->colorAlpha($bgColor) ?: 0.8) * 100) : 52,
+                'glass_floating_top' => $features['glass'] ? 12 : 0,
+                'content_width' => $maxWidth >= 1400 ? 'full' : 'boxed',
+                'content_max_width' => max(600, min(2400, $maxWidth)),
+                'sticky' => (bool) $features['sticky'],
+                'shrink_on_scroll' => $shrinkOnScroll,
+                'sticky_shrink' => $shrinkOnScroll,
+                'shrink_height' => $shrinkHeight !== null ? max(32, min(160, $shrinkHeight)) : 56,
+                'shrink_logo_scale' => $shrinkScale ?? 80,
+                'scrolled_bg_color' => $scrolledBg ?? '',
+                'scrolled_box_shadow' => $scrolledShadow ? $this->shadowToStructured($scrolledShadow) : null,
+                'transition_duration' => $transitionDuration ?? 300,
+                'transition_easing' => $transitionEasing ?? 'ease-in-out',
+                'scroll_progress_enabled' => $scrollProgress['enabled'],
+                'scroll_progress_color' => $scrollProgress['color'],
+                'menu_source' => 'custom_links',
+                'nav_links' => $navLinks,
+                'menu_align' => $this->detectMenuAlign($xpath, $root),
+                'menu_gap' => $navStyle['gap'] ?? 16,
+                'menu_color' => $navStyle['color'] ?? $textColor,
+                'menu_color_hover' => $navStyle['color_hover'] ?? '',
+                'menu_color_active' => $navStyle['color_active'] ?? '',
+                'menu_bg_active' => $navStyle['bg_active'] ?? '',
+                'pointer' => $navStyle['pointer'] ?? 'underline',
+                'menu_item_radius' => $navStyle['item_radius'] ?? 8,
+                // Brand: zero-overwrite! Empty strings stay empty rather than "برند شما".
+                'logo_text' => $brand['logo_text'],
+                'brand_name' => $brand['logo_text'],
+                'logo_alt' => $brand['logo_text'] !== '' ? $brand['logo_text'] : $brand['logo_alt'],
+                'logo_url' => $brand['logo_url'],
+                'logo_image' => $brand['logo_image'],
+                'logo_svg' => $brand['logo_svg'],
+                'logo_tagline' => $brand['tagline'],
+                'logo_badge_symbol' => '',
+                'logo_badge_bg' => $brand['badge_bg'],
+                'logo_badge_color' => $brand['badge_color'],
+                'logo_badge_radius' => $brand['badge_radius'],
+                'logo_badge_size' => $brand['badge_size'],
+                // Topbar
+                'topbar_enable' => $topbar['enabled'],
+                'topbar_text' => $topbar['text'],
+                // Search
+                'show_search' => $search['enabled'],
+                'search_mode' => $search['mode'],
+                'search_placeholder' => $search['placeholder'],
+                // CTAs: zero-overwrite! Empty when absent, full colors when present.
+                'cta_text' => '',
+                'cta_url' => '',
+                'ctaLabel' => '',
+                'ctaUrl' => '',
+                'cta_style' => 'primary',
+                'cta_bg_color' => '',
+                'cta_text_color' => '',
+                'cta_hover_bg_color' => '',
+                'cta_color_start' => '',
+                'cta_color_end' => '',
+                // ADR-091: a converted header carries these lists as real arrays
+                // from the start. An empty list is [] (never a keyed bag), so the
+                // Content tab's repeater can add its first item safely.
+                'social_links' => [],
+                'social_style' => 'mono',
+                'cta2_text' => '',
+                'cta2_url' => '',
+                'cta2_style' => 'outline',
+                'cta2_bg_color' => '',
+                'cta2_text_color' => '',
+                'cta2_border_color' => '',
+                'cta2_hover_bg_color' => '',
+                // Isolation
+                'custom_class' => $this->isolatedSkinClass($rootIdAttr, $cleanHtml),
+                'custom_css' => $this->stripMbbRulesFromTopHeaderCss($preparedCss),
+            ]);
+
+            // Populate CTA1 (primary / solid filled button) & CTA2 (secondary / outline button)
+            $primary = null;
+            $secondary = null;
+            if (count($buttons) === 1) {
+                $primary = $buttons[0];
+            } elseif ($buttons !== []) {
+                $solidButtons = array_values(array_filter($buttons, static fn (array $b): bool => (bool) $b['is_solid']));
+                $nonSolidButtons = array_values(array_filter($buttons, static fn (array $b): bool => ! $b['is_solid']));
+                $primary = $solidButtons[0] ?? ($nonSolidButtons[0] ?? null);
+                $secondary = $solidButtons !== []
+                    ? ($nonSolidButtons[0] ?? ($solidButtons[1] ?? null))
+                    : ($nonSolidButtons[1] ?? null);
             }
-            if ($primary['hover_bg_color'] !== '') {
-                $props['cta_hover_bg_color'] = $primary['hover_bg_color'];
-            }
-            if ($primary['hover_text_color'] !== '') {
-                $props['cta_hover_text_color'] = $primary['hover_text_color'];
-            }
-            if ($primary['border_color'] !== '') {
-                $props['cta_border_color'] = $primary['border_color'];
-            }
-            if ($primary['radius'] !== null) {
-                $props['cta_radius'] = max(0, min(40, $primary['radius']));
-            }
-            // ADR-091: the CTA's spacing/geometry is authored code, so it is
-            // mapped onto the same props the Style tab's inspector controls
-            // write — never frozen into custom_css. A value the Style tab
-            // changes therefore always wins over the imported stylesheet.
-            if ($primary['border_width'] !== null) {
-                $props['cta_border_width'] = max(0, min(8, $primary['border_width']));
-            }
-            if ($primary['padding_inline'] !== null) {
-                $props['cta_padding_x'] = max(0, min(80, $primary['padding_inline']));
-            }
-            if ($primary['padding_block'] !== null) {
-                $props['cta_padding_y'] = max(0, min(60, $primary['padding_block']));
-            }
-            foreach ([
-                'margin_top' => 'cta_margin_top',
-                'margin_bottom' => 'cta_margin_bottom',
-                'margin_start' => 'cta_margin_start',
-                'margin_end' => 'cta_margin_end',
-            ] as $source => $target) {
-                if ($primary[$source] !== null) {
-                    $props[$target] = max(0, min(60, $primary[$source]));
+
+            if ($primary !== null) {
+                $props['cta_text'] = $primary['text'];
+                $props['cta_url'] = $primary['url'];
+                $props['ctaLabel'] = $primary['text'];
+                $props['ctaUrl'] = $primary['url'];
+                $props['cta_style'] = $primary['style'];
+                if ($primary['bg_color'] !== '') {
+                    $props['cta_bg_color'] = $primary['bg_color'];
+                    $props['cta_color_start'] = $primary['bg_color'];
+                    $props['cta_color_end'] = $primary['bg_color'];
+                }
+                if ($primary['text_color'] !== '') {
+                    $props['cta_text_color'] = $primary['text_color'];
+                }
+                if ($primary['hover_bg_color'] !== '') {
+                    $props['cta_hover_bg_color'] = $primary['hover_bg_color'];
+                }
+                if ($primary['hover_text_color'] !== '') {
+                    $props['cta_hover_text_color'] = $primary['hover_text_color'];
+                }
+                if ($primary['border_color'] !== '') {
+                    $props['cta_border_color'] = $primary['border_color'];
+                }
+                if ($primary['radius'] !== null) {
+                    $props['cta_radius'] = max(0, min(40, $primary['radius']));
+                }
+                // ADR-091: the CTA's spacing/geometry is authored code, so it is
+                // mapped onto the same props the Style tab's inspector controls
+                // write — never frozen into custom_css. A value the Style tab
+                // changes therefore always wins over the imported stylesheet.
+                if ($primary['border_width'] !== null) {
+                    $props['cta_border_width'] = max(0, min(8, $primary['border_width']));
+                }
+                if ($primary['padding_inline'] !== null) {
+                    $props['cta_padding_x'] = max(0, min(80, $primary['padding_inline']));
+                }
+                if ($primary['padding_block'] !== null) {
+                    $props['cta_padding_y'] = max(0, min(60, $primary['padding_block']));
+                }
+                foreach ([
+                    'margin_top' => 'cta_margin_top',
+                    'margin_bottom' => 'cta_margin_bottom',
+                    'margin_start' => 'cta_margin_start',
+                    'margin_end' => 'cta_margin_end',
+                ] as $source => $target) {
+                    if ($primary[$source] !== null) {
+                        $props[$target] = max(0, min(60, $primary[$source]));
+                    }
                 }
             }
+
+            if ($secondary !== null) {
+                $props['cta2_text'] = $secondary['text'];
+                $props['cta2_url'] = $secondary['url'];
+                $props['cta2_style'] = $secondary['style'] === 'gradient' ? 'primary' : $secondary['style'];
+                $props['cta2_bg_color'] = $secondary['bg_color'];
+                $props['cta2_text_color'] = $secondary['text_color'];
+                $props['cta2_border_color'] = $secondary['border_color'];
+                $props['cta2_hover_bg_color'] = $secondary['hover_bg_color'];
+            }
+
+            if ($navLinks === []) {
+                $warnings[] = 'هیچ لینک منویی داخل <ul> یا <nav> پیدا نشد.';
+            } else {
+                $warnings[] = sprintf('%d آیتم منو با حفظ حالت فعال/هاور استخراج شد.', count($navLinks));
+            }
+            $partStatus['top_header'] = 'imported';
         }
 
-        if ($secondary !== null) {
-            $props['cta2_text'] = $secondary['text'];
-            $props['cta2_url'] = $secondary['url'];
-            $props['cta2_style'] = $secondary['style'] === 'gradient' ? 'primary' : $secondary['style'];
-            $props['cta2_bg_color'] = $secondary['bg_color'];
-            $props['cta2_text_color'] = $secondary['text_color'];
-            $props['cta2_border_color'] = $secondary['border_color'];
-            $props['cta2_hover_bg_color'] = $secondary['hover_bg_color'];
+        // 7) Mobile Bottom Bar (independent extraction + independent Base Style fallback)
+        $mbbResult = $this->extractMobileBottomBar($xpath, $mbbRoot, $raw, $combinedCss, $themeTokens, $importTarget);
+        foreach ($mbbResult['props'] as $mbbKey => $mbbVal) {
+            $props[$mbbKey] = $mbbVal;
         }
-
-        if ($navLinks === []) {
-            $warnings[] = 'هیچ لینک منویی داخل <ul> یا <nav> پیدا نشد.';
-        } else {
-            $warnings[] = sprintf('%d آیتم منو با حفظ حالت فعال/هاور استخراج شد.', count($navLinks));
+        $partStatus['mobile_bottom_bar'] = $mbbResult['status'];
+        foreach ($mbbResult['warnings'] as $mbbWarn) {
+            $warnings[] = $mbbWarn;
         }
 
         return [
@@ -1867,6 +1922,9 @@ class HtmlTailwindToCanvasAdapter
         if ($xpath->query('//header')->length > 0) {
             return 'header';
         }
+        if ($this->findMobileBottomBarRoot($xpath) instanceof DOMElement) {
+            return 'header';
+        }
         if ($xpath->query('//footer')->length > 0) {
             return 'footer';
         }
@@ -2350,5 +2408,383 @@ class HtmlTailwindToCanvasAdapter
         }
 
         return trim($out);
+    }
+
+    // ─── Mobile Bottom Bar Extraction & Independent Fallback ─────────────────
+
+    private function findMobileBottomBarRoot(DOMXPath $xpath): ?DOMElement
+    {
+        $queries = [
+            '//*[contains(concat(" ", normalize-space(@class), " "), " tb-mobile-bottom-bar ") or contains(concat(" ", normalize-space(@class), " "), " mobile-bottom-bar ") or contains(concat(" ", normalize-space(@class), " "), " bottom-nav ") or contains(concat(" ", normalize-space(@class), " "), " bottom-bar ") or @data-mobile-bottom-bar]',
+            '//nav[contains(concat(" ", normalize-space(@class), " "), " fixed ") and contains(concat(" ", normalize-space(@class), " "), " bottom-0 ")]',
+            '//div[contains(concat(" ", normalize-space(@class), " "), " fixed ") and contains(concat(" ", normalize-space(@class), " "), " bottom-0 ") and .//a]',
+        ];
+        foreach ($queries as $query) {
+            $node = $xpath->query($query)->item(0);
+            if ($node instanceof DOMElement && strtolower($node->tagName) !== 'header') {
+                return $node;
+            }
+        }
+
+        return null;
+    }
+
+    private function hasTopHeaderMarkup(DOMXPath $xpath, ?DOMElement $root, ?DOMElement $mbbRoot): bool
+    {
+        if (! $root instanceof DOMElement) {
+            return false;
+        }
+        if ($root->hasAttribute('class') && str_contains($root->getAttribute('class'), 'tb-mbb-only-placeholder')) {
+            return false;
+        }
+        if ($mbbRoot instanceof DOMElement && $root === $mbbRoot) {
+            return false;
+        }
+        if ($xpath->query('//header')->length > 0) {
+            return true;
+        }
+        if ($mbbRoot instanceof DOMElement) {
+            // Only MBB was present in the document, no separate top header.
+            $nonMbbNodes = $xpath->query('//body/*[not(contains(@class,"tb-mobile-bottom-bar")) and not(contains(@class,"mobile-bottom-bar")) and not(contains(@class,"bottom-nav")) and not(contains(@class,"bottom-bar"))]');
+            return $nonMbbNodes->length > 0 && $xpath->query('//nav|//a|//button')->length > $xpath->query('.//a', $mbbRoot)->length;
+        }
+
+        return true;
+    }
+
+    /**
+     * @return array{props: array<string, mixed>, status: string, warnings: list<string>}
+     */
+    private function extractMobileBottomBar(
+        DOMXPath $mainXpath,
+        ?DOMElement $mainMbbRoot,
+        array $raw,
+        string $mainCss,
+        array $mainTokens,
+        string $importTarget
+    ): array {
+        $baseMbb = SharedHeaderSchema::mobileBottomBarBaseDefaults();
+        $warnings = [];
+
+        if ($importTarget === 'top_header') {
+            return [
+                'props' => array_merge($baseMbb, ['mobile_bottom_bar_enable' => false]),
+                'status' => 'base_fallback',
+                'warnings' => [],
+            ];
+        }
+
+        $rawMbbHtml = trim((string) ($raw['mbb_html'] ?? $raw['mbb_payload'] ?? ''));
+        $rawMbbCss = trim((string) ($raw['mbb_css'] ?? ''));
+        $rawMbbJs = trim((string) ($raw['mbb_js'] ?? ''));
+        $explicitMbbInput = $rawMbbHtml !== '' || $rawMbbCss !== '' || $rawMbbJs !== '';
+        $mbbRequested = $explicitMbbInput || $importTarget === 'mobile_bottom_bar' || ! empty($raw['mbb_enable']);
+
+        $mbbXpath = $mainXpath;
+        $mbbRoot = $mainMbbRoot;
+        $mbbCssSource = $mainCss;
+        $mbbTokens = $mainTokens;
+        $mbbJsSource = (string) ($raw['js'] ?? $raw['javascript'] ?? '');
+
+        if ($explicitMbbInput) {
+            $splitMbb = $this->compiler->splitCombinedCode($rawMbbHtml);
+            $combinedMbbCss = trim($splitMbb['css'] . "\n" . $rawMbbCss);
+            $combinedMbbJs = trim($splitMbb['js'] . "\n" . $rawMbbJs);
+            $mbbHtmlDoc = $splitMbb['html'] !== '' ? $splitMbb['html'] : $rawMbbHtml;
+
+            if ($combinedMbbCss !== '') {
+                $mbbCssSource = trim($mainCss . "\n" . $combinedMbbCss);
+                $mbbTokens = $this->compiler->extractThemeTokens($mbbCssSource);
+            }
+            if ($combinedMbbJs !== '') {
+                $mbbJsSource = $combinedMbbJs;
+            }
+            if ($mbbHtmlDoc !== '') {
+                [$cleanMbbHtml] = $this->cleanHtml($mbbHtmlDoc, $combinedMbbJs !== '');
+                $mbbDom = $this->loadDocument($cleanMbbHtml);
+                if ($mbbDom instanceof DOMDocument) {
+                    $mbbXpath = new DOMXPath($mbbDom);
+                    $mbbRoot = $this->findMobileBottomBarRoot($mbbXpath) ?? $mbbXpath->query('//nav')->item(0);
+                    if (! $mbbRoot instanceof DOMElement) {
+                        $mbbRoot = null;
+                    }
+                } else {
+                    $mbbRoot = null;
+                }
+            }
+        }
+
+        $extractedMbbCss = $this->extractMbbCustomCss($mbbCssSource, $mbbRoot, $mbbTokens);
+        $hasMbbSignal = ($mbbRoot instanceof DOMElement) || $extractedMbbCss !== '';
+
+        if (! $hasMbbSignal) {
+            if ($mbbRequested) {
+                $warnings[] = 'استایل منوی پایین موبایل در کد ورودی یافت نشد یا نامعتبر بود؛ استایل پایه (Base Style) به‌صورت مستقل روی منوی پایین موبایل اعمال شد.';
+
+                return [
+                    'props' => array_merge($baseMbb, [
+                        'mobile_bottom_bar_enable' => true,
+                        'mobile_bottom_bar_items' => SharedHeaderSchema::defaultMobileBottomBarItems(),
+                    ]),
+                    'status' => 'base_fallback',
+                    'warnings' => $warnings,
+                ];
+            }
+
+            return [
+                'props' => array_merge($baseMbb, ['mobile_bottom_bar_enable' => false]),
+                'status' => 'base_fallback',
+                'warnings' => [],
+            ];
+        }
+
+        $mbbProps = $baseMbb;
+        $mbbProps['mobile_bottom_bar_enable'] = true;
+
+        if ($mbbRoot instanceof DOMElement) {
+            $mbbClasses = $this->classTokens($mbbRoot);
+            $scanMbbClasses = $this->headerScanClasses($mbbXpath, $mbbRoot, $mbbClasses);
+
+            $mbbBg = $this->inlineColor($mbbRoot, 'background-color')
+                ?? $this->inlineColor($mbbRoot, 'background')
+                ?? $this->compiler->resolveColor($scanMbbClasses, 'bg', $mbbTokens);
+            if ($mbbBg !== null) {
+                $mbbProps['mobile_bottom_bar_bg'] = $mbbBg;
+            }
+
+            $mbbText = $this->inlineColor($mbbRoot, 'color')
+                ?? $this->compiler->resolveColor($scanMbbClasses, 'text', $mbbTokens);
+            if ($mbbText !== null) {
+                $mbbProps['mobile_bottom_bar_text_color'] = $mbbText;
+            }
+
+            $mbbBorder = $this->inlineColor($mbbRoot, 'border-top-color')
+                ?? $this->inlineColor($mbbRoot, 'border-color')
+                ?? $this->compiler->resolveColor($scanMbbClasses, 'border', $mbbTokens);
+            if ($mbbBorder !== null) {
+                $mbbProps['mobile_bottom_bar_border_color'] = $mbbBorder;
+            }
+            if ($this->hasAnyClass($scanMbbClasses, ['border-t', 'border'])) {
+                $mbbProps['mobile_bottom_bar_border_width'] = 1;
+            } elseif ($this->hasAnyClass($scanMbbClasses, ['border-0', 'border-t-0'])) {
+                $mbbProps['mobile_bottom_bar_border_width'] = 0;
+            }
+
+            $mbbHeight = $this->firstPositiveInt([
+                $this->inlineLength($mbbRoot, 'height'),
+                $this->inlineLength($mbbRoot, 'min-height'),
+                $this->compiler->resolveSpacing($mbbClasses, 'h', $mbbTokens),
+                $this->compiler->resolveSpacing($scanMbbClasses, 'h', $mbbTokens),
+            ]);
+            if ($mbbHeight !== null) {
+                $mbbProps['mobile_bottom_bar_height'] = max(44, min(80, $mbbHeight));
+            }
+
+            if ($this->hasAnyClass($scanMbbClasses, ['sticky'])) {
+                $mbbProps['mobile_bottom_bar_position'] = 'sticky';
+            } elseif ($this->hasAnyClass($scanMbbClasses, ['fixed'])) {
+                $mbbProps['mobile_bottom_bar_position'] = 'fixed';
+            }
+
+            foreach ($scanMbbClasses as $cls) {
+                if (preg_match('/^backdrop-blur(?:-(none|sm|md|lg|xl|2xl|3xl|\[(\d+)px\]))?$/', $cls, $m)) {
+                    $mbbProps['mobile_bottom_bar_blur'] = match ($m[1] ?? '') {
+                        'none' => 0,
+                        'sm' => 4,
+                        '' => 8,
+                        'md' => 12,
+                        'lg' => 16,
+                        'xl' => 24,
+                        '2xl' => 32,
+                        '3xl' => 40,
+                        default => isset($m[2]) ? max(0, min(40, (int) $m[2])) : 12,
+                    };
+                }
+                if (preg_match('/^z-\[?(\d+)\]?$/', $cls, $zm)) {
+                    $mbbProps['mobile_bottom_bar_z_index'] = max(100, min(9999, (int) $zm[1]));
+                }
+            }
+
+            $mbbShadow = $this->compiler->resolveShadow($scanMbbClasses, $mbbTokens);
+            if ($mbbShadow !== null) {
+                $mbbProps['mobile_bottom_bar_shadow'] = $this->shadowToStructured($mbbShadow);
+            }
+
+            if (preg_match('/safe-area-inset/i', $this->outerHtml($mbbRoot) . $mbbCssSource)) {
+                $mbbProps['mobile_bottom_bar_safe_area'] = true;
+            }
+            if (preg_match('/scroll|hide|tb-mbb--hidden/i', $mbbJsSource . $mbbCssSource)) {
+                $mbbProps['mobile_bottom_bar_smart'] = true;
+            }
+
+            $activeColor = $this->firstDescendantColor($mbbXpath, $mbbRoot, 'text', $mbbTokens, './/*[contains(@class,"active") or @aria-current="page"]');
+            if ($activeColor !== null) {
+                $mbbProps['mobile_bottom_bar_active_color'] = $activeColor;
+            }
+
+            $items = $this->extractMobileBottomBarItems($mbbXpath, $mbbRoot);
+            $mbbProps['mobile_bottom_bar_items'] = $items !== [] ? $items : SharedHeaderSchema::defaultMobileBottomBarItems();
+            $warnings[] = $items !== []
+                ? sprintf('منوی پایین موبایل با %d آیتم و استایل اختصاصی استخراج شد.', count($items))
+                : 'استایل منوی پایین موبایل استخراج شد و آیتم‌های پیش‌نمایش پایه متصل شدند.';
+        } else {
+            $mbbProps['mobile_bottom_bar_items'] = SharedHeaderSchema::defaultMobileBottomBarItems();
+            $warnings[] = 'قوانین CSS منوی پایین موبایل به‌صورت مستقل استخراج و اعمال شد.';
+        }
+
+        if ($extractedMbbCss !== '') {
+            $mbbProps['mobile_bottom_bar_custom_css'] = $extractedMbbCss;
+        }
+
+        return [
+            'props' => $mbbProps,
+            'status' => 'imported',
+            'warnings' => $warnings,
+        ];
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function extractMobileBottomBarItems(DOMXPath $xpath, DOMElement $mbbRoot): array
+    {
+        $items = [];
+        $links = $xpath->query('.//a | .//button', $mbbRoot);
+        if (! $links) {
+            return [];
+        }
+        $defaultIcons = ['home', 'shopping-bag', 'shopping-cart', 'user', 'heart'];
+        foreach ($links as $idx => $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+            $label = $this->textWithoutSvgOrHidden($node, 20);
+            if ($label === '') {
+                $label = trim($node->getAttribute('aria-label'));
+            }
+            if ($label === '') {
+                continue;
+            }
+            $href = strtolower($node->tagName) === 'a' ? trim($node->getAttribute('href')) : '#';
+            if ($href === '') {
+                $href = '#';
+            }
+            $icon = $defaultIcons[$idx % count($defaultIcons)];
+            $dataIcon = trim($node->getAttribute('data-icon'));
+            if ($dataIcon !== '') {
+                $icon = $dataIcon;
+            }
+            $item = [
+                'label' => $label,
+                'url' => $href,
+                'icon' => $icon,
+                'page_id_source' => 'custom',
+            ];
+            $badgeNode = $xpath->query('.//*[contains(@class,"badge") or contains(@class,"count")]', $node)->item(0);
+            if ($badgeNode instanceof DOMElement) {
+                $badgeText = $this->text($badgeNode, 12);
+                if ($badgeText !== '') {
+                    $item['badge'] = $badgeText;
+                }
+            }
+            $items[] = $item;
+            if (count($items) >= 6) {
+                break;
+            }
+        }
+
+        return $items;
+    }
+
+    private function extractMbbCustomCss(string $css, ?DOMElement $mbbRoot, array $themeTokens): string
+    {
+        $css = $this->compiler->cleanCss($css);
+        if ($css === '') {
+            return '';
+        }
+
+        $mbbId = $mbbRoot instanceof DOMElement ? trim($mbbRoot->getAttribute('id')) : '';
+        $blocks = [];
+        $len = strlen($css);
+        $i = 0;
+        while ($i < $len) {
+            $brace = strpos($css, '{', $i);
+            if ($brace === false) {
+                break;
+            }
+            $prelude = trim(substr($css, $i, $brace - $i));
+            $depth = 1;
+            $j = $brace + 1;
+            while ($j < $len && $depth > 0) {
+                if ($css[$j] === '{') {
+                    $depth++;
+                } elseif ($css[$j] === '}') {
+                    $depth--;
+                }
+                $j++;
+            }
+            $body = substr($css, $brace + 1, max(0, $j - $brace - 2));
+            $i = $j;
+
+            if ($prelude === '' || str_starts_with($prelude, '@theme')) {
+                continue;
+            }
+            $isMbbRule = (bool) preg_match('/\b(tb-mobile-bottom-bar|tb-mbb-|mobile-bottom-bar|bottom-nav|bottom-bar)\b/i', $prelude)
+                || ($mbbId !== '' && str_contains($prelude, '#' . $mbbId));
+            if ($isMbbRule) {
+                $rewritten = (string) preg_replace('/\.(?:mobile-bottom-bar|bottom-nav|bottom-bar)\b/i', '.tb-mobile-bottom-bar', $prelude);
+                if ($mbbId !== '') {
+                    $rewritten = str_replace('#' . $mbbId, '.tb-mobile-bottom-bar', $rewritten);
+                }
+                $blocks[] = $rewritten . ' {' . $body . '}';
+            }
+        }
+
+        $out = trim(implode("\n", $blocks));
+        if ($out !== '' && ! empty($themeTokens['colors'])) {
+            foreach ($themeTokens['colors'] as $name => $val) {
+                $out = str_replace('var(--color-' . $name . ')', $val, $out);
+                $out = str_replace('var(--' . $name . ')', $val, $out);
+            }
+        }
+
+        return $out;
+    }
+
+    private function stripMbbRulesFromTopHeaderCss(string $css): string
+    {
+        if (trim($css) === '' || ! preg_match('/\b(tb-mobile-bottom-bar|tb-mbb-|mobile-bottom-bar|bottom-nav|bottom-bar)\b/i', $css)) {
+            return $css;
+        }
+
+        $kept = [];
+        $len = strlen($css);
+        $i = 0;
+        while ($i < $len) {
+            $brace = strpos($css, '{', $i);
+            if ($brace === false) {
+                $tail = trim(substr($css, $i));
+                if ($tail !== '') {
+                    $kept[] = $tail;
+                }
+                break;
+            }
+            $prelude = trim(substr($css, $i, $brace - $i));
+            $depth = 1;
+            $j = $brace + 1;
+            while ($j < $len && $depth > 0) {
+                if ($css[$j] === '{') {
+                    $depth++;
+                } elseif ($css[$j] === '}') {
+                    $depth--;
+                }
+                $j++;
+            }
+            $fullBlock = substr($css, $i, $j - $i);
+            $i = $j;
+            if (! preg_match('/\b(tb-mobile-bottom-bar|tb-mbb-|mobile-bottom-bar|bottom-nav|bottom-bar)\b/i', $prelude)) {
+                $kept[] = trim($fullBlock);
+            }
+        }
+
+        return trim(implode("\n", $kept));
     }
 }

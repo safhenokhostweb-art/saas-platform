@@ -1851,17 +1851,27 @@ class CanvasAssetAdminController extends Controller
     {
         $data = $request->validate([
             'kind' => ['nullable', Rule::in(['auto', 'header', 'footer', 'section', 'slider', 'button_list', 'icon_list', 'button', 'icon', 'motion'])],
+            'import_target' => ['nullable', Rule::in(['both', 'top_header', 'mobile_bottom_bar'])],
+            'mbb_enable' => ['nullable', 'boolean'],
             'payload' => 'nullable|string',
             'html' => 'nullable|string',
             'css' => 'nullable|string',
             'tailwind_css' => 'nullable|string',
             'js' => 'nullable|string',
+            'mbb_payload' => 'nullable|string',
+            'mbb_html' => 'nullable|string',
+            'mbb_css' => 'nullable|string',
+            'mbb_js' => 'nullable|string',
             'description' => 'nullable|string|max:2000',
             'title' => 'nullable|string|max:191',
             'elementor_file' => 'nullable|file|max:10240',
         ]);
 
         $kind = $data['kind'] ?? 'header';
+        $hasMbbFields = trim((string) ($data['mbb_payload'] ?? '')) !== ''
+            || trim((string) ($data['mbb_html'] ?? '')) !== ''
+            || trim((string) ($data['mbb_css'] ?? '')) !== ''
+            || trim((string) ($data['mbb_js'] ?? '')) !== '';
 
         $raw = null;
         if ($request->hasFile('elementor_file')) {
@@ -1871,13 +1881,22 @@ class CanvasAssetAdminController extends Controller
             || trim((string) ($data['css'] ?? '')) !== ''
             || trim((string) ($data['tailwind_css'] ?? '')) !== ''
             || trim((string) ($data['js'] ?? '')) !== ''
+            || $hasMbbFields
+            || ! empty($data['import_target'])
+            || ! empty($data['mbb_enable'])
         ) {
             $raw = [
                 'kind' => $kind,
+                'import_target' => (string) ($data['import_target'] ?? 'both'),
+                'mbb_enable' => (bool) ($data['mbb_enable'] ?? false),
                 'html' => (string) ($data['html'] ?? ''),
                 'css' => trim((string) ($data['css'] ?? '') . "\n" . (string) ($data['tailwind_css'] ?? '')),
                 'js' => (string) ($data['js'] ?? ''),
                 'payload' => (string) ($data['payload'] ?? ''),
+                'mbb_payload' => (string) ($data['mbb_payload'] ?? ''),
+                'mbb_html' => (string) ($data['mbb_html'] ?? ''),
+                'mbb_css' => (string) ($data['mbb_css'] ?? ''),
+                'mbb_js' => (string) ($data['mbb_js'] ?? ''),
             ];
         } elseif (isset($data['payload']) && trim((string) $data['payload']) !== '') {
             $raw = $data['payload'];
@@ -1903,6 +1922,7 @@ class CanvasAssetAdminController extends Controller
             'json' => $json !== false ? $json : '[]',
             'warnings' => array_values($result['warnings']),
             'meta' => $result['meta'],
+            'part_status' => $result['meta']['part_status'] ?? [],
             'suggested_title' => $result['meta']['title'] ?? ($data['title'] ?? ''),
             'suggested_slug' => $result['meta']['suggested_slug'] ?? '',
         ]);
@@ -1950,6 +1970,13 @@ class CanvasAssetAdminController extends Controller
 
         try {
             [$blocks, $source, $warnings] = $this->studioBlocks($normalizer, $data, $kind);
+
+            if ($kind === 'header' && ! empty($blocks[0]['props']) && is_array($blocks[0]['props'])) {
+                $hdrProps = $blocks[0]['props'];
+                if (! empty($hdrProps['mobile_bottom_bar_enable']) && empty($hdrProps['mobile_bottom_bar_items'])) {
+                    $blocks[0]['props']['mobile_bottom_bar_items'] = SharedHeaderSchema::defaultMobileBottomBarItems();
+                }
+            }
 
             $body = (in_array($kind, ['button', 'icon', 'motion'], true) && $blocks === [])
                 ? $this->studioAssetBody($kind, (string) ($data['preview_html'] ?? ''))
