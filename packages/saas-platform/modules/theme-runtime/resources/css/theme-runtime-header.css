@@ -2104,10 +2104,14 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-mobile-bottom-bar{
   display:none;
   position:fixed;
+  left:0;
+  right:0;
   inset-inline:0;
   bottom:0;
   width:100%;
   max-width:100%;
+  overflow-x:hidden;
+  overflow-y:visible;
   box-sizing:border-box;
   margin:0;
   padding:0;
@@ -2121,6 +2125,8 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 }
 .tb-mobile-bottom-bar.tb-mbb--sticky{
   position:sticky;
+  left:0;
+  right:0;
   bottom:0;
 }
 
@@ -2154,6 +2160,8 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   gap:2px;
   width:100%;
   max-width:100%;
+  min-width:0;
+  overflow:hidden;
   box-sizing:border-box;
   margin:0;
   min-height:var(--tb-mbb-height, 56px);
@@ -2161,7 +2169,11 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 }
 
 /* Each item: equal flex column, icon + label vertically stacked. */
-.tb-mobile-bottom-bar .tb-mbb-item{
+.tb-mobile-bottom-bar .tb-mbb-item,
+.tb-mobile-bottom-bar .tb-mbb-item:link,
+.tb-mobile-bottom-bar .tb-mbb-item:visited,
+.tb-mobile-bottom-bar .tb-mbb-item:hover,
+.tb-mobile-bottom-bar .tb-mbb-item:active{
   display:flex;
   flex-direction:column;
   align-items:center;
@@ -2169,7 +2181,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   gap:2px;
   flex:1 1 0%;
   min-width:0;
-  max-width:none;
+  max-width:100%;
   box-sizing:border-box;
   margin:0;
   text-decoration:none;
@@ -2179,15 +2191,15 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   border-radius:8px;
   transition:color .2s ease, background-color .2s ease;
   position:relative;
-  overflow:visible;
+  overflow:hidden;
 }
 .tb-mobile-bottom-bar .tb-mbb-item:focus-visible{
-  outline:2px solid var(--tb-mbb-active-color, var(--tb-primary, #4f46e5));
-  outline-offset:2px;
+  outline:2px solid var(--tb-mbb-active-color, var(--tb-mbb-color, var(--tb-primary, #4f46e5)));
+  outline-offset:-2px;
 }
 .tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--selected{
   outline:2px solid var(--tb-primary, #4f46e5);
-  outline-offset:2px;
+  outline-offset:-2px;
   background:color-mix(in srgb, var(--tb-primary, #4f46e5) 10%, transparent);
 }
 
@@ -2226,6 +2238,12 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   display:block;
   object-fit:contain;
 }
+.tb-mobile-bottom-bar .tb-mbb-item-label,
+.tb-mobile-bottom-bar .tb-mbb-item-icon,
+.tb-mobile-bottom-bar .tb-mbb-item-icon svg,
+.tb-mobile-bottom-bar .tb-mbb-item-icon i{
+  color:inherit;
+}
 .tb-mobile-bottom-bar .tb-mbb-item-icon--active{
   position:absolute;
   inset:0;
@@ -2243,8 +2261,12 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   opacity:1;
   transform:translateY(0);
 }
-.tb-mobile-bottom-bar .tb-mbb-item--active{
-  color:var(--tb-mbb-active-color, var(--tb-primary, #4f46e5));
+.tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active,
+.tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active:link,
+.tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active:visited,
+.tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active:hover,
+.tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active:active{
+  color:var(--tb-mbb-active-color, var(--tb-mbb-color, var(--tb-primary, #4f46e5)));
 }
 .tb-mobile-bottom-bar .tb-mbb-item--active .tb-mbb-item-label{
   font-weight:600;
@@ -2314,11 +2336,15 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
     background:var(--tb-mbb-bg, var(--tb-surface-dark, #111827));
     border-block-start-color:var(--tb-mbb-border-color, var(--tb-border-dark, #374151));
   }
-  .tb-mobile-bottom-bar .tb-mbb-item{
+  .tb-mobile-bottom-bar .tb-mbb-item,
+  .tb-mobile-bottom-bar .tb-mbb-item:link,
+  .tb-mobile-bottom-bar .tb-mbb-item:visited{
     color:var(--tb-mbb-color, var(--tb-text-dark, #f9fafb));
   }
-  .tb-mobile-bottom-bar .tb-mbb-item--active{
-    color:var(--tb-mbb-active-color, var(--tb-primary-light, #818cf8));
+  .tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active,
+  .tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active:link,
+  .tb-mobile-bottom-bar .tb-mbb-item.tb-mbb-item--active:visited{
+    color:var(--tb-mbb-active-color, var(--tb-mbb-color, var(--tb-primary-light, #818cf8)));
   }
   .tb-mobile-bottom-bar .tb-mbb-badge{box-shadow:0 0 0 2px var(--tb-surface-dark, #111827);}
 }

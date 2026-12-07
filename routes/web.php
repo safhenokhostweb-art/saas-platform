@@ -496,6 +496,8 @@ Route::prefix('admin')
                     ->whereNumber('installation')->middleware('throttle:10,1')->name('retry-template');
                 Route::match(['get', 'post'], '/fleet-updates/apply', 'applyFleetUpdate')
                     ->middleware('throttle:30,1')->name('fleet-updates.apply');
+                Route::match(['get', 'post'], '/fleet-updates/apply-bulk', 'applyBulkFleetUpdates')
+                    ->middleware('throttle:30,1')->name('fleet-updates.apply-bulk');
                 Route::match(['get', 'post'], '/fleet-updates/apply-package', 'applyPackageFleetUpdate')
                     ->middleware('throttle:30,1')->name('fleet-updates.apply-package');
                 Route::match(['get', 'post'], '/fleet-updates/rollback', 'rollbackFleetUpdate')

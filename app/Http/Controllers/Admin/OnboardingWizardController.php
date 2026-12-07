@@ -41,11 +41,31 @@ class OnboardingWizardController extends Controller
         $options = $this->onboarding->wizardOptions();
         $prefill = $request->filled('mobile') ? $this->onboarding->lookupCustomer((string) $request->query('mobile')) : null;
         $fleetUpdates = $this->fleetService->discoverAvailableUpdates();
-        $auditHistory = $this->fleetService->getAuditHistory();
+        $auditFilters = [
+            'q'         => $request->query('audit_q'),
+            'site_id'   => $request->query('audit_site_id'),
+            'version'   => $request->query('audit_version'),
+            'date_from' => $request->query('audit_date_from'),
+            'date_to'   => $request->query('audit_date_to'),
+            'archived'  => $request->boolean('audit_archived'),
+        ];
+        $auditHistory = $this->fleetService->getAuditHistoryPaginated($auditFilters, 15);
+        $archivedAuditCount = \Illuminate\Support\Facades\Schema::hasColumn('theme_fleet_updates', 'archived_at')
+            ? \App\Models\ThemeFleetUpdate::whereNotNull('archived_at')->count()
+            : 0;
         $allSites = \App\Models\Site::whereNotNull('domain')->orderBy('id')->get();
         $activeTab = $request->query('tab', 'onboarding');
 
-        return view('admin.onboarding.wizard', compact('options', 'prefill', 'fleetUpdates', 'auditHistory', 'allSites', 'activeTab'));
+        return view('admin.onboarding.wizard', compact(
+            'options',
+            'prefill',
+            'fleetUpdates',
+            'auditHistory',
+            'auditFilters',
+            'archivedAuditCount',
+            'allSites',
+            'activeTab'
+        ));
     }
 
     public function lookupCustomer(Request $request): JsonResponse
@@ -222,6 +242,53 @@ class OnboardingWizardController extends Controller
             return redirect()->route('admin.onboarding.create', ['tab' => 'fleet-updates'])
                 ->with('error', "خطا در ارتقای قالب: " . $e->getMessage());
         }
+    }
+
+    /** Dispatch non-destructive fleet theme updates in bulk for selected sites/releases. */
+    public function applyBulkFleetUpdates(Request $request): RedirectResponse
+    {
+        if ($request->isMethod('GET')) {
+            return redirect()->route('admin.onboarding.create', ['tab' => 'fleet-updates']);
+        }
+
+        $data = $request->validate([
+            'items'   => 'required|array|min:1',
+            'items.*' => 'required|string',
+        ]);
+
+        $successCount = 0;
+        $errors = [];
+
+        foreach ($data['items'] as $pair) {
+            $parts = explode(':', (string) $pair, 2);
+            if (count($parts) !== 2 || !is_numeric($parts[0]) || !is_numeric($parts[1])) {
+                continue;
+            }
+            $site = \App\Models\Site::find((int) $parts[0]);
+            $release = \App\Models\ThemeRelease::with('theme')->find((int) $parts[1]);
+            if (!$site || !$release) {
+                continue;
+            }
+
+            try {
+                $update = $this->fleetService->dispatchUpgrade($site, $release, $request->user()?->id);
+                if ($update->status === \App\Models\ThemeFleetUpdate::STATUS_COMPLETED) {
+                    $successCount++;
+                } else {
+                    $errors[] = "{$site->title}: {$update->failure_reason}";
+                }
+            } catch (\Throwable $e) {
+                $errors[] = "{$site->title}: " . $e->getMessage();
+            }
+        }
+
+        $msg = "به‌روزرسانی گروهی قالب برای {$successCount} سایت با موفقیت اعمال شد.";
+        if (!empty($errors)) {
+            $msg .= ' (خطاها: ' . implode(' | ', $errors) . ')';
+        }
+
+        return redirect()->route('admin.onboarding.create', ['tab' => 'fleet-updates'])
+            ->with($successCount > 0 ? 'success' : 'error', $msg);
     }
 
     /** Dispatch customer-site package update for selected site(s). */

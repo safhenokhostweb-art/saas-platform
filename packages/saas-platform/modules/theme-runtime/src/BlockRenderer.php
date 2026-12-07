@@ -5960,30 +5960,42 @@ class BlockRenderer
         $textColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_text_color'] ?? null, ''));
         $activeColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_active_color'] ?? null, ''));
         $borderColor = $this->escapeAttr($this->cssColor($props['mobile_bottom_bar_border_color'] ?? null, ''));
-        $borderWidth = isset($props['mobile_bottom_bar_border_width']) && is_numeric($props['mobile_bottom_bar_border_width'])
-            ? max(0, min(4, (int) $props['mobile_bottom_bar_border_width']))
-            : 1;
-        $height = isset($props['mobile_bottom_bar_height']) && is_numeric($props['mobile_bottom_bar_height'])
-            ? max(44, min(80, (int) $props['mobile_bottom_bar_height']))
-            : 56;
-        $iconSize = isset($props['mobile_bottom_bar_icon_size']) && is_numeric($props['mobile_bottom_bar_icon_size'])
-            ? max(16, min(32, (int) $props['mobile_bottom_bar_icon_size']))
-            : 24;
-        $labelSize = isset($props['mobile_bottom_bar_label_size']) && is_numeric($props['mobile_bottom_bar_label_size'])
-            ? max(9, min(14, (int) $props['mobile_bottom_bar_label_size']))
-            : 11;
+        $extractNum = static function (mixed $val): ?float {
+            if (is_numeric($val)) {
+                return (float) $val;
+            }
+            if (is_array($val) && isset($val['size']) && is_numeric($val['size'])) {
+                return (float) $val['size'];
+            }
+            if (is_string($val) && preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*(?:px|rem|em)?\s*$/i', $val, $m)) {
+                return (float) $m[1];
+            }
+            return null;
+        };
+
+        $rawBorderWidth = $extractNum($props['mobile_bottom_bar_border_width'] ?? null);
+        $borderWidth = $rawBorderWidth !== null ? max(0, min(4, (int) round($rawBorderWidth))) : 1;
+        $rawHeight = $extractNum($props['mobile_bottom_bar_height'] ?? null);
+        $height = $rawHeight !== null ? max(44, min(80, (int) round($rawHeight))) : 56;
+        $rawIconSize = $extractNum($props['mobile_bottom_bar_icon_size'] ?? null);
+        $iconSize = $rawIconSize !== null ? max(16, min(32, (int) round($rawIconSize))) : 24;
+        $rawLabelSize = $extractNum($props['mobile_bottom_bar_label_size'] ?? null);
+        $labelSize = $rawLabelSize !== null ? max(9, min(14, (int) round($rawLabelSize))) : 11;
         $shadow = $this->formatShadowValue($props['mobile_bottom_bar_shadow'] ?? null, '');
-        $blur = isset($props['mobile_bottom_bar_blur']) && is_numeric($props['mobile_bottom_bar_blur'])
-            ? max(0, min(40, (int) $props['mobile_bottom_bar_blur']))
-            : 0;
+        $rawBlur = $extractNum($props['mobile_bottom_bar_blur'] ?? null);
+        $blur = $rawBlur !== null ? max(0, min(40, (int) round($rawBlur))) : 0;
         $itemPadding = '';
         $rawItemPadding = $props['mobile_bottom_bar_item_padding'] ?? null;
         if (is_array($rawItemPadding)) {
             $unit = in_array($rawItemPadding['unit'] ?? 'px', ['px', 'rem', 'em'], true) ? $rawItemPadding['unit'] : 'px';
-            $top = is_numeric($rawItemPadding['top'] ?? null) ? (float) $rawItemPadding['top'] : 4;
-            $right = is_numeric($rawItemPadding['right'] ?? null) ? (float) $rawItemPadding['right'] : 8;
-            $bottom = is_numeric($rawItemPadding['bottom'] ?? null) ? (float) $rawItemPadding['bottom'] : 4;
-            $left = is_numeric($rawItemPadding['left'] ?? null) ? (float) $rawItemPadding['left'] : 8;
+            $topVal = $rawItemPadding['top'] ?? $rawItemPadding['block-start'] ?? null;
+            $rightVal = $rawItemPadding['right'] ?? $rawItemPadding['inline-start'] ?? null;
+            $bottomVal = $rawItemPadding['bottom'] ?? $rawItemPadding['block-end'] ?? null;
+            $leftVal = $rawItemPadding['left'] ?? $rawItemPadding['inline-end'] ?? null;
+            $top = is_numeric($topVal) ? (float) $topVal : 4;
+            $right = is_numeric($rightVal) ? (float) $rightVal : 8;
+            $bottom = is_numeric($bottomVal) ? (float) $bottomVal : 4;
+            $left = is_numeric($leftVal) ? (float) $leftVal : 8;
             $itemPadding = $top . $unit . ' ' . $right . $unit . ' ' . $bottom . $unit . ' ' . $left . $unit;
         } elseif (is_string($rawItemPadding) && trim($rawItemPadding) !== '') {
             $itemPadding = $this->escapeAttr(trim($rawItemPadding));

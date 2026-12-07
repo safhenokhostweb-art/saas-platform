@@ -605,11 +605,11 @@ class CanvasAssetMarketplaceApiController extends Controller
             return $denied;
         }
 
-        [$isFree, $version] = $this->verifyAssetAccess($kind, $key);
-        if (!$isFree) {
+        [$isFree, $version, $priceToman] = $this->resolveAssetDetails($kind, $key);
+        if (!$isFree || $priceToman > 0) {
             return response()->json([
                 'success' => false,
-                'message' => 'این دارایی رایگان نیست و برای فعال‌سازی نیاز به خرید دارد.',
+                'message' => 'این دارایی رایگان نیست و بدون تکمیل پرداخت امکان فعال‌سازی آن وجود ندارد.',
             ], 403);
         }
 
@@ -657,7 +657,7 @@ class CanvasAssetMarketplaceApiController extends Controller
         // 1. Free asset claim fallback. A free row is still subject to the
         // same family/entitlement policy as the claim endpoint; otherwise a
         // free exclusive header would be claimable through purchase too.
-        if ($isFree || $priceToman <= 0) {
+        if ($isFree && $priceToman <= 0) {
             if ($denied = $this->claimAccessDenial($site, $kind, $key)) {
                 return $denied;
             }
@@ -727,9 +727,19 @@ class CanvasAssetMarketplaceApiController extends Controller
             } catch (\Throwable) {}
         }
 
-        // 4. Fallback check: testing environment or no active gateway configured
+        // 4. Gateway check: only PHPUnit testing environment may simulate settlement.
+        // In production/staging, priced assets MUST complete real payment through an active gateway.
         $hasActiveGateway = Schema::hasTable('payment_gateways') && PaymentGateway::where('is_active', true)->exists();
-        $isSimulationMode = app()->environment('testing') || !$hasActiveGateway || $request->header('X-Simulate-Payment') === '1';
+        $isSimulationMode = app()->environment('testing');
+
+        if (!$hasActiveGateway && !$isSimulationMode) {
+            $order->update(['status' => CanvasAssetPurchaseOrder::STATUS_FAILED]);
+
+            return response()->json([
+                'success' => false,
+                'message' => 'درگاه پرداخت فعالی برای تکمیل خرید پیکربندی نشده است؛ دارایی‌های قیمت‌دار بدون تکمیل پرداخت قابل افزودن نیستند.',
+            ], 422);
+        }
 
         if ($isSimulationMode) {
             // Instant simulated settlement

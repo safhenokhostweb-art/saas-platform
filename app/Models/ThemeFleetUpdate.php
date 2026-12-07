@@ -36,6 +36,7 @@ class ThemeFleetUpdate extends Model
         'dispatched_by',
         'started_at',
         'completed_at',
+        'archived_at',
     ];
 
     protected $casts = [
@@ -44,6 +45,7 @@ class ThemeFleetUpdate extends Model
         'is_rollback'            => 'boolean',
         'started_at'             => 'datetime',
         'completed_at'           => 'datetime',
+        'archived_at'            => 'datetime',
     ];
 
     public function typeLabel(): string

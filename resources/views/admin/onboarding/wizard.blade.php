@@ -237,10 +237,24 @@
                     ✅ تمامی سایت‌های فعال آخرین نسخهٔ رسمی قالب و ویجت‌های خود را دارند و هیچ آپدیت معوقه‌ای وجود ندارد.
                 </div>
             @else
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem;padding:.65rem .85rem;background:#f8fafc;border:1px solid var(--ob-border);border-radius:var(--ob-radius)">
+                    <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;cursor:pointer">
+                        <input type="checkbox" id="fleet-theme-select-all" onchange="document.querySelectorAll('.fleet-theme-cb').forEach(cb => { cb.checked = this.checked; }); window.syncFleetBulkThemes && window.syncFleetBulkThemes();">
+                        <span>انتخاب همه موارد واجد شرایط</span>
+                    </label>
+                    <form id="fleet-theme-bulk-form" method="POST" action="{{ route('admin.onboarding.fleet-updates.apply-bulk') }}" onsubmit="return window.submitFleetBulkThemes(this);">
+                        @csrf
+                        <div id="fleet-theme-bulk-inputs"></div>
+                        <button type="submit" id="fleet-theme-bulk-btn" disabled class="ob-btn ob-btn-primary" style="font-size:.78rem;padding:.4rem .85rem;opacity:.5;cursor:not-allowed">
+                            🚀 اعمال گروهی تغییرات قالب (<span id="fleet-theme-bulk-count">0</span> مورد)
+                        </button>
+                    </form>
+                </div>
                 <div style="overflow-x:auto">
                     <table style="width:100%;border-collapse:collapse;font-size:.85rem;text-align:right">
                         <thead>
                             <tr style="border-bottom:2px solid var(--ob-border);background:#f8fafc">
+                                <th style="padding:.65rem;width:36px;text-align:center">انتخاب</th>
                                 <th style="padding:.65rem">دامنه و سایت</th>
                                 <th style="padding:.65rem">قالب فعال</th>
                                 <th style="padding:.65rem">مدل عرضه</th>
@@ -253,6 +267,13 @@
                         <tbody>
                             @foreach($fleetUpdates['themes'] as $item)
                                 <tr style="border-bottom:1px solid var(--ob-border)">
+                                    <td style="padding:.75rem;text-align:center">
+                                        @if($item['eligible'])
+                                            <input type="checkbox" class="fleet-theme-cb" value="{{ $item['site_id'] }}:{{ $item['available_release_id'] }}" onchange="window.syncFleetBulkThemes && window.syncFleetBulkThemes();">
+                                        @else
+                                            <span style="color:var(--ob-muted)">—</span>
+                                        @endif
+                                    </td>
                                     <td style="padding:.75rem">
                                         <strong>{{ $item['site_title'] }}</strong>
                                         <div style="font-size:.75rem;color:var(--ob-muted);direction:ltr;text-align:right">{{ $item['domain'] }}</div>
@@ -313,10 +334,24 @@
             <h3 style="font-size:.95rem;font-weight:700;margin:2rem 0 .5rem">۲. پکیج‌های هسته، ویجت‌ها و موتور کانواس (Customer Installation Packages):</h3>
 
             @if(!empty($fleetUpdates['packages']))
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem;padding:.65rem .85rem;background:#f8fafc;border:1px solid var(--ob-border);border-radius:var(--ob-radius)">
+                    <label style="display:inline-flex;align-items:center;gap:.4rem;font-size:.82rem;font-weight:600;cursor:pointer">
+                        <input type="checkbox" id="fleet-pkg-select-all" onchange="document.querySelectorAll('.fleet-pkg-cb').forEach(cb => { cb.checked = this.checked; }); window.syncFleetBulkPackages && window.syncFleetBulkPackages();">
+                        <span>انتخاب همه سایت‌های نیازمند ارتقای پکیج</span>
+                    </label>
+                    <form id="fleet-pkg-bulk-form" method="POST" action="{{ route('admin.onboarding.fleet-updates.apply-package') }}" onsubmit="return window.submitFleetBulkPackages(this);">
+                        @csrf
+                        <div id="fleet-pkg-bulk-inputs"></div>
+                        <button type="submit" id="fleet-pkg-bulk-btn" disabled class="ob-btn ob-btn-primary" style="font-size:.78rem;padding:.4rem .85rem;opacity:.5;cursor:not-allowed">
+                            ⚡ ارتقای گروهی پکیج هسته (<span id="fleet-pkg-bulk-count">0</span> سایت)
+                        </button>
+                    </form>
+                </div>
                 <div style="overflow-x:auto">
                     <table style="width:100%;border-collapse:collapse;font-size:.85rem;text-align:right">
                         <thead>
                             <tr style="border-bottom:2px solid var(--ob-border);background:#f8fafc">
+                                <th style="padding:.65rem;width:36px;text-align:center">انتخاب</th>
                                 <th style="padding:.65rem">دامنه و سایت مشتری</th>
                                 <th style="padding:.65rem">نسخه فعلی</th>
                                 <th style="padding:.65rem">نسخه فعال پکیج</th>
@@ -327,6 +362,9 @@
                         <tbody>
                             @foreach($fleetUpdates['packages'] as $pkg)
                                 <tr style="border-bottom:1px solid var(--ob-border)">
+                                    <td style="padding:.75rem;text-align:center">
+                                        <input type="checkbox" class="fleet-pkg-cb" value="{{ $pkg['site_id'] }}" onchange="window.syncFleetBulkPackages && window.syncFleetBulkPackages();">
+                                    </td>
                                     <td style="padding:.75rem">
                                         <strong>{{ $pkg['site_title'] }}</strong>
                                         <div style="font-size:.75rem;color:var(--ob-muted);direction:ltr;text-align:right">{{ $pkg['domain'] }}</div>
@@ -359,7 +397,59 @@
             @endif
 
             {{-- 3. Comprehensive Audit Log & Rollback Table --}}
-            <h3 style="font-size:.95rem;font-weight:700;margin:2.5rem 0 .5rem">۳. تاریخچه حسابرسی به‌روزرسانی‌ها و بازگشت به نسخه قبل (Audit Log & Rollback):</h3>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:2.5rem 0 .75rem">
+                <h3 style="font-size:.95rem;font-weight:700;margin:0">۳. تاریخچه حسابرسی به‌روزرسانی‌ها و بازگشت به نسخه قبل (Audit Log & Rollback):</h3>
+                <div style="display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+                    <a href="{{ route('admin.onboarding.create', ['tab' => 'fleet-updates']) }}"
+                       class="ob-btn {{ empty($auditFilters['archived']) ? 'ob-btn-primary' : 'ob-btn-ghost' }}"
+                       style="font-size:.75rem;padding:.35rem .75rem;text-decoration:none">
+                        سوابق فعال (حداکثر ۳ صفحه)
+                    </a>
+                    <a href="{{ route('admin.onboarding.create', ['tab' => 'fleet-updates', 'audit_archived' => 1]) }}"
+                       class="ob-btn {{ !empty($auditFilters['archived']) ? 'ob-btn-primary' : 'ob-btn-ghost' }}"
+                       style="font-size:.75rem;padding:.35rem .75rem;text-decoration:none">
+                        آرشیو خودکار ({{ $archivedAuditCount ?? 0 }})
+                    </a>
+                </div>
+            </div>
+
+            {{-- Audit Log Search & Filter Bar --}}
+            <form method="GET" action="{{ route('admin.onboarding.create') }}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:.6rem;padding:.85rem;background:#f8fafc;border:1px solid var(--ob-border);border-radius:var(--ob-radius);margin-bottom:1rem">
+                <input type="hidden" name="tab" value="fleet-updates">
+                @if(!empty($auditFilters['archived']))
+                    <input type="hidden" name="audit_archived" value="1">
+                @endif
+                <div>
+                    <label style="display:block;font-size:.72rem;font-weight:600;color:var(--ob-muted);margin-bottom:.25rem">جستجو (نام، دامنه، توضیحات)</label>
+                    <input type="text" name="audit_q" value="{{ $auditFilters['q'] ?? '' }}" placeholder="جستجو..." style="width:100%;padding:.4rem .6rem;border:1px solid var(--ob-border);border-radius:6px;font-size:.8rem;background:#fff">
+                </div>
+                <div>
+                    <label style="display:block;font-size:.72rem;font-weight:600;color:var(--ob-muted);margin-bottom:.25rem">ورژن</label>
+                    <input type="text" name="audit_version" value="{{ $auditFilters['version'] ?? '' }}" placeholder="مثلاً 1.2.0" dir="ltr" style="width:100%;padding:.4rem .6rem;border:1px solid var(--ob-border);border-radius:6px;font-size:.8rem;background:#fff">
+                </div>
+                <div>
+                    <label style="display:block;font-size:.72rem;font-weight:600;color:var(--ob-muted);margin-bottom:.25rem">وب‌سایت</label>
+                    <select name="audit_site_id" style="width:100%;padding:.4rem .6rem;border:1px solid var(--ob-border);border-radius:6px;font-size:.8rem;background:#fff">
+                        <option value="">همه وب‌سایت‌ها</option>
+                        @foreach($allSites as $st)
+                            <option value="{{ $st->id }}" {{ (string) ($auditFilters['site_id'] ?? '') === (string) $st->id ? 'selected' : '' }}>{{ $st->title }} ({{ $st->domain }})</option>
+                        @endforeach
+                    </select>
+                </div>
+                <div>
+                    <label style="display:block;font-size:.72rem;font-weight:600;color:var(--ob-muted);margin-bottom:.25rem">از تاریخ</label>
+                    <input type="date" name="audit_date_from" value="{{ $auditFilters['date_from'] ?? '' }}" dir="ltr" style="width:100%;padding:.4rem .6rem;border:1px solid var(--ob-border);border-radius:6px;font-size:.8rem;background:#fff">
+                </div>
+                <div>
+                    <label style="display:block;font-size:.72rem;font-weight:600;color:var(--ob-muted);margin-bottom:.25rem">تا تاریخ</label>
+                    <input type="date" name="audit_date_to" value="{{ $auditFilters['date_to'] ?? '' }}" dir="ltr" style="width:100%;padding:.4rem .6rem;border:1px solid var(--ob-border);border-radius:6px;font-size:.8rem;background:#fff">
+                </div>
+                <div style="display:flex;align-items:flex-end;gap:.4rem">
+                    <button type="submit" class="ob-btn ob-btn-primary" style="font-size:.78rem;padding:.42rem .85rem">فیلتر و جستجو</button>
+                    <a href="{{ route('admin.onboarding.create', array_filter(['tab' => 'fleet-updates', 'audit_archived' => !empty($auditFilters['archived']) ? 1 : null])) }}" class="ob-btn ob-btn-ghost" style="font-size:.78rem;padding:.42rem .65rem;text-decoration:none">پاک‌کردن</a>
+                </div>
+            </form>
+
             @if(empty($auditHistory) || $auditHistory->isEmpty())
                 <div style="background:#f8fafc;border:1px dashed var(--ob-border);border-radius:var(--ob-radius);padding:1.5rem;text-align:center;color:var(--ob-muted);font-size:.85rem">
                     تاکنون هیچ عملیات به‌روزرسانی یا بازگردانی روی ناوگان ثبت نشده است.
@@ -446,7 +536,69 @@
                         </tbody>
                     </table>
                 </div>
+                @if(method_exists($auditHistory, 'links'))
+                    <div style="margin-top:1rem">
+                        {{ $auditHistory->links() }}
+                    </div>
+                @endif
             @endif
+
+            <script>
+            (function() {
+                window.syncFleetBulkThemes = function() {
+                    var cbs = Array.from(document.querySelectorAll('.fleet-theme-cb:checked'));
+                    var btn = document.getElementById('fleet-theme-bulk-btn');
+                    var cnt = document.getElementById('fleet-theme-bulk-count');
+                    if (cnt) cnt.textContent = String(cbs.length);
+                    if (btn) {
+                        btn.disabled = cbs.length === 0;
+                        btn.style.opacity = cbs.length === 0 ? '.5' : '1';
+                        btn.style.cursor = cbs.length === 0 ? 'not-allowed' : 'pointer';
+                    }
+                };
+                window.submitFleetBulkThemes = function(form) {
+                    var cbs = Array.from(document.querySelectorAll('.fleet-theme-cb:checked'));
+                    if (cbs.length === 0) return false;
+                    if (!confirm('آیا از اعمال به‌روزرسانی غیرمخرب برای ' + cbs.length + ' مورد انتخاب‌شده اطمینان دارید؟')) return false;
+                    var box = document.getElementById('fleet-theme-bulk-inputs');
+                    box.innerHTML = '';
+                    cbs.forEach(function(cb) {
+                        var input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'items[]';
+                        input.value = cb.value;
+                        box.appendChild(input);
+                    });
+                    return true;
+                };
+                window.syncFleetBulkPackages = function() {
+                    var cbs = Array.from(document.querySelectorAll('.fleet-pkg-cb:checked'));
+                    var btn = document.getElementById('fleet-pkg-bulk-btn');
+                    var cnt = document.getElementById('fleet-pkg-bulk-count');
+                    if (cnt) cnt.textContent = String(cbs.length);
+                    if (btn) {
+                        btn.disabled = cbs.length === 0;
+                        btn.style.opacity = cbs.length === 0 ? '.5' : '1';
+                        btn.style.cursor = cbs.length === 0 ? 'not-allowed' : 'pointer';
+                    }
+                };
+                window.submitFleetBulkPackages = function(form) {
+                    var cbs = Array.from(document.querySelectorAll('.fleet-pkg-cb:checked'));
+                    if (cbs.length === 0) return false;
+                    if (!confirm('آیا از ارتقای گروهی پکیج هسته برای ' + cbs.length + ' سایت انتخاب‌شده اطمینان دارید؟')) return false;
+                    var box = document.getElementById('fleet-pkg-bulk-inputs');
+                    box.innerHTML = '';
+                    cbs.forEach(function(cb) {
+                        var input = document.createElement('input');
+                        input.type = 'hidden';
+                        input.name = 'site_ids[]';
+                        input.value = cb.value;
+                        box.appendChild(input);
+                    });
+                    return true;
+                };
+            })();
+            </script>
         </section>
     @else
         {{-- ── Standard Onboarding Form ── --}}

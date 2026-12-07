@@ -5,6 +5,22 @@
 
 ---
 
+## Mobile Bottom Bar Live Editor/Colors/Inspect, Marketplace Changelog/Payment Guard, Fleet Audit Pagination/Archive & Bulk Apply (2026-12-07)
+
+1. **Mobile Bottom Bar (`.tb-mobile-bottom-bar`) & Live Canvas Editor:**
+   - **Live Style & Drag-Drop Updates (`canvas-editor.blade.php`, `canvas.blade.php`, `canvas-live-preview.blade.php`):** `resetBlockStyle()` now triggers `schedulePropUpdate()` instead of `autoSaveAndReload()`; `nav_header`/`mobile_bottom_bar_items` repeaters never trigger full-document reload; iframe MBB drag-and-drop performs optimistic DOM reorder + immediate `pushPropUpdate()` (and `saas-platform` live preview/canvas now supports `reorderMbbItems` + MBB sibling fallback). `BlockRenderer::renderMobileBottomBar()` now supports logical spacing keys (`block-start`, `inline-start`, `block-end`, `inline-end`) and multi-unit range extraction.
+   - **Browser Inspect / DevTools Overflow & Width (`theme-runtime-header.css`, `canvas-live-preview.blade.php`):** Added `left:0; right:0; overflow-x:hidden;` on `.tb-mobile-bottom-bar`, `min-width:0; overflow:hidden;` on `.tb-mobile-bottom-bar-inner` and `.tb-mbb-item`, `outline-offset:-2px` on selected bar/items, and `max-width:100%; overflow-x:clip;` on preview `html, body`.
+   - **Real Text & Icon Colors (`theme-runtime-header.css`):** Added explicit `:link`, `:visited`, `:hover`, `:active` color rules on `.tb-mbb-item`, `color:inherit` on `.tb-mbb-item-label`, `.tb-mbb-item-icon`, `svg`, `i`, and changed `.tb-mbb-item--active` fallback chain to `var(--tb-mbb-active-color, var(--tb-mbb-color, var(--tb-primary, #4f46e5)))` so user-selected text/icon color is never overridden by default link blue.
+2. **Marketplace Changelog & Priced Asset Payment Guard (`CanvasMarketplaceController`, `CanvasAssetMarketplaceApiController`, `canvas-marketplace/index.blade.php`):**
+   - Changelog section starts collapsed (`openChanges: false`) with an animated unseen-changes indicator (`hasUnseenChanges`) shown only when new changes exist and marked seen via `POST /admin/canvas-marketplace/changes-seen`.
+   - Priced assets (`access_type !== 'free'` or `price > 0`) are blocked from free claim in both UI (`$isFreeAsset`) and server (`CanvasMarketplaceController::claim`, `CanvasAssetMarketplaceApiController::claim`), and `purchase()` no longer bypasses payment in non-testing environments when no active gateway exists or `X-Simulate-Payment` is sent.
+3. **Fleet Audit Log Pagination/Auto-Archive/Filters & Bulk Fleet Apply (`OnboardingWizardController`, `ThemeFleetUpgradeService`, `wizard.blade.php`):**
+   - Added `archived_at` migration on `theme_fleet_updates` (digest recorded in `.deployment/release-policy.json`); `ThemeFleetUpgradeService::getAuditHistoryPaginated()` auto-archives rows beyond 3 pages (45 rows), paginates 15/page, and filters by `version`, `q` (name/domain/changelog), `site_id`, `date_from`/`date_to`, and active/archived view.
+   - Added bulk selection checkboxes and batch apply forms for both Theme Updates (`admin.onboarding.fleet-updates.apply-bulk`) and Core Package Updates (`admin.onboarding.fleet-updates.apply-package`).
+4. **Validation:** `FleetAuditAndBulkUpdateTest` (4/4 PASS, 32 assertions), `CanvasBaseStructureAndIdentityTest` + `HeaderStyleCatalogTest` + `Adr082InspectorControlsTest` + `CanvasAssetMarketplaceApiTest` + `ThemeBuilderReleaseAndFleetLifecycleTest` (37/37 PASS, 424 assertions), `customer-site` `CanvasEightFixesContractTest` (3/3 PASS, 19 assertions), `CanvasBaseStructureAndMobileBottomBarContractTest` + `ThemeRuntimePackageDriftTest` + `CanvasSharedSurfaceTest` (9/9 PASS, 44 assertions), `ci-lint.php` (1011/1011 PASS), `pre-push-gate` `0 blocker(s)` in both repos.
+
+---
+
 ## Canvas Asset Unique IDs, Base Structure Registry & Protection, Collapsed Accordions, and Mobile Bottom Bar (2026-12-07)
 
 1. **Canonical Base Structure Registry & Unique Display IDs (`BaseStructureRegistry`, `BaseStructureStyleAsset`, `BlockRegistry`, `BlockCatalog`, `TemplateLibrary`, `BlockRenderer`):**

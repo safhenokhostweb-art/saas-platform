@@ -55,6 +55,7 @@
 <style>@include('theme-runtime::css.fonts')</style>
 <style>
 *, *::before, *::after { box-sizing: border-box; }
+html, body { max-width: 100%; overflow-x: clip; }
 html { scroll-behavior: smooth; }
 {{-- Canvas fidelity fix (2026-09-20): this iframe is what the Canvas
      editor's WYSIWYG surface actually shows — it used to carry its own
@@ -86,6 +87,9 @@ html { scroll-behavior: smooth; }
 .tb-canvas-block.tb-selected {
     outline: 2px solid #4f46e5;
     box-shadow: 0 0 0 4px rgba(79, 70, 229, 0.12);
+}
+.tb-mobile-bottom-bar[data-tb-block-id] {
+    outline-offset: -2px;
 }
 .tb-block-badge {
     display: none;
@@ -478,11 +482,119 @@ body.tb-drag-active .tb-drop-zone {
     }
 
     /* ── Block HTML update (live prop edit) ───────────────────── */
+    function syncMbbDraggable() {
+        document.querySelectorAll('.tb-mbb-item[data-tb-mbb-index]').forEach(function (el) {
+            el.setAttribute('draggable', 'true');
+            el.querySelectorAll('img').forEach(function (img) {
+                img.setAttribute('draggable', 'false');
+            });
+        });
+    }
+
+    (function initMbbDragReorder() {
+        var dragFromIndex = null;
+        var dragBlockId = null;
+
+        document.addEventListener('pointerdown', function (e) {
+            var item = e.target.closest && e.target.closest('.tb-mbb-item[data-tb-mbb-index]');
+            if (item && !item.hasAttribute('draggable')) {
+                item.setAttribute('draggable', 'true');
+            }
+        }, true);
+
+        document.addEventListener('dragstart', function (e) {
+            var item = e.target.closest && e.target.closest('.tb-mbb-item[data-tb-mbb-index]');
+            if (!item) return;
+            var bar = item.closest('.tb-mobile-bottom-bar[data-tb-block-id]');
+            if (!bar) return;
+            e.stopPropagation();
+            dragFromIndex = parseInt(item.getAttribute('data-tb-mbb-index'), 10);
+            dragBlockId = bar.getAttribute('data-tb-block-id');
+            if (e.dataTransfer) {
+                e.dataTransfer.effectAllowed = 'move';
+                e.dataTransfer.setData('text/plain', String(dragFromIndex));
+            }
+            item.style.opacity = '0.5';
+        }, true);
+
+        document.addEventListener('dragover', function (e) {
+            if (dragFromIndex === null) return;
+            var item = e.target.closest && e.target.closest('.tb-mbb-item[data-tb-mbb-index]');
+            if (!item) return;
+            e.preventDefault();
+            e.stopPropagation();
+            if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+            item.style.outline = '2px dashed #4f46e5';
+        }, true);
+
+        document.addEventListener('dragleave', function (e) {
+            var item = e.target.closest && e.target.closest('.tb-mbb-item[data-tb-mbb-index]');
+            if (item && (!e.relatedTarget || !item.contains(e.relatedTarget))) {
+                item.style.outline = '';
+            }
+        }, true);
+
+        document.addEventListener('drop', function (e) {
+            if (dragFromIndex === null) return;
+            var item = e.target.closest && e.target.closest('.tb-mbb-item[data-tb-mbb-index]');
+            if (!item) return;
+            e.preventDefault();
+            e.stopPropagation();
+            item.style.outline = '';
+            var toIndex = parseInt(item.getAttribute('data-tb-mbb-index'), 10);
+            var fromIndex = dragFromIndex;
+            var blockId = dragBlockId;
+            dragFromIndex = null;
+            dragBlockId = null;
+            if (!Number.isInteger(fromIndex) || !Number.isInteger(toIndex) || fromIndex === toIndex || !blockId) return;
+            var barInner = item.closest('.tb-mobile-bottom-bar-inner');
+            if (barInner) {
+                var allItems = Array.from(barInner.querySelectorAll('.tb-mbb-item[data-tb-mbb-index]'));
+                var draggedEl = allItems[fromIndex];
+                var targetEl = allItems[toIndex];
+                if (draggedEl && targetEl && draggedEl !== targetEl) {
+                    if (fromIndex < toIndex) targetEl.after(draggedEl);
+                    else targetEl.before(draggedEl);
+                    Array.from(barInner.querySelectorAll('.tb-mbb-item[data-tb-mbb-index]')).forEach(function (el, idx) {
+                        el.setAttribute('data-tb-mbb-index', String(idx));
+                        el.setAttribute('data-tb-logical-index', String(idx));
+                    });
+                }
+            }
+            notifyParent({ action: 'reorderMbbItems', blockId: blockId, fromIndex: fromIndex, toIndex: toIndex });
+        }, true);
+
+        document.addEventListener('dragend', function () {
+            document.querySelectorAll('.tb-mbb-item[data-tb-mbb-index]').forEach(function (el) {
+                el.style.opacity = '';
+                el.style.outline = '';
+            });
+            dragFromIndex = null;
+            dragBlockId = null;
+        }, true);
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', syncMbbDraggable);
+        } else {
+            syncMbbDraggable();
+        }
+    })();
+
     function updateBlockHtml(blockId, html) {
         disableInlineEditing();
-        ThemeCanvasRuntime.replaceNode(blockId, html);
+        var replaced = ThemeCanvasRuntime.replaceNode(blockId, html);
+        if (!replaced) {
+            var tpl = document.createElement('template');
+            tpl.innerHTML = (html || '').trim();
+            var mbbSibling = tpl.content.querySelector('.tb-mobile-bottom-bar[data-tb-block-id="' + blockId + '"], .tb-mobile-bottom-bar[data-tb-block-type="nav_header_mobile_bottom_bar"]');
+            var existingBar = document.querySelector('.tb-mobile-bottom-bar[data-tb-block-id="' + blockId + '"]');
+            if (mbbSibling && existingBar && existingBar.parentNode) {
+                existingBar.replaceWith(mbbSibling);
+            }
+        }
         // A replaced subtree loses its measured handles.
         requestAnimationFrame(syncColumnResizers);
+        syncMbbDraggable();
     }
 
     /* ── Drop zone helpers (TB3-03 + TB4) ────────────────────── */

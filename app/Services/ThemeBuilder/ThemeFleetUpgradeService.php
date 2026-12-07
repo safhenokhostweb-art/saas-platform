@@ -715,6 +715,92 @@ class ThemeFleetUpgradeService
     }
 
     /**
+     * Automatically archive audit log rows beyond $maxPages * $perPage (default: 3 pages * 15 = 45 rows).
+     */
+    public function archiveOverflowAuditLogs(int $perPage = 15, int $maxPages = 3): int
+    {
+        if (!\Illuminate\Support\Facades\Schema::hasColumn('theme_fleet_updates', 'archived_at')) {
+            return 0;
+        }
+
+        $keepLimit = max(1, $perPage) * max(1, $maxPages);
+        $cutoffId = ThemeFleetUpdate::query()
+            ->whereNull('archived_at')
+            ->latest('id')
+            ->skip($keepLimit - 1)
+            ->value('id');
+
+        if ($cutoffId === null) {
+            return 0;
+        }
+
+        return ThemeFleetUpdate::query()
+            ->whereNull('archived_at')
+            ->where('id', '<', $cutoffId)
+            ->update(['archived_at' => now()]);
+    }
+
+    /**
+     * Get paginated, filterable audit history across the fleet with auto-archiving beyond 3 pages.
+     *
+     * @param array{q?: ?string, site_id?: ?int, version?: ?string, date_from?: ?string, date_to?: ?string, archived?: bool|int|string} $filters
+     */
+    public function getAuditHistoryPaginated(array $filters = [], int $perPage = 15): \Illuminate\Contracts\Pagination\LengthAwarePaginator
+    {
+        $this->archiveOverflowAuditLogs($perPage, 3);
+
+        $hasArchivedCol = \Illuminate\Support\Facades\Schema::hasColumn('theme_fleet_updates', 'archived_at');
+        $showArchived = !empty($filters['archived']);
+
+        $query = ThemeFleetUpdate::with(['site', 'theme', 'fromRelease', 'toRelease', 'dispatchedBy', 'rollbackFrom'])
+            ->latest('id');
+
+        if ($hasArchivedCol) {
+            if ($showArchived) {
+                $query->whereNotNull('archived_at');
+            } else {
+                $query->whereNull('archived_at');
+            }
+        }
+
+        if (!empty($filters['site_id'])) {
+            $query->where('site_id', (int) $filters['site_id']);
+        }
+
+        $version = trim((string) ($filters['version'] ?? ''));
+        if ($version !== '') {
+            $likeVer = '%' . $version . '%';
+            $query->where(function ($sub) use ($likeVer) {
+                $sub->where('component_versions', 'like', $likeVer)
+                    ->orWhere('changelog_summary', 'like', $likeVer)
+                    ->orWhereHas('fromRelease', fn ($r) => $r->where('version', 'like', $likeVer))
+                    ->orWhereHas('toRelease', fn ($r) => $r->where('version', 'like', $likeVer));
+            });
+        }
+
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $likeQ = '%' . $q . '%';
+            $query->where(function ($sub) use ($likeQ) {
+                $sub->where('changelog_summary', 'like', $likeQ)
+                    ->orWhere('component_versions', 'like', $likeQ)
+                    ->orWhere('update_type', 'like', $likeQ)
+                    ->orWhereHas('site', fn ($s) => $s->where('title', 'like', $likeQ)->orWhere('domain', 'like', $likeQ))
+                    ->orWhereHas('theme', fn ($t) => $t->where('name', 'like', $likeQ));
+            });
+        }
+
+        if (!empty($filters['date_from'])) {
+            $query->whereDate('created_at', '>=', (string) $filters['date_from']);
+        }
+        if (!empty($filters['date_to'])) {
+            $query->whereDate('created_at', '<=', (string) $filters['date_to']);
+        }
+
+        return $query->paginate($perPage)->withQueryString();
+    }
+
+    /**
      * Get recent audit history across the fleet.
      */
     public function getAuditHistory(?int $siteId = null, int $limit = 50)

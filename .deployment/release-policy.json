@@ -275,6 +275,13 @@
         "reason": "Non-destructive consolidation: idempotent updateOrInsert copies historical products and support_plans rows into saas_packages using deterministic source-derived slugs; source tables are never deleted or modified, and down() intentionally does not reverse the copy."
       },
       {
+        "path": "database/migrations/2026_12_07_130000_add_archived_at_to_theme_fleet_updates_table.php",
+        "sha256": "e3187d32ec2f6b5172bc65ffd3cae95e4a9f9948ba2c7fb65bf1324f91bee5da",
+        "reviewed_by": "Antigravity (agent review for Fleet Audit Log Auto-Archiving)",
+        "reviewed_at": "2026-12-07",
+        "reason": "Additive guarded migration: up() checks hasTable/hasColumn before adding nullable indexed archived_at timestamp to theme_fleet_updates; down() drops only the newly added index and archived_at column without altering any existing data."
+      },
+      {
         "path": "database/migrations/2026_12_03_100200_register_saas_packages_module.php",
         "sha256": "3b85131fd672f636d2e22a421e96f33c0eb23f9b1d9ce93aa7a166625e1ce818",
         "reviewed_by": "Owner (approved in session 2026-12-03 for unified saas_packages module)",
