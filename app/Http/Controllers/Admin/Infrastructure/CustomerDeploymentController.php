@@ -470,9 +470,10 @@ class CustomerDeploymentController extends Controller
             ->with('success', "نصب «{$installation->customer_domain}» به‌صورت دستی حذف شد.");
     }
 
-    public function packages()
+    public function packages(\App\Services\CustomerInstallation\CustomerPackageSyncService $packageSync)
     {
         $packages = CustomerInstallationPackage::latest()->paginate(20);
-        return view('admin.infrastructure.customer-deployment.packages', compact('packages'));
+        $packageRetention = $packageSync->getRetentionStatus(5);
+        return view('admin.infrastructure.customer-deployment.packages', compact('packages', 'packageRetention'));
     }
 }

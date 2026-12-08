@@ -8,6 +8,7 @@ use App\Models\CustomerInstallation;
 use App\Models\CustomerRemoteServer;
 use App\Models\Theme;
 use App\Services\ActivityLogger;
+use App\Services\CustomerInstallation\CustomerPackageSyncService;
 use App\Services\CustomerInstallation\Dns\DomainDnsPreflight;
 use App\Services\CustomerInstallation\Dns\ServerPublicIpResolver;
 use App\Services\Infrastructure\ServerCapacityService;
@@ -34,6 +35,7 @@ class OnboardingWizardController extends Controller
         private readonly OnboardingDomainPolicy $domains,
         private readonly ThemeFleetUpgradeService $fleetService,
         private readonly ServerCapacityService $capacityService,
+        private readonly CustomerPackageSyncService $packageSync,
     ) {}
 
     public function create(Request $request): View
@@ -55,6 +57,7 @@ class OnboardingWizardController extends Controller
             : 0;
         $allSites = \App\Models\Site::whereNotNull('domain')->orderBy('id')->get();
         $activeTab = $request->query('tab', 'onboarding');
+        $packageRetention = $this->packageSync->getRetentionStatus(5);
 
         return view('admin.onboarding.wizard', compact(
             'options',
@@ -64,7 +67,8 @@ class OnboardingWizardController extends Controller
             'auditFilters',
             'archivedAuditCount',
             'allSites',
-            'activeTab'
+            'activeTab',
+            'packageRetention'
         ));
     }
 

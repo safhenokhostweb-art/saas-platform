@@ -877,14 +877,15 @@ class SiteResourceAgentService
         ], now()->addMinutes(15));
 
         return [
-            'ok'                      => true,
-            'audit_token'             => $token,
-            'disk'                    => $diskFormatted,
-            'categories'              => $sanitizedCategories,
-            'total_reclaimable_bytes' => $totalReclaimable,
-            'total_reclaimable_human' => SiteResourceUsage::formatBytes($totalReclaimable),
-            'protected_notice'        => (string) ($data['protected_notice'] ?? 'فایل‌های هسته، دیتابیس‌ها، .env و رسانه‌های فعال محافظت شده‌اند.'),
-            'audited_at'              => (string) ($data['audited_at'] ?? now()->toIso8601String()),
+            'ok'                          => true,
+            'audit_token'                 => $token,
+            'disk'                        => $diskFormatted,
+            'categories'                  => $sanitizedCategories,
+            'customer_packages_retention' => $data['customer_packages_retention'] ?? null,
+            'total_reclaimable_bytes'     => $totalReclaimable,
+            'total_reclaimable_human'     => SiteResourceUsage::formatBytes($totalReclaimable),
+            'protected_notice'            => (string) ($data['protected_notice'] ?? 'فایل‌های هسته، دیتابیس‌ها، .env و رسانه‌های فعال محافظت شده‌اند.'),
+            'audited_at'                  => (string) ($data['audited_at'] ?? now()->toIso8601String()),
         ];
     }
 
@@ -947,10 +948,21 @@ class SiteResourceAgentService
             ];
         }
 
+        $protectedPaths = [];
+        if (Schema::hasTable('customer_installation_packages')) {
+            $protectedPaths = \App\Models\CustomerInstallationPackage::where('is_active', true)
+                ->whereNotNull('local_path')
+                ->pluck('local_path')
+                ->filter(fn ($p) => is_string($p) && $p !== '')
+                ->values()
+                ->all();
+        }
+
         $resp = $this->agentClient->cleanupServerDisk($agent, [
-            'categories' => $safeCategories,
-            'paths'      => $safePaths,
-            'actor'      => $actorName ?: ('admin#' . $userId),
+            'categories'      => $safeCategories,
+            'paths'           => $safePaths,
+            'protected_paths' => $protectedPaths,
+            'actor'           => $actorName ?: ('admin#' . $userId),
         ]);
 
         if (empty($resp['success']) || empty($resp['data']['ok'])) {
@@ -964,7 +976,22 @@ class SiteResourceAgentService
         $data = (array) $resp['data'];
         $reclaimed = (int) ($data['reclaimed_bytes'] ?? 0);
         $deletedCount = (int) ($data['deleted_count'] ?? 0);
+        $skippedPaths = array_values(array_filter((array) ($data['skipped_paths'] ?? []), 'is_string'));
+        $skippedCount = count($skippedPaths);
         $diskAfter = (array) ($data['disk_after'] ?? []);
+
+        if ($deletedCount === 0 && $skippedCount > 0) {
+            return [
+                'ok'            => false,
+                'status'        => 422,
+                'message'       => "هیچ فایلی حذف نشد؛ {$skippedCount} مورد انتخاب‌شده به دلیل محافظت فعال یا عدم دسترسی حذف رد شدند.",
+                'deleted_count' => 0,
+                'skipped_count' => $skippedCount,
+                'skipped_paths' => $skippedPaths,
+                'disk_before'   => $data['disk_before'] ?? null,
+                'disk_after'    => $diskAfter,
+            ];
+        }
 
         Cache::forget(\App\Services\DevOps\ServerMetricsCollector::CACHE_KEY);
 
@@ -977,6 +1004,7 @@ class SiteResourceAgentService
                     'categories'      => $safeCategories,
                     'paths_count'     => count($safePaths),
                     'deleted_count'   => $deletedCount,
+                    'skipped_count'   => $skippedCount,
                     'reclaimed_bytes' => $reclaimed,
                     'disk_after'      => $diskAfter,
                 ]
@@ -984,11 +1012,18 @@ class SiteResourceAgentService
         } catch (\Throwable) {
         }
 
+        $message = "پاک‌سازی با موفقیت انجام شد: {$deletedCount} مورد حذف و " . SiteResourceUsage::formatBytes($reclaimed) . ' فضا آزاد گردید.';
+        if ($skippedCount > 0) {
+            $message .= " ({$skippedCount} مورد محافظت‌شده/ردشده باقی ماند.)";
+        }
+
         return [
             'ok'              => true,
             'status'          => 200,
-            'message'         => "پاک‌سازی با موفقیت انجام شد: {$deletedCount} مورد حذف و " . SiteResourceUsage::formatBytes($reclaimed) . ' فضا آزاد گردید.',
+            'message'         => $message,
             'deleted_count'   => $deletedCount,
+            'skipped_count'   => $skippedCount,
+            'skipped_paths'   => $skippedPaths,
             'reclaimed_bytes' => $reclaimed,
             'reclaimed_human' => SiteResourceUsage::formatBytes($reclaimed),
             'disk_before'     => $data['disk_before'] ?? null,

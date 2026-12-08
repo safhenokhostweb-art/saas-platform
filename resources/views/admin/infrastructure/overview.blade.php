@@ -247,6 +247,22 @@
                 </div>
             </div>
 
+            <template x-if="serverDiskAudit.customer_packages_retention">
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-indigo-50/70 border border-indigo-200 rounded-xl px-3.5 py-2 text-xs text-indigo-900">
+                    <div>
+                        <i class="fa-solid fa-box-archive ml-1"></i>
+                        <span>سیاست نگهداری بسته‌های آپدیت مشتری:</span>
+                        <strong x-text="'نگهداری ' + serverDiskAudit.customer_packages_retention.keep_count + ' نسخه آخر + بسته فعال'"></strong>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-3 font-medium">
+                        <span x-text="'کل بسته‌ها: ' + serverDiskAudit.customer_packages_retention.total_packages"></span>
+                        <span x-text="'نگهداری‌شده: ' + serverDiskAudit.customer_packages_retention.kept_count"></span>
+                        <span x-text="'محافظت‌شده: ' + serverDiskAudit.customer_packages_retention.protected_count"></span>
+                        <span x-text="'قابل پاک‌سازی: ' + serverDiskAudit.customer_packages_retention.prunable_count"></span>
+                    </div>
+                </div>
+            </template>
+
             <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <template x-for="cat in serverDiskAudit.categories" :key="cat.key">
                     <div class="border border-slate-200 rounded-xl p-3.5 bg-white hover:border-indigo-200 transition-colors">
@@ -872,10 +888,12 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl, serverDiskUrls) 
             }
         },
 
-        async runServerDiskAudit() {
+        async runServerDiskAudit(preserveNotice = false) {
             if (!this.serverDiskUrls?.audit || this.serverDiskAuditLoading) return;
             this.serverDiskAuditLoading = true;
-            this.serverDiskNotice = { type: 'success', message: '' };
+            if (!preserveNotice) {
+                this.serverDiskNotice = { type: 'success', message: '' };
+            }
             try {
                 const token = document.querySelector('meta[name="csrf-token"]')?.content || this.csrfToken || '';
                 const res = await fetch(this.serverDiskUrls.audit, {
@@ -955,7 +973,7 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl, serverDiskUrls) 
                     this.live.metrics.disk_free_bytes = data.disk_after.free_bytes;
                     this.live.metrics.disk_total_bytes = data.disk_after.total_bytes;
                 }
-                await this.runServerDiskAudit();
+                await this.runServerDiskAudit(true);
                 this.refreshLive(true);
             } catch (e) {
                 this.serverDiskConfirmOpen = false;

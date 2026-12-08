@@ -685,4 +685,116 @@ class InfrastructureOverhaulTest extends TestCase
         $this->assertFalse($service->isSafeServerAuditPath('/var/www/saas-platform/storage/app/public/img.png'));
         $this->assertFalse($service->isSafeServerAuditPath('/var/log/../../etc/passwd'));
     }
+
+    public function test_server_disk_cleanup_reports_skipped_paths_and_retention_status(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        RemoteAgent::create([
+            'name'        => 'deployment-system-local',
+            'base_url'    => 'http://127.0.0.1:8180/api',
+            'secret_key'  => 'server-disk-hmac-test-secret-0123456789abcdef',
+            'environment' => 'production',
+            'is_active'   => true,
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:8180/api/agent/server-disk-audit' => Http::response([
+                'ok' => true,
+                'disk' => ['device' => '/dev/vda1', 'mount' => '/', 'total_bytes' => 1000, 'used_bytes' => 500, 'free_bytes' => 500, 'used_percent' => 50.0],
+                'categories' => [
+                    [
+                        'key' => 'deploy_artifacts_releases',
+                        'label' => 'آرشیوها و ریلیزهای قدیمی استقرار',
+                        'safety' => 'safe',
+                        'items' => [
+                            ['path' => '/var/www/saas-platform.backup-20261201-old', 'size_bytes' => 1024, 'file_count' => 1, 'reason' => 'old'],
+                        ],
+                    ],
+                ],
+                'customer_packages_retention' => [
+                    'keep_count' => 5,
+                    'total_packages' => 6,
+                    'kept_count' => 5,
+                    'protected_count' => 0,
+                    'prunable_count' => 1,
+                ],
+            ], 200),
+            'http://127.0.0.1:8180/api/agent/server-disk-cleanup' => Http::response([
+                'ok' => true,
+                'deleted_count' => 0,
+                'reclaimed_bytes' => 0,
+                'skipped_paths' => ['/var/www/saas-platform.backup-20261201-old'],
+                'disk_before' => ['total_bytes' => 1000, 'used_bytes' => 500, 'free_bytes' => 500, 'used_percent' => 50.0],
+                'disk_after' => ['total_bytes' => 1000, 'used_bytes' => 500, 'free_bytes' => 500, 'used_percent' => 50.0],
+            ], 200),
+        ]);
+
+        $audit = $this->postJson(route('admin.infrastructure.server-disk-audit'))
+            ->assertOk()
+            ->assertJsonPath('customer_packages_retention.keep_count', 5)
+            ->assertJsonPath('customer_packages_retention.prunable_count', 1);
+
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $audit->json('audit_token'),
+            'selected_categories' => ['deploy_artifacts_releases'],
+        ])->assertStatus(422)
+            ->assertJsonPath('ok', false)
+            ->assertJsonPath('skipped_count', 1);
+
+        $this->get(route('admin.infrastructure.overview'))
+            ->assertOk()
+            ->assertSee('await this.runServerDiskAudit(true)', false)
+            ->assertSee('runServerDiskAudit(preserveNotice = false)', false);
+    }
+
+    public function test_customer_package_five_retention_policy_and_onboarding_status(): void
+    {
+        $this->actingAs($this->superAdmin());
+
+        $tempDir = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'pkg_ret_test_' . uniqid();
+        @mkdir($tempDir, 0777, true);
+        config(['customer_installation.package.local_temp_path' => $tempDir]);
+
+        try {
+            $versions = ['1.1.10', '1.1.11', '1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16'];
+            $paths = [];
+            foreach ($versions as $idx => $ver) {
+                $path = $tempDir . DIRECTORY_SEPARATOR . "customer-site-v{$ver}.zip";
+                file_put_contents($path, str_repeat((string) $idx, 128));
+                $paths[$ver] = $path;
+
+                \App\Models\CustomerInstallationPackage::create([
+                    'version' => $ver,
+                    'arvan_key' => '',
+                    'local_path' => $path,
+                    'sha256' => hash('sha256', $ver),
+                    'size_bytes' => 128,
+                    'released_at' => now()->subDays(10 - $idx),
+                    'is_active' => $ver === '1.1.10',
+                    'release_notes' => "v{$ver}",
+                ]);
+            }
+
+            $sync = app(\App\Services\CustomerInstallation\CustomerPackageSyncService::class);
+            $result = $sync->pruneOldPackages(5);
+
+            $this->assertSame(5, $result['keep_count']);
+            $this->assertSame(1, $result['pruned']);
+            $this->assertFileDoesNotExist($paths['1.1.11']);
+            $this->assertFileExists($paths['1.1.10']); // Active package protected
+            foreach (['1.1.12', '1.1.13', '1.1.14', '1.1.15', '1.1.16'] as $keptVer) {
+                $this->assertFileExists($paths[$keptVer]);
+            }
+
+            $this->get(route('admin.onboarding.create', ['tab' => 'fleet-updates']))
+                ->assertOk()
+                ->assertSee('وضعیت قانون نگهداری بسته‌های آپدیت مشتری');
+        } finally {
+            foreach (glob($tempDir . DIRECTORY_SEPARATOR . '*') ?: [] as $f) {
+                @unlink($f);
+            }
+            @rmdir($tempDir);
+        }
+    }
 }

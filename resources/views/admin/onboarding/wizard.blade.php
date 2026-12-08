@@ -396,6 +396,49 @@
                 </div>
             @endif
 
+            {{-- Retention Policy Status (Keep newest 5 + active package) --}}
+            @if(!empty($packageRetention))
+                <div style="background:#f8fafc;border:1px solid var(--ob-border);border-radius:var(--ob-radius);padding:.85rem 1rem;margin-top:1rem;margin-bottom:1.25rem;font-size:.82rem">
+                    <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem;margin-bottom:.5rem">
+                        <strong style="color:#1e293b">
+                            📦 وضعیت قانون نگهداری بسته‌های آپدیت مشتری (نگهداری {{ $packageRetention['keep_count'] ?? 5 }} نسخه آخر + نسخه فعال):
+                        </strong>
+                        <div style="display:flex;gap:.5rem;flex-wrap:wrap;font-size:.76rem">
+                            <span style="background:#eef2ff;color:#3730a3;padding:.2rem .55rem;border-radius:6px;font-weight:600">
+                                کل بسته‌ها: {{ $packageRetention['total_count'] ?? 0 }}
+                            </span>
+                            <span style="background:#ecfdf5;color:#065f46;padding:.2rem .55rem;border-radius:6px;font-weight:600">
+                                نگهداری‌شده: {{ $packageRetention['kept_count'] ?? 0 }}
+                            </span>
+                            @if(($packageRetention['protected_count'] ?? 0) > 0)
+                                <span style="background:#fef3c7;color:#92400e;padding:.2rem .55rem;border-radius:6px;font-weight:600">
+                                    محافظت‌شده (فعال): {{ $packageRetention['protected_count'] }}
+                                </span>
+                            @endif
+                            <span style="background:{{ ($packageRetention['prunable_count'] ?? 0) > 0 ? '#fef2f2' : '#f1f5f9' }};color:{{ ($packageRetention['prunable_count'] ?? 0) > 0 ? '#991b1b' : '#475569' }};padding:.2rem .55rem;border-radius:6px;font-weight:600">
+                                قابل پاک‌سازی روی دیسک: {{ $packageRetention['prunable_count'] ?? 0 }}
+                            </span>
+                        </div>
+                    </div>
+                    @if(!empty($packageRetention['items']))
+                        <div style="display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.35rem">
+                            @foreach(array_slice($packageRetention['items'], 0, 8) as $rItem)
+                                <span style="display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .5rem;border-radius:5px;border:1px solid var(--ob-border);background:#fff;font-size:.74rem">
+                                    <span style="font-family:monospace;font-weight:700">v{{ $rItem['version'] }}</span>
+                                    @if($rItem['is_active'])
+                                        <span style="color:#059669;font-weight:700">● فعال</span>
+                                    @elseif($rItem['decision'] === 'keep_newest')
+                                        <span style="color:#4f46e5">نگهداری (۵ آخر)</span>
+                                    @else
+                                        <span style="color:#dc2626">{{ $rItem['file_exists'] ? 'قابل حذف' : 'حذف‌شده از دیسک' }}</span>
+                                    @endif
+                                </span>
+                            @endforeach
+                        </div>
+                    @endif
+                </div>
+            @endif
+
             {{-- 3. Comprehensive Audit Log & Rollback Table --}}
             <div style="display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:2.5rem 0 .75rem">
                 <h3 style="font-size:.95rem;font-weight:700;margin:0">۳. تاریخچه حسابرسی به‌روزرسانی‌ها و بازگشت به نسخه قبل (Audit Log & Rollback):</h3>

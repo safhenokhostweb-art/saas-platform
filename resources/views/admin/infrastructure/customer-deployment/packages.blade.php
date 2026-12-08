@@ -15,6 +15,20 @@
     </a>
 </div>
 
+@if(!empty($packageRetention))
+<div class="mb-4 bg-indigo-50/70 border border-indigo-200 rounded-xl px-4 py-3 text-xs text-indigo-900 flex flex-wrap items-center justify-between gap-2">
+    <div class="font-semibold">
+        سیاست نگهداری بسته‌های آپدیت مشتری: نگهداری {{ $packageRetention['keep_count'] ?? 5 }} نسخه آخر + نسخه فعال
+    </div>
+    <div class="flex flex-wrap items-center gap-3">
+        <span>کل: <strong>{{ $packageRetention['total_count'] ?? 0 }}</strong></span>
+        <span>نگهداری‌شده: <strong>{{ $packageRetention['kept_count'] ?? 0 }}</strong></span>
+        <span>محافظت‌شده: <strong>{{ $packageRetention['protected_count'] ?? 0 }}</strong></span>
+        <span>قابل پاک‌سازی: <strong>{{ $packageRetention['prunable_count'] ?? 0 }}</strong></span>
+    </div>
+</div>
+@endif
+
 <div class="bg-white rounded-xl border border-gray-200 overflow-hidden shadow-sm">
     @if($packages->isEmpty())
         <div class="text-center py-16 text-gray-400">

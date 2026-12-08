@@ -136,7 +136,7 @@ class CustomerPackageSyncService
             );
 
             // Step 4: Register and activate in database atomically
-            return DB::transaction(function () use ($resolvedVersion, $finalPath, $sha256, $sizeBytes, $releaseNotes) {
+            $activated = DB::transaction(function () use ($resolvedVersion, $finalPath, $sha256, $sizeBytes, $releaseNotes) {
                 CustomerInstallationPackage::where('is_active', true)->update(['is_active' => false]);
 
                 $pkg = CustomerInstallationPackage::updateOrCreate(
@@ -161,6 +161,15 @@ class CustomerPackageSyncService
 
                 return $pkg;
             });
+
+            // Step 5: Enforce 5-package retention policy on disk (best-effort, never fails sync)
+            try {
+                $this->pruneOldPackages(5);
+            } catch (\Throwable $pruneErr) {
+                Log::warning('CustomerPackageSync: retention prune skipped', ['error' => $pruneErr->getMessage()]);
+            }
+
+            return $activated;
         } catch (\Throwable $e) {
             if (file_exists($tempZipPath)) {
                 @unlink($tempZipPath);
@@ -173,6 +182,119 @@ class CustomerPackageSyncService
             ]);
             throw $e;
         }
+    }
+
+    /**
+     * Enforce the 5-newest retention policy on customer update packages on disk
+     * while always protecting active packages.
+     *
+     * @return array{keep_count: int, total: int, kept: int, protected: int, pruned: int, pruned_paths: list<string>}
+     */
+    public function pruneOldPackages(int $keepCount = 5): array
+    {
+        $status = $this->getRetentionStatus($keepCount);
+        $prunedPaths = [];
+
+        foreach ($status['items'] as $item) {
+            if ($item['decision'] !== 'prune' || empty($item['local_path']) || !is_file($item['local_path'])) {
+                continue;
+            }
+            if (@unlink($item['local_path'])) {
+                $prunedPaths[] = $item['local_path'];
+            }
+        }
+
+        // Also remove any leftover .zip.bak-* files created during overwrite
+        $destDir = rtrim((string) config('customer_installation.package.local_temp_path', storage_path('app/install-packages')), '/\\');
+        if (is_dir($destDir)) {
+            foreach (@glob($destDir . DIRECTORY_SEPARATOR . '*.zip.bak-*', GLOB_NOSORT) ?: [] as $bak) {
+                if (is_file($bak) && @unlink($bak)) {
+                    $prunedPaths[] = $bak;
+                }
+            }
+        }
+
+        return [
+            'keep_count'   => $status['keep_count'],
+            'total'        => $status['total_count'],
+            'kept'         => $status['kept_count'],
+            'protected'    => $status['protected_count'],
+            'pruned'       => count($prunedPaths),
+            'pruned_paths' => $prunedPaths,
+        ];
+    }
+
+    /**
+     * Inspect current customer update packages and classify them under the
+     * 5-newest + active-protected retention policy.
+     *
+     * @return array{
+     *     keep_count: int,
+     *     total_count: int,
+     *     kept_count: int,
+     *     protected_count: int,
+     *     prunable_count: int,
+     *     active_version: ?string,
+     *     items: list<array<string, mixed>>
+     * }
+     */
+    public function getRetentionStatus(int $keepCount = 5): array
+    {
+        $keep = max(1, $keepCount);
+        $packages = CustomerInstallationPackage::all()
+            ->sort(function (CustomerInstallationPackage $a, CustomerInstallationPackage $b): int {
+                $cmp = version_compare((string) $b->version, (string) $a->version);
+                if ($cmp !== 0) {
+                    return $cmp;
+                }
+                return ($b->released_at?->timestamp ?? 0) <=> ($a->released_at?->timestamp ?? 0);
+            })
+            ->values();
+
+        $activePkg = $packages->firstWhere('is_active', true);
+        $items = [];
+        $keptCount = 0;
+        $protectedCount = 0;
+        $prunableCount = 0;
+
+        foreach ($packages as $index => $pkg) {
+            $localPath = (string) ($pkg->local_path ?? '');
+            $fileExists = $localPath !== '' && is_file($localPath);
+
+            if ($index < $keep) {
+                $decision = 'keep_newest';
+                $keptCount++;
+            } elseif ($pkg->is_active) {
+                $decision = 'protected';
+                $protectedCount++;
+            } else {
+                $decision = 'prune';
+                if ($fileExists) {
+                    $prunableCount++;
+                }
+            }
+
+            $items[] = [
+                'id'          => $pkg->id,
+                'version'     => $pkg->version,
+                'is_active'   => (bool) $pkg->is_active,
+                'local_path'  => $localPath,
+                'file_exists' => $fileExists,
+                'size_human'  => $pkg->size_bytes ? $pkg->sizeHuman() : '—',
+                'released_at' => $pkg->released_at?->format('Y/m/d H:i'),
+                'decision'    => $decision,
+            ];
+        }
+
+        return [
+            'keep_count'      => $keep,
+            'total_count'     => $packages->count(),
+            'kept_count'      => $keptCount,
+            'protected_count' => $protectedCount,
+            'prunable_count'  => $prunableCount,
+            'active_version'  => $activePkg?->version,
+            'items'           => $items,
+        ];
     }
 
     /**
