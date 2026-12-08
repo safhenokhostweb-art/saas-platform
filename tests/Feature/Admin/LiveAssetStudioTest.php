@@ -399,4 +399,177 @@ CODE;
         $this->assertStringContainsString('Animated Orb', (string) $motionPreview->json('html'));
         $this->assertStringContainsString('floatOrb', (string) $motionPreview->json('html'));
     }
+
+    public function test_prism_tv_mm12_header_converts_with_separate_megamenu_columns_dark_glass_colors_and_interactive_preview(): void
+    {
+        $admin = $this->admin();
+
+        $html = <<<'HTML'
+<section class="mm-12" aria-labelledby="mm-12-title">
+  <h2 class="mm-12__sr" id="mm-12-title">Prism TV</h2>
+  <div class="mm-12__theme">
+    <input class="mm-12__theme-input" type="checkbox" id="mm-12-theme">
+    <label class="mm-12__theme-label" for="mm-12-theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></svg>
+      <span class="mm-12__sr">Toggle dark theme</span>
+    </label>
+  </div>
+  <header class="mm-12__shell">
+    <div class="mm-12__bar">
+      <a class="mm-12__brand" href="#mm-12-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 3 19h18Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        Prism<b>TV</b>
+      </a>
+      <nav class="mm-12__nav" aria-label="Primary">
+        <ul class="mm-12__list">
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-browse" aria-expanded="false" aria-controls="mm-12-panel">Browse</button></li>
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-live" aria-expanded="false" aria-controls="mm-12-panel">Live</button></li>
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-kids" aria-expanded="false" aria-controls="mm-12-panel">Kids</button></li>
+          <li><a class="mm-12__plain" href="#mm-12-title">My list</a></li>
+        </ul>
+      </nav>
+      <div class="mm-12__utils">
+        <span class="mm-12__search" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/></svg></span>
+        <span class="mm-12__avatar" aria-hidden="true">SR</span>
+      </div>
+    </div>
+    <div class="mm-12__panel" id="mm-12-panel" aria-label="Browse">
+      <div class="mm-12__sections">
+        <div class="mm-12__rail" role="presentation">
+          <span class="mm-12__rail-tab" data-mm12-tab="mm-12-sec-browse">Browse</span>
+          <span class="mm-12__rail-tab" data-mm12-tab="mm-12-sec-live">Live</span>
+          <span class="mm-12__rail-tab" data-mm12-tab="mm-12-sec-kids">Kids</span>
+        </div>
+        <section class="mm-12__section" id="mm-12-sec-browse" aria-label="Browse">
+          <div class="mm-12__cols">
+            <div class="mm-12__col"><h3 class="mm-12__col-head">Genres</h3><ul class="mm-12__links"><li><a href="#mm-12-title">Drama</a></li><li><a href="#mm-12-title">Documentary</a></li><li><a href="#mm-12-title">Comedy</a></li><li><a href="#mm-12-title">Thriller</a></li></ul></div>
+            <div class="mm-12__col"><h3 class="mm-12__col-head">Collections</h3><ul class="mm-12__links"><li><a href="#mm-12-title">Prism Originals</a></li><li><a href="#mm-12-title">Award winners</a></li><li><a href="#mm-12-title">Leaving soon</a></li></ul></div>
+            <ul class="mm-12__tiles">
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--a"></span><b>Northwind</b><span>S2 &middot; new episode</span></a></li>
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--b"></span><b>The Long Coast</b><span>Documentary</span></a></li>
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--c"></span><b>Basalt</b><span>Limited series</span></a></li>
+            </ul>
+          </div>
+        </section>
+        <section class="mm-12__section" id="mm-12-sec-live" aria-label="Live" hidden>
+          <div class="mm-12__cols">
+            <div class="mm-12__col"><h3 class="mm-12__col-head">Channels</h3><ul class="mm-12__links"><li><a href="#mm-12-title">Prism One</a></li><li><a href="#mm-12-title">Prism News</a></li><li><a href="#mm-12-title">Prism Sport</a></li></ul></div>
+            <div class="mm-12__col"><h3 class="mm-12__col-head">Tonight</h3><ul class="mm-12__links"><li><a href="#mm-12-title">20:00 &mdash; Match of the week</a></li><li><a href="#mm-12-title">21:30 &mdash; Late review</a></li></ul></div>
+            <ul class="mm-12__tiles">
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--d"></span><b>On now</b><span>Prism News at Six</span></a></li>
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--a"></span><b>Up next</b><span>Coastal Rescue</span></a></li>
+            </ul>
+          </div>
+        </section>
+        <section class="mm-12__section" id="mm-12-sec-kids" aria-label="Kids" hidden>
+          <div class="mm-12__cols">
+            <div class="mm-12__col"><h3 class="mm-12__col-head">Ages</h3><ul class="mm-12__links"><li><a href="#mm-12-title">Under 5</a></li><li><a href="#mm-12-title">5 to 8</a></li><li><a href="#mm-12-title">9 and up</a></li></ul></div>
+            <div class="mm-12__col"><h3 class="mm-12__col-head">Controls</h3><ul class="mm-12__links"><li><a href="#mm-12-title">Profile PIN</a></li><li><a href="#mm-12-title">Watch limits</a></li></ul></div>
+            <ul class="mm-12__tiles">
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--e"></span><b>Fern and Friends</b><span>S4</span></a></li>
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--b"></span><b>Orbit Explorers</b><span>New</span></a></li>
+            </ul>
+          </div>
+        </section>
+      </div>
+    </div>
+  </header>
+</section>
+HTML;
+
+        $css = <<<'CSS'
+.mm-12 {
+  --mm-12-bg: #070a14;
+  --mm-12-solid: #101728;
+  --mm-12-surf: rgba(16, 23, 40, 0.72);
+  --mm-12-surf: color-mix(in oklab, #101728 76%, transparent);
+  --mm-12-line: #223052;
+  --mm-12-ink: #e9eefb;
+  --mm-12-mut: #93a3c6;
+  --mm-12-acc: #6aa8ff;
+  --mm-12-acc: oklch(74% 0.15 258);
+  --mm-12-blur: 16px;
+  background-color: var(--mm-12-bg);
+  color: var(--mm-12-ink);
+}
+.mm-12__shell {
+  border: 1px solid var(--mm-12-line);
+  border-radius: 20px;
+  background: var(--mm-12-surf);
+  backdrop-filter: blur(var(--mm-12-blur));
+}
+.mm-12__bar { min-block-size: 68px; border-block-end: 1px solid var(--mm-12-line); }
+.mm-12__trigger, .mm-12__plain { color: var(--mm-12-ink); }
+.mm-12__trigger[aria-expanded="true"] { color: var(--mm-12-acc); }
+.mm-12__col-head { color: var(--mm-12-mut); }
+.mm-12__links a { color: var(--mm-12-ink); }
+CSS;
+
+        $js = <<<'JS'
+const root = document.querySelector('.mm-12');
+const panel = root.querySelector('.mm-12__panel');
+const triggers = Array.from(root.querySelectorAll('.mm-12__trigger'));
+triggers.forEach((t) => t.addEventListener('click', () => panel.classList.add('mm-12__panel--open')));
+JS;
+
+        $convertResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
+            'kind' => 'header',
+            'html' => $html,
+            'css' => $css,
+            'js' => $js,
+        ]);
+
+        $convertResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header', 'source' => 'html']);
+        $blocks = $convertResponse->json('blocks');
+        $props = $blocks[0]['props'];
+
+        $this->assertSame('PrismTV', $props['logo_text']);
+        $this->assertTrue((bool) $props['show_search']);
+        $this->assertTrue((bool) $props['show_dark_toggle']);
+        $this->assertSame('modern', $props['header_skin']);
+        $this->assertSame(16, $props['backdrop_blur']);
+        $this->assertSame('#e9eefb', $props['text_color']);
+        $this->assertSame('#101728', $props['mega_bg']);
+        $this->assertSame('#223052', $props['mega_border_color']);
+        $this->assertSame('#93a3c6', $props['mega_title_color']);
+        $this->assertSame('#e9eefb', $props['mega_link_color']);
+
+        // Exactly 4 top-level nav links (Browse, Live, Kids, My list) with distinct per-trigger megamenu columns
+        $this->assertCount(4, $props['nav_links']);
+        $this->assertSame('Browse', $props['nav_links'][0]['label']);
+        $this->assertCount(3, $props['nav_links'][0]['mega_columns']);
+        $this->assertSame('Genres', $props['nav_links'][0]['mega_columns'][0]['title']);
+        $this->assertSame('Collections', $props['nav_links'][0]['mega_columns'][1]['title']);
+        $this->assertStringContainsString('Northwind', $props['nav_links'][0]['mega_columns'][2]['items'][0]['label']);
+
+        $this->assertSame('Live', $props['nav_links'][1]['label']);
+        $this->assertCount(3, $props['nav_links'][1]['mega_columns']);
+        $this->assertSame('Channels', $props['nav_links'][1]['mega_columns'][0]['title']);
+        $this->assertSame('Tonight', $props['nav_links'][1]['mega_columns'][1]['title']);
+
+        $this->assertSame('Kids', $props['nav_links'][2]['label']);
+        $this->assertCount(3, $props['nav_links'][2]['mega_columns']);
+        $this->assertSame('Ages', $props['nav_links'][2]['mega_columns'][0]['title']);
+        $this->assertSame('Controls', $props['nav_links'][2]['mega_columns'][1]['title']);
+
+        $this->assertSame('My list', $props['nav_links'][3]['label']);
+        $this->assertEmpty($props['nav_links'][3]['mega_enabled'] ?? false);
+
+        // Live preview renders Canvas megamenu structure, scoped CSS variables, and interactive site-header.js
+        $previewResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'blocks' => $blocks,
+        ]);
+        $previewResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $previewHtml = (string) $previewResponse->json('html');
+        $this->assertStringContainsString('PrismTV', $previewHtml);
+        $this->assertStringContainsString('tb-mega-menu-item', $previewHtml);
+        $this->assertStringContainsString('tb-mega-menu-cols', $previewHtml);
+        $this->assertStringContainsString('Genres', $previewHtml);
+        $this->assertStringContainsString('Channels', $previewHtml);
+        $this->assertStringContainsString('Ages', $previewHtml);
+        $this->assertStringContainsString('Northwind', $previewHtml);
+        $this->assertStringContainsString('--mm-12-bg', $previewHtml);
+        $this->assertStringContainsString('tb-mega-open', $previewHtml);
+    }
 }

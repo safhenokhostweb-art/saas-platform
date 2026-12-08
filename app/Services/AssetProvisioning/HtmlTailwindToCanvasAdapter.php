@@ -127,6 +127,9 @@ class HtmlTailwindToCanvasAdapter
         $root = $this->findRoot($xpath, $kind);
         $rootIdAttr = $root instanceof DOMElement ? trim($root->getAttribute('id')) : '';
         $rootClasses = $this->classTokens($root);
+        $wrapperClasses = ($root instanceof DOMElement && $root->parentNode instanceof DOMElement && in_array(strtolower($root->parentNode->tagName), ['section', 'div', 'main'], true))
+            ? $this->classTokens($root->parentNode)
+            : [];
         $scanClasses = $this->headerScanClasses($xpath, $root, $rootClasses);
 
         $features = $this->extractFeatures($xpath, $root, $scanClasses, $cleanHtml, $combinedCss, $jsSignals, $themeTokens);
@@ -138,7 +141,9 @@ class HtmlTailwindToCanvasAdapter
             $rootIdAttr,
             $themeTokens,
             $cleanHtml,
-            $synthesizedRules
+            $synthesizedRules,
+            [],
+            array_values(array_unique(array_merge($rootClasses, $wrapperClasses)))
         );
 
         $partStatus = [];
@@ -253,35 +258,41 @@ class HtmlTailwindToCanvasAdapter
 
             // 3) Navigation links (including megamenu triggers & columns) before trailing actions
             $navLinks = $this->extractHeaderNavLinks($xpath, $root, $claimedNodes);
-            $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens);
+            $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens, $combinedCss);
 
             // 4) Trailing CTAs & Search (outside <ul>/megamenu, separated from brand & nav)
             $search = $this->extractHeaderSearch($xpath, $root, $claimedNodes);
             $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens);
+            $darkToggle = $this->detectHeaderDarkToggle($xpath, $root);
 
             // 5) Platform assets always default to RTL; user may override in Canvas inspector.
             $direction = 'rtl';
 
             // 6) Colors, dimensions & scroll motion
+            $cssDecls = $this->resolveHeaderCssDeclarations($xpath, $root, $combinedCss, $themeTokens);
             $bgColor = $this->inlineColor($root, 'background-color')
                 ?? $this->inlineColor($root, 'background')
                 ?? $this->compiler->resolveColor($scanClasses, 'bg', $themeTokens)
+                ?? $cssDecls['bg_color']
                 ?? ($features['dark'] ? '#0f172a' : '#ffffff');
             $textColor = $this->inlineColor($root, 'color')
                 ?? $this->compiler->resolveColor($scanClasses, 'text', $themeTokens)
+                ?? $cssDecls['text_color']
                 ?? ($this->isDarkColor($bgColor) ? '#f8fafc' : '#111827');
             $borderColor = $this->inlineColor($root, 'border-color')
-                ?? $this->compiler->resolveColor($scanClasses, 'border', $themeTokens);
-            $borderWidth = $this->hasAnyClass($scanClasses, ['border-b', 'border']) ? 1 : 0;
+                ?? $this->compiler->resolveColor($scanClasses, 'border', $themeTokens)
+                ?? $cssDecls['border_color'];
+            $borderWidth = ($this->hasAnyClass($scanClasses, ['border-b', 'border']) || $cssDecls['border_width'] > 0) ? 1 : 0;
 
             $blur = $features['blur'] ?? 0;
-            $radius = $this->compiler->resolveRadius($scanClasses, $themeTokens) ?? ($features['glass'] ? 16 : 0);
-            $maxWidth = $this->maxWidth($scanClasses) ?? 1280;
+            $radius = $this->compiler->resolveRadius($scanClasses, $themeTokens) ?? $cssDecls['radius'] ?? ($features['glass'] ? 16 : 0);
+            $maxWidth = $this->maxWidth($scanClasses) ?? $cssDecls['max_width'] ?? 1280;
             $minHeight = $this->firstPositiveInt([
                 $this->compiler->resolveSpacing($rootClasses, 'h', $themeTokens),
                 $this->compiler->resolveSpacing($rootClasses, 'min-h', $themeTokens),
                 $this->compiler->resolveSpacing($scanClasses, 'h', $themeTokens),
                 $this->compiler->resolveSpacing($scanClasses, 'min-h', $themeTokens),
+                $cssDecls['min_height'],
             ]) ?? 72;
 
             $shrinkHeight = $this->firstPositiveInt([
@@ -356,10 +367,11 @@ class HtmlTailwindToCanvasAdapter
                 // Topbar
                 'topbar_enable' => $topbar['enabled'],
                 'topbar_text' => $topbar['text'],
-                // Search
+                // Search & Dark toggle
                 'show_search' => $search['enabled'],
                 'search_mode' => $search['mode'],
                 'search_placeholder' => $search['placeholder'],
+                'show_dark_toggle' => $darkToggle,
                 // CTAs: zero-overwrite! Empty when absent, full colors when present.
                 'cta_text' => '',
                 'cta_url' => '',
@@ -466,7 +478,7 @@ class HtmlTailwindToCanvasAdapter
             $megaCount = count(array_filter($navLinks, static fn (array $l): bool => ! empty($l['mega_enabled'])));
             if ($megaCount > 0) {
                 $props['mega_layout'] = 'mega-columns';
-                $megaStyle = $this->extractMegaPanelStyle($xpath, $root, $themeTokens);
+                $megaStyle = $this->extractMegaPanelStyle($xpath, $root, $themeTokens, $combinedCss);
                 foreach ($megaStyle as $mk => $mv) {
                     if ($mv !== null && $mv !== '') {
                         $props[$mk] = $mv;
@@ -1289,7 +1301,7 @@ class HtmlTailwindToCanvasAdapter
         }
 
         // Priority 1: top-level <li> items inside top-level <ul> elements (supports both <a> and <button> triggers, and extracts child/linked megamenu panels without flattening sub-links)
-        $topListItems = $xpath->query('.//ul[not(ancestor::ul) and not(ancestor::*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"])]/li', $root);
+        $topListItems = $xpath->query('.//ul[not(ancestor::ul) and not(ancestor::*[contains(@class,"mm-panel") or contains(@class,"__panel") or contains(@class,"-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"])]/li', $root);
         if ($topListItems !== false && $topListItems->length > 0) {
             foreach ($topListItems as $li) {
                 if (! $li instanceof DOMElement || $this->isInsideClaimed($li, $claimed) || $this->isInsideMegaPanel($li)) {
@@ -1412,7 +1424,7 @@ class HtmlTailwindToCanvasAdapter
         }
 
         // Claim any remaining standalone megamenu panels in the header so their sub-links never leak into CTAs
-        $remainingPanels = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"]', $root);
+        $remainingPanels = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"__panel") or contains(@class,"-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"]', $root);
         if ($remainingPanels !== false) {
             foreach ($remainingPanels as $p) {
                 if ($p instanceof DOMElement) {
@@ -1432,9 +1444,16 @@ class HtmlTailwindToCanvasAdapter
             $role = strtolower(trim($curr->getAttribute('role')));
             if ($role === 'menu'
                 || str_contains($cls, 'mm-panel')
+                || str_contains($cls, '__panel')
+                || str_contains($cls, '-panel')
+                || str_contains($cls, '__sections')
+                || str_contains($cls, '__section')
+                || str_contains($cls, '__cols')
+                || str_contains($cls, '__tiles')
                 || str_contains($cls, 'mega-menu')
                 || str_contains($cls, 'megamenu')
                 || str_contains($cls, 'mega-panel')
+                || str_contains($cls, 'mega-drawer')
                 || str_contains($cls, 'dropdown-menu')) {
                 return true;
             }
@@ -1482,22 +1501,35 @@ class HtmlTailwindToCanvasAdapter
 
     private function findMegaPanelForItem(DOMXPath $xpath, DOMElement $root, ?DOMElement $li, DOMElement $trigger): ?DOMElement
     {
-        foreach (['aria-controls', 'data-target', 'data-panel', 'data-mega-panel'] as $attr) {
-            $targetId = ltrim(trim($trigger->getAttribute($attr)), '#');
-            if ($targetId !== '') {
-                $panel = $xpath->query('.//*[@id="' . str_replace('"', '', $targetId) . '"]', $root)->item(0);
-                if ($panel instanceof DOMElement && $panel !== $trigger) {
-                    return $panel;
+        // 1) Prefer section-specific targeting attributes (e.g. data-mm12-for, data-for, data-section, data-tab)
+        //    before shared container attributes like aria-controls="mm-12-panel".
+        $sectionAttrs = ['data-for', 'data-section', 'data-tab', 'data-panel-target', 'data-mega-section'];
+        if ($trigger->hasAttributes()) {
+            foreach ($trigger->attributes as $attrNode) {
+                if (preg_match('/^data-[a-z0-9_-]*for$/i', $attrNode->nodeName) === 1 && ! in_array($attrNode->nodeName, $sectionAttrs, true)) {
+                    $sectionAttrs[] = $attrNode->nodeName;
                 }
+            }
+        }
+        foreach (array_merge($sectionAttrs, ['aria-controls', 'data-target', 'data-panel', 'data-mega-panel']) as $attr) {
+            $targetId = ltrim(trim($trigger->getAttribute($attr)), '#');
+            if ($targetId === '') {
+                continue;
+            }
+            $escapedId = str_replace('"', '', $targetId);
+            $panel = $xpath->query('.//*[@id="' . $escapedId . '"]', $root)->item(0)
+                ?? $xpath->query('//*[@id="' . $escapedId . '"]')->item(0);
+            if ($panel instanceof DOMElement && $panel !== $trigger) {
+                return $panel;
             }
         }
 
         if ($li instanceof DOMElement) {
-            $panel = $xpath->query('./*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"] | ./ul', $li)->item(0);
+            $panel = $xpath->query('./*[contains(@class,"mm-panel") or contains(@class,"__panel") or contains(@class,"-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu") or @role="menu"] | ./ul', $li)->item(0);
             if ($panel instanceof DOMElement) {
                 return $panel;
             }
-            $deepPanel = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu")]', $li)->item(0);
+            $deepPanel = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"__panel") or contains(@class,"-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel") or contains(@class,"dropdown-menu")]', $li)->item(0);
             if ($deepPanel instanceof DOMElement) {
                 return $deepPanel;
             }
@@ -1510,19 +1542,36 @@ class HtmlTailwindToCanvasAdapter
     private function extractMegaColumnsFromPanel(DOMXPath $xpath, DOMElement $panel): array
     {
         $columns = [];
-        $colNodes = $xpath->query('.//*[contains(@class,"col") or contains(@class,"column") or contains(@class,"group") or contains(@class,"section")] | ./ul', $panel);
+        $candidates = $xpath->query('.//div | .//section | .//ul', $panel);
+        $colNodes = [];
+        if ($candidates !== false) {
+            foreach ($candidates as $node) {
+                if ($node instanceof DOMElement && $this->isMegaColumnNode($node, $panel)) {
+                    $colNodes[] = $node;
+                }
+            }
+        }
 
-        if ($colNodes !== false && $colNodes->length > 0) {
+        if ($colNodes !== []) {
             $usedLinks = new \SplObjectStorage();
             foreach ($colNodes as $colNode) {
-                if (! $colNode instanceof DOMElement) {
+                // Skip container wrappers that enclose other matched column nodes.
+                $hasNestedCol = false;
+                foreach ($colNodes as $other) {
+                    if ($other !== $colNode && $this->isDescendantOf($other, $colNode)) {
+                        $hasNestedCol = true;
+                        break;
+                    }
+                }
+                if ($hasNestedCol) {
                     continue;
                 }
+
                 $links = $xpath->query('.//a[@href]', $colNode);
                 if ($links === false || $links->length === 0) {
                     continue;
                 }
-                $titleNode = $xpath->query('.//h2 | .//h3 | .//h4 | .//h5 | .//strong | .//*[contains(@class,"title") or contains(@class,"heading")]', $colNode)->item(0);
+                $titleNode = $xpath->query('.//h2 | .//h3 | .//h4 | .//h5 | .//*[contains(@class,"col-head") or contains(@class,"col-title") or contains(@class,"title") or contains(@class,"heading")]', $colNode)->item(0);
                 $title = $titleNode instanceof DOMElement ? $this->textWithoutSvgOrHidden($titleNode, 40) : '';
 
                 $colItems = [];
@@ -1530,7 +1579,7 @@ class HtmlTailwindToCanvasAdapter
                     if (! $a instanceof DOMElement || $usedLinks->contains($a)) {
                         continue;
                     }
-                    $label = $this->textWithoutSvgOrHidden($a, 45);
+                    $label = $this->extractMegaLinkLabel($a, 60);
                     if ($label === '') {
                         continue;
                     }
@@ -1557,7 +1606,7 @@ class HtmlTailwindToCanvasAdapter
                     if (! $a instanceof DOMElement) {
                         continue;
                     }
-                    $label = $this->textWithoutSvgOrHidden($a, 45);
+                    $label = $this->extractMegaLinkLabel($a, 60);
                     if ($label === '') {
                         continue;
                     }
@@ -1581,23 +1630,109 @@ class HtmlTailwindToCanvasAdapter
         return $columns;
     }
 
-    /** @return array<string, mixed> */
-    private function extractMegaPanelStyle(DOMXPath $xpath, DOMElement $root, array $themeTokens): array
+    private function isMegaColumnNode(DOMElement $node, DOMElement $panel): bool
     {
-        $panel = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel")]', $root)->item(0);
+        if (strtolower($node->tagName) === 'ul' && $node->parentNode === $panel) {
+            return true;
+        }
+        foreach ($this->classTokens($node) as $token) {
+            $lower = strtolower($token);
+            if (preg_match('/(?:^|[-_])(?:cols|columns|col-head|col-title|col-header|links|sections|rail)$/i', $lower) === 1) {
+                continue;
+            }
+            if (preg_match('/(?:^|[-_])(?:col|column|group|tiles|tile-list)(?:[-_]\d+)?$/i', $lower) === 1) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private function extractMegaLinkLabel(DOMElement $a, int $limit = 60): string
+    {
+        $parts = [];
+        foreach ($a->childNodes as $child) {
+            if ($child->nodeType === XML_TEXT_NODE) {
+                $t = trim((string) $child->textContent);
+                if ($t !== '') {
+                    $parts[] = $t;
+                }
+                continue;
+            }
+            if ($child instanceof DOMElement) {
+                $tag = strtolower($child->tagName);
+                if ($tag === 'svg' || $child->getAttribute('aria-hidden') === 'true') {
+                    continue;
+                }
+                $t = $this->textWithoutSvgOrHidden($child, $limit);
+                if ($t !== '') {
+                    $parts[] = $t;
+                }
+            }
+        }
+        if (count($parts) > 1) {
+            return $this->sanitizer->cleanText(implode(' — ', $parts), $limit);
+        }
+
+        return $this->textWithoutSvgOrHidden($a, $limit);
+    }
+
+    /** @return array<string, mixed> */
+    private function extractMegaPanelStyle(DOMXPath $xpath, DOMElement $root, array $themeTokens, string $combinedCss = ''): array
+    {
+        $panel = $xpath->query('.//*[contains(@class,"mm-panel") or contains(@class,"__panel") or contains(@class,"-panel") or contains(@class,"mega-menu") or contains(@class,"megamenu") or contains(@class,"mega-panel")]', $root)->item(0);
         if (! $panel instanceof DOMElement) {
             return [];
         }
         $classes = $this->classTokens($panel);
         $scan = $this->headerScanClasses($xpath, $panel, $classes);
 
+        $panelDecls = $this->compiler->extractRuleDeclarations($combinedCss, array_map(static fn (string $c): string => '.' . $c, $classes), $themeTokens);
         $bg = $this->inlineColor($panel, 'background-color')
             ?? $this->inlineColor($panel, 'background')
-            ?? $this->compiler->resolveColor($scan, 'bg', $themeTokens);
+            ?? $this->compiler->resolveColor($scan, 'bg', $themeTokens)
+            ?? $this->extractCssColorDecl($panelDecls, ['background-color', 'background']);
+        if (($bg === null || $bg === '') && isset($themeTokens['all']['--mm-12-solid'])) {
+            $bg = $this->sanitizer->cleanColor($themeTokens['all']['--mm-12-solid']);
+        }
+        if (($bg === null || $bg === '') && $combinedCss !== '') {
+            $shellDecls = $this->compiler->extractRuleDeclarations($combinedCss, ['.mm-12__shell', '.mm-12'], $themeTokens);
+            $bg = $this->extractCssColorDecl($shellDecls, ['background-color', 'background']);
+        }
         $border = $this->inlineColor($panel, 'border-color')
-            ?? $this->compiler->resolveColor($scan, 'border', $themeTokens);
-        $linkColor = $this->firstDescendantColor($xpath, $panel, 'text', $themeTokens, './/a[@href]');
-        $titleColor = $this->firstDescendantColor($xpath, $panel, 'text', $themeTokens, './/h3 | .//h4 | .//*[contains(@class,"title")]');
+            ?? $this->compiler->resolveColor($scan, 'border', $themeTokens)
+            ?? $this->extractCssBorderColor($panelDecls);
+        if (($border === null || $border === '') && isset($themeTokens['all']['--mm-12-line'])) {
+            $border = $this->sanitizer->cleanColor($themeTokens['all']['--mm-12-line']);
+        }
+
+        $linkNodes = $xpath->query('.//a[@href]', $panel);
+        $linkSelectors = [];
+        if ($linkNodes !== false && $linkNodes->length > 0 && $linkNodes->item(0) instanceof DOMElement) {
+            $firstLink = $linkNodes->item(0);
+            foreach ($this->classTokens($firstLink) as $c) {
+                $linkSelectors[] = '.' . $c;
+            }
+            if ($firstLink->parentNode instanceof DOMElement && $firstLink->parentNode->parentNode instanceof DOMElement) {
+                foreach ($this->classTokens($firstLink->parentNode->parentNode) as $pc) {
+                    $linkSelectors[] = '.' . $pc . ' a';
+                }
+            }
+        }
+        $linkDecls = $this->compiler->extractRuleDeclarations($combinedCss, $linkSelectors, $themeTokens);
+        $linkColor = $this->firstDescendantColor($xpath, $panel, 'text', $themeTokens, './/a[@href]')
+            ?? $this->extractCssColorDecl($linkDecls, ['color']);
+
+        $titleNodes = $xpath->query('.//h3 | .//h4 | .//*[contains(@class,"col-head") or contains(@class,"title")]', $panel);
+        $titleSelectors = [];
+        if ($titleNodes !== false && $titleNodes->length > 0 && $titleNodes->item(0) instanceof DOMElement) {
+            foreach ($this->classTokens($titleNodes->item(0)) as $tc) {
+                $titleSelectors[] = '.' . $tc;
+            }
+        }
+        $titleDecls = $this->compiler->extractRuleDeclarations($combinedCss, $titleSelectors, $themeTokens);
+        $titleColor = $this->firstDescendantColor($xpath, $panel, 'text', $themeTokens, './/h3 | .//h4 | .//*[contains(@class,"title")]')
+            ?? $this->extractCssColorDecl($titleDecls, ['color']);
 
         return array_filter([
             'mega_bg' => $bg,
@@ -1607,7 +1742,7 @@ class HtmlTailwindToCanvasAdapter
         ], static fn ($v): bool => $v !== null && $v !== '');
     }
 
-    private function extractHeaderNavStyle(DOMXPath $xpath, ?DOMElement $root, array $themeTokens): array
+    private function extractHeaderNavStyle(DOMXPath $xpath, ?DOMElement $root, array $themeTokens, string $combinedCss = ''): array
     {
         $style = [
             'gap' => null,
@@ -1624,16 +1759,22 @@ class HtmlTailwindToCanvasAdapter
             $style['gap'] = $this->compiler->resolveSpacing($this->classTokens($list), 'gap', $themeTokens);
         }
 
-        $navLinkNodes = $xpath->query('.//ul//a | .//nav//a', $root);
+        $navLinkNodes = $xpath->query('.//ul//a | .//nav//a | .//nav//button', $root);
         if ($navLinkNodes === false) {
             return $style;
         }
 
+        $linkSelectors = [];
         foreach ($navLinkNodes as $a) {
-            if (! $a instanceof DOMElement) {
+            if (! $a instanceof DOMElement || $this->isInsideMegaPanel($a)) {
                 continue;
             }
             $classes = $this->classTokens($a);
+            foreach ($classes as $c) {
+                $linkSelectors[] = '.' . $c;
+                $linkSelectors[] = '.' . $c . '[aria-expanded="true"]';
+                $linkSelectors[] = '.' . $c . ':hover';
+            }
             $style['color'] ??= $this->compiler->resolveColor($classes, 'text', $themeTokens);
             $style['color_hover'] ??= $this->compiler->resolveColor($classes, 'text', $themeTokens, 'hover');
 
@@ -1658,6 +1799,18 @@ class HtmlTailwindToCanvasAdapter
             }
         }
 
+        if ($combinedCss !== '' && $linkSelectors !== []) {
+            $linkSelectors = array_values(array_unique($linkSelectors));
+            $baseSelectors = array_values(array_filter($linkSelectors, static fn (string $s): bool => ! str_contains($s, '[')));
+            $activeSelectors = array_values(array_filter($linkSelectors, static fn (string $s): bool => str_contains($s, '[aria-expanded="true"]')));
+            $baseDecls = $this->compiler->extractRuleDeclarations($combinedCss, $baseSelectors, $themeTokens);
+            $activeDecls = $this->compiler->extractRuleDeclarations($combinedCss, $activeSelectors, $themeTokens);
+            $style['color'] ??= $this->extractCssColorDecl($baseDecls, ['color']);
+            $style['color_active'] ??= $this->extractCssColorDecl($activeDecls, ['color']);
+            $style['color_hover'] ??= $this->extractCssColorDecl($activeDecls, ['color']);
+            $style['bg_active'] ??= $this->extractCssColorDecl($activeDecls, ['background-color', 'background']);
+        }
+
         return $style;
     }
 
@@ -1675,8 +1828,8 @@ class HtmlTailwindToCanvasAdapter
             ];
         }
 
-        $btn = $xpath->query('.//button[contains(translate(@aria-label, "SEARCH", "search"), "search") or contains(@aria-label, "جستجو") or contains(concat(" ", @class, " "), " search")]', $root)->item(0);
-        if ($btn instanceof DOMElement) {
+        $btn = $xpath->query('.//*[(self::button or self::a or self::span or self::div) and (contains(translate(@aria-label, "SEARCH", "search"), "search") or contains(@aria-label, "جستجو") or contains(concat(" ", @class, " "), " search") or contains(@class, "__search") or contains(@class, "-search"))]', $root)->item(0);
+        if ($btn instanceof DOMElement && ! $this->isInsideMegaPanel($btn)) {
             $claimed->attach($btn);
 
             return [
@@ -1687,6 +1840,119 @@ class HtmlTailwindToCanvasAdapter
         }
 
         return ['enabled' => false, 'mode' => 'icon', 'placeholder' => ''];
+    }
+
+    private function detectHeaderDarkToggle(DOMXPath $xpath, ?DOMElement $root): bool
+    {
+        $scopes = [];
+        if ($root instanceof DOMElement) {
+            $scopes[] = $root;
+            if ($root->parentNode instanceof DOMElement) {
+                $scopes[] = $root->parentNode;
+            }
+        }
+        foreach ($scopes as $scope) {
+            $nodes = $xpath->query('.//*[contains(@class,"theme-toggle") or contains(@class,"dark-toggle") or contains(@class,"theme-input") or contains(@class,"__theme") or contains(translate(@aria-label, "THEME DARK", "theme dark"), "dark") or contains(translate(., "DARK THEME", "dark theme"), "dark theme")]', $scope);
+            if ($nodes !== false && $nodes->length > 0) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @param  array<string, mixed>  $themeTokens
+     * @return array{bg_color: ?string, text_color: ?string, border_color: ?string, border_width: int, radius: ?int, max_width: ?int, min_height: ?int}
+     */
+    private function resolveHeaderCssDeclarations(DOMXPath $xpath, ?DOMElement $root, string $css, array $themeTokens): array
+    {
+        $out = [
+            'bg_color' => null,
+            'text_color' => null,
+            'border_color' => null,
+            'border_width' => 0,
+            'radius' => null,
+            'max_width' => null,
+            'min_height' => null,
+        ];
+        if (trim($css) === '' || ! $root instanceof DOMElement) {
+            return $out;
+        }
+
+        $rootSelectors = array_map(static fn (string $c): string => '.' . $c, $this->classTokens($root));
+        if ($root->parentNode instanceof DOMElement) {
+            foreach ($this->classTokens($root->parentNode) as $wc) {
+                $rootSelectors[] = '.' . $wc;
+            }
+        }
+        $rootDecls = $this->compiler->extractRuleDeclarations($css, $rootSelectors, $themeTokens);
+        $out['bg_color'] = $this->extractCssColorDecl($rootDecls, ['background-color', 'background']);
+        $out['text_color'] = $this->extractCssColorDecl($rootDecls, ['color']);
+        $out['border_color'] = $this->extractCssBorderColor($rootDecls);
+        if (isset($rootDecls['border']) || isset($rootDecls['border-bottom']) || isset($rootDecls['border-block-end'])) {
+            $out['border_width'] = 1;
+        }
+        if (isset($rootDecls['border-radius']) && preg_match('/(\d+(?:\.\d+)?)px/i', $rootDecls['border-radius'], $rm) === 1) {
+            $out['radius'] = (int) round((float) $rm[1]);
+        }
+
+        $bar = $xpath->query('.//*[contains(@class,"__bar") or contains(@class,"-bar") or contains(@class,"header-inner") or contains(@class,"navbar")]', $root)->item(0);
+        if ($bar instanceof DOMElement) {
+            $barDecls = $this->compiler->extractRuleDeclarations($css, array_map(static fn (string $c): string => '.' . $c, $this->classTokens($bar)), $themeTokens);
+            foreach (['min-height', 'min-block-size', 'height', 'block-size'] as $hProp) {
+                if (isset($barDecls[$hProp]) && preg_match('/(\d+(?:\.\d+)?)px/i', $barDecls[$hProp], $hm) === 1) {
+                    $out['min_height'] = (int) round((float) $hm[1]);
+                    break;
+                }
+            }
+            if ($out['border_color'] === null) {
+                $out['border_color'] = $this->extractCssBorderColor($barDecls);
+            }
+            if ($out['border_width'] === 0 && (isset($barDecls['border-bottom']) || isset($barDecls['border-block-end']))) {
+                $out['border_width'] = 1;
+            }
+        }
+
+        return $out;
+    }
+
+    /** @param array<string, string> $decls @param list<string> $keys */
+    private function extractCssColorDecl(array $decls, array $keys): ?string
+    {
+        foreach ($keys as $k) {
+            if (! isset($decls[$k])) {
+                continue;
+            }
+            $val = trim($decls[$k]);
+            if ($val === '' || preg_match('/gradient\(|var\(/i', $val) === 1) {
+                continue;
+            }
+            $clean = $this->sanitizer->cleanColor($val);
+            if ($clean !== '') {
+                return $clean;
+            }
+        }
+
+        return null;
+    }
+
+    /** @param array<string, string> $decls */
+    private function extractCssBorderColor(array $decls): ?string
+    {
+        foreach (['border-color', 'border-bottom-color', 'border-block-end-color', 'border', 'border-bottom', 'border-block-end'] as $k) {
+            if (! isset($decls[$k])) {
+                continue;
+            }
+            if (preg_match('/(#[0-9a-f]{3,8}|rgba?\([^)]+\)|hsla?\([^)]+\))/i', $decls[$k], $m) === 1) {
+                $clean = $this->sanitizer->cleanColor($m[1]);
+                if ($clean !== '') {
+                    return $clean;
+                }
+            }
+        }
+
+        return null;
     }
 
     /** @return array<int, array<string, mixed>> */
@@ -2324,6 +2590,15 @@ class HtmlTailwindToCanvasAdapter
         array $themeTokens
     ): array {
         $blur = $this->compiler->resolveBlur($classes);
+        if ($blur === null && $css !== '') {
+            $resolvedCss = $css;
+            if (is_array($themeTokens['all'] ?? null) && $themeTokens['all'] !== []) {
+                $resolvedCss = (string) preg_replace_callback('/var\(\s*(--[a-z0-9_-]+)\s*\)/i', static fn (array $m): string => $themeTokens['all'][strtolower($m[1])] ?? $m[0], $css);
+            }
+            if (preg_match('/backdrop-filter\s*:\s*blur\((\d+(?:\.\d+)?)px\)/i', $resolvedCss, $bm) === 1) {
+                $blur = (int) round((float) $bm[1]);
+            }
+        }
         $hasDataShrink = $this->hasAnyClass($classes, ['data-shrunk:', 'group-data-shrunk:'])
             || preg_match('/data-shrunk/i', $html . "\n" . $css) === 1
             || ($jsSignals['intersection_shrink'] ?? false);
@@ -2331,6 +2606,10 @@ class HtmlTailwindToCanvasAdapter
             || preg_match('/position\s*:\s*(sticky|fixed)/i', $css) === 1
             || $hasDataShrink;
         $bg = $this->compiler->resolveColor($classes, 'bg', $themeTokens);
+        if ($bg === null && $root instanceof DOMElement && $css !== '') {
+            $cssDecls = $this->resolveHeaderCssDeclarations($xpath, $root, $css, $themeTokens);
+            $bg = $cssDecls['bg_color'];
+        }
         $alpha = $bg !== null ? $this->sanitizer->colorAlpha($bg) : 1.0;
 
         return [

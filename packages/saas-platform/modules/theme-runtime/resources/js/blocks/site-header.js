@@ -433,13 +433,18 @@
 
   document.addEventListener('click', (e) => {
     const trigger = e.target.closest && e.target.closest('.tb-mega-menu-trigger');
-    if (trigger && touchMenus()) {
-      e.preventDefault();
-      const item = trigger.closest('.tb-mega-menu-item');
-      const open = !item.classList.contains('tb-mega-open');
-      closeAll(item);
-      setOpen(item, open);
-      return;
+    if (trigger) {
+      const href = (trigger.getAttribute('href') || '').trim();
+      if (touchMenus() || href === '' || href === '#') {
+        e.preventDefault();
+        const item = trigger.closest('.tb-mega-menu-item');
+        if (item) {
+          const open = !item.classList.contains('tb-mega-open');
+          closeAll(item);
+          setOpen(item, open);
+        }
+        return;
+      }
     }
     if (!(e.target.closest && e.target.closest('.tb-mega-menu-item'))) closeAll(null);
   });
@@ -490,10 +495,13 @@
       if (!touchMenus()) setOpen(item, false);
     }
   });
-  // Hover on desktop is CSS; keep aria-expanded truthful.
+  // Hover on desktop is CSS; keep aria-expanded truthful and close any click-pinned sibling.
   document.addEventListener('mouseover', (e) => {
     const item = e.target.closest && e.target.closest('.tb-mega-menu-item');
-    if (item && !touchMenus()) item.querySelector('.tb-mega-menu-trigger')?.setAttribute('aria-expanded', 'true');
+    if (item && !touchMenus()) {
+      closeAll(item);
+      item.querySelector('.tb-mega-menu-trigger')?.setAttribute('aria-expanded', 'true');
+    }
   });
   document.addEventListener('mouseout', (e) => {
     const item = e.target.closest && e.target.closest('.tb-mega-menu-item');

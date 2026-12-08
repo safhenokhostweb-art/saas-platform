@@ -757,7 +757,8 @@ class TailwindCssTokenCompiler
         array $themeTokens,
         string $cleanHtml,
         array $synthesizedRules = [],
-        array $ctaSelectors = []
+        array $ctaSelectors = [],
+        array $rootClasses = []
     ): string {
         $css = $this->cleanCss($css);
 
@@ -765,8 +766,15 @@ class TailwindCssTokenCompiler
         if ($rootIdAttr !== '') {
             $targets[] = '#' . $rootIdAttr;
         }
+        foreach ($rootClasses as $cls) {
+            $cls = trim((string) $cls);
+            if ($cls !== '' && preg_match('/^[A-Za-z_][A-Za-z0-9_-]*$/', $cls) === 1) {
+                $targets[] = '.' . $cls;
+            }
+        }
+        $targets = array_values(array_unique($targets));
         if ($targets !== [] && $css !== '') {
-            $pattern = '/(^|[,}\s])(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $targets)) . ')(?=[\s.,:\[{>]|$)/m';
+            $pattern = '/(^|[,}\s])(' . implode('|', array_map(static fn (string $t): string => preg_quote($t, '/'), $targets)) . ')(?=[\s.,:\[{>]|$)(?![_-])/m';
             $css = (string) preg_replace($pattern, '$1:root', $css);
         }
 
@@ -1367,11 +1375,81 @@ class TailwindCssTokenCompiler
         return $class;
     }
 
+    /**
+     * Resolves CSS declarations for the given selector tokens from top-level rules
+     * (outside @media / pseudo-state overrides), resolving var(--*) tokens.
+     *
+     * @param  array<int, string>  $selectors
+     * @param  array<string, mixed>  $themeTokens
+     * @return array<string, string>
+     */
+    public function extractRuleDeclarations(string $css, array $selectors, array $themeTokens = []): array
+    {
+        if (trim($css) === '' || $selectors === []) {
+            return [];
+        }
+
+        $vars = is_array($themeTokens['all'] ?? null) ? $themeTokens['all'] : [];
+        $normalizedTargets = array_map(static fn (string $s): string => strtolower(trim($s)), $selectors);
+        $props = [];
+        $len = strlen($css);
+        $i = 0;
+
+        while ($i < $len) {
+            $brace = strpos($css, '{', $i);
+            if ($brace === false) {
+                break;
+            }
+            $prelude = trim(substr($css, $i, $brace - $i));
+            $end = $this->findMatchingBraceEnd($css, $brace);
+            $body = substr($css, $brace + 1, max(0, $end - $brace - 2));
+            $i = $end;
+
+            if ($prelude === '' || $prelude[0] === '@') {
+                continue;
+            }
+
+            $matched = false;
+            foreach (explode(',', $prelude) as $part) {
+                $sel = strtolower(trim((string) preg_replace('/\s+/', ' ', $part)));
+                if (in_array($sel, $normalizedTargets, true)) {
+                    $matched = true;
+                    break;
+                }
+            }
+            if (! $matched) {
+                continue;
+            }
+
+            foreach (explode(';', $body) as $decl) {
+                $decl = trim($decl);
+                if ($decl === '' || ! str_contains($decl, ':')) {
+                    continue;
+                }
+                [$k, $v] = explode(':', $decl, 2);
+                $k = strtolower(trim($k));
+                $v = trim($v);
+                if ($k === '' || $v === '' || str_starts_with($k, '--')) {
+                    continue;
+                }
+                $resolved = $this->resolveVarValue($v, $vars);
+                if (isset($props[$k]) && $this->isColorLike($props[$k]) && $this->isColorLike($resolved)) {
+                    if ($this->colorCompatibilityRank($resolved) >= $this->colorCompatibilityRank($props[$k])) {
+                        $props[$k] = $resolved;
+                    }
+                } else {
+                    $props[$k] = $resolved;
+                }
+            }
+        }
+
+        return $props;
+    }
+
     /** @return array<int, string> */
     private function extractTokenBodies(string $css): array
     {
         $bodies = [];
-        $len = strlen($css);
         $offset = 0;
 
         while (preg_match('/(?:@theme(?:\s+[a-z-]+)?|:root)\s*\{/i', $css, $m, PREG_OFFSET_CAPTURE, $offset)) {
@@ -1382,6 +1460,28 @@ class TailwindCssTokenCompiler
             $end = $this->findMatchingBraceEnd($css, $bracePos);
             $bodies[] = substr($css, $bracePos + 1, max(0, $end - $bracePos - 2));
             $offset = $end;
+        }
+
+        // Also extract top-level base component custom properties (e.g. `.mm-12 { --mm-12-bg: #070a14; }`),
+        // skipping @media/conditional pseudo-states like :has(), :hover, .dark, [data-theme].
+        $len = strlen($css);
+        $i = 0;
+        while ($i < $len) {
+            $brace = strpos($css, '{', $i);
+            if ($brace === false) {
+                break;
+            }
+            $prelude = trim(substr($css, $i, $brace - $i));
+            $end = $this->findMatchingBraceEnd($css, $brace);
+            $body = substr($css, $brace + 1, max(0, $end - $brace - 2));
+            $i = $end;
+
+            if ($prelude === '' || $prelude[0] === '@') {
+                continue;
+            }
+            if (preg_match('/^([.#][A-Za-z_][A-Za-z0-9_-]*|header|nav|section)$/', $prelude) === 1 && str_contains($body, '--')) {
+                $bodies[] = $body;
+            }
         }
 
         return $bodies;
@@ -1421,7 +1521,7 @@ class TailwindCssTokenCompiler
     {
         $v = strtolower(trim($value));
         return str_starts_with($v, '#')
-            || (bool) preg_match('/^(?:rgb|rgba|hsl|hsla|oklch|oklab|lch|lab|hwb)\(/', $v)
+            || (bool) preg_match('/^(?:rgb|rgba|hsl|hsla|oklch|oklab|lch|lab|hwb|color-mix)\(/', $v)
             || in_array($v, ['transparent', 'currentcolor', 'white', 'black'], true);
     }
 
