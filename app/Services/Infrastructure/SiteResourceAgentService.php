@@ -873,15 +873,22 @@ class SiteResourceAgentService
         $issuedAt = time();
         $expiresAt = $issuedAt + self::SERVER_DISK_AUDIT_TOKEN_TTL_SECONDS;
 
+        $pathsMapForToken = [];
+        foreach ($allowedPathsMap as $path => $catKey) {
+            if (strlen($path) <= 200) {
+                $pathsMapForToken[$path] = $catKey;
+            }
+        }
+
         $grant = [
-            'jti'        => $jti,
-            'user_id'    => $userId,
-            'agent_id'   => $agent->exists ? $agent->id : null,
-            'agent_url'  => $agent->base_url,
-            'categories' => $allowedCatKeys,
-            'paths_map'  => $allowedPathsMap,
-            'issued_at'  => $issuedAt,
-            'expires_at' => $expiresAt,
+            'jti'           => $jti,
+            'user_id'       => $userId,
+            'agent_id'      => $agent->exists ? $agent->id : null,
+            'agent_url'     => $agent->base_url,
+            'categories'    => $allowedCatKeys,
+            'paths_map'     => $allowedPathsMap,
+            'issued_at'     => $issuedAt,
+            'expires_at'    => $expiresAt,
         ];
 
         $cacheStored = false;
@@ -905,15 +912,17 @@ class SiteResourceAgentService
             ]);
         }
 
-        $token = $this->signServerDiskAuditToken([
-            'v'          => 1,
-            'jti'        => $jti,
-            'user_id'    => $userId,
-            'agent_id'   => $agent->exists ? $agent->id : null,
-            'categories' => $allowedCatKeys,
-            'iat'        => $issuedAt,
-            'exp'        => $expiresAt,
-        ]);
+        $tokenPayload = [
+            'v'            => 1,
+            'jti'          => $jti,
+            'user_id'      => $userId,
+            'agent_id'     => $agent->exists ? $agent->id : null,
+            'categories'   => $allowedCatKeys,
+            'paths_map'    => $pathsMapForToken,
+            'iat'          => $issuedAt,
+            'exp'          => $expiresAt,
+        ];
+        $token = $this->signServerDiskAuditToken($tokenPayload);
 
         return [
             'ok'                          => true,
@@ -1097,11 +1106,12 @@ class SiteResourceAgentService
 
     public function isSafeServerAuditPath(string $path): bool
     {
-        if ($path === '' || $path[0] !== '/' || str_contains($path, '..') || preg_match('/[\x00-\x1F\x7F]/', $path)) {
+        if ($path === '' || ($path[0] !== '/' && !preg_match('/^[A-Za-z]:[\/\\\\]/', $path)) || str_contains($path, '..') || preg_match('/[\x00-\x1F\x7F]/', $path)) {
             return false;
         }
 
-        $base = basename($path);
+        $normalized = $this->normalizePath($path);
+        $base = basename($normalized);
         if ($base === '.env' || str_starts_with($base, '.env.')) {
             return false;
         }
@@ -1120,9 +1130,17 @@ class SiteResourceAgentService
             '/var/www/sandogh-previous',
             '/var/www/deployment-system/service/app',
             '/var/www/deployment-system/persistent/database',
+            'C:\\laragon\\www\\saas-platform\\app',
+            'C:\\laragon\\www\\saas-platform\\storage\\app\\public',
+            'C:\\laragon\\www\\saas-platform\\storage\\app\\private',
+            'C:\\laragon\\www\\customer-site\\app',
+            'C:\\laragon\\www\\customer-site\\storage',
+            'C:\\laragon\\www\\deployment-system\\service\\app',
+            'C:\\laragon\\www\\deployment-system\\persistent\\database',
         ];
         foreach ($forbidden as $prefix) {
-            if ($path === $prefix || str_starts_with($path, $prefix)) {
+            $normPrefix = $this->normalizePath($prefix);
+            if ($normalized === $normPrefix || str_starts_with($normalized, $normPrefix . '/') || str_starts_with($normalized, $normPrefix . '\\')) {
                 return false;
             }
         }
@@ -1137,14 +1155,22 @@ class SiteResourceAgentService
             '/var/lib/nginx/body/',
             '/tmp/',
             '/var/tmp/',
+            'C:\\laragon\\www\\',
+            'C:\\laragon\\logs\\',
+            'C:\\laragon\\tmp\\',
+            'C:\\Windows\\Temp\\',
+            'C:\\Users\\',
         ];
         foreach ($allowedRoots as $root) {
-            if (str_starts_with($path, $root)) {
+            $normRoot = $this->normalizePath($root);
+            $normRoot = rtrim($normRoot, '/') . '/';
+            if (str_starts_with($normalized, $normRoot)) {
                 return true;
             }
         }
 
-        return in_array($path, ['/var/cache/apt/archives', '/var/log/journal', '/root/.npm', '/root/.cache'], true);
+        $exactPaths = array_map(fn ($p) => $this->normalizePath($p), ['/var/cache/apt/archives', '/var/log/journal', '/root/.npm', '/root/.cache']);
+        return in_array($normalized, $exactPaths, true);
     }
 
     private function resolveServerDiskAgent(): ?RemoteAgent
@@ -1299,12 +1325,13 @@ class SiteResourceAgentService
             }
             if (!is_array($grant)) {
                 $grant = [
-                    'jti'        => $jti,
-                    'user_id'    => (int) $payload['user_id'],
-                    'agent_id'   => $payload['agent_id'] ?? null,
-                    'categories' => array_values(array_filter((array) ($payload['categories'] ?? []), 'is_string')),
-                    'issued_at'  => (int) ($payload['iat'] ?? time()),
-                    'expires_at' => $expiresAt,
+                    'jti'           => $jti,
+                    'user_id'       => (int) $payload['user_id'],
+                    'agent_id'      => $payload['agent_id'] ?? null,
+                    'categories'    => array_values(array_filter((array) ($payload['categories'] ?? []), 'is_string')),
+                    'paths_map'     => is_array($payload['paths_map'] ?? null) ? $payload['paths_map'] : [],
+                    'issued_at'     => (int) ($payload['iat'] ?? time()),
+                    'expires_at'    => $expiresAt,
                 ];
             }
 
