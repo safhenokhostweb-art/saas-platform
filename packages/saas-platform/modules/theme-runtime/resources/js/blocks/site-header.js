@@ -400,6 +400,10 @@
       const next = typeof open === 'boolean' ? open : !block.classList.contains('is-mobile-nav-open');
       block.classList.toggle('is-mobile-nav-open', next);
       burger.setAttribute('aria-expanded', next ? 'true' : 'false');
+      if (!next) {
+        block.querySelectorAll('.mm-12__panel--open').forEach((p) => p.classList.remove('mm-12__panel--open'));
+        block.querySelectorAll('.mm-12__trigger[aria-expanded="true"]').forEach((t) => t.setAttribute('aria-expanded', 'false'));
+      }
     };
     const onClick = (e) => {
       e.preventDefault();

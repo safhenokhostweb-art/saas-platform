@@ -207,6 +207,7 @@ class Adr082InspectorControlsTest extends TestCase
             'mobile_glow_enabled', 'mobile_glow_color',
             'scroll_progress_color',
             'mega_layout', 'mega_icon_style',
+            'prism_accent_color', 'prism_surface_color', 'prism_line_color', 'prism_blur',
         ], $byPanel['style']);
         $this->assertSame(['menu_color', 'menu_color_hover', 'menu_color_active'], array_keys(array_filter($schema, fn ($f) => ($f['state_group'] ?? null) === 'menu_text')));
         $this->assertSame([
@@ -226,6 +227,7 @@ class Adr082InspectorControlsTest extends TestCase
             'custom_css',
             // Full-Fidelity Custom Asset Mode
             'custom_render_mode', 'custom_html', 'custom_js',
+            'prism_panel_transition_ms',
         ], $byPanel['advanced']);
 
         // ADR-091: the two independent social visibility switches are Content

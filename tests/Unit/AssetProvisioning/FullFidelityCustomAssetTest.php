@@ -279,6 +279,52 @@ JS;
         $this->assertStringContainsString('tb-section--full-fidelity', $sectionHtml);
     }
 
+    public function test_prism_tv_controls_are_strictly_isolated_and_base_header_settings_apply(): void
+    {
+        $schema = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema();
+        foreach ([
+            'prism_avatar_text',
+            'prism_accent_color',
+            'prism_surface_color',
+            'prism_line_color',
+            'prism_blur',
+            'prism_panel_transition_ms',
+        ] as $field) {
+            $this->assertSame(['_preset_slug' => 'header-prism-tv'], $schema[$field]['condition'] ?? null, "Field {$field} must be isolated to header-prism-tv");
+        }
+
+        $renderer = new BlockRenderer();
+        $html = $renderer->renderBlock([
+            'id' => 'prism_cfg',
+            'type' => 'nav_header',
+            'props' => [
+                '_preset_slug' => 'header-prism-tv',
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => self::PRISM_HTML,
+                'custom_css' => self::PRISM_CSS,
+                'bg_color' => '#1e293b',
+                'text_color' => '#f8fafc',
+                'header_radius' => 14,
+                'shrink_on_scroll' => true,
+                'topbar_enable' => true,
+                'topbar_text' => 'پخش زنده ویژه',
+                'show_search' => false,
+                'prism_avatar_text' => 'FA',
+                'prism_accent_color' => '#38bdf8',
+                'prism_blur' => 24,
+            ],
+        ]);
+
+        $this->assertStringContainsString('data-tb-asset-id="header-prism-tv"', $html);
+        $this->assertStringContainsString('data-tb-shrink="1"', $html);
+        $this->assertStringContainsString('data-tb-hdr-set="', $html);
+        $this->assertStringContainsString('--tb-hdr-bg:#1e293b', $html);
+        $this->assertStringContainsString('پخش زنده ویژه', $html);
+        $this->assertStringContainsString('>FA<', $html);
+        $this->assertStringContainsString('--mm-12-acc: #38bdf8;', $html);
+        $this->assertStringContainsString('--mm-12-blur: 24px;', $html);
+    }
+
     public function test_header_custom_css_keeps_commas_inside_has_and_is_selectors_intact(): void
     {
         $css = '.card:has(.a, .b), .card:is(.c, .d) { color: red; }';

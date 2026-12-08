@@ -7912,15 +7912,52 @@ class BlockRenderer
         if ($type === 'nav_header') {
             $siteEntitlements = $this->siteAssetEntitlements();
             $resolvedHeader = HeaderDataResolver::resolve($props, array_replace($this->context, ['site_entitlements' => $siteEntitlements]));
+            $styleVars = Widget\HeaderStyleVars::forHeader($rootId, $props);
+            $hdrSet = $styleVars['set'];
+            foreach ([
+                'bg_color' => 'bg',
+                'text_color' => 'text',
+                'min_height' => 'h',
+                'header_radius' => 'radius',
+                'header_shadow' => 'shadow',
+                'menu_color' => 'menu-color',
+                'menu_color_hover' => 'menu-color-hover',
+                'burger_color' => 'burger-color',
+            ] as $pKey => $sKey) {
+                if (isset($props[$pKey]) && $props[$pKey] !== '' && $props[$pKey] !== []) {
+                    $hdrSet[] = $sKey;
+                }
+            }
+            $hdrSet = array_values(array_unique($hdrSet));
+            $hdrSetAttr = $hdrSet !== [] ? ' data-tb-hdr-set="' . $this->escapeAttr(implode(' ', $hdrSet)) . '"' : '';
             $sticky = $this->flag($props['sticky'] ?? false);
             $stickyHide = $this->flag($props['sticky_hide_on_scroll'] ?? false);
+            $shrinkOnScroll = $this->flag($props['shrink_on_scroll'] ?? false);
             $scrollProgress = $this->flag($props['scroll_progress_enabled'] ?? false);
             $zIndex = max(1, min(9999, (int) ($props['z_index'] ?? 40)));
             $stickyAttr = $sticky ? ' data-tb-sticky="1"' : '';
             $stickyHideAttr = $stickyHide ? ' data-tb-sticky-hide="1"' : '';
-            $styleAttr = ' style="--tb-hdr-z:' . $zIndex . ';' . ($sticky ? 'position:sticky;top:0;z-index:' . $zIndex . ';' : '') . '"';
+            $shrinkAttr = $shrinkOnScroll ? ' data-tb-shrink="1"' : '';
+            $bg = trim((string) ($props['bg_color'] ?? ''));
+            $txt = trim((string) ($props['text_color'] ?? ''));
+            $inlineVars = ['--tb-hdr-z:' . $zIndex];
+            if ($bg !== '' && !preg_match('/[;{}<>]/', $bg)) {
+                $inlineVars[] = '--tb-hdr-bg:' . $this->escapeAttr($bg);
+            }
+            if ($txt !== '' && !preg_match('/[;{}<>]/', $txt)) {
+                $inlineVars[] = '--tb-hdr-text:' . $this->escapeAttr($txt);
+            }
+            if ($sticky) {
+                $inlineVars[] = 'position:sticky';
+                $inlineVars[] = 'top:0';
+                $inlineVars[] = 'z-index:' . $zIndex;
+            }
+            $styleAttr = ' style="' . implode(';', $inlineVars) . ';"';
 
-            $progressHtml = $scrollProgress ? '<div class="tb-scroll-progress" aria-hidden="true"></div>' : '';
+            $topbarHtml = !empty($resolvedHeader['topbar']['enabled'])
+                ? $this->renderTopBarHtml($resolvedHeader['topbar'], is_array($props['social_links'] ?? null) ? $props['social_links'] : [])
+                : '';
+            $progressHtml = $scrollProgress ? '<div class="tb-hdr-scroll-progress" aria-hidden="true"><span class="tb-hdr-scroll-progress-bar"></span></div>' : '';
             $burgerHtml = '<button type="button" class="tb-custom-hdr-burger" aria-expanded="false" aria-label="باز کردن منو">'
                 . '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
                 . '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>'
@@ -7929,10 +7966,12 @@ class BlockRenderer
             $this->headerNeedsScript = true;
             $headerAssets = $this->siteHeaderAssets();
 
-            return $cssStyle
+            return $styleVars['style']
+                . $cssStyle
                 . '<header id="' . $rootId . '" class="tb-nav-header tb-nav-header--full-fidelity tb-custom-asset tb-custom-asset--nav_header tb-custom-header-root"'
                 . ' data-tb-custom-asset="1" data-tb-custom-header="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
-                . $baseAttr . $assetAttr . $stickyAttr . $stickyHideAttr . $dirAttr . $styleAttr . '>'
+                . $hdrSetAttr . $baseAttr . $assetAttr . $stickyAttr . $stickyHideAttr . $shrinkAttr . $dirAttr . $styleAttr . '>'
+                . $topbarHtml
                 . $progressHtml
                 . $burgerHtml
                 . '<div class="tb-custom-asset-body">' . $customHtml . '</div>'
@@ -7985,6 +8024,25 @@ class BlockRenderer
     private function applyCustomFidelityOverrides(string $html, string $css, array $props): array
     {
         $vars = is_array($props['custom_css_vars'] ?? null) ? $props['custom_css_vars'] : [];
+        // Prism TV (header-prism-tv) dedicated style props -> CSS variables
+        $prismVarMap = [
+            'prism_accent_color' => '--mm-12-acc',
+            'prism_surface_color' => '--mm-12-solid',
+            'prism_line_color' => '--mm-12-line',
+        ];
+        foreach ($prismVarMap as $propKey => $cssVar) {
+            $val = trim((string) ($props[$propKey] ?? ''));
+            if ($val !== '' && !preg_match('/[;{}<>]/', $val)) {
+                $vars[] = ['name' => $cssVar, 'value' => $val];
+            }
+        }
+        if (isset($props['prism_blur']) && is_numeric($props['prism_blur'])) {
+            $vars[] = ['name' => '--mm-12-blur', 'value' => max(0, min(60, (int) $props['prism_blur'])) . 'px'];
+        }
+        if (isset($props['prism_panel_transition_ms']) && is_numeric($props['prism_panel_transition_ms'])) {
+            $vars[] = ['name' => '--mm-12-swap', 'value' => max(0, min(3000, (int) $props['prism_panel_transition_ms'])) . 'ms'];
+        }
+
         foreach ($vars as $var) {
             if (!is_array($var)) {
                 continue;
@@ -7996,13 +8054,23 @@ class BlockRenderer
             }
             $pattern = '/(' . preg_quote($name, '/') . '\s*:\s*)([^;{}]+)(;)/i';
             if (preg_match($pattern, $css)) {
-                $css = (string) preg_replace($pattern, '$1' . $value . '$3', $css, 1);
+                $css = (string) preg_replace_callback(
+                    $pattern,
+                    static fn (array $m): string => $m[1] . $value . $m[3],
+                    $css,
+                    1
+                );
             }
         }
 
         $links = is_array($props['custom_links'] ?? null) ? $props['custom_links'] : [];
         $texts = is_array($props['custom_texts'] ?? null) ? $props['custom_texts'] : [];
-        if ($html !== '' && ($links !== [] || $texts !== []) && class_exists(\DOMDocument::class)) {
+        $prismAvatar = isset($props['prism_avatar_text']) && is_string($props['prism_avatar_text']) ? trim($props['prism_avatar_text']) : '';
+        $hideSearch = array_key_exists('show_search', $props) && $props['show_search'] === false;
+        $hideDarkToggle = array_key_exists('show_dark_toggle', $props) && $props['show_dark_toggle'] === false;
+        $needsDom = $links !== [] || $texts !== [] || $prismAvatar !== '' || $hideSearch || $hideDarkToggle;
+
+        if ($html !== '' && $needsDom && class_exists(\DOMDocument::class)) {
             $dom = new \DOMDocument('1.0', 'UTF-8');
             $previous = libxml_use_internal_errors(true);
             $loaded = @$dom->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="__tb_cf_root">' . $html . '</div></body></html>', LIBXML_NOWARNING | LIBXML_NOERROR);
@@ -8057,6 +8125,32 @@ class BlockRenderer
                             $nextText = trim($item['text']);
                             if ($nextText !== '' && $nextText !== $currentText) {
                                 $this->replaceElementTextPreservingSvg($dom, $node, $nextText);
+                                $changed = true;
+                            }
+                        }
+                    }
+                    if ($prismAvatar !== '') {
+                        foreach ($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " mm-12__avatar ")]', $wrap) ?: [] as $avNode) {
+                            if ($avNode instanceof \DOMElement && trim($avNode->textContent) !== $prismAvatar) {
+                                $avNode->textContent = mb_substr($prismAvatar, 0, 8);
+                                $changed = true;
+                            }
+                        }
+                    }
+                    if ($hideSearch) {
+                        foreach ($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " mm-12__search ")]', $wrap) ?: [] as $sNode) {
+                            if ($sNode instanceof \DOMElement) {
+                                $sNode->setAttribute('hidden', 'hidden');
+                                $sNode->setAttribute('style', 'display:none;');
+                                $changed = true;
+                            }
+                        }
+                    }
+                    if ($hideDarkToggle) {
+                        foreach ($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " mm-12__theme ")]', $wrap) ?: [] as $tNode) {
+                            if ($tNode instanceof \DOMElement) {
+                                $tNode->setAttribute('hidden', 'hidden');
+                                $tNode->setAttribute('style', 'display:none;');
                                 $changed = true;
                             }
                         }

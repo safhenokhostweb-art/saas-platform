@@ -477,6 +477,13 @@ final class SharedHeaderSchema
             'custom_css_vars'       => ['type' => 'array', 'label' => 'متغیرهای CSS استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'hidden' => true],
             'custom_links'          => ['type' => 'array', 'label' => 'لینک‌های استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'hidden' => true],
             'custom_texts'          => ['type' => 'array', 'label' => 'متن‌های استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'hidden' => true],
+            // Prism TV (header-prism-tv) isolated controls — never leak into other headers (ADR-091)
+            'prism_avatar_text'         => ['type' => 'string', 'label' => 'متن آواتار (Prism TV)', 'default' => 'SR', 'panel' => 'content', 'group' => 'امکانات اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
+            'prism_accent_color'        => ['type' => 'color', 'label' => 'رنگ تاکیدی (Prism TV)', 'default' => '#6aa8ff', 'panel' => 'style', 'group' => 'استایل اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
+            'prism_surface_color'       => ['type' => 'color', 'label' => 'رنگ سطح پنل (Prism TV)', 'default' => '#101728', 'panel' => 'style', 'group' => 'استایل اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
+            'prism_line_color'          => ['type' => 'color', 'label' => 'رنگ حاشیه و خطوط (Prism TV)', 'default' => '#223052', 'panel' => 'style', 'group' => 'استایل اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
+            'prism_blur'                => ['type' => 'range', 'label' => 'تاری شیشه‌ای پنل (Prism TV)', 'unit' => 'px', 'min' => 0, 'max' => 40, 'default' => 16, 'panel' => 'style', 'group' => 'استایل اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
+            'prism_panel_transition_ms' => ['type' => 'number', 'label' => 'سرعت بازشدن پنل (ms)', 'min' => 0, 'max' => 1500, 'default' => 280, 'panel' => 'advanced', 'group' => 'تنظیمات اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
             'asset_version'         => ['type' => 'string', 'label' => 'نسخه هدر', 'default' => '1.2.0', 'group' => 'پیشرفته'],
             '_preset_slug'          => ['type' => 'string', 'label' => 'شناسه preset هدر', 'default' => '', 'group' => 'پیشرفته', 'hidden' => true],
 
@@ -823,6 +830,12 @@ final class SharedHeaderSchema
         $full['custom_css_vars'] = [];
         $full['custom_links'] = [];
         $full['custom_texts'] = [];
+        $full['prism_avatar_text'] = 'SR';
+        $full['prism_accent_color'] = '#6aa8ff';
+        $full['prism_surface_color'] = '#101728';
+        $full['prism_line_color'] = '#223052';
+        $full['prism_blur'] = 16;
+        $full['prism_panel_transition_ms'] = 280;
 
         return $full;
     }
