@@ -1046,19 +1046,28 @@ class SiteResourceAgentService
         $reclaimed = (int) ($data['reclaimed_bytes'] ?? 0);
         $deletedCount = (int) ($data['deleted_count'] ?? 0);
         $skippedPaths = array_values(array_filter((array) ($data['skipped_paths'] ?? []), 'is_string'));
+        $skippedDetails = (array) ($data['skipped_details'] ?? []);
         $skippedCount = count($skippedPaths);
         $diskAfter = (array) ($data['disk_after'] ?? []);
 
         if ($deletedCount === 0 && $skippedCount > 0) {
+            $detailMessages = [];
+            foreach ($skippedPaths as $p) {
+                $reason = $skippedDetails[$p] ?? 'Unknown reason';
+                $detailMessages[] = "{$p}: {$reason}";
+            }
+            $details = $detailMessages ? "\n• " . implode("\n• ", $detailMessages) : '';
+
             return [
-                'ok'            => false,
-                'status'        => 422,
-                'message'       => "هیچ فایلی حذف نشد؛ {$skippedCount} مورد انتخاب‌شده به دلیل محافظت فعال یا عدم دسترسی حذف رد شدند.",
-                'deleted_count' => 0,
-                'skipped_count' => $skippedCount,
-                'skipped_paths' => $skippedPaths,
-                'disk_before'   => $data['disk_before'] ?? null,
-                'disk_after'    => $diskAfter,
+                'ok'              => false,
+                'status'          => 422,
+                'message'         => "هیچ فایلی حذف نشد؛ {$skippedCount} مورد انتخاب‌شده رد شدند. دلایل:\n{$details}",
+                'deleted_count'   => 0,
+                'skipped_count'   => $skippedCount,
+                'skipped_paths'   => $skippedPaths,
+                'skipped_details' => $skippedDetails,
+                'disk_before'     => $data['disk_before'] ?? null,
+                'disk_after'      => $diskAfter,
             ];
         }
 
@@ -1083,7 +1092,13 @@ class SiteResourceAgentService
 
         $message = "پاک‌سازی با موفقیت انجام شد: {$deletedCount} مورد حذف و " . SiteResourceUsage::formatBytes($reclaimed) . ' فضا آزاد گردید.';
         if ($skippedCount > 0) {
-            $message .= " ({$skippedCount} مورد محافظت‌شده/ردشده باقی ماند.)";
+            $detailMessages = [];
+            foreach ($skippedPaths as $p) {
+                $reason = $skippedDetails[$p] ?? 'Unknown reason';
+                $detailMessages[] = "{$p}: {$reason}";
+            }
+            $details = $detailMessages ? "\n• " . implode("\n• ", $detailMessages) : '';
+            $message .= " ({$skippedCount} مورد محافظت‌شده/ردشده باقی ماند. دلایل:\n{$details})";
         }
 
         return [
@@ -1093,6 +1108,7 @@ class SiteResourceAgentService
             'deleted_count'   => $deletedCount,
             'skipped_count'   => $skippedCount,
             'skipped_paths'   => $skippedPaths,
+            'skipped_details' => $skippedDetails,
             'reclaimed_bytes' => $reclaimed,
             'reclaimed_human' => SiteResourceUsage::formatBytes($reclaimed),
             'disk_before'     => $data['disk_before'] ?? null,
@@ -1468,5 +1484,10 @@ class SiteResourceAgentService
         $decoded = base64_decode(strtr($data, '-_', '+/'), true);
 
         return $decoded === false ? null : $decoded;
+    }
+
+    private function normalizePath(string $path): string
+    {
+        return str_replace('\\', '/', trim($path));
     }
 }
