@@ -172,6 +172,14 @@ JS;
         $this->assertContains('--mm-12-blur', $varNames);
         $this->assertNotEmpty($props['custom_links']);
         $this->assertNotEmpty($props['custom_texts']);
+
+        // Canonical Base Structure props hydrated alongside full_fidelity
+        $this->assertSame('PrismTV', $props['logo_text']);
+        $this->assertTrue((bool) $props['show_search']);
+        $this->assertTrue((bool) $props['show_dark_toggle']);
+        $this->assertCount(4, $props['nav_links']);
+        $this->assertSame('Browse', $props['nav_links'][0]['label']);
+        $this->assertTrue((bool) ($props['nav_links'][0]['mega_enabled'] ?? false));
     }
 
     public function test_normalizer_preserves_full_fidelity_props_without_truncation(): void

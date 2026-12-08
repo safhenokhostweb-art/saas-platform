@@ -3393,6 +3393,7 @@ class HtmlTailwindToCanvasAdapter
 
         $cssVars = $this->extractCustomCssVariables($sanitizedCss);
         $extracted = $this->extractCustomLinksAndTexts($xpath);
+        $themeTokens = $this->compiler->extractThemeTokens($combinedCss);
 
         $type = match ($kind) {
             'footer' => 'nav_footer',
@@ -3407,6 +3408,47 @@ class HtmlTailwindToCanvasAdapter
         $props = $type === 'nav_header'
             ? SharedHeaderSchema::fullDefaultProps('default')
             : BlockRegistry::fullDefaultProps($type);
+
+        // Hydrate canonical Base Structure props from the custom DOM/CSS so
+        // every base inspector tab (Content / Style / Advanced) reflects the
+        // real asset instead of generic placeholder defaults.
+        if ($type === 'nav_header') {
+            try {
+                $claimed = new \SplObjectStorage();
+                $brand = $this->extractHeaderBrand($xpath, $root, $claimed, $themeTokens);
+                if (!empty($brand['logo_text'])) {
+                    $props['logo_text'] = $brand['logo_text'];
+                }
+                if (!empty($brand['logo_url'])) {
+                    $props['logo_url'] = $brand['logo_url'];
+                }
+                $nav = $this->extractHeaderNavLinks($xpath, $root, $claimed);
+                if ($nav !== []) {
+                    $props['nav_links'] = $nav;
+                    $props['nav_source'] = 'custom_links';
+                }
+                $rootClasses = $this->classTokens($root);
+                $scanClasses = $this->headerScanClasses($xpath, $root, $rootClasses);
+                $features = $this->extractFeatures($xpath, $root, $scanClasses, $cleanHtml, $combinedCss, $this->analyzeJs($combinedJs), $themeTokens);
+                $props['show_search'] = (bool) ($features['search'] ?? false)
+                    || $xpath->query('.//*[contains(@class,"search")]', $root)->length > 0;
+                $props['show_dark_toggle'] = (bool) ($features['dark_toggle'] ?? false)
+                    || $xpath->query('.//*[contains(@class,"theme")]', $root)->length > 0;
+                if (!empty($features['blur'])) {
+                    $props['backdrop_blur'] = (int) $features['blur'];
+                }
+            } catch (\Throwable) {
+                // Keep defaults when custom markup has no standard header nodes
+            }
+        } elseif ($type === 'nav_footer') {
+            try {
+                $ftr = $this->convertFooter($xpath, $root, $this->classTokens($root), $cleanHtml, $sanitizedCss, $themeTokens, $warnings);
+                if (is_array($ftr['props'] ?? null)) {
+                    $props = array_merge($props, $ftr['props']);
+                }
+            } catch (\Throwable) {
+            }
+        }
 
         $rawDir = strtolower(trim((string) ($raw['direction'] ?? '')));
         $direction = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';

@@ -1,9 +1,65 @@
 {{-- Shared Full-Fidelity Custom Asset Inspector (SaaS & Customer Canvas Editors) --}}
 <template x-if="selectedBlock && selectedBlock.props && selectedBlock.props.custom_render_mode === 'full_fidelity'">
-    <div class="order-first border-b border-slate-200 bg-emerald-50/40" data-testid="tb-full-fidelity-inspector">
+    <div class="order-first border-b border-slate-200 bg-emerald-50/40"
+        data-testid="tb-full-fidelity-inspector"
+        x-effect="
+            (() => {
+                const p = selectedBlock && selectedBlock.props;
+                if (!p || p.custom_render_mode !== 'full_fidelity') return;
+                if (!p._preset_slug && typeof p.custom_html === 'string' && p.custom_html.includes('mm-12')) {
+                    p._preset_slug = 'header-prism-tv';
+                }
+                if ((!Array.isArray(p.custom_links) || p.custom_links.length === 0) && typeof p.custom_html === 'string' && p.custom_html.includes('<a') && window.DOMParser) {
+                    try {
+                        const doc = new DOMParser().parseFromString('<div id=__tb_h>' + p.custom_html + '</div>', 'text/html');
+                        const links = [];
+                        doc.querySelectorAll('#__tb_h a').forEach((a, i) => {
+                            if (links.length >= 40) return;
+                            const txt = (a.textContent || '').replace(/\s+/g, ' ').trim();
+                            const href = (a.getAttribute('href') || '#').trim();
+                            if (txt || href) links.push({ index: i, text: txt, href });
+                        });
+                        if (links.length) p.custom_links = links;
+                    } catch (e) {}
+                }
+                if ((!Array.isArray(p.custom_texts) || p.custom_texts.length === 0) && typeof p.custom_html === 'string' && window.DOMParser) {
+                    try {
+                        const doc = new DOMParser().parseFromString('<div id=__tb_t>' + p.custom_html + '</div>', 'text/html');
+                        const texts = [];
+                        doc.querySelectorAll('#__tb_t h1, #__tb_t h2, #__tb_t h3, #__tb_t h4, #__tb_t button, #__tb_t p').forEach((el, i) => {
+                            if (texts.length >= 40) return;
+                            const txt = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                            if (txt) texts.push({ index: i, tag: el.tagName.toLowerCase(), text: txt });
+                        });
+                        if (texts.length) p.custom_texts = texts;
+                    } catch (e) {}
+                }
+                if ((!Array.isArray(p.custom_css_vars) || p.custom_css_vars.length === 0) && typeof p.custom_css === 'string' && p.custom_css.includes('--')) {
+                    const seen = {};
+                    const vars = [];
+                    const re = /(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/g;
+                    let m;
+                    while ((m = re.exec(p.custom_css)) !== null) {
+                        const name = m[1].trim();
+                        const val = m[2].trim();
+                        if (!name || !val) continue;
+                        const isColor = /^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|oklch\(|color-mix\()/i.test(val);
+                        if (!seen[name]) {
+                            seen[name] = { name, value: val, is_color: isColor };
+                            vars.push(seen[name]);
+                        } else if (/^#[0-9a-f]{3,8}$/i.test(val) && !/^#[0-9a-f]{3,8}$/i.test(seen[name].value)) {
+                            seen[name].value = val;
+                            seen[name].is_color = true;
+                        }
+                        if (vars.length >= 60) break;
+                    }
+                    if (vars.length) p.custom_css_vars = vars;
+                }
+            })()
+        ">
         <div x-show="selectedTab === 'content'" class="p-3 space-y-3">
             <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] leading-relaxed">
-                <strong>حالت وفاداری ۱۰۰٪ فعال است:</strong> ساختار HTML، SVGها، استایل CSS و کد JS به‌صورت کامل روی ساختار پایه رندر می‌شوند.
+                <strong>حالت وفاداری ۱۰۰٪ فعال است:</strong> ساختار HTML، SVGها، استایل CSS و کد JS به‌صورت کامل روی ساختار پایه رندر می‌شوند و همه بخش‌ها قابل ویرایش هستند.
             </div>
 
             {{-- Editable Links --}}
