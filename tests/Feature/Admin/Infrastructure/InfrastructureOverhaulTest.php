@@ -748,6 +748,118 @@ class InfrastructureOverhaulTest extends TestCase
             ->assertSee('runServerDiskAudit(preserveNotice = false)', false);
     }
 
+    public function test_server_disk_audit_token_survives_cache_flush_and_reports_precise_errors(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin);
+
+        RemoteAgent::create([
+            'name'        => 'deployment-system-local',
+            'base_url'    => 'http://127.0.0.1:8180/api',
+            'secret_key'  => 'server-disk-hmac-test-secret-0123456789abcdef',
+            'environment' => 'production',
+            'is_active'   => true,
+        ]);
+
+        Http::fake([
+            'http://127.0.0.1:8180/api/agent/server-disk-audit' => Http::response([
+                'ok' => true,
+                'disk' => ['device' => '/dev/vda1', 'mount' => '/', 'total_bytes' => 1000, 'used_bytes' => 500, 'free_bytes' => 500, 'used_percent' => 50.0],
+                'categories' => [
+                    [
+                        'key' => 'system_webserver_logs',
+                        'label' => 'لاگ‌های سیستم',
+                        'safety' => 'safe',
+                        'items' => [
+                            ['path' => '/var/log/syslog.1', 'size_bytes' => 2048, 'file_count' => 1, 'reason' => 'rotated'],
+                        ],
+                    ],
+                ],
+            ], 200),
+            'http://127.0.0.1:8180/api/agent/server-disk-cleanup' => Http::response([
+                'ok' => true,
+                'deleted_count' => 1,
+                'reclaimed_bytes' => 2048,
+                'disk_before' => ['total_bytes' => 1000, 'used_bytes' => 500, 'free_bytes' => 500, 'used_percent' => 50.0],
+                'disk_after' => ['total_bytes' => 1000, 'used_bytes' => 498, 'free_bytes' => 502, 'used_percent' => 49.8],
+            ], 200),
+        ]);
+
+        $auditResp = $this->postJson(route('admin.infrastructure.server-disk-audit'))->assertOk();
+        $token = $auditResp->json('audit_token');
+        $this->assertIsString($token);
+        $this->assertStringStartsWith('sda1.', $token);
+
+        // Empty selection must NOT consume the token
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $token,
+            'selected_categories' => [],
+            'selected_paths' => [],
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'NO_VALID_SELECTION');
+
+        // Simulate complete cache loss / eviction / unwritable cache store
+        \Illuminate\Support\Facades\Cache::flush();
+
+        // Token still succeeds via HMAC + session fallback
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $token,
+            'selected_categories' => ['system_webserver_logs'],
+        ])->assertOk()
+            ->assertJsonPath('ok', true)
+            ->assertJsonPath('deleted_count', 1);
+
+        // Replay of consumed token returns precise AUDIT_TOKEN_CONSUMED error
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $token,
+            'selected_categories' => ['system_webserver_logs'],
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'AUDIT_TOKEN_CONSUMED')
+            ->assertJsonPath('requires_rescan', true);
+
+        // Tampered signature returns AUDIT_TOKEN_INVALID_SIGNATURE
+        $parts = explode('.', $token);
+        $tamperedSig = substr($parts[2], 0, -2) . ($parts[2][-1] === 'A' ? 'BB' : 'AA');
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $parts[0] . '.' . $parts[1] . '.' . $tamperedSig,
+            'selected_categories' => ['system_webserver_logs'],
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'AUDIT_TOKEN_INVALID_SIGNATURE');
+
+        // Different user attempting to use token returns AUDIT_TOKEN_USER_MISMATCH
+        $auditResp2 = $this->postJson(route('admin.infrastructure.server-disk-audit'))->assertOk();
+        $token2 = $auditResp2->json('audit_token');
+
+        $otherAdmin = $this->superAdmin();
+        $this->actingAs($otherAdmin);
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $token2,
+            'selected_categories' => ['system_webserver_logs'],
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'AUDIT_TOKEN_USER_MISMATCH');
+
+        // Expired token returns AUDIT_TOKEN_EXPIRED
+        $this->actingAs($admin);
+        $service = app(SiteResourceAgentService::class);
+        $ref = new \ReflectionMethod($service, 'signServerDiskAuditToken');
+        $ref->setAccessible(true);
+        $expiredToken = $ref->invoke($service, [
+            'v' => 1,
+            'jti' => \Illuminate\Support\Str::random(24),
+            'user_id' => $admin->id,
+            'agent_id' => null,
+            'categories' => ['system_webserver_logs'],
+            'iat' => time() - 1200,
+            'exp' => time() - 60,
+        ]);
+        $this->postJson(route('admin.infrastructure.server-disk-cleanup'), [
+            'audit_token' => $expiredToken,
+            'selected_categories' => ['system_webserver_logs'],
+        ])->assertStatus(422)
+            ->assertJsonPath('error_code', 'AUDIT_TOKEN_EXPIRED')
+            ->assertJsonPath('requires_rescan', true);
+    }
+
     public function test_customer_package_five_retention_policy_and_onboarding_status(): void
     {
         $this->actingAs($this->superAdmin());

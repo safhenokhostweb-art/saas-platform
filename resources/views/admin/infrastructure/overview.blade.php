@@ -906,8 +906,8 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl, serverDiskUrls) 
                     credentials: 'same-origin',
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok || !data.ok) {
-                    this.serverDiskNotice = { type: 'error', message: data.message || 'خطا در ممیزی دیسک سرور.' };
+                if (!res.ok || !data.ok || !data.audit_token) {
+                    this.serverDiskNotice = { type: 'error', message: data.message || 'خطا در ممیزی دیسک سرور یا دریافت توکن معتبر.' };
                     return;
                 }
                 this.serverDiskAudit = data;
@@ -938,11 +938,20 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl, serverDiskUrls) 
 
         openServerDiskConfirm() {
             if (this.selectedServerDiskCategories.length === 0 && this.selectedServerDiskPaths.length === 0) return;
+            if (!this.serverDiskAudit?.audit_token) {
+                this.serverDiskNotice = { type: 'error', message: 'توکن ممیزی دیسک در دسترس نیست یا مصرف شده است. لطفاً مجدداً «اسکن و آنالیز دیسک سرور» را اجرا کنید.' };
+                return;
+            }
             this.serverDiskConfirmOpen = true;
         },
 
         async executeServerDiskCleanup() {
-            if (!this.serverDiskUrls?.cleanup || !this.serverDiskAudit?.audit_token || this.serverDiskCleaning) return;
+            if (!this.serverDiskUrls?.cleanup || this.serverDiskCleaning) return;
+            if (!this.serverDiskAudit?.audit_token) {
+                this.serverDiskConfirmOpen = false;
+                this.serverDiskNotice = { type: 'error', message: 'توکن ممیزی دیسک در دسترس نیست یا مصرف شده است. لطفاً مجدداً اسکن را اجرا کنید.' };
+                return;
+            }
             this.serverDiskCleaning = true;
             try {
                 const token = document.querySelector('meta[name="csrf-token"]')?.content || this.csrfToken || '';
@@ -964,7 +973,13 @@ function infraTabsWorkspace(tabs, initialLive, liveSnapshotUrl, serverDiskUrls) 
                 const data = await res.json().catch(() => ({}));
                 this.serverDiskConfirmOpen = false;
                 if (!res.ok || !data.ok) {
-                    this.serverDiskNotice = { type: 'error', message: data.message || 'خطا در اجرای پاک‌سازی دیسک سرور.' };
+                    const firstValidationError = data?.errors && typeof data.errors === 'object'
+                        ? Object.values(data.errors).flat().find(v => typeof v === 'string' && v.length > 0)
+                        : null;
+                    if (data.requires_rescan && this.serverDiskAudit) {
+                        this.serverDiskAudit.audit_token = null;
+                    }
+                    this.serverDiskNotice = { type: 'error', message: firstValidationError || data.message || 'خطا در اجرای پاک‌سازی دیسک سرور.' };
                     return;
                 }
                 this.serverDiskNotice = { type: 'success', message: data.message || 'پاک‌سازی با موفقیت انجام شد.' };

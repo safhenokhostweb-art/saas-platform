@@ -67,13 +67,30 @@ class InfrastructureOverviewController extends Controller
     {
         $res = $service->auditServerDisk((int) $request->user()->id);
 
+        if (!empty($res['ok']) && !empty($res['audit_token_jti']) && is_array($res['audit_grant'] ?? null) && $request->hasSession()) {
+            $jti = (string) $res['audit_token_jti'];
+            $grants = (array) $request->session()->get('infra.server_disk_audit_grants', []);
+            $now = time();
+            $grants = array_filter(
+                $grants,
+                fn ($entry) => is_array($entry) && (int) ($entry['expires_at'] ?? 0) > $now
+            );
+            $grants[$jti] = $res['audit_grant'];
+            if (count($grants) > 5) {
+                $grants = array_slice($grants, -5, 5, true);
+            }
+            $request->session()->put('infra.server_disk_audit_grants', $grants);
+        }
+
+        unset($res['audit_grant'], $res['audit_token_jti'], $res['cache_stored']);
+
         return response()->json($res, !empty($res['ok']) ? 200 : 422);
     }
 
     public function serverDiskCleanup(Request $request, SiteResourceAgentService $service): JsonResponse
     {
         $data = $request->validate([
-            'audit_token'          => ['required', 'string', 'size:48', 'alpha_num'],
+            'audit_token'          => ['required', 'string', 'min:32', 'max:2048', 'regex:/^[A-Za-z0-9_.-]+$/'],
             'selected_categories'  => ['nullable', 'array'],
             'selected_categories.*'=> ['string', 'in:' . implode(',', SiteResourceAgentService::SERVER_DISK_ALLOWED_CATEGORIES)],
             'selected_paths'       => ['nullable', 'array'],
@@ -84,13 +101,56 @@ class InfrastructureOverviewController extends Controller
             'selected_paths'      => 'مسیرهای انتخاب‌شده',
         ]);
 
+        $tokenKey = $service->extractServerDiskAuditTokenKey($data['audit_token']);
+        $sessionGrant = null;
+        $sessionConsumed = false;
+
+        if ($tokenKey !== null && $request->hasSession()) {
+            $grants = (array) $request->session()->get('infra.server_disk_audit_grants', []);
+            if (is_array($grants[$tokenKey] ?? null)) {
+                $sessionGrant = $grants[$tokenKey];
+            }
+            $consumed = (array) $request->session()->get('infra.server_disk_audit_consumed', []);
+            $sessionConsumed = isset($consumed[$tokenKey]);
+        }
+
         $res = $service->cleanupServerDisk(
             auditToken: $data['audit_token'],
             selectedCategories: $data['selected_categories'] ?? [],
             selectedPaths: $data['selected_paths'] ?? [],
             userId: (int) $request->user()->id,
             actorName: $request->user()->mobile ?: ($request->user()->email ?: 'admin#' . $request->user()->id),
+            sessionGrant: $sessionGrant,
+            sessionConsumed: $sessionConsumed,
         );
+
+        $errorCode = (string) ($res['error_code'] ?? '');
+        $wasDispatched = !in_array($errorCode, [
+            'NO_VALID_SELECTION',
+            'AGENT_NOT_FOUND',
+            'AUDIT_TOKEN_MISSING',
+            'AUDIT_TOKEN_MALFORMED',
+            'AUDIT_TOKEN_INVALID_SIGNATURE',
+            'AUDIT_TOKEN_USER_MISMATCH',
+            'AUDIT_TOKEN_EXPIRED',
+            'AUDIT_TOKEN_CONSUMED',
+            'AUDIT_TOKEN_NOT_FOUND',
+        ], true);
+
+        if ($wasDispatched && $tokenKey !== null && $request->hasSession()) {
+            $grants = (array) $request->session()->get('infra.server_disk_audit_grants', []);
+            unset($grants[$tokenKey]);
+            $request->session()->put('infra.server_disk_audit_grants', $grants);
+
+            $consumed = (array) $request->session()->get('infra.server_disk_audit_consumed', []);
+            $now = time();
+            $consumed = array_filter($consumed, fn ($exp) => is_int($exp) && $exp > $now);
+            $consumed[$tokenKey] = $now + SiteResourceAgentService::SERVER_DISK_AUDIT_TOKEN_TTL_SECONDS;
+            if (count($consumed) > 10) {
+                $consumed = array_slice($consumed, -10, 10, true);
+            }
+            $request->session()->put('infra.server_disk_audit_consumed', $consumed);
+        }
 
         return response()->json($res, (int) ($res['status'] ?? 200));
     }

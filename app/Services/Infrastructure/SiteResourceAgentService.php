@@ -30,6 +30,8 @@ class SiteResourceAgentService
 {
     public const AUDIT_TOKEN_PREFIX = 'infra:site-audit:';
     public const SERVER_DISK_AUDIT_TOKEN_PREFIX = 'infra:server-disk-audit:';
+    public const SERVER_DISK_AUDIT_CONSUMED_PREFIX = 'infra:server-disk-audit-consumed:';
+    public const SERVER_DISK_AUDIT_TOKEN_TTL_SECONDS = 900;
 
     public const SERVER_DISK_ALLOWED_CATEGORIES = [
         'deploy_artifacts_releases',
@@ -867,18 +869,59 @@ class SiteResourceAgentService
             'free_human'   => SiteResourceUsage::formatBytes((int) ($disk['free_bytes'] ?? 0)),
         ];
 
-        $token = Str::random(48);
-        Cache::put(self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $token, [
+        $jti = Str::random(24);
+        $issuedAt = time();
+        $expiresAt = $issuedAt + self::SERVER_DISK_AUDIT_TOKEN_TTL_SECONDS;
+
+        $grant = [
+            'jti'        => $jti,
             'user_id'    => $userId,
             'agent_id'   => $agent->exists ? $agent->id : null,
             'agent_url'  => $agent->base_url,
             'categories' => $allowedCatKeys,
             'paths_map'  => $allowedPathsMap,
-        ], now()->addMinutes(15));
+            'issued_at'  => $issuedAt,
+            'expires_at' => $expiresAt,
+        ];
+
+        $cacheStored = false;
+        try {
+            $cacheStored = Cache::put(
+                self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $jti,
+                $grant,
+                now()->addSeconds(self::SERVER_DISK_AUDIT_TOKEN_TTL_SECONDS)
+            );
+            if (!$cacheStored) {
+                Log::warning('Server disk audit cache write returned false; relying on HMAC-signed token / session fallback.', [
+                    'user_id' => $userId,
+                    'jti'     => $jti,
+                ]);
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Server disk audit cache write failed; relying on HMAC-signed token / session fallback.', [
+                'user_id' => $userId,
+                'jti'     => $jti,
+                'error'   => $e->getMessage(),
+            ]);
+        }
+
+        $token = $this->signServerDiskAuditToken([
+            'v'          => 1,
+            'jti'        => $jti,
+            'user_id'    => $userId,
+            'agent_id'   => $agent->exists ? $agent->id : null,
+            'categories' => $allowedCatKeys,
+            'iat'        => $issuedAt,
+            'exp'        => $expiresAt,
+        ]);
 
         return [
             'ok'                          => true,
             'audit_token'                 => $token,
+            'audit_token_jti'             => $jti,
+            'audit_token_expires_at'      => $expiresAt,
+            'audit_grant'                 => $grant,
+            'cache_stored'                => $cacheStored,
             'disk'                        => $diskFormatted,
             'categories'                  => $sanitizedCategories,
             'customer_packages_retention' => $data['customer_packages_retention'] ?? null,
@@ -894,6 +937,7 @@ class SiteResourceAgentService
      *
      * @param list<string> $selectedCategories
      * @param list<string> $selectedPaths
+     * @param array<string, mixed>|null $sessionGrant
      * @return array<string, mixed>
      */
     public function cleanupServerDisk(
@@ -901,17 +945,24 @@ class SiteResourceAgentService
         array $selectedCategories,
         array $selectedPaths,
         int $userId,
-        ?string $actorName = null
+        ?string $actorName = null,
+        ?array $sessionGrant = null,
+        bool $sessionConsumed = false
     ): array {
-        $grant = Cache::pull(self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $auditToken);
+        $resolved = $this->resolveAndVerifyServerDiskAuditGrant(
+            $auditToken,
+            $userId,
+            $sessionGrant,
+            $sessionConsumed
+        );
 
-        if (!is_array($grant) || (int) ($grant['user_id'] ?? 0) !== $userId) {
-            return [
-                'ok'      => false,
-                'status'  => 422,
-                'message' => 'توکن ممیزی دیسک سرور نامعتبر یا منقضی شده است. لطفاً مجدداً اسکن را اجرا کنید.',
-            ];
+        if (empty($resolved['ok'])) {
+            return $resolved;
         }
+
+        $grant = (array) $resolved['grant'];
+        $tokenKey = (string) $resolved['token_key'];
+        $expiresAt = (int) ($grant['expires_at'] ?? (time() + self::SERVER_DISK_AUDIT_TOKEN_TTL_SECONDS));
 
         $safeCategories = array_values(array_intersect(
             $selectedCategories,
@@ -920,19 +971,25 @@ class SiteResourceAgentService
         ));
 
         $auditedPathsMap = (array) ($grant['paths_map'] ?? []);
+        $hasPathsMap = array_key_exists('paths_map', $grant) && is_array($grant['paths_map']);
         $safePaths = [];
         foreach ($selectedPaths as $p) {
-            if (is_string($p) && isset($auditedPathsMap[$p]) && $this->isSafeServerAuditPath($p)) {
-                $safePaths[] = $p;
+            if (!is_string($p) || !$this->isSafeServerAuditPath($p)) {
+                continue;
             }
+            if ($hasPathsMap && !isset($auditedPathsMap[$p])) {
+                continue;
+            }
+            $safePaths[] = $p;
         }
         $safePaths = array_values(array_unique($safePaths));
 
         if ($safeCategories === [] && $safePaths === []) {
             return [
-                'ok'      => false,
-                'status'  => 422,
-                'message' => 'هیچ دسته یا مسیر معتبر و مجازی برای پاک‌سازی انتخاب نشده است.',
+                'ok'         => false,
+                'status'     => 422,
+                'error_code' => 'NO_VALID_SELECTION',
+                'message'    => 'هیچ دسته یا مسیر معتبر و مجازی برای پاک‌سازی انتخاب نشده است.',
             ];
         }
 
@@ -942,11 +999,14 @@ class SiteResourceAgentService
 
         if ($agent === null) {
             return [
-                'ok'      => false,
-                'status'  => 422,
-                'message' => 'ایجنت دیسک سرور یافت نشد.',
+                'ok'         => false,
+                'status'     => 422,
+                'error_code' => 'AGENT_NOT_FOUND',
+                'message'    => 'ایجنت دیسک سرور یافت نشد.',
             ];
         }
+
+        $this->consumeServerDiskAuditToken($tokenKey, $expiresAt);
 
         $protectedPaths = [];
         if (Schema::hasTable('customer_installation_packages')) {
@@ -1117,5 +1177,269 @@ class SiteResourceAgentService
         }
 
         return null;
+    }
+
+    /**
+     * Extract the cache/session lookup key (JTI for signed sda1 tokens, or raw token for legacy).
+     */
+    public function extractServerDiskAuditTokenKey(string $auditToken): ?string
+    {
+        if (str_starts_with($auditToken, 'sda1.')) {
+            $parts = explode('.', $auditToken);
+            if (count($parts) !== 3) {
+                return null;
+            }
+            $raw = $this->base64UrlDecode($parts[1]);
+            if ($raw === null) {
+                return null;
+            }
+            $payload = json_decode($raw, true);
+            if (!is_array($payload) || empty($payload['jti']) || !is_string($payload['jti'])) {
+                return null;
+            }
+
+            return $payload['jti'];
+        }
+
+        return $auditToken !== '' ? $auditToken : null;
+    }
+
+    /**
+     * @param array<string, mixed> $payload
+     */
+    private function signServerDiskAuditToken(array $payload): string
+    {
+        $json = json_encode($payload, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        $encodedPayload = $this->base64UrlEncode($json === false ? '{}' : $json);
+        $sig = hash_hmac('sha256', $encodedPayload, $this->serverDiskAuditSigningKey(), true);
+
+        return 'sda1.' . $encodedPayload . '.' . $this->base64UrlEncode($sig);
+    }
+
+    /**
+     * @param array<string, mixed>|null $sessionGrant
+     * @return array<string, mixed>
+     */
+    private function resolveAndVerifyServerDiskAuditGrant(
+        string $auditToken,
+        int $userId,
+        ?array $sessionGrant = null,
+        bool $sessionConsumed = false
+    ): array {
+        $auditToken = trim($auditToken);
+        if ($auditToken === '') {
+            return $this->auditTokenError(
+                'AUDIT_TOKEN_MISSING',
+                'توکن ممیزی دیسک سرور ارسال نشده است. لطفاً مجدداً اسکن را اجرا کنید.'
+            );
+        }
+
+        if (str_starts_with($auditToken, 'sda1.')) {
+            $parts = explode('.', $auditToken);
+            if (count($parts) !== 3) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_MALFORMED',
+                    'فرمت توکن ممیزی دیسک سرور نامعتبر است. لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            [, $encodedPayload, $encodedSig] = $parts;
+            $actualSig = $this->base64UrlDecode($encodedSig);
+            if ($actualSig === null) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_MALFORMED',
+                    'فرمت امضای توکن ممیزی دیسک سرور نامعتبر است. لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            $expectedSig = hash_hmac('sha256', $encodedPayload, $this->serverDiskAuditSigningKey(), true);
+            if (!hash_equals($expectedSig, $actualSig)) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_INVALID_SIGNATURE',
+                    'امضای توکن ممیزی دیسک سرور نامعتبر است. لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            $rawPayload = $this->base64UrlDecode($encodedPayload);
+            $payload = $rawPayload !== null ? json_decode($rawPayload, true) : null;
+            if (!is_array($payload) || empty($payload['jti']) || !is_string($payload['jti'])) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_MALFORMED',
+                    'محتوای توکن ممیزی دیسک سرور قابل خواندن نیست. لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            $jti = $payload['jti'];
+
+            if ((int) ($payload['user_id'] ?? 0) !== $userId) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_USER_MISMATCH',
+                    'توکن ممیزی دیسک سرور متعلق به کاربر فعلی نیست. لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            $expiresAt = (int) ($payload['exp'] ?? 0);
+            if ($expiresAt <= 0 || time() > $expiresAt) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_EXPIRED',
+                    'توکن ممیزی دیسک سرور منقضی شده است (بیش از ۱۵ دقیقه از زمان اسکن گذشته است). لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            if ($sessionConsumed || $this->isServerDiskAuditTokenConsumed($jti)) {
+                return $this->auditTokenError(
+                    'AUDIT_TOKEN_CONSUMED',
+                    'این توکن ممیزی دیسک سرور قبلاً مصرف شده است. لطفاً مجدداً اسکن را اجرا کنید.'
+                );
+            }
+
+            $grant = $this->readServerDiskAuditGrantFromCache($jti);
+            if (!is_array($grant) && is_array($sessionGrant)) {
+                $grant = $sessionGrant;
+            }
+            if (!is_array($grant)) {
+                $grant = [
+                    'jti'        => $jti,
+                    'user_id'    => (int) $payload['user_id'],
+                    'agent_id'   => $payload['agent_id'] ?? null,
+                    'categories' => array_values(array_filter((array) ($payload['categories'] ?? []), 'is_string')),
+                    'issued_at'  => (int) ($payload['iat'] ?? time()),
+                    'expires_at' => $expiresAt,
+                ];
+            }
+
+            return [
+                'ok'        => true,
+                'token_key' => $jti,
+                'grant'     => $grant,
+            ];
+        }
+
+        if ($sessionConsumed || $this->isServerDiskAuditTokenConsumed($auditToken)) {
+            return $this->auditTokenError(
+                'AUDIT_TOKEN_CONSUMED',
+                'این توکن ممیزی دیسک سرور قبلاً مصرف شده است. لطفاً مجدداً اسکن را اجرا کنید.'
+            );
+        }
+
+        $grant = $this->readServerDiskAuditGrantFromCache($auditToken);
+        if (!is_array($grant) && is_array($sessionGrant)) {
+            $grant = $sessionGrant;
+        }
+
+        if (!is_array($grant)) {
+            return $this->auditTokenError(
+                'AUDIT_TOKEN_NOT_FOUND',
+                'توکن ممیزی دیسک سرور یافت نشد یا منقضی شده است. لطفاً مجدداً اسکن را اجرا کنید.'
+            );
+        }
+
+        if ((int) ($grant['user_id'] ?? 0) !== $userId) {
+            return $this->auditTokenError(
+                'AUDIT_TOKEN_USER_MISMATCH',
+                'توکن ممیزی دیسک سرور متعلق به کاربر فعلی نیست. لطفاً مجدداً اسکن را اجرا کنید.'
+            );
+        }
+
+        $expiresAt = (int) ($grant['expires_at'] ?? 0);
+        if ($expiresAt > 0 && time() > $expiresAt) {
+            return $this->auditTokenError(
+                'AUDIT_TOKEN_EXPIRED',
+                'توکن ممیزی دیسک سرور منقضی شده است. لطفاً مجدداً اسکن را اجرا کنید.'
+            );
+        }
+
+        return [
+            'ok'        => true,
+            'token_key' => $auditToken,
+            'grant'     => $grant,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function auditTokenError(string $errorCode, string $message): array
+    {
+        return [
+            'ok'              => false,
+            'status'          => 422,
+            'error_code'      => $errorCode,
+            'requires_rescan' => true,
+            'message'         => $message,
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>|null
+     */
+    private function readServerDiskAuditGrantFromCache(string $tokenKey): ?array
+    {
+        try {
+            $grant = Cache::get(self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $tokenKey);
+
+            return is_array($grant) ? $grant : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    private function isServerDiskAuditTokenConsumed(string $tokenKey): bool
+    {
+        try {
+            return (bool) Cache::get(self::SERVER_DISK_AUDIT_CONSUMED_PREFIX . $tokenKey, false);
+        } catch (\Throwable) {
+            return false;
+        }
+    }
+
+    private function consumeServerDiskAuditToken(string $tokenKey, int $expiresAt): void
+    {
+        $ttlSeconds = max(60, $expiresAt - time());
+        try {
+            Cache::forget(self::SERVER_DISK_AUDIT_TOKEN_PREFIX . $tokenKey);
+            Cache::put(
+                self::SERVER_DISK_AUDIT_CONSUMED_PREFIX . $tokenKey,
+                true,
+                now()->addSeconds($ttlSeconds)
+            );
+        } catch (\Throwable $e) {
+            Log::warning('Failed to mark server disk audit token as consumed in cache.', [
+                'token_key' => $tokenKey,
+                'error'     => $e->getMessage(),
+            ]);
+        }
+    }
+
+    private function serverDiskAuditSigningKey(): string
+    {
+        $key = (string) config('app.key', '');
+        if (str_starts_with($key, 'base64:')) {
+            $decoded = base64_decode(substr($key, 7), true);
+            if ($decoded !== false && $decoded !== '') {
+                $key = $decoded;
+            }
+        }
+
+        return hash('sha256', 'server-disk-audit:' . ($key !== '' ? $key : __FILE__), true);
+    }
+
+    private function base64UrlEncode(string $data): string
+    {
+        return rtrim(strtr(base64_encode($data), '+/', '-_'), '=');
+    }
+
+    private function base64UrlDecode(string $data): ?string
+    {
+        if ($data === '' || preg_match('/^[A-Za-z0-9_-]+$/', $data) !== 1) {
+            return null;
+        }
+        $pad = strlen($data) % 4;
+        if ($pad > 0) {
+            $data .= str_repeat('=', 4 - $pad);
+        }
+        $decoded = base64_decode(strtr($data, '-_', '+/'), true);
+
+        return $decoded === false ? null : $decoded;
     }
 }
