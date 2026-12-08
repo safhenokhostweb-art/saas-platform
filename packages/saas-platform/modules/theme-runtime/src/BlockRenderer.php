@@ -7883,8 +7883,9 @@ class BlockRenderer
     }
 
     /**
-     * Render a custom HTML + CSS + JS asset with 100% DOM, SVG, CSS, and
-     * scoped JS fidelity, without injecting any default Canvas elements.
+     * Render a custom HTML + CSS + JS asset on top of its canonical Base Engine
+     * wrapper (`nav_header`, `nav_footer`, `section`, etc.) with 100% DOM, SVG,
+     * CSS, and scoped JS fidelity, plus mobile hamburger and quick-edit overrides.
      */
     protected function renderCustomFullFidelity(string $type, array $props, string $id): string
     {
@@ -7895,20 +7896,202 @@ class BlockRenderer
         $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : '';
         $dirAttr = $dir !== '' ? ' dir="' . $dir . '"' : '';
 
+        $baseId = \SaaSPlatform\ThemeRuntime\Canvas\BaseStructureRegistry::baseIdForBlockType($type);
+        $baseAttr = $baseId !== null ? ' data-tb-base-id="' . $this->escapeAttr($baseId) . '"' : '';
+        $assetSlug = trim((string) ($props['_preset_slug'] ?? ''));
+        $assetAttr = $assetSlug !== '' ? ' data-tb-asset-id="' . $this->escapeAttr($assetSlug) . '"' : '';
+
         $customHtml = $this->sanitizeCustomAssetHtml((string) ($props['custom_html'] ?? ''));
         $customCss = (string) ($props['custom_css'] ?? '');
-        $cssStyle = Header\HeaderCustomCss::render($rootId, $customCss);
+        [$customHtml, $customCss] = $this->applyCustomFidelityOverrides($customHtml, $customCss, $props);
 
+        $cssStyle = Header\HeaderCustomCss::render($rootId, $customCss);
         $customJs = $this->sanitizeCustomAssetJs((string) ($props['custom_js'] ?? ''));
         $jsRunner = $customJs !== '' ? $this->renderCustomAssetScript($rootId, $customJs) : '';
+
+        if ($type === 'nav_header') {
+            $siteEntitlements = $this->siteAssetEntitlements();
+            $resolvedHeader = HeaderDataResolver::resolve($props, array_replace($this->context, ['site_entitlements' => $siteEntitlements]));
+            $sticky = $this->flag($props['sticky'] ?? false);
+            $stickyHide = $this->flag($props['sticky_hide_on_scroll'] ?? false);
+            $scrollProgress = $this->flag($props['scroll_progress_enabled'] ?? false);
+            $zIndex = max(1, min(9999, (int) ($props['z_index'] ?? 40)));
+            $stickyAttr = $sticky ? ' data-tb-sticky="1"' : '';
+            $stickyHideAttr = $stickyHide ? ' data-tb-sticky-hide="1"' : '';
+            $styleAttr = ' style="--tb-hdr-z:' . $zIndex . ';' . ($sticky ? 'position:sticky;top:0;z-index:' . $zIndex . ';' : '') . '"';
+
+            $progressHtml = $scrollProgress ? '<div class="tb-scroll-progress" aria-hidden="true"></div>' : '';
+            $burgerHtml = '<button type="button" class="tb-custom-hdr-burger" aria-expanded="false" aria-label="باز کردن منو">'
+                . '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
+                . '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>'
+                . '</svg></button>';
+            $mobileBottomBarHtml = $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
+            $this->headerNeedsScript = true;
+            $headerAssets = $this->siteHeaderAssets();
+
+            return $cssStyle
+                . '<header id="' . $rootId . '" class="tb-nav-header tb-nav-header--full-fidelity tb-custom-asset tb-custom-asset--nav_header tb-custom-header-root"'
+                . ' data-tb-custom-asset="1" data-tb-custom-header="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
+                . $baseAttr . $assetAttr . $stickyAttr . $stickyHideAttr . $dirAttr . $styleAttr . '>'
+                . $progressHtml
+                . $burgerHtml
+                . '<div class="tb-custom-asset-body">' . $customHtml . '</div>'
+                . '</header>'
+                . $mobileBottomBarHtml
+                . $headerAssets
+                . $jsRunner;
+        }
+
+        if ($type === 'nav_footer') {
+            $footerStyleAttr = FooterStyleVars::build($props, $id);
+
+            return $cssStyle
+                . '<footer id="' . $rootId . '" class="tb-nav-footer tb-nav-footer--full-fidelity tb-custom-asset tb-custom-asset--nav_footer"'
+                . ' data-tb-custom-asset="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
+                . $baseAttr . $assetAttr . $dirAttr . ' ' . $footerStyleAttr . '>'
+                . $customHtml
+                . '</footer>'
+                . $jsRunner;
+        }
+
+        if ($type === 'section') {
+            $padding = $this->spacingClass($props['padding'] ?? 'md');
+
+            return $cssStyle
+                . '<section id="' . $rootId . '" class="tb-section tb-padding-' . $padding . ' tb-section--full-fidelity tb-custom-asset tb-custom-asset--section"'
+                . ' data-tb-custom-asset="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
+                . $baseAttr . $assetAttr . $dirAttr . '>'
+                . $customHtml
+                . '</section>'
+                . $jsRunner;
+        }
 
         return $cssStyle
             . '<div id="' . $rootId . '" class="tb-custom-asset tb-custom-asset--' . $safeType . '"'
             . ' data-tb-custom-asset="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
-            . $dirAttr . '>'
+            . $baseAttr . $assetAttr . $dirAttr . '>'
             . $customHtml
             . '</div>'
             . $jsRunner;
+    }
+
+    /**
+     * Apply non-destructive quick-edit overrides (custom_links, custom_texts,
+     * custom_css_vars) onto custom HTML and CSS at render time so edits made in
+     * any Canvas editor or Live Studio persist identically.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function applyCustomFidelityOverrides(string $html, string $css, array $props): array
+    {
+        $vars = is_array($props['custom_css_vars'] ?? null) ? $props['custom_css_vars'] : [];
+        foreach ($vars as $var) {
+            if (!is_array($var)) {
+                continue;
+            }
+            $name = trim((string) ($var['name'] ?? ''));
+            $value = trim((string) ($var['value'] ?? ''));
+            if ($name === '' || $value === '' || !str_starts_with($name, '--') || preg_match('/[;{}<>]/', $value)) {
+                continue;
+            }
+            $pattern = '/(' . preg_quote($name, '/') . '\s*:\s*)([^;{}]+)(;)/i';
+            if (preg_match($pattern, $css)) {
+                $css = (string) preg_replace($pattern, '$1' . $value . '$3', $css, 1);
+            }
+        }
+
+        $links = is_array($props['custom_links'] ?? null) ? $props['custom_links'] : [];
+        $texts = is_array($props['custom_texts'] ?? null) ? $props['custom_texts'] : [];
+        if ($html !== '' && ($links !== [] || $texts !== []) && class_exists(\DOMDocument::class)) {
+            $dom = new \DOMDocument('1.0', 'UTF-8');
+            $previous = libxml_use_internal_errors(true);
+            $loaded = @$dom->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="__tb_cf_root">' . $html . '</div></body></html>', LIBXML_NOWARNING | LIBXML_NOERROR);
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+
+            if ($loaded) {
+                $xpath = new \DOMXPath($dom);
+                $wrap = $xpath->query('//*[@id="__tb_cf_root"]')->item(0);
+                if ($wrap instanceof \DOMElement) {
+                    $changed = false;
+                    if ($links !== []) {
+                        $aNodes = $xpath->query('.//a', $wrap);
+                        foreach ($links as $i => $item) {
+                            if (!is_array($item)) {
+                                continue;
+                            }
+                            $idx = isset($item['index']) ? (int) $item['index'] : (int) $i;
+                            $node = $aNodes ? $aNodes->item($idx) : null;
+                            if (!$node instanceof \DOMElement) {
+                                continue;
+                            }
+                            if (isset($item['href']) && is_string($item['href'])) {
+                                $safeHref = $this->linkHref($item['href'], '#');
+                                if ($node->getAttribute('href') !== $safeHref) {
+                                    $node->setAttribute('href', $safeHref);
+                                    $changed = true;
+                                }
+                            }
+                            if (isset($item['text']) && is_string($item['text'])) {
+                                $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+                                $nextText = trim($item['text']);
+                                if ($nextText !== '' && $nextText !== $currentText) {
+                                    $this->replaceElementTextPreservingSvg($dom, $node, $nextText);
+                                    $changed = true;
+                                }
+                            }
+                        }
+                    }
+                    if ($texts !== []) {
+                        $tNodes = $xpath->query('.//h1 | .//h2 | .//h3 | .//h4 | .//button | .//p', $wrap);
+                        foreach ($texts as $i => $item) {
+                            if (!is_array($item)) {
+                                continue;
+                            }
+                            $idx = isset($item['index']) ? (int) $item['index'] : (int) $i;
+                            $node = $tNodes ? $tNodes->item($idx) : null;
+                            if (!$node instanceof \DOMElement || !isset($item['text']) || !is_string($item['text'])) {
+                                continue;
+                            }
+                            $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+                            $nextText = trim($item['text']);
+                            if ($nextText !== '' && $nextText !== $currentText) {
+                                $this->replaceElementTextPreservingSvg($dom, $node, $nextText);
+                                $changed = true;
+                            }
+                        }
+                    }
+                    if ($changed) {
+                        $out = '';
+                        foreach ($wrap->childNodes as $child) {
+                            $out .= $dom->saveHTML($child);
+                        }
+                        if (trim($out) !== '') {
+                            $html = $out;
+                        }
+                    }
+                }
+            }
+        }
+
+        return [$html, $css];
+    }
+
+    private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): void
+    {
+        $svgNodes = [];
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            if ($child instanceof \DOMElement && strtolower($child->tagName) === 'svg') {
+                $svgNodes[] = $child;
+            }
+        }
+        while ($node->firstChild) {
+            $node->removeChild($node->firstChild);
+        }
+        foreach ($svgNodes as $svg) {
+            $node->appendChild($svg);
+        }
+        $node->appendChild($dom->createTextNode($newText));
     }
 
     /**

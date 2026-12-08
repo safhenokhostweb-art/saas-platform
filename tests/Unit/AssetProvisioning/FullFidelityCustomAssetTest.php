@@ -207,8 +207,11 @@ JS;
             ],
         ]);
 
-        // No default Canvas header/auth injection
-        $this->assertStringNotContainsString('tb-nav-header', $html);
+        // Rides on Base Engine (base:header) without injecting default auth/nav links
+        $this->assertStringContainsString('data-tb-base-id="base:header"', $html);
+        $this->assertStringContainsString('tb-custom-header-root', $html);
+        $this->assertStringContainsString('tb-custom-hdr-burger', $html);
+        $this->assertStringNotContainsString('tb-nav-header-auth', $html);
         $this->assertStringNotContainsString('ورود', $html);
         $this->assertStringNotContainsString('ثبت‌نام', $html);
 
@@ -223,6 +226,57 @@ JS;
         $this->assertStringContainsString('window.__tbRunCustomAsset("tb-prism12"', $html);
         $this->assertStringContainsString('window.__tbCleanupCustomAsset', $html);
         $this->assertStringContainsString('root.__mmCleanup', $html);
+    }
+
+    public function test_full_fidelity_applies_quick_edit_overrides_and_unifies_footer_and_section_base_structures(): void
+    {
+        $renderer = new BlockRenderer();
+
+        $headerHtml = $renderer->renderBlock([
+            'id' => 'hdr_ov',
+            'type' => 'nav_header',
+            'props' => [
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => self::PRISM_HTML,
+                'custom_css' => self::PRISM_CSS,
+                'custom_links' => [['index' => 1, 'text' => 'Watchlist', 'href' => '/watchlist']],
+                'custom_texts' => [['index' => 1, 'tag' => 'button', 'text' => 'Explore']],
+                'custom_css_vars' => [['name' => '--mm-12-bg', 'value' => '#111827']],
+                'sticky' => true,
+                'mobile_bottom_bar_enable' => true,
+                'mobile_bottom_bar_items' => [['label' => 'خانه', 'url' => '/', 'icon' => 'home']],
+            ],
+        ]);
+        $this->assertStringContainsString('data-tb-sticky="1"', $headerHtml);
+        $this->assertStringContainsString('tb-mobile-bottom-bar', $headerHtml);
+        $this->assertStringContainsString('href="/watchlist"', $headerHtml);
+        $this->assertStringContainsString('Watchlist', $headerHtml);
+        $this->assertStringContainsString('Explore', $headerHtml);
+        $this->assertStringContainsString('--mm-12-bg: #111827;', $headerHtml);
+
+        $footerHtml = $renderer->renderBlock([
+            'id' => 'ftr_cf',
+            'type' => 'nav_footer',
+            'props' => [
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => '<div class="my-ftr">Footer</div>',
+                'custom_css' => '.my-ftr { padding: 20px; }',
+            ],
+        ]);
+        $this->assertStringContainsString('data-tb-base-id="base:footer"', $footerHtml);
+        $this->assertStringContainsString('tb-nav-footer--full-fidelity', $footerHtml);
+
+        $sectionHtml = $renderer->renderBlock([
+            'id' => 'sec_cf',
+            'type' => 'section',
+            'props' => [
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => '<div class="my-sec">Hero</div>',
+                'custom_css' => '.my-sec { border-radius: 16px; }',
+            ],
+        ]);
+        $this->assertStringContainsString('data-tb-base-id="base:section"', $sectionHtml);
+        $this->assertStringContainsString('tb-section--full-fidelity', $sectionHtml);
     }
 
     public function test_header_custom_css_keeps_commas_inside_has_and_is_selectors_intact(): void

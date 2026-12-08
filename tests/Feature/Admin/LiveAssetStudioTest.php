@@ -656,7 +656,8 @@ JS;
         $this->assertStringContainsString('The Long Coast', $previewHtml);
         $this->assertStringContainsString('Basalt', $previewHtml);
         $this->assertStringContainsString('window.__tbRunCustomAsset', $previewHtml);
-        $this->assertStringNotContainsString('<header class="tb-nav-header', $previewHtml);
+        $this->assertStringContainsString('data-tb-base-id="base:header"', $previewHtml);
+        $this->assertStringContainsString('tb-custom-hdr-burger', $previewHtml);
         $this->assertStringNotContainsString('tb-nav-header-auth', $previewHtml);
 
         $saveResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [

@@ -393,10 +393,37 @@
     }
   }
 
+  function initCustomHeaderBurger(block) {
+    const burger = block.querySelector('.tb-custom-hdr-burger');
+    if (!burger) return null;
+    const toggle = (open) => {
+      const next = typeof open === 'boolean' ? open : !block.classList.contains('is-mobile-nav-open');
+      block.classList.toggle('is-mobile-nav-open', next);
+      burger.setAttribute('aria-expanded', next ? 'true' : 'false');
+    };
+    const onClick = (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      toggle();
+    };
+    const onKey = (e) => {
+      if (e.key === 'Escape' && block.classList.contains('is-mobile-nav-open')) {
+        toggle(false);
+        burger.focus();
+      }
+    };
+    burger.addEventListener('click', onClick);
+    block.addEventListener('keydown', onKey);
+    return () => {
+      burger.removeEventListener('click', onClick);
+      block.removeEventListener('keydown', onKey);
+    };
+  }
+
   const headerCleanups = new WeakMap();
   function initBlock(block) {
     if (headerCleanups.has(block)) return;
-    const cleanups = [init(block), initNavigation(block), initMobileBottomBar(block)].filter(Boolean);
+    const cleanups = [init(block), initNavigation(block), initMobileBottomBar(block), initCustomHeaderBurger(block)].filter(Boolean);
     if (cleanups.length) headerCleanups.set(block, () => cleanups.forEach((cleanup) => cleanup()));
   }
   function destroyBlock(block) {

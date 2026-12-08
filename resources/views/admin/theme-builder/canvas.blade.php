@@ -777,6 +777,7 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                          it lists the active tab's own fields (`panel`) and moves
                          above the generic sections on Style / Advanced (order-first). --}}
                     <div class="flex-1 overflow-y-auto flex flex-col" data-testid="tb-inspector-scroll">
+                    @include('theme-runtime::canvas.full-fidelity-inspector')
                     {{-- ── STYLE TAB ──────────────────────────────────────────── --}}
                     <div x-show="selectedTab === 'style'">
 

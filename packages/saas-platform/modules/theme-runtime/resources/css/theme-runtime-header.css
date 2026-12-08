@@ -2348,3 +2348,73 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   }
   .tb-mobile-bottom-bar .tb-mbb-badge{box-shadow:0 0 0 2px var(--tb-surface-dark, #111827);}
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   Full-Fidelity Custom Header Mobile Hamburger & Vertical Height Guard
+   ══════════════════════════════════════════════════════════════════ */
+.tb-custom-header-root{position:relative;width:100%;}
+.tb-custom-header-root .tb-custom-asset-body > *{min-height:0 !important;height:auto !important;}
+.tb-custom-header-root .mm-12__page,
+.tb-custom-header-root .tb-custom-asset-body main{display:none !important;}
+.tb-custom-hdr-burger{display:none;}
+@media (max-width:768px){
+  .tb-custom-header-root .tb-custom-hdr-burger{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:40px;
+    height:40px;
+    border-radius:10px;
+    border:1px solid rgba(148,163,184,.35);
+    background:rgba(15,23,42,.65);
+    color:#e9eefb;
+    cursor:pointer;
+    position:absolute;
+    inset-block-start:14px;
+    inset-inline-end:16px;
+    z-index:75;
+  }
+  .tb-custom-header-root .mm-12__theme{
+    inset-block-start:14px !important;
+    inset-inline-end:64px !important;
+  }
+  .tb-custom-header-root .mm-12__shell{
+    margin-block-start:0.5rem !important;
+  }
+  .tb-custom-header-root .mm-12__bar,
+  .tb-custom-header-root header > div:first-child{
+    flex-direction:row !important;
+    flex-wrap:nowrap !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    min-height:56px !important;
+    padding-block:8px !important;
+    padding-inline-end:108px !important;
+  }
+  .tb-custom-header-root nav,
+  .tb-custom-header-root .mm-12__nav{
+    display:none !important;
+  }
+  .tb-custom-header-root.is-mobile-nav-open nav,
+  .tb-custom-header-root.is-mobile-nav-open .mm-12__nav{
+    display:block !important;
+    width:100% !important;
+    max-height:68vh;
+    overflow-y:auto;
+    padding:8px 12px 12px;
+  }
+  .tb-custom-header-root.is-mobile-nav-open .mm-12__list{
+    flex-direction:column !important;
+    gap:4px;
+  }
+  .tb-custom-header-root.is-mobile-nav-open .mm-12__trigger,
+  .tb-custom-header-root.is-mobile-nav-open .mm-12__plain{
+    min-block-size:40px !important;
+    width:100%;
+    justify-content:flex-start;
+  }
+  .tb-custom-header-root .mm-12__panel.mm-12__panel--open{
+    max-height:60vh;
+    overflow-y:auto;
+  }
+}
