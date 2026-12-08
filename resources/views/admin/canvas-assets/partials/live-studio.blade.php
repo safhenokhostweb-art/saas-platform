@@ -178,6 +178,13 @@
                         </div>
 
                         <div>
+                            <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#0f172a;background:#eef2ff;padding:8px 10px;border-radius:10px;border:1px solid #c7d2fe;cursor:pointer;">
+                                <input type="checkbox" data-code-full-fidelity checked>
+                                <span>حالت وفاداری ۱۰۰٪ (حفظ کامل HTML / CSS / JS بدون خرد شدن به بلوک استاندارد)</span>
+                            </label>
+                        </div>
+
+                        <div>
                             <label class="tb-studio-code-label">
                                 <span>بارگذاری از فایل (.html, .css, .js, .json)</span>
                             </label>
@@ -322,6 +329,7 @@
         codeCss: dialog.querySelector('[data-code-css]'),
         codeJs: dialog.querySelector('[data-code-js]'),
         codeFiles: dialog.querySelector('[data-code-files]'),
+        codeFullFidelity: dialog.querySelector('[data-code-full-fidelity]'),
         codeError: dialog.querySelector('[data-code-error]'),
         codeFeedback: dialog.querySelector('[data-code-feedback]'),
         convertBtn: dialog.querySelector('[data-action="convert-and-apply"]'),
@@ -606,13 +614,132 @@
             return;
         }
 
+        var currentProps = props();
+        if (currentProps.custom_render_mode === 'full_fidelity') {
+            html.push(renderFullFidelityQuickEdit(currentProps, state.panel));
+        }
+
         groupOrder.forEach(function (group, index) {
-            html.push('<details class="tb-studio-group"' + (index < 3 ? ' open' : '') + ' data-inspector-group="' + escapeAttr(group) + '"><summary>' + escapeHtml(group) + '</summary><div class="tb-studio-group-body">');
+            html.push('<details class="tb-studio-group"' + (index < 3 && currentProps.custom_render_mode !== 'full_fidelity' ? ' open' : '') + ' data-inspector-group="' + escapeAttr(group) + '"><summary>' + escapeHtml(group) + '</summary><div class="tb-studio-group-body">');
             groups[group].forEach(function (pair) { html.push(control(pair[0], pair[1], props()[pair[0]])); });
             html.push('</div></details>');
         });
 
         el.fields.innerHTML = html.join('');
+    }
+
+    function renderFullFidelityQuickEdit(currentProps, panel) {
+        var out = [];
+        if (panel === 'content') {
+            out.push('<div style="padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11.5px;line-height:1.7;">حالت <strong>وفاداری ۱۰۰٪</strong> فعال است؛ ساختار HTML، SVGها، استایل CSS و کد JS به‌صورت دست‌نخورده و بدون تزریق دکمه پیش‌فرض رندر می‌شوند.</div>');
+            var links = Array.isArray(currentProps.custom_links) ? currentProps.custom_links : [];
+            if (links.length) {
+                out.push('<details class="tb-studio-group" open data-inspector-group="ویرایش سریع لینک‌ها"><summary>ویرایش سریع لینک‌ها (' + links.length + ')</summary><div class="tb-studio-group-body">');
+                links.forEach(function (item, idx) {
+                    out.push('<div class="tb-studio-field" style="padding:8px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">'
+                        + '<label><span>لینک #' + (idx + 1) + '</span><code>a[' + Number(item.index || idx) + ']</code></label>'
+                        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">'
+                        + '<input type="text" data-cf-link-idx="' + idx + '" data-cf-link-key="text" value="' + escapeAttr(item.text || '') + '" placeholder="متن لینک">'
+                        + '<input type="text" dir="ltr" data-cf-link-idx="' + idx + '" data-cf-link-key="href" value="' + escapeAttr(item.href || '#') + '" placeholder="آدرس (URL)">'
+                        + '</div></div>');
+                });
+                out.push('</div></details>');
+            }
+            var texts = Array.isArray(currentProps.custom_texts) ? currentProps.custom_texts : [];
+            if (texts.length) {
+                out.push('<details class="tb-studio-group" data-inspector-group="ویرایش سریع متن‌ها"><summary>ویرایش سریع متن‌ها و دکمه‌ها (' + texts.length + ')</summary><div class="tb-studio-group-body">');
+                texts.forEach(function (item, idx) {
+                    out.push('<div class="tb-studio-field">'
+                        + '<label><span>' + escapeHtml((item.tag || 'text').toUpperCase()) + ' #' + (idx + 1) + '</span></label>'
+                        + '<input type="text" data-cf-text-idx="' + idx + '" value="' + escapeAttr(item.text || '') + '">'
+                        + '</div>');
+                });
+                out.push('</div></details>');
+            }
+        } else if (panel === 'style') {
+            var vars = Array.isArray(currentProps.custom_css_vars) ? currentProps.custom_css_vars : [];
+            if (vars.length) {
+                out.push('<details class="tb-studio-group" open data-inspector-group="متغیرهای CSS"><summary>متغیرهای CSS استخراج‌شده (--*)</summary><div class="tb-studio-group-body">');
+                vars.forEach(function (item, idx) {
+                    var name = item.name || '';
+                    var val = item.value || '';
+                    var isHex = /^#[0-9a-f]{3,8}$/i.test(val.trim());
+                    out.push('<div class="tb-studio-field"><label><span dir="ltr">' + escapeHtml(name) + '</span></label>');
+                    if (item.is_color) {
+                        out.push('<div class="tb-studio-color">'
+                            + '<input type="color" data-cf-var-picker="' + idx + '" value="' + escapeAttr(isHex ? val.trim() : '#6366f1') + '">'
+                            + '<input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(val) + '">'
+                            + '</div>');
+                    } else {
+                        out.push('<input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(val) + '">');
+                    }
+                    out.push('</div>');
+                });
+                out.push('</div></details>');
+            }
+        }
+        return out.join('');
+    }
+
+    function applyCustomCssVarChange(idx, newValue) {
+        var current = props();
+        var vars = Array.isArray(current.custom_css_vars) ? current.custom_css_vars : [];
+        var item = vars[idx];
+        if (!item || !item.name) { return; }
+        item.value = newValue;
+        var css = String(current.custom_css || '');
+        var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'i');
+        if (re.test(css)) {
+            current.custom_css = css.replace(re, '$1' + newValue + '$3');
+        }
+        syncJson(true);
+        schedulePreview();
+    }
+
+    function applyCustomLinkChange(idx, key, newValue) {
+        var current = props();
+        var links = Array.isArray(current.custom_links) ? current.custom_links : [];
+        var item = links[idx];
+        if (!item) { return; }
+        item[key] = newValue;
+        if (current.custom_html && window.DOMParser) {
+            try {
+                var doc = new DOMParser().parseFromString('<div id="__tb_dp">' + current.custom_html + '</div>', 'text/html');
+                var wrap = doc.getElementById('__tb_dp');
+                var nodes = wrap ? wrap.querySelectorAll('a') : [];
+                var targetNode = nodes[Number(item.index !== undefined ? item.index : idx)];
+                if (targetNode) {
+                    if (key === 'href') { targetNode.setAttribute('href', newValue || '#'); }
+                    else if (key === 'text') { targetNode.textContent = newValue; }
+                    current.custom_html = wrap.innerHTML;
+                }
+            } catch (e) {}
+        }
+        syncJson(true);
+        schedulePreview();
+    }
+
+    function applyCustomTextChange(idx, newValue) {
+        var current = props();
+        var texts = Array.isArray(current.custom_texts) ? current.custom_texts : [];
+        var item = texts[idx];
+        if (!item) { return; }
+        item.text = newValue;
+        if (current.custom_html && window.DOMParser) {
+            try {
+                var doc = new DOMParser().parseFromString('<div id="__tb_dp">' + current.custom_html + '</div>', 'text/html');
+                var wrap = doc.getElementById('__tb_dp');
+                var nodes = wrap ? wrap.querySelectorAll('h1, h2, h3, h4, button, p') : [];
+                var targetNode = nodes[Number(item.index !== undefined ? item.index : idx)];
+                if (targetNode) {
+                    targetNode.textContent = newValue;
+                    current.custom_html = wrap.innerHTML;
+                }
+            } catch (e) {}
+        }
+        syncJson(true);
+        schedulePreview();
     }
 
     function control(key, field, value) {
@@ -917,7 +1044,8 @@
             kind: chosenKind,
             title: chosenTitle,
             import_target: importTarget,
-            mbb_payload: mbbPayload
+            mbb_payload: mbbPayload,
+            full_fidelity: el.codeFullFidelity ? !!el.codeFullFidelity.checked : true
         };
 
         if (state.codeMode === 'split') {
@@ -1271,6 +1399,18 @@
 
     el.fields.addEventListener('input', function (event) {
         var input = event.target;
+        if (input.hasAttribute('data-cf-var-idx')) {
+            applyCustomCssVarChange(Number(input.getAttribute('data-cf-var-idx')), input.value);
+            return;
+        }
+        if (input.hasAttribute('data-cf-link-idx')) {
+            applyCustomLinkChange(Number(input.getAttribute('data-cf-link-idx')), input.getAttribute('data-cf-link-key'), input.value);
+            return;
+        }
+        if (input.hasAttribute('data-cf-text-idx')) {
+            applyCustomTextChange(Number(input.getAttribute('data-cf-text-idx')), input.value);
+            return;
+        }
         if (input.hasAttribute('data-link-index')) {
             var index = Number(input.getAttribute('data-link-index'));
             var key = input.getAttribute('data-link-key');
@@ -1296,6 +1436,13 @@
 
     el.fields.addEventListener('change', function (event) {
         var target = event.target;
+        if (target.hasAttribute('data-cf-var-picker')) {
+            var cfIdx = Number(target.getAttribute('data-cf-var-picker'));
+            var cfInput = el.fields.querySelector('[data-cf-var-idx="' + cfIdx + '"]');
+            if (cfInput) { cfInput.value = target.value; }
+            applyCustomCssVarChange(cfIdx, target.value);
+            return;
+        }
         if (target.hasAttribute('data-color-picker')) {
             var key = target.getAttribute('data-color-picker');
             props()[key] = target.value;

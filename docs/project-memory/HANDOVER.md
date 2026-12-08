@@ -1,7 +1,16 @@
 # HANDOVER DOCUMENT
 > Reading this file alone is sufficient to resume development from any future session.
 > If context is lost, read this file first, then PROJECT_STATE.md.
-> Last Updated: 2026-12-07
+> Last Updated: 2026-12-08
+
+---
+
+## Full-Fidelity Custom Asset Mode (`custom_html`, `custom_css`, `custom_js`) (2026-12-08)
+
+1. **Schema & Renderer (`theme-runtime`):** Added `custom_render_mode` (`canonical` / `full_fidelity`), `custom_html`, `custom_js`, `custom_css_vars`, `custom_links`, and `custom_texts` to `SharedHeaderSchema` and `BlockRegistry` (`nav_footer`, `section`, `slider`, `button_list`, `icon_list`). Added `BlockRenderer::isCustomFullFidelity()` and `renderCustomFullFidelity()` to render custom HTML/SVG untouched (zero default system buttons/elements), scope CSS via `HeaderCustomCss::render()` (also fixed `splitSelectors()` for commas inside `:has()`/`:is()`), and execute `custom_js` via an isolated `Proxy(document)` runner (`window.__tbRunCustomAsset` / `window.__tbCleanupCustomAsset` with `__mmCleanup` support).
+2. **Intake, Normalizer & Studio (`HtmlTailwindToCanvasAdapter`, `CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`, `CanvasAssetAdminController`, `live-studio.blade.php`, `live-preview.blade.php`):** Added `full_fidelity` conversion path preserving 100% of custom HTML/CSS/JS while extracting CSS `--*` variables and links/texts for non-destructive quick editing in the Studio panel. Added default-on «حالت وفاداری ۱۰۰٪» checkbox in «ورودی کد / فایل» and `data-tb-full-fidelity="1"` in `live-preview.blade.php`.
+3. **Customer Site Sync (`customer-site`):** Byte-synced `packages/saas-platform/modules/theme-runtime` to `vendor/saas-platform/modules-theme-runtime` and updated `customer-site/app/Services/ThemeBuilder/BlockRenderer::renderBlockUnsafe()` to dispatch `renderCustomFullFidelity()` before `ElementRegistry`.
+4. **Validation:** `FullFidelityCustomAssetTest` (4/4), `HtmlTailwindToCanvasAdapterTest` (12/12), `Adr082InspectorControlsTest` (12/12), `LiveAssetStudioTest` (14/14, including Prism TV `.mm-12` full-fidelity `convert` + `live-preview` + `live-save` + reload) — **42 passed (766 assertions)**; `customer-site` `ThemeRuntimePackageDriftTest` + `CanvasSharedSurfaceTest` (5/5, 21 assertions), `FullFidelityCustomAssetHostTest` (1/1, 6 assertions), `ci-lint.php` (1012/1012 PASS); `pre-push-gate` `0 blocker(s)` in both repos.
 
 ---
 

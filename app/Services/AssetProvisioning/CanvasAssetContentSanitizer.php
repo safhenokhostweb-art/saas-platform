@@ -580,4 +580,40 @@ class CanvasAssetContentSanitizer
     {
         return 'rtl';
     }
+
+    /**
+     * Sanitize Full-Fidelity custom HTML while keeping all structural tags,
+     * classes, SVGs, inputs, labels, hidden attributes, data-*, and aria-*.
+     */
+    public function sanitizeCustomHtml(mixed $value, int $maxLength = 400000): string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return '';
+        }
+
+        $html = mb_substr($value, 0, $maxLength);
+        $html = str_replace("\0", '', $html);
+        $html = (string) preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
+        $html = (string) preg_replace('#<style\b[^>]*>.*?</style>#is', '', $html);
+        $html = (string) preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+        $html = (string) preg_replace('/\b(href|src)\s*=\s*("|\')\s*(?:javascript|vbscript|data:text\/html):[^"\']*\2/i', '$1=$2#$2', $html);
+
+        return trim($html);
+    }
+
+    /**
+     * Sanitize Full-Fidelity custom JS without altering valid client logic.
+     */
+    public function sanitizeCustomJs(mixed $value, int $maxLength = 200000): string
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return '';
+        }
+
+        $js = mb_substr($value, 0, $maxLength);
+        $js = str_replace("\0", '', $js);
+        $js = (string) preg_replace('#<\s*/\s*script#i', '<\/script', $js);
+
+        return trim($js);
+    }
 }

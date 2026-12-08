@@ -149,7 +149,7 @@ html[data-theme="dark"] .tb-live-demo-card { background: #111827; border-color: 
 }
 </style>
 </head>
-<body class="tb-live-preview-body" data-tb-live-kind="{{ $kind }}" data-tb-live-source="{{ $source }}">
+<body class="tb-live-preview-body" data-tb-live-kind="{{ $kind }}" data-tb-live-source="{{ $source }}"@if(!empty($isFullFidelity)) data-tb-full-fidelity="1"@endif>
 <div class="tb-live-preview-page" data-tb-live-preview="1">
 @if($kind === 'footer')
     @include('admin.canvas-assets.partials.live-demo-content')

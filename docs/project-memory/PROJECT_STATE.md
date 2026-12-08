@@ -1,6 +1,14 @@
 # PROJECT STATE
 > Primary checkpoint. Read this first at the start of every session.
-> Last Updated: 2026-12-07
+> Last Updated: 2026-12-08
+
+---
+
+## Full-Fidelity Custom Asset Mode (`custom_html`, `custom_css`, `custom_js`) (2026-12-08)
+
+- **Shared Runtime (`theme-runtime`):** Added `custom_render_mode`, `custom_html`, `custom_js`, `custom_css_vars`, `custom_links`, `custom_texts` to `SharedHeaderSchema` and `BlockRegistry`; implemented `BlockRenderer::renderCustomFullFidelity()` (untouched HTML/SVG, `#tb-<id>` scoped CSS via `HeaderCustomCss` with `:has()`/`:is()` comma-safe `splitSelectors()`, and isolated `window.__tbRunCustomAsset` JS runner with cleanup); synced to `customer-site` and wired into `customer-site/app/Services/ThemeBuilder/BlockRenderer::renderBlockUnsafe()`.
+- **Studio & Intake:** Added `full_fidelity` mode in `HtmlTailwindToCanvasAdapter`, `CanvasAssetContentSanitizer`, `CanvasAssetPayloadNormalizer`, `CanvasAssetAdminController`, `live-studio.blade.php` (default-on checkbox + quick-edit panel for `--*` CSS vars, links, and texts), and `live-preview.blade.php`.
+- **Validation:** `saas-platform` 42/42 PASS (766 assertions); `customer-site` drift/surface/host tests 6/6 PASS (27 assertions) + `ci-lint.php` 1012/1012 PASS; `pre-push-gate` `0 blocker(s)` in both repos.
 
 ---
 

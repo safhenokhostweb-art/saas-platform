@@ -1853,6 +1853,9 @@ class CanvasAssetAdminController extends Controller
             'kind' => ['nullable', Rule::in(['auto', 'header', 'footer', 'section', 'slider', 'button_list', 'icon_list', 'button', 'icon', 'motion'])],
             'import_target' => ['nullable', Rule::in(['both', 'top_header', 'mobile_bottom_bar'])],
             'mbb_enable' => ['nullable', 'boolean'],
+            'full_fidelity' => ['nullable', 'boolean'],
+            'custom_render_mode' => ['nullable', Rule::in(['canonical', 'full_fidelity'])],
+            'direction' => ['nullable', Rule::in(['rtl', 'ltr'])],
             'payload' => 'nullable|string',
             'html' => 'nullable|string',
             'css' => 'nullable|string',
@@ -1873,6 +1876,9 @@ class CanvasAssetAdminController extends Controller
             || trim((string) ($data['mbb_css'] ?? '')) !== ''
             || trim((string) ($data['mbb_js'] ?? '')) !== '';
 
+        $fullFidelity = ! empty($data['full_fidelity'])
+            || ($data['custom_render_mode'] ?? '') === 'full_fidelity';
+
         $raw = null;
         if ($request->hasFile('elementor_file')) {
             $raw = (string) file_get_contents($request->file('elementor_file')->getRealPath());
@@ -1884,11 +1890,15 @@ class CanvasAssetAdminController extends Controller
             || $hasMbbFields
             || ! empty($data['import_target'])
             || ! empty($data['mbb_enable'])
+            || $fullFidelity
         ) {
             $raw = [
                 'kind' => $kind,
                 'import_target' => (string) ($data['import_target'] ?? 'both'),
                 'mbb_enable' => (bool) ($data['mbb_enable'] ?? false),
+                'full_fidelity' => $fullFidelity,
+                'direction' => (string) ($data['direction'] ?? ''),
+                'title' => (string) ($data['title'] ?? ''),
                 'html' => (string) ($data['html'] ?? ''),
                 'css' => trim((string) ($data['css'] ?? '') . "\n" . (string) ($data['tailwind_css'] ?? '')),
                 'js' => (string) ($data['js'] ?? ''),
@@ -1958,6 +1968,7 @@ class CanvasAssetAdminController extends Controller
             'html' => ['nullable', 'string'],
             'css' => ['nullable', 'string'],
             'js' => ['nullable', 'string'],
+            'full_fidelity' => ['nullable', 'boolean'],
             'description' => ['nullable', 'string', 'max:4000'],
             'preview_html' => ['nullable', 'string', 'max:200000'],
             'theme' => ['nullable', Rule::in(['light', 'dark'])],
@@ -1984,6 +1995,7 @@ class CanvasAssetAdminController extends Controller
 
             $rawDir = $blocks[0]['props']['direction'] ?? $blocks[0]['props']['motion_params']['direction'] ?? 'rtl';
             $direction = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';
+            $isFullFidelity = ($blocks[0]['props']['custom_render_mode'] ?? '') === 'full_fidelity';
 
             $html = view('admin.canvas-assets.live-preview', [
                 'kind' => $kind,
@@ -1994,6 +2006,7 @@ class CanvasAssetAdminController extends Controller
                 'blocks' => $blocks,
                 'warnings' => $warnings,
                 'source' => $source,
+                'isFullFidelity' => $isFullFidelity,
             ])->render();
         } catch (ValidationException $e) {
             return response()->json([
@@ -2309,6 +2322,7 @@ class CanvasAssetAdminController extends Controller
         if (trim((string) ($data['html'] ?? '')) !== '' || trim((string) ($data['css'] ?? '')) !== '' || trim((string) ($data['js'] ?? '')) !== '') {
             $normalized = $normalizer->normalize([
                 'kind' => $kind,
+                'full_fidelity' => ! empty($data['full_fidelity']),
                 'html' => (string) ($data['html'] ?? ''),
                 'css' => (string) ($data['css'] ?? ''),
                 'js' => (string) ($data['js'] ?? ''),

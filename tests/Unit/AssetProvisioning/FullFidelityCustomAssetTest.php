@@ -1,0 +1,235 @@
+<?php
+
+namespace Tests\Unit\AssetProvisioning;
+
+use App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer;
+use App\Services\AssetProvisioning\HtmlTailwindToCanvasAdapter;
+use SaaSPlatform\ThemeRuntime\BlockRenderer;
+use SaaSPlatform\ThemeRuntime\Header\HeaderCustomCss;
+use Tests\TestCase;
+
+class FullFidelityCustomAssetTest extends TestCase
+{
+    private const PRISM_HTML = <<<'HTML'
+<section class="mm-12" aria-labelledby="mm-12-title">
+  <h2 class="mm-12__sr" id="mm-12-title">Prism TV</h2>
+
+  <div class="mm-12__theme">
+    <input class="mm-12__theme-input" type="checkbox" id="mm-12-theme">
+    <label class="mm-12__theme-label" for="mm-12-theme">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17Z" fill="currentColor"/></svg>
+      <span class="mm-12__sr">Toggle dark theme</span>
+    </label>
+  </div>
+
+  <header class="mm-12__shell">
+    <div class="mm-12__bar">
+      <a class="mm-12__brand" href="#mm-12-title">
+        <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 3 3 19h18Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 9v10" stroke="currentColor" stroke-width="1.2" opacity=".6"/></svg>
+        Prism<b>TV</b>
+      </a>
+
+      <nav class="mm-12__nav" aria-label="Primary">
+        <ul class="mm-12__list">
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-browse" aria-expanded="false" aria-controls="mm-12-panel">Browse</button></li>
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-live" aria-expanded="false" aria-controls="mm-12-panel">Live</button></li>
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-kids" aria-expanded="false" aria-controls="mm-12-panel">Kids</button></li>
+          <li><a class="mm-12__plain" href="#mm-12-title">My list</a></li>
+        </ul>
+      </nav>
+
+      <div class="mm-12__utils">
+        <span class="mm-12__search" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="m16 16 4 4" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        </span>
+        <span class="mm-12__avatar" aria-hidden="true">SR</span>
+      </div>
+    </div>
+
+    <div class="mm-12__panel" id="mm-12-panel" aria-label="Browse">
+      <div class="mm-12__sections">
+        <div class="mm-12__rail" role="presentation">
+          <span class="mm-12__rail-tab" data-mm12-tab="mm-12-sec-browse">Browse</span>
+          <span class="mm-12__rail-tab" data-mm12-tab="mm-12-sec-live">Live</span>
+          <span class="mm-12__rail-tab" data-mm12-tab="mm-12-sec-kids">Kids</span>
+        </div>
+
+        <section class="mm-12__section" id="mm-12-sec-browse" aria-label="Browse">
+          <div class="mm-12__cols">
+            <div class="mm-12__col">
+              <h3 class="mm-12__col-head">Genres</h3>
+              <ul class="mm-12__links"><li><a href="#mm-12-title">Drama</a></li><li><a href="#mm-12-title">Documentary</a></li><li><a href="#mm-12-title">Comedy</a></li><li><a href="#mm-12-title">Thriller</a></li></ul>
+            </div>
+            <div class="mm-12__col">
+              <h3 class="mm-12__col-head">Collections</h3>
+              <ul class="mm-12__links"><li><a href="#mm-12-title">Prism Originals</a></li><li><a href="#mm-12-title">Award winners</a></li><li><a href="#mm-12-title">Leaving soon</a></li></ul>
+            </div>
+            <ul class="mm-12__tiles">
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--a" aria-hidden="true"></span><b>Northwind</b><span>S2 &middot; new episode</span></a></li>
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--b" aria-hidden="true"></span><b>The Long Coast</b><span>Documentary</span></a></li>
+              <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--c" aria-hidden="true"></span><b>Basalt</b><span>Limited series</span></a></li>
+            </ul>
+          </div>
+        </section>
+
+        <section class="mm-12__section" id="mm-12-sec-live" aria-label="Live" hidden>
+          <div class="mm-12__cols">
+            <div class="mm-12__col">
+              <h3 class="mm-12__col-head">Channels</h3>
+              <ul class="mm-12__links"><li><a href="#mm-12-title">Prism One</a></li><li><a href="#mm-12-title">Prism News</a></li><li><a href="#mm-12-title">Prism Sport</a></li></ul>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  </header>
+</section>
+HTML;
+
+    private const PRISM_CSS = <<<'CSS'
+.mm-12 {
+  --mm-12-bg: #070a14;
+  --mm-12-solid: #101728;
+  --mm-12-surf: color-mix(in oklab, #101728 76%, transparent);
+  --mm-12-line: #223052;
+  --mm-12-ink: #e9eefb;
+  --mm-12-mut: #93a3c6;
+  --mm-12-acc: oklch(74% 0.15 258);
+  --mm-12-blur: 16px;
+  --mm-12-swap: 280ms;
+  background-color: var(--mm-12-bg);
+  color: var(--mm-12-ink);
+}
+.mm-12:has(.mm-12__theme-input:checked) {
+  --mm-12-bg: #eef2fb;
+  --mm-12-ink: #0b1730;
+}
+.mm-12__shell {
+  border: 1px solid var(--mm-12-line);
+  border-radius: 20px;
+  background: var(--mm-12-surf);
+  -webkit-backdrop-filter: blur(var(--mm-12-blur));
+  backdrop-filter: blur(var(--mm-12-blur));
+}
+.mm-12__panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows var(--mm-12-swap) cubic-bezier(0.22, 1, 0.36, 1); }
+.mm-12__panel--open { grid-template-rows: 1fr; }
+.mm-12__art--a { background: linear-gradient(140deg, #3b82f6, #8b5cf6); }
+.mm-12__art--b { background: linear-gradient(140deg, #0ea5e9, #14b8a6); }
+.mm-12__art--c { background: linear-gradient(140deg, #f43f5e, #f59e0b); }
+@media (max-width: 52rem) {
+  .mm-12__bar { flex-direction: column; }
+}
+CSS;
+
+    private const PRISM_JS = <<<'JS'
+const root = document.querySelector('.mm-12');
+const shell = root.querySelector('.mm-12__shell');
+const nav = root.querySelector('.mm-12__nav');
+const panel = root.querySelector('.mm-12__panel');
+const triggers = Array.from(nav.querySelectorAll('.mm-12__trigger'));
+const show = (id, trigger) => {
+  panel.classList.add('mm-12__panel--open');
+  triggers.forEach((t) => t.setAttribute('aria-expanded', String(t === trigger)));
+};
+const onClick = (e) => {
+  const t = e.target.closest('.mm-12__trigger');
+  if (t) show(t.dataset.mm12For, t);
+};
+nav.addEventListener('click', onClick);
+root.__mmCleanup = () => { nav.removeEventListener('click', onClick); };
+JS;
+
+    public function test_full_fidelity_adapter_preserves_custom_html_css_js_and_extracts_vars_and_links(): void
+    {
+        $adapter = app(HtmlTailwindToCanvasAdapter::class);
+        $result = $adapter->convert([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => self::PRISM_HTML,
+            'css' => self::PRISM_CSS,
+            'js' => self::PRISM_JS,
+        ]);
+
+        $this->assertTrue($result['meta']['full_fidelity']);
+        $props = $result['blocks'][0]['props'];
+        $this->assertSame('nav_header', $result['blocks'][0]['type']);
+        $this->assertSame('full_fidelity', $props['custom_render_mode']);
+
+        // HTML, CSS, JS preserved without decomposition or injection
+        $this->assertStringContainsString('class="mm-12__shell"', $props['custom_html']);
+        $this->assertStringContainsString('mm-12__art--a', $props['custom_html']);
+        $this->assertStringContainsString('Northwind', $props['custom_html']);
+        $this->assertStringContainsString('The Long Coast', $props['custom_html']);
+        $this->assertStringContainsString('Basalt', $props['custom_html']);
+        $this->assertStringContainsString('border-radius: 20px;', $props['custom_css']);
+        $this->assertStringContainsString(':has(.mm-12__theme-input:checked)', $props['custom_css']);
+        $this->assertStringContainsString('root.__mmCleanup', $props['custom_js']);
+
+        // Extracted CSS variables & links/texts for quick editing
+        $varNames = array_column($props['custom_css_vars'], 'name');
+        $this->assertContains('--mm-12-bg', $varNames);
+        $this->assertContains('--mm-12-acc', $varNames);
+        $this->assertContains('--mm-12-blur', $varNames);
+        $this->assertNotEmpty($props['custom_links']);
+        $this->assertNotEmpty($props['custom_texts']);
+    }
+
+    public function test_normalizer_preserves_full_fidelity_props_without_truncation(): void
+    {
+        $normalizer = app(CanvasAssetPayloadNormalizer::class);
+        $normalized = $normalizer->normalize([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => self::PRISM_HTML,
+            'css' => self::PRISM_CSS,
+            'js' => self::PRISM_JS,
+        ], 'header');
+
+        $props = $normalized['blocks'][0]['props'];
+        $this->assertSame('full_fidelity', $props['custom_render_mode']);
+        $this->assertStringContainsString('mm-12__panel', $props['custom_html']);
+        $this->assertStringContainsString('mm-12__panel--open', $props['custom_css']);
+        $this->assertStringContainsString('nav.addEventListener', $props['custom_js']);
+    }
+
+    public function test_block_renderer_renders_full_fidelity_without_default_buttons_and_with_scoped_css_and_js_cleanup(): void
+    {
+        $renderer = new BlockRenderer();
+        $html = $renderer->renderBlock([
+            'id' => 'prism12',
+            'type' => 'nav_header',
+            'props' => [
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => self::PRISM_HTML,
+                'custom_css' => self::PRISM_CSS,
+                'custom_js' => self::PRISM_JS,
+                'direction' => 'ltr',
+            ],
+        ]);
+
+        // No default Canvas header/auth injection
+        $this->assertStringNotContainsString('tb-nav-header', $html);
+        $this->assertStringNotContainsString('ورود', $html);
+        $this->assertStringNotContainsString('ثبت‌نام', $html);
+
+        // Wrapper + exact markup + scoped CSS + isolated JS runner
+        $this->assertStringContainsString('id="tb-prism12"', $html);
+        $this->assertStringContainsString('data-tb-custom-asset="1"', $html);
+        $this->assertStringContainsString('#tb-prism12 .mm-12__shell', $html);
+        $this->assertStringContainsString('border-radius: 20px;', $html);
+        $this->assertStringContainsString('backdrop-filter: blur(var(--mm-12-blur));', $html);
+        $this->assertStringContainsString('#tb-prism12 .mm-12:has(.mm-12__theme-input:checked)', $html);
+        $this->assertStringContainsString('@media (max-width: 52rem){#tb-prism12 .mm-12__bar', $html);
+        $this->assertStringContainsString('window.__tbRunCustomAsset("tb-prism12"', $html);
+        $this->assertStringContainsString('window.__tbCleanupCustomAsset', $html);
+        $this->assertStringContainsString('root.__mmCleanup', $html);
+    }
+
+    public function test_header_custom_css_keeps_commas_inside_has_and_is_selectors_intact(): void
+    {
+        $css = '.card:has(.a, .b), .card:is(.c, .d) { color: red; }';
+        $scoped = HeaderCustomCss::render('tb-x1', $css);
+
+        $this->assertStringContainsString('#tb-x1 .card:has(.a, .b),#tb-x1 .card:is(.c, .d){ color: red; }', $scoped);
+    }
+}

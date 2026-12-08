@@ -175,7 +175,7 @@ final class HeaderCustomCss
                 continue;
             }
             $selectors = [];
-            foreach (explode(',', $prelude) as $selector) {
+            foreach (self::splitSelectors($prelude) as $selector) {
                 $mapped = self::scopeSelector(trim($selector), $scope, $selfClasses);
                 if ($mapped !== null) {
                     $selectors[] = $mapped;
@@ -216,5 +216,57 @@ final class HeaderCustomCss
         }
         // A selector with no element (e.g. * or .class) is scoped as a descendant.
         return $scope . ' ' . $selector;
+    }
+
+    /**
+     * Split a comma-separated selector list while respecting parentheses and
+     * brackets (so `:has(.a, .b)` or `:is(.a, .b)` is never torn apart).
+     *
+     * @return list<string>
+     */
+    private static function splitSelectors(string $prelude): array
+    {
+        $parts = [];
+        $current = '';
+        $parenDepth = 0;
+        $bracketDepth = 0;
+        $inQuote = null;
+        $len = strlen($prelude);
+
+        for ($i = 0; $i < $len; $i++) {
+            $ch = $prelude[$i];
+            if ($inQuote !== null) {
+                $current .= $ch;
+                if ($ch === $inQuote && ($i === 0 || $prelude[$i - 1] !== '\\')) {
+                    $inQuote = null;
+                }
+                continue;
+            }
+            if ($ch === '"' || $ch === "'") {
+                $inQuote = $ch;
+                $current .= $ch;
+                continue;
+            }
+            if ($ch === '(') {
+                $parenDepth++;
+            } elseif ($ch === ')' && $parenDepth > 0) {
+                $parenDepth--;
+            } elseif ($ch === '[') {
+                $bracketDepth++;
+            } elseif ($ch === ']' && $bracketDepth > 0) {
+                $bracketDepth--;
+            } elseif ($ch === ',' && $parenDepth === 0 && $bracketDepth === 0) {
+                $parts[] = $current;
+                $current = '';
+                continue;
+            }
+            $current .= $ch;
+        }
+
+        if ($current !== '') {
+            $parts[] = $current;
+        }
+
+        return $parts;
     }
 }

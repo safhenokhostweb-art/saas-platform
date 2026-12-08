@@ -572,4 +572,110 @@ JS;
         $this->assertStringContainsString('--mm-12-bg', $previewHtml);
         $this->assertStringContainsString('tb-mega-open', $previewHtml);
     }
+
+    public function test_prism_tv_mm12_full_fidelity_mode_converts_previews_and_saves_with_100_percent_fidelity(): void
+    {
+        $admin = $this->admin();
+
+        $html = <<<'HTML'
+<section class="mm-12" aria-labelledby="mm-12-title">
+  <h2 class="mm-12__sr" id="mm-12-title">Prism TV</h2>
+  <div class="mm-12__theme">
+    <input class="mm-12__theme-input" type="checkbox" id="mm-12-theme">
+    <label class="mm-12__theme-label" for="mm-12-theme">Toggle dark theme</label>
+  </div>
+  <header class="mm-12__shell">
+    <div class="mm-12__bar">
+      <a class="mm-12__brand" href="#mm-12-title">Prism<b>TV</b></a>
+      <nav class="mm-12__nav" aria-label="Primary">
+        <ul class="mm-12__list">
+          <li><button class="mm-12__trigger" type="button" data-mm12-for="mm-12-sec-browse" aria-expanded="false" aria-controls="mm-12-panel">Browse</button></li>
+          <li><a class="mm-12__plain" href="#mm-12-title">My list</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="mm-12__panel" id="mm-12-panel" aria-label="Browse">
+      <section class="mm-12__section" id="mm-12-sec-browse">
+        <ul class="mm-12__tiles">
+          <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--a"></span><b>Northwind</b><span>S2</span></a></li>
+          <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--b"></span><b>The Long Coast</b><span>Documentary</span></a></li>
+          <li><a href="#mm-12-title"><span class="mm-12__art mm-12__art--c"></span><b>Basalt</b><span>Limited series</span></a></li>
+        </ul>
+      </section>
+    </div>
+  </header>
+</section>
+HTML;
+
+        $css = <<<'CSS'
+.mm-12 { --mm-12-bg: #070a14; --mm-12-acc: #6aa8ff; background: var(--mm-12-bg); }
+.mm-12:has(.mm-12__theme-input:checked) { --mm-12-bg: #eef2fb; }
+.mm-12__shell { border-radius: 20px; backdrop-filter: blur(16px); }
+.mm-12__panel { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 280ms ease; }
+.mm-12__panel--open { grid-template-rows: 1fr; }
+.mm-12__art--a { background: linear-gradient(140deg, #3b82f6, #8b5cf6); }
+.mm-12__art--b { background: linear-gradient(140deg, #0ea5e9, #14b8a6); }
+.mm-12__art--c { background: linear-gradient(140deg, #f43f5e, #f59e0b); }
+CSS;
+
+        $js = <<<'JS'
+const root = document.querySelector('.mm-12');
+const nav = root.querySelector('.mm-12__nav');
+const panel = root.querySelector('.mm-12__panel');
+const onClick = (e) => { if (e.target.closest('.mm-12__trigger')) panel.classList.add('mm-12__panel--open'); };
+nav.addEventListener('click', onClick);
+root.__mmCleanup = () => nav.removeEventListener('click', onClick);
+JS;
+
+        $convertResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.convert'), [
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => $html,
+            'css' => $css,
+            'js' => $js,
+        ]);
+
+        $convertResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header', 'source' => 'html']);
+        $blocks = $convertResponse->json('blocks');
+        $this->assertSame('full_fidelity', $blocks[0]['props']['custom_render_mode']);
+        $this->assertStringContainsString('mm-12__shell', $blocks[0]['props']['custom_html']);
+        $this->assertStringContainsString('border-radius: 20px;', $blocks[0]['props']['custom_css']);
+        $this->assertStringContainsString('__mmCleanup', $blocks[0]['props']['custom_js']);
+
+        $previewResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+            'kind' => 'header',
+            'blocks' => $blocks,
+        ]);
+
+        $previewResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $previewHtml = (string) $previewResponse->json('html');
+        $this->assertStringContainsString('data-tb-full-fidelity="1"', $previewHtml);
+        $this->assertStringContainsString('data-tb-custom-asset="1"', $previewHtml);
+        $this->assertStringContainsString('border-radius: 20px;', $previewHtml);
+        $this->assertStringContainsString('Northwind', $previewHtml);
+        $this->assertStringContainsString('The Long Coast', $previewHtml);
+        $this->assertStringContainsString('Basalt', $previewHtml);
+        $this->assertStringContainsString('window.__tbRunCustomAsset', $previewHtml);
+        $this->assertStringNotContainsString('<header class="tb-nav-header', $previewHtml);
+        $this->assertStringNotContainsString('tb-nav-header-auth', $previewHtml);
+
+        $saveResponse = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [
+            'kind' => 'header',
+            'id' => 0,
+            'title' => 'Prism TV Full Fidelity',
+            'blocks' => $blocks,
+        ]);
+
+        $saveResponse->assertOk()->assertJson(['ok' => true, 'kind' => 'header']);
+        $savedId = (int) $saveResponse->json('id');
+        $this->assertGreaterThan(0, $savedId);
+
+        $loadResponse = $this->actingAs($admin)->getJson(route('admin.canvas-assets.live-asset.load', [
+            'kind' => 'header',
+            'id' => $savedId,
+        ]));
+        $loadResponse->assertOk()->assertJson(['ok' => true]);
+        $this->assertSame('full_fidelity', $loadResponse->json('blocks.0.props.custom_render_mode'));
+        $this->assertStringContainsString('mm-12__shell', (string) $loadResponse->json('blocks.0.props.custom_html'));
+    }
 }

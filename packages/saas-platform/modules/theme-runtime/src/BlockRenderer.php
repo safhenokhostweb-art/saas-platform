@@ -95,6 +95,9 @@ class BlockRenderer
     /** Global Scroll-to-Top block runtime asset emitted once per render. */
     private bool $scrollToTopAssetsEmitted = false;
 
+    /** Full-Fidelity Custom Asset JS isolation runner emitted once per render. */
+    private bool $customAssetRunnerEmitted = false;
+
     /**
      * Phase 9 / Step 2 — same once-per-document rule for the shared
      * carousel asset, and for the same reason: several short-lived renderer
@@ -346,7 +349,9 @@ class BlockRenderer
         }
 
         $method = 'render' . Str::studly(str_replace(':', '_', $type));
-        if (method_exists($this, $method)) {
+        if ($this->isCustomFullFidelity($props)) {
+            $html = $this->renderCustomFullFidelity($type, $props, $id);
+        } elseif (method_exists($this, $method)) {
             $html = $this->{$method}($props, $inner, $id);
         } else {
             $html = $this->renderFallback($type, $props, $inner, $id);
@@ -7864,5 +7869,129 @@ class BlockRenderer
     protected function sanitizeHtml(string $s): string
     {
         return \SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer::sanitizeRichHtml($s);
+    }
+
+    /**
+     * Full-Fidelity Custom Asset Mode: true when the block explicitly selects
+     * `custom_render_mode = 'full_fidelity'` and carries non-empty `custom_html`.
+     */
+    protected function isCustomFullFidelity(array $props): bool
+    {
+        return ($props['custom_render_mode'] ?? '') === 'full_fidelity'
+            && is_string($props['custom_html'] ?? null)
+            && trim($props['custom_html']) !== '';
+    }
+
+    /**
+     * Render a custom HTML + CSS + JS asset with 100% DOM, SVG, CSS, and
+     * scoped JS fidelity, without injecting any default Canvas elements.
+     */
+    protected function renderCustomFullFidelity(string $type, array $props, string $id): string
+    {
+        $safeId = preg_replace('/[^A-Za-z0-9_-]/', '-', $id) ?: 'custom';
+        $rootId = 'tb-' . $safeId;
+        $safeType = $this->escapeAttr($type);
+        $rawDir = $props['direction'] ?? '';
+        $dir = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : '';
+        $dirAttr = $dir !== '' ? ' dir="' . $dir . '"' : '';
+
+        $customHtml = $this->sanitizeCustomAssetHtml((string) ($props['custom_html'] ?? ''));
+        $customCss = (string) ($props['custom_css'] ?? '');
+        $cssStyle = Header\HeaderCustomCss::render($rootId, $customCss);
+
+        $customJs = $this->sanitizeCustomAssetJs((string) ($props['custom_js'] ?? ''));
+        $jsRunner = $customJs !== '' ? $this->renderCustomAssetScript($rootId, $customJs) : '';
+
+        return $cssStyle
+            . '<div id="' . $rootId . '" class="tb-custom-asset tb-custom-asset--' . $safeType . '"'
+            . ' data-tb-custom-asset="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
+            . $dirAttr . '>'
+            . $customHtml
+            . '</div>'
+            . $jsRunner;
+    }
+
+    /**
+     * Preserve full custom HTML, SVG, classes, data-*, aria-*, hidden, inputs,
+     * and labels while stripping inline scripts, style tags, and unsafe URLs.
+     */
+    private function sanitizeCustomAssetHtml(string $html): string
+    {
+        $html = substr($html, 0, 400000);
+        $html = str_replace("\0", '', $html);
+        $html = (string) preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
+        $html = (string) preg_replace('#<style\b[^>]*>.*?</style>#is', '', $html);
+        $html = (string) preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);
+        $html = (string) preg_replace('/\b(href|src)\s*=\s*("|\')\s*(?:javascript|vbscript|data:text\/html):[^"\']*\2/i', '$1=$2#$2', $html);
+
+        return trim($html);
+    }
+
+    private function sanitizeCustomAssetJs(string $js): string
+    {
+        $js = substr($js, 0, 200000);
+        $js = str_replace("\0", '', $js);
+        $js = (string) preg_replace('#<\s*/\s*script#i', '<\/script', $js);
+
+        return trim($js);
+    }
+
+    private function renderCustomAssetScript(string $rootId, string $customJs): string
+    {
+        $runtime = '';
+        if (! $this->customAssetRunnerEmitted) {
+            $this->customAssetRunnerEmitted = true;
+            $runtime = '<script data-tb-custom-asset-runtime="1">(function(){'
+                . 'if(window.__tbRunCustomAsset){return;}'
+                . 'window.__tbCustomAssetCleanups=window.__tbCustomAssetCleanups||{};'
+                . 'window.__tbCleanupCustomAsset=function(rootId){'
+                . 'var prev=window.__tbCustomAssetCleanups[rootId];'
+                . 'if(typeof prev==="function"){try{prev();}catch(e){}delete window.__tbCustomAssetCleanups[rootId];}'
+                . 'var el=document.getElementById(rootId);'
+                . 'if(el){'
+                . 'if(typeof el.__tbCustomCleanup==="function"){try{el.__tbCustomCleanup();}catch(e){}}'
+                . 'if(typeof el.__mmCleanup==="function"){try{el.__mmCleanup();}catch(e){}}'
+                . 'var first=el.firstElementChild;'
+                . 'if(first){'
+                . 'if(typeof first.__mmCleanup==="function"){try{first.__mmCleanup();}catch(e){}}'
+                . 'if(typeof first.__tbCleanup==="function"){try{first.__tbCleanup();}catch(e){}}'
+                . '}'
+                . '}'
+                . '};'
+                . 'window.__tbRunCustomAsset=function(rootId,factory){'
+                . 'var container=document.getElementById(rootId);'
+                . 'if(!container){return;}'
+                . 'window.__tbCleanupCustomAsset(rootId);'
+                . 'var docListeners=[];'
+                . 'var realDoc=document;'
+                . 'var realWin=window;'
+                . 'var scopedDoc=new Proxy(realDoc,{get:function(target,prop){'
+                . 'if(prop==="querySelector"){return function(sel){if(container.matches&&container.matches(sel)){return container;}return container.querySelector(sel);};}'
+                . 'if(prop==="querySelectorAll"){return function(sel){return container.querySelectorAll(sel);};}'
+                . 'if(prop==="getElementById"){return function(id){if(container.id===id){return container;}var esc=(realWin.CSS&&realWin.CSS.escape)?realWin.CSS.escape(id):id.replace(/([^\\w-])/g,"\\\\$1");return container.querySelector("#"+esc)||realDoc.getElementById(id);};}'
+                . 'if(prop==="addEventListener"){return function(t,l,o){docListeners.push([t,l,o]);return realDoc.addEventListener(t,l,o);};}'
+                . 'if(prop==="removeEventListener"){return function(t,l,o){return realDoc.removeEventListener(t,l,o);};}'
+                . 'var v=target[prop];return typeof v==="function"?v.bind(target):v;'
+                . '}});'
+                . 'var cleanup=null;'
+                . 'try{cleanup=factory(scopedDoc,container);}catch(err){if(window.console&&console.error){console.error("[TB Custom Asset]",rootId,err);}}'
+                . 'window.__tbCustomAssetCleanups[rootId]=function(){'
+                . 'if(typeof cleanup==="function"){try{cleanup();}catch(e){}}'
+                . 'docListeners.forEach(function(e){try{realDoc.removeEventListener(e[0],e[1],e[2]);}catch(ex){}});'
+                . '};'
+                . '};'
+                . '})();</script>';
+        }
+
+        $rootJson = json_encode($rootId, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+
+        return $runtime
+            . '<script data-tb-custom-js="' . $this->escapeAttr($rootId) . '">'
+            . '(function(){var run=function(){if(typeof window.__tbRunCustomAsset==="function"){window.__tbRunCustomAsset('
+            . $rootJson
+            . ',function(document,__tbContainer){'
+            . "\n" . $customJs . "\n"
+            . '});}};if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run,{once:true});}else{run();}})();'
+            . '</script>';
     }
 }

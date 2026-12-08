@@ -210,8 +210,8 @@ class BlockRegistry
                     'direction' => ['type' => 'select', 'label' => 'جهت چیدمان', 'options' => ['rtl' => 'راست‌به‌چپ (RTL)', 'ltr' => 'چپ‌به‌راست (LTR)'], 'default' => 'rtl'],
                     'custom_css' => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین سکشن)', 'default' => ''],
                     'blocks' => ['type' => 'blocks', 'default' => []],
-                ],
-                'defaultProps' => ['padding' => 'md', 'background' => 'transparent', 'container' => true, 'direction' => 'rtl', 'custom_css' => '', 'blocks' => []],
+                ] + self::customFidelitySchemaFields(),
+                'defaultProps' => ['padding' => 'md', 'background' => 'transparent', 'container' => true, 'direction' => 'rtl', 'custom_css' => '', 'blocks' => []] + self::customFidelityDefaultProps(),
             ],
             'container' => [
                 'name' => 'کانتینر',
@@ -378,7 +378,7 @@ class BlockRegistry
                     'show_slider_buttons' => ['type' => 'boolean', 'label' => 'نمایش دکمه‌های ناوبری اسلایدر', 'default' => true],
                     'direction'           => ['type' => 'select', 'label' => 'جهت چیدمان', 'options' => ['rtl' => 'راست‌به‌چپ (RTL)', 'ltr' => 'چپ‌به‌راست (LTR)'], 'default' => 'rtl'],
                     'custom_css'          => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین اسلایدر)', 'default' => ''],
-                ],
+                ] + self::customFidelitySchemaFields(),
                 // Phase 0.2c: two starter slides (customer-site's tested
                 // default) — renderSlider() outputs nothing for zero
                 // slides, so a freshly inserted slider was invisible.
@@ -390,7 +390,7 @@ class BlockRegistry
                     'autoplay' => true, 'interval' => 5000, 'transition' => 'slide', 'boxed' => false, 'aspect_ratio' => '16/9', 'overlay' => true,
                     'overlay_style' => 'gradient', 'content_align' => 'right', 'content_width' => 'normal',
                     'hide_controls' => false, 'show_slider_buttons' => true, 'direction' => 'rtl', 'custom_css' => '',
-                ],
+                ] + self::customFidelityDefaultProps(),
             ],
             'modal' => [
                 'name' => 'مودال',
@@ -650,7 +650,7 @@ class BlockRegistry
                     'direction' => ['type' => 'select', 'label' => 'جهت چیدمان', 'options' => ['rtl' => 'راست‌به‌چپ (RTL)', 'ltr' => 'چپ‌به‌راست (LTR)'], 'default' => 'rtl'],
                     'transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن (ms)', 'default' => 200],
                     'custom_css' => ['type' => 'textarea', 'label' => 'CSS سفارشی', 'default' => ''],
-                ],
+                ] + self::customFidelitySchemaFields(),
                 'defaultProps' => [
                     'items' => [['text' => 'شروع کنید', 'url' => '#', 'icon' => '', 'svg_snapshot' => '', 'style' => 'primary', 'bg_color' => '', 'text_color' => '', 'border_color' => '', 'hover_bg_color' => '', 'hover_text_color' => '', 'border_radius' => '']],
                     'layout' => 'row',
@@ -659,7 +659,7 @@ class BlockRegistry
                     'direction' => 'rtl',
                     'transition_duration' => 200,
                     'custom_css' => '',
-                ],
+                ] + self::customFidelityDefaultProps(),
             ],
             'divider' => [
                 'name' => 'جداکننده',
@@ -798,7 +798,7 @@ class BlockRegistry
                     'icon_radius' => ['type' => 'string', 'label' => 'گردی قاب آیکون', 'default' => '8px'],
                     'direction' => ['type' => 'select', 'label' => 'جهت چیدمان', 'options' => ['rtl' => 'راست‌به‌چپ (RTL)', 'ltr' => 'چپ‌به‌راست (LTR)'], 'default' => 'rtl'],
                     'custom_css' => ['type' => 'textarea', 'label' => 'CSS سفارشی', 'default' => ''],
-                ],
+                ] + self::customFidelitySchemaFields(),
                 'defaultProps' => [
                     'items' => [['label' => 'آیتم نمونه', 'description' => '', 'url' => '', 'icon' => 'check', 'svg_snapshot' => '', 'icon_color' => '', 'icon_bg_color' => '', 'text_color' => '']],
                     'layout' => 'vertical',
@@ -808,7 +808,7 @@ class BlockRegistry
                     'icon_radius' => '8px',
                     'direction' => 'rtl',
                     'custom_css' => '',
-                ],
+                ] + self::customFidelityDefaultProps(),
             ],
             'counter' => [
                 'name' => 'شمارنده',
@@ -1634,7 +1634,7 @@ class BlockRegistry
                     'z_index'         => ['type' => 'number', 'label' => 'زایندکس (z-index)', 'default' => 10, 'min' => 0, 'max' => 9999, 'step' => 1, 'group' => 'رفتار پیشرفته'],
                     'margin_top'      => ['type' => 'number', 'label' => 'مارجین بالا (px، منفی مجاز)', 'default' => 0, 'min' => -200, 'max' => 200, 'step' => 1, 'group' => 'رفتار پیشرفته'],
                     'custom_css'      => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین فوتر)', 'default' => '', 'group' => 'رفتار پیشرفته'],
-                ],
+                ] + self::customFidelitySchemaFields(),
                 // Sample links to pages every storefront has (Sentinel FEATURE_MISSING_FOOTER_LINKS, 2026-11-02).
                 'defaultProps' => [
                     'layout_columns' => 4, 'layout_gap' => 'lg', 'layout_row_gap' => 'md',
@@ -1663,7 +1663,7 @@ class BlockRegistry
                     'bottom_legal_font_size' => 13.6, 'bottom_legal_opacity' => 0.7, 'bottom_legal_margin' => 20,
                     'bottom_padding_top' => 28, 'bottom_gap' => 16,
                     'custom_css' => '',
-                ],
+                ] + self::customFidelityDefaultProps(),
             ],
 
             // ─── MODULE: موشن گرافیک ─────────────────────────────────────────
@@ -2976,5 +2976,37 @@ class BlockRegistry
             $grouped[$mod][$type] = $def;
         }
         return $grouped;
+    }
+
+    /**
+     * Full-Fidelity Custom Asset schema fields shared across block families.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    private static function customFidelitySchemaFields(): array
+    {
+        return [
+            'custom_render_mode' => ['type' => 'select', 'label' => 'حالت رندر سفارشی', 'options' => ['canonical' => 'رندر استاندارد Canvas', 'full_fidelity' => 'رندر کامل سفارشی (۱۰۰٪ وفاداری)'], 'default' => 'canonical', 'panel' => 'advanced', 'group' => 'رندر کامل سفارشی'],
+            'custom_html'        => ['type' => 'textarea', 'label' => 'HTML کامل سفارشی', 'default' => '', 'panel' => 'advanced', 'group' => 'رندر کامل سفارشی', 'condition' => ['custom_render_mode' => 'full_fidelity']],
+            'custom_js'          => ['type' => 'textarea', 'label' => 'JS ایزوله سفارشی', 'default' => '', 'panel' => 'advanced', 'group' => 'رندر کامل سفارشی', 'condition' => ['custom_render_mode' => 'full_fidelity']],
+            'custom_css_vars'    => ['type' => 'array', 'label' => 'متغیرهای CSS استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'رندر کامل سفارشی', 'hidden' => true],
+            'custom_links'       => ['type' => 'array', 'label' => 'لینک‌های استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'رندر کامل سفارشی', 'hidden' => true],
+            'custom_texts'       => ['type' => 'array', 'label' => 'متن‌های استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'رندر کامل سفارشی', 'hidden' => true],
+        ];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private static function customFidelityDefaultProps(): array
+    {
+        return [
+            'custom_render_mode' => 'canonical',
+            'custom_html'        => '',
+            'custom_js'          => '',
+            'custom_css_vars'    => [],
+            'custom_links'       => [],
+            'custom_texts'       => [],
+        ];
     }
 }

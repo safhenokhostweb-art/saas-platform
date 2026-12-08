@@ -471,6 +471,12 @@ final class SharedHeaderSchema
             // header can never restyle another header or block. Editable in
             // the Canvas inspector like any other field.
             'custom_css'            => ['type' => 'textarea', 'label' => 'CSS سفارشی (فقط همین هدر)', 'default' => '', 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)'],
+            'custom_render_mode'    => ['type' => 'select', 'label' => 'حالت رندر سفارشی', 'options' => ['canonical' => 'رندر استاندارد Canvas', 'full_fidelity' => 'رندر کامل سفارشی (۱۰۰٪ وفاداری)'], 'default' => 'canonical', 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)'],
+            'custom_html'           => ['type' => 'textarea', 'label' => 'HTML کامل سفارشی', 'default' => '', 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'condition' => ['custom_render_mode' => 'full_fidelity']],
+            'custom_js'             => ['type' => 'textarea', 'label' => 'JS ایزوله سفارشی', 'default' => '', 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'condition' => ['custom_render_mode' => 'full_fidelity']],
+            'custom_css_vars'       => ['type' => 'array', 'label' => 'متغیرهای CSS استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'hidden' => true],
+            'custom_links'          => ['type' => 'array', 'label' => 'لینک‌های استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'hidden' => true],
+            'custom_texts'          => ['type' => 'array', 'label' => 'متن‌های استخراج‌شده', 'default' => [], 'panel' => 'advanced', 'group' => 'کد سفارشی (Custom CSS)', 'hidden' => true],
             'asset_version'         => ['type' => 'string', 'label' => 'نسخه هدر', 'default' => '1.2.0', 'group' => 'پیشرفته'],
             '_preset_slug'          => ['type' => 'string', 'label' => 'شناسه preset هدر', 'default' => '', 'group' => 'پیشرفته', 'hidden' => true],
 
@@ -811,6 +817,12 @@ final class SharedHeaderSchema
             }
         }
         $full['custom_css'] = '';
+        $full['custom_render_mode'] = 'canonical';
+        $full['custom_html'] = '';
+        $full['custom_js'] = '';
+        $full['custom_css_vars'] = [];
+        $full['custom_links'] = [];
+        $full['custom_texts'] = [];
 
         return $full;
     }

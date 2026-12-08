@@ -102,12 +102,15 @@ class HtmlTailwindToCanvasAdapter
             ]);
         }
 
+        $fullFidelity = ! empty($raw['full_fidelity'])
+            || ($raw['custom_render_mode'] ?? '') === 'full_fidelity';
+
         $themeTokens = $this->compiler->extractThemeTokens($combinedCss);
         $keyframes = $this->compiler->extractKeyframes($combinedCss);
         $jsSignals = $this->analyzeJs($combinedJs);
 
         $warnings = [];
-        [$cleanHtml, $htmlWarnings] = $this->cleanHtml($sourceHtml, $hadJs);
+        [$cleanHtml, $htmlWarnings] = $this->cleanHtml($sourceHtml, $fullFidelity ? false : $hadJs);
         $warnings = array_merge($warnings, $htmlWarnings);
 
         $dom = $this->loadDocument($cleanHtml);
@@ -125,6 +128,20 @@ class HtmlTailwindToCanvasAdapter
         $kind = $this->resolveKind($requestedKind, $detectedKind);
 
         $root = $this->findRoot($xpath, $kind);
+
+        if ($fullFidelity) {
+            return $this->convertFullFidelity(
+                $kind,
+                $detectedKind,
+                $cleanHtml,
+                $combinedCss,
+                $combinedJs,
+                $xpath,
+                $root,
+                $raw,
+                $warnings
+            );
+        }
         $rootIdAttr = $root instanceof DOMElement ? trim($root->getAttribute('id')) : '';
         $rootClasses = $this->classTokens($root);
         $wrapperClasses = ($root instanceof DOMElement && $root->parentNode instanceof DOMElement && in_array(strtolower($root->parentNode->tagName), ['section', 'div', 'main'], true))
@@ -3349,5 +3366,198 @@ class HtmlTailwindToCanvasAdapter
         }
 
         return trim(implode("\n", $kept));
+    }
+
+    /**
+     * Full-Fidelity Custom Asset Mode: preserves 100% of custom HTML, CSS,
+     * and JS without decomposing into simplified Canvas fields or injecting
+     * default system elements, while extracting CSS variables and texts/links
+     * for non-destructive quick editing.
+     *
+     * @return array{blocks: array<int, array>, warnings: array<int, string>, meta: array<string, mixed>}
+     */
+    private function convertFullFidelity(
+        string $kind,
+        string $detectedKind,
+        string $cleanHtml,
+        string $combinedCss,
+        string $combinedJs,
+        DOMXPath $xpath,
+        ?DOMElement $root,
+        array $raw,
+        array $warnings
+    ): array {
+        $sanitizedHtml = $this->sanitizer->sanitizeCustomHtml($cleanHtml);
+        $sanitizedCss = \SaaSPlatform\ThemeRuntime\Header\HeaderCustomCss::sanitize($combinedCss);
+        $sanitizedJs = $this->sanitizer->sanitizeCustomJs($combinedJs);
+
+        $cssVars = $this->extractCustomCssVariables($sanitizedCss);
+        $extracted = $this->extractCustomLinksAndTexts($xpath);
+
+        $type = match ($kind) {
+            'footer' => 'nav_footer',
+            'section' => 'section',
+            'slider' => 'slider',
+            'button_list', 'button' => 'button_list',
+            'icon_list', 'icon' => 'icon_list',
+            'motion' => 'module:motion',
+            default => 'nav_header',
+        };
+
+        $props = $type === 'nav_header'
+            ? SharedHeaderSchema::fullDefaultProps('default')
+            : BlockRegistry::fullDefaultProps($type);
+
+        $rawDir = strtolower(trim((string) ($raw['direction'] ?? '')));
+        $direction = in_array($rawDir, ['ltr', 'rtl'], true) ? $rawDir : 'rtl';
+
+        $props['direction'] = $direction;
+        $props['custom_render_mode'] = 'full_fidelity';
+        $props['custom_html'] = $sanitizedHtml;
+        $props['custom_css'] = $sanitizedCss;
+        $props['custom_js'] = $sanitizedJs;
+        $props['custom_css_vars'] = $cssVars;
+        $props['custom_links'] = $extracted['links'];
+        $props['custom_texts'] = $extracted['texts'];
+
+        $suggestedTitle = $this->extractSuggestedTitle($xpath, $raw);
+        $warnings[] = 'حالت وفاداری ۱۰۰٪ فعال شد: ساختار HTML، استایل CSS و کد JS به‌صورت کامل و ایزوله حفظ شدند.';
+
+        return [
+            'blocks' => [[
+                'id' => 'custom_' . substr(md5($sanitizedHtml . $sanitizedCss), 0, 10),
+                'type' => $type,
+                'props' => $props,
+            ]],
+            'warnings' => array_values(array_unique($warnings)),
+            'meta' => [
+                'source' => 'html',
+                'full_fidelity' => true,
+                'detected_kind' => $detectedKind,
+                'resolved_kind' => $kind,
+                'title' => $suggestedTitle,
+                'suggested_slug' => $suggestedTitle !== '' ? \Illuminate\Support\Str::slug($suggestedTitle) : '',
+                'theme_tokens' => count($cssVars),
+                'custom_css_vars' => $cssVars,
+                'custom_links' => $extracted['links'],
+                'custom_texts' => $extracted['texts'],
+                'has_custom_css' => $sanitizedCss !== '',
+                'has_custom_js' => $sanitizedJs !== '',
+                'part_status' => [
+                    'top_header' => 'imported',
+                ],
+            ],
+        ];
+    }
+
+    /**
+     * Extract unique CSS custom properties (--*) from authored CSS for quick
+     * editing in the Studio panel without altering dark/light media rules.
+     *
+     * @return list<array{name: string, value: string, is_color: bool}>
+     */
+    private function extractCustomCssVariables(string $css): array
+    {
+        if (trim($css) === '') {
+            return [];
+        }
+
+        // Strip @media / :has() override blocks first so we capture base defaults first.
+        $vars = [];
+        if (preg_match_all('/(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/', $css, $matches, PREG_SET_ORDER)) {
+            foreach ($matches as $m) {
+                $name = trim($m[1]);
+                $value = trim($m[2]);
+                if ($name === '' || $value === '') {
+                    continue;
+                }
+                $isColor = (bool) preg_match('/^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|oklch\(|color-mix\()/i', $value);
+                if (! isset($vars[$name])) {
+                    $vars[$name] = [
+                        'name' => $name,
+                        'value' => $value,
+                        'is_color' => $isColor,
+                    ];
+                } elseif (preg_match('/^#[0-9a-f]{3,8}$/i', $value) === 1 && preg_match('/^#[0-9a-f]{3,8}$/i', $vars[$name]['value']) !== 1) {
+                    // Prefer plain hex fallback when multiple declarations exist
+                    $vars[$name]['value'] = $value;
+                    $vars[$name]['is_color'] = true;
+                }
+            }
+        }
+
+        return array_values(array_slice($vars, 0, 60));
+    }
+
+    /**
+     * Extract editable links and text nodes from custom HTML for non-destructive
+     * quick editing in the Studio panel.
+     *
+     * @return array{links: list<array{index: int, text: string, href: string}>, texts: list<array{index: int, tag: string, text: string}>}
+     */
+    private function extractCustomLinksAndTexts(DOMXPath $xpath): array
+    {
+        $links = [];
+        $linkIndex = 0;
+        foreach ($xpath->query('//a') ?: [] as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+            $text = trim(preg_replace('/\s+/', ' ', $node->textContent) ?? '');
+            $href = trim($node->getAttribute('href'));
+            if ($text !== '' || $href !== '') {
+                $links[] = [
+                    'index' => $linkIndex,
+                    'text' => mb_substr($text, 0, 120),
+                    'href' => mb_substr($href !== '' ? $href : '#', 0, 300),
+                ];
+            }
+            $linkIndex++;
+            if (count($links) >= 40) {
+                break;
+            }
+        }
+
+        $texts = [];
+        $textIndex = 0;
+        foreach ($xpath->query('//h1 | //h2 | //h3 | //h4 | //button | //p') ?: [] as $node) {
+            if (! $node instanceof DOMElement) {
+                continue;
+            }
+            $text = trim(preg_replace('/\s+/', ' ', $node->textContent) ?? '');
+            if ($text !== '') {
+                $texts[] = [
+                    'index' => $textIndex,
+                    'tag' => strtolower($node->tagName),
+                    'text' => mb_substr($text, 0, 160),
+                ];
+            }
+            $textIndex++;
+            if (count($texts) >= 40) {
+                break;
+            }
+        }
+
+        return ['links' => $links, 'texts' => $texts];
+    }
+
+    private function extractSuggestedTitle(DOMXPath $xpath, array $raw): string
+    {
+        $explicit = trim((string) ($raw['title'] ?? ''));
+        if ($explicit !== '') {
+            return mb_substr($explicit, 0, 120);
+        }
+
+        foreach (['//h1', '//h2', '//a[contains(@class,"brand")]', '//header//a[1]'] as $query) {
+            $node = $xpath->query($query)->item(0);
+            if ($node instanceof DOMElement) {
+                $text = trim(preg_replace('/\s+/', ' ', $node->textContent) ?? '');
+                if ($text !== '' && mb_strlen($text) <= 80) {
+                    return $text;
+                }
+            }
+        }
+
+        return '';
     }
 }

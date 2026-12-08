@@ -587,6 +587,19 @@ class CanvasAssetPayloadNormalizer
                     $clean[$key] = mb_substr($value, 0, 200000);
                     continue;
                 }
+                if ($key === 'custom_html') {
+                    $clean[$key] = $this->sanitizer->sanitizeCustomHtml($value, 400000);
+                    continue;
+                }
+                if ($key === 'custom_js') {
+                    $clean[$key] = $this->sanitizer->sanitizeCustomJs($value, 200000);
+                    continue;
+                }
+                if ($key === 'custom_render_mode') {
+                    $mode = strtolower(trim($value));
+                    $clean[$key] = in_array($mode, ['canonical', 'full_fidelity'], true) ? $mode : 'canonical';
+                    continue;
+                }
                 if ($key === 'logo_svg' || $key === 'svg_snapshot') {
                     $clean[$key] = $this->sanitizer->cleanSvg($value);
                     continue;

@@ -224,6 +224,8 @@ class Adr082InspectorControlsTest extends TestCase
             'compact_below', 'menu_aria_label', 'direction',
             // ADR-091: authored CSS, scoped to this header only.
             'custom_css',
+            // Full-Fidelity Custom Asset Mode
+            'custom_render_mode', 'custom_html', 'custom_js',
         ], $byPanel['advanced']);
 
         // ADR-091: the two independent social visibility switches are Content
