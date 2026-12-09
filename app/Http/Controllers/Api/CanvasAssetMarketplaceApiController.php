@@ -964,6 +964,21 @@ class CanvasAssetMarketplaceApiController extends Controller
             ], 403);
         }
 
+        // Inject base_skin into the nav_header block's props as header_skin
+        // This ensures the preset carries its base render skin (default/glass_nimbus/curved)
+        $blocks = $data['blocks'];
+        foreach ($blocks as &$block) {
+            if (($block['type'] ?? '') === 'nav_header') {
+                if (!isset($block['props']) || !is_array($block['props'])) {
+                    $block['props'] = [];
+                }
+                // Preserve any existing header_skin from the editor, otherwise use base_skin
+                $block['props']['header_skin'] = $block['props']['header_skin'] ?? $data['base_skin'];
+                break;
+            }
+        }
+        unset($block);
+
         $presetData = [
             'title' => $data['title'],
             'slug' => $slug,
@@ -972,7 +987,7 @@ class CanvasAssetMarketplaceApiController extends Controller
             'access_type' => $data['access_type'] ?? 'paid',
             'price' => (int) ($data['price'] ?? 0),
             'discount_price' => $data['discount_price'] !== null ? (int) $data['discount_price'] : null,
-            'blocks' => $data['blocks'],
+            'blocks' => $blocks,
             'current_version' => '1.0.0',
             'is_active' => true,
             'sort_order' => CanvasHeaderPreset::max('sort_order') + 1,
