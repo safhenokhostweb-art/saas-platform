@@ -7954,7 +7954,23 @@ class BlockRenderer
             }
             $styleAttr = ' style="' . implode(';', $inlineVars) . ';"';
 
-            $topbarHtml = !empty($resolvedHeader['topbar']['enabled'])
+            // Full-fidelity: the custom HTML usually already contains its own
+            // top/announcement row. When the importer hydrates that same copy
+            // into the canonical topbar props for standard editing, rendering
+            // the canonical top bar here would stack a second, overlapping row
+            // of text above the asset. Render the canonical top bar only when
+            // its text is NOT already present in the asset HTML.
+            $renderTopbar = ! empty($resolvedHeader['topbar']['enabled']);
+            if ($renderTopbar) {
+                foreach (['topbar_text', 'topbar_end_text', 'topbar_phone', 'topbar_email', 'topbar_address'] as $topbarProbeKey) {
+                    $probeVal = isset($props[$topbarProbeKey]) && is_string($props[$topbarProbeKey]) ? trim($props[$topbarProbeKey]) : '';
+                    if ($probeVal !== '' && mb_strpos($customHtml, $probeVal) !== false) {
+                        $renderTopbar = false;
+                        break;
+                    }
+                }
+            }
+            $topbarHtml = $renderTopbar
                 ? $this->renderTopBarHtml($resolvedHeader['topbar'], is_array($props['social_links'] ?? null) ? $props['social_links'] : [])
                 : '';
             $progressHtml = $scrollProgress ? '<div class="tb-hdr-scroll-progress" aria-hidden="true"><span class="tb-hdr-scroll-progress-bar"></span></div>' : '';

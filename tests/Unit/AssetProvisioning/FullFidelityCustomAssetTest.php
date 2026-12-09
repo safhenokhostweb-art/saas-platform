@@ -340,4 +340,45 @@ JS;
 
         $this->assertStringContainsString('#tb-x1 .card:has(.a, .b),#tb-x1 .card:is(.c, .d){ color: red; }', $scoped);
     }
+
+    public function test_full_fidelity_header_does_not_duplicate_top_text_already_present_in_asset_html(): void
+    {
+        $renderer = new BlockRenderer();
+
+        // The importer hydrates the asset's own top text into the canonical
+        // topbar props for standard editing. Because the text already lives in
+        // the asset HTML, the canonical top bar must be skipped here so the
+        // header top does not render the same row twice and overlap.
+        $htmlWithTopText = $renderer->renderBlock([
+            'id' => 'dup_top',
+            'type' => 'nav_header',
+            'props' => [
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => '<div class="asset-top">پخش زنده ویژه</div><header class="mm-12__shell"><div class="mm-12__bar">Prism</div></header>',
+                'custom_css' => '.asset-top{font-weight:700}',
+                'topbar_enable' => true,
+                'topbar_text' => 'پخش زنده ویژه',
+            ],
+        ]);
+
+        $this->assertStringNotContainsString('tb-nav-header-topbar', $htmlWithTopText, 'Canonical top bar must not duplicate text already in the asset HTML');
+        $this->assertSame(1, substr_count($htmlWithTopText, 'پخش زنده ویژه'), 'Top text must appear exactly once');
+
+        // Control: when the asset HTML does not carry that text, the canonical
+        // top bar is still rendered (the documented base-structure feature).
+        $htmlWithoutTopText = $renderer->renderBlock([
+            'id' => 'canon_top',
+            'type' => 'nav_header',
+            'props' => [
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => '<header class="mm-12__shell"><div class="mm-12__bar">Prism</div></header>',
+                'custom_css' => '.mm-12__shell{display:block}',
+                'topbar_enable' => true,
+                'topbar_text' => 'ارسال رایگان امروز',
+            ],
+        ]);
+
+        $this->assertStringContainsString('tb-nav-header-topbar', $htmlWithoutTopText);
+        $this->assertStringContainsString('ارسال رایگان امروز', $htmlWithoutTopText);
+    }
 }
