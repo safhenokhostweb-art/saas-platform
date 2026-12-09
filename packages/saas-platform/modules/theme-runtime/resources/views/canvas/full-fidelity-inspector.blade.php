@@ -1,6 +1,8 @@
 ﻿<template x-if="selectedBlock && selectedBlock.props && selectedBlock.props.custom_render_mode === 'full_fidelity'">
-    <div class="order-first border-b border-slate-200 bg-emerald-50/40"
+    <div class="border-t border-slate-200 bg-white"
         data-testid="tb-full-fidelity-inspector"
+        data-inspector-group="colors"
+        data-inspector-field="custom_css_vars"
         x-data="{
             previewScope() {
                 try {
@@ -44,23 +46,30 @@
             (() => {
                 const p = selectedBlock && selectedBlock.props;
                 if (!p || p.custom_render_mode !== 'full_fidelity') return;
+
+                const isColor = (val) => {
+                    try {
+                        return window.CanvasColor
+                            ? window.CanvasColor.isCssColor(val)
+                            : /^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color-mix\(|var\()/i.test(String(val || '').trim());
+                    } catch (e) {
+                        return false;
+                    }
+                };
+
                 if ((!Array.isArray(p.custom_css_vars) || p.custom_css_vars.length === 0) && typeof p.custom_css === 'string' && p.custom_css.includes('--')) {
-                    const isColor = (val) => {
-                        try {
-                            return window.CanvasColor
-                                ? window.CanvasColor.isCssColor(val)
-                                : /^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color-mix\(|var\()/i.test(val);
-                        } catch (e) { return false; }
-                    };
                     const seen = {};
                     const vars = [];
                     const re = /(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/g;
                     let m;
+
                     while ((m = re.exec(p.custom_css)) !== null) {
                         const name = m[1].trim();
                         const val = m[2].trim();
                         if (!name || !val) continue;
+
                         const colour = isColor(val);
+
                         if (!seen[name]) {
                             seen[name] = { name, value: val, is_color: colour };
                             vars.push(seen[name]);
@@ -68,54 +77,74 @@
                             seen[name].value = val;
                             seen[name].is_color = true;
                         }
+
                         if (vars.length >= 80) break;
                     }
+
                     if (vars.length) p.custom_css_vars = vars;
                 } else if (Array.isArray(p.custom_css_vars)) {
                     p.custom_css_vars.forEach((v) => {
                         if (!v || typeof v !== 'object') return;
                         try {
-                            if (window.CanvasColor && v.is_color !== true && window.CanvasColor.isCssColor(v.value)) v.is_color = true;
-                        } catch (e) { /* ignore */ }
+                            if (v.is_color !== true && isColor(v.value)) v.is_color = true;
+                        } catch (e) {
+                            /* ignore */
+                        }
                     });
                 }
             })()
         ">
-        <div x-show="selectedTab === 'content'" class="p-3">
-            <div class="px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] leading-relaxed">
-                <strong>حالت وفاداری ۱۰۰٪ فعال است:</strong> ساختار، محتوا، منو و دکمه‌های این دارایی مستقیماً روی ساختار پایه رندر می‌شوند. محتوا و منو از کنترل‌های استاندارد هدر/فوتر/سکشن ویرایش می‌شوند و رنگ‌ها از انتخابگر رنگ در تب «استایل».
+        <div x-show="selectedTab === 'content'" class="px-3 pb-3">
+            <div class="mt-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] leading-relaxed">
+                <strong>حالت Full-Fidelity فعال است:</strong>
+                محتوا، منو، لوگو و CTA از کنترل‌های استاندارد ساختار پایه ویرایش می‌شوند. رنگ‌های اختصاصی دارایی در تب «استایل» و در گروه رنگ‌ها با انتخابگر رنگ واقعی قابل تنظیم‌اند.
             </div>
         </div>
 
-        <div x-show="selectedTab === 'style'" class="p-3 space-y-2">
-            <template x-if="colorVars().length > 0">
-                <div class="space-y-2">
-                    <div class="text-[11px] font-bold text-slate-700">رنگ‌های دارایی (تنظیم با انتخابگر رنگ)</div>
-                    <div class="grid grid-cols-1 gap-1.5">
-                        <template x-for="item in colorVars()" :key="'cfv-' + item.name">
-                            <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white">
-                                <span class="relative w-9 h-9 rounded-md border border-slate-200 overflow-hidden shrink-0"
-                                      style="background-image:conic-gradient(#e2e8f0 25%,#fff 0 50%,#e2e8f0 0 75%,#fff 0);background-size:10px 10px;"
-                                      aria-hidden="true">
-                                    <span class="absolute inset-0" :style="'background:' + previewColor(item.value)"></span>
-                                    <input type="color"
-                                        :value="pickerHex(item.value)"
-                                        @input="applyPick(item, $event.target.value)"
-                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                        data-testid="tb-ff-color-picker"
-                                        :data-var="item.name"
-                                        aria-label="انتخاب رنگ">
-                                </span>
-                                <span class="flex-1 min-w-0">
-                                    <span class="block text-[10px] font-mono text-slate-500 truncate" dir="ltr" x-text="item.name"></span>
-                                    <span class="block text-[11px] font-mono text-slate-700 truncate" dir="ltr" x-text="item.value" :title="item.value"></span>
-                                </span>
-                            </label>
-                        </template>
+        <div x-show="selectedTab === 'style' && colorVars().length > 0" class="px-3 pb-3">
+            <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
+                data-inspector-group="colors"
+                data-inspector-field="custom_css_vars">
+                <div class="flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-[11px] font-bold text-slate-700">رنگ‌های اختصاصی دارایی</div>
+                        <p class="text-[10px] text-slate-500 leading-4 mt-0.5">
+                            این رنگ‌ها از CSS خود دارایی آمده‌اند و با ساختار پایه ذخیره و رندر می‌شوند.
+                        </p>
                     </div>
-                    <p class="text-[10px] text-emerald-700 leading-4">رنگ‌های عمومی هدر (پس‌زمینه، متن، منو و دکمه‌ها) از گروه «رنگ‌ها و کانتینر» در تب استایل به‌صورت استاندارد قابل تنظیم‌اند. ساختار رنگ‌های پیشرفته (<code dir="ltr">oklch</code>، <code dir="ltr">color-mix</code>) پس از ویرایش حفظ می‌شود.</p>
+                    <span class="text-[10px] px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">
+                        Full-Fidelity
+                    </span>
                 </div>
-            </template>
+
+                <div class="grid grid-cols-1 gap-1.5">
+                    <template x-for="item in colorVars()" :key="'cfv-' + item.name">
+                        <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white">
+                            <span class="relative w-9 h-9 rounded-md border border-slate-200 overflow-hidden shrink-0"
+                                  style="background-image:conic-gradient(#e2e8f0 25%,#fff 0 50%,#e2e8f0 0 75%,#fff 0);background-size:10px 10px;"
+                                  aria-hidden="true">
+                                <span class="absolute inset-0" :style="'background:' + previewColor(item.value)"></span>
+                                <input type="color"
+                                    :value="pickerHex(item.value)"
+                                    @input="applyPick(item, $event.target.value)"
+                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                    data-testid="tb-ff-color-picker"
+                                    :data-var="item.name"
+                                    aria-label="انتخاب رنگ">
+                            </span>
+
+                            <span class="flex-1 min-w-0">
+                                <span class="block text-[10px] font-mono text-slate-500 truncate" dir="ltr" x-text="item.name"></span>
+                                <span class="block text-[11px] font-mono text-slate-700 truncate" dir="ltr" x-text="item.value" :title="item.value"></span>
+                            </span>
+                        </label>
+                    </template>
+                </div>
+
+                <p class="text-[10px] text-emerald-700 leading-4">
+                    ساختار رنگ‌های پیشرفته مثل <code dir="ltr">oklch(...)</code>، <code dir="ltr">color-mix(...)</code> و <code dir="ltr">rgba(...)</code> در حد ممکن حفظ می‌شود. مقدارهای <code dir="ltr">var(--...)</code> به مقدار اجرایی قابل‌مشاهده تبدیل می‌شوند تا تغییر رنگ واقعاً در Preview و Public Render دیده شود.
+                </p>
+            </div>
         </div>
     </div>
 </template>
