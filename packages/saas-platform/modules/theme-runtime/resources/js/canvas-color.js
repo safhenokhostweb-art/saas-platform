@@ -1,21 +1,6 @@
-/*
- * Phase 0.5 (ADR-064) — the Canvas colour control's value model, shared by
- * the platform Canvas and customer-site's Canvas editor and tested in Node.
- * DOM-free. A colour value is one of:
- *
- *   - a theme swatch:  var(--tb-primary, #4f46e5)  — follows the theme
- *   - a theme swatch with alpha:
- *       color-mix(in srgb, var(--tb-primary, #4f46e5) 50%, transparent)
- *   - a fixed colour:  #rrggbb, or rgba(r, g, b, a) with alpha
- *   - transparent
- *
- * The renderer's BlockRenderer::cssColor() accepts exactly these shapes.
- */
-(function (root) {
+﻿(function (root) {
   'use strict';
 
-  // Same defaults as ThemeTokenNormalizer, so a swatch's fallback is what
-  // a theme without that colour renders anyway.
   const TOKENS = [
     { token: 'primary', label: 'رنگ اصلی', key: 'primary_color', fallback: '#4f46e5' },
     { token: 'secondary', label: 'رنگ ثانویه', key: 'secondary_color', fallback: '#6366f1' },
@@ -50,7 +35,6 @@
     return '#' + [r, g, b].map((n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, '0')).join('');
   }
 
-  /** The theme's resolved swatch colours, from a global_styles object. */
   function palette(globalStyles) {
     const gs = globalStyles || {};
     const colors = gs.colors || {};
@@ -66,10 +50,6 @@
     return t ? `var(--tb-${t.token}, ${t.fallback})` : '';
   }
 
-  /**
-   * @returns {{kind: 'empty'|'transparent'|'token'|'hex'|'rgba'|'other', token: string|null, hex: string|null, alpha: number}}
-   *   hex is the resolved base colour (for a token, from the palette); alpha is 0–100.
-   */
   function parse(value, pal) {
     const v = typeof value === 'string' ? value.trim() : '';
     const resolve = (token) => ((pal || palette({})).find((t) => t.token === token) || {}).value || null;
@@ -88,7 +68,6 @@
     return { kind: 'other', token: null, hex: null, alpha: 100 };
   }
 
-  /** The value to store for a theme swatch at the given alpha (0–100). */
   function swatch(token, alpha) {
     const base = tokenValue(token);
     if (!base) return '';
@@ -96,7 +75,6 @@
     return a >= 100 ? base : `color-mix(in srgb, ${base} ${a}%, transparent)`;
   }
 
-  /** The value to store for a fixed colour at the given alpha (0–100). */
   function fixed(hex, alpha) {
     const rgb = toRgb(hex);
     if (!rgb) return '';
@@ -104,7 +82,6 @@
     return a >= 100 ? normalizeHex(hex) : `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${a / 100})`;
   }
 
-  /** Same colour, new alpha: a swatch stays a swatch, a fixed colour stays fixed. */
   function withAlpha(value, alpha, pal) {
     const p = parse(value, pal);
     if (p.kind === 'token') return swatch(p.token, alpha);
@@ -112,7 +89,6 @@
     return value;
   }
 
-  /** A CSS colour that previews the value without the theme's variables. */
   function previewCss(value, pal) {
     const p = parse(value, pal);
     if (p.kind === 'transparent' || p.kind === 'empty') return 'transparent';
@@ -121,12 +97,126 @@
     return `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${p.alpha / 100})`;
   }
 
-  /** The #rrggbb an <input type="color"> can show for the value. */
   function inputHex(value, pal, fallback) {
     return parse(value, pal).hex || normalizeHex(fallback) || '#000000';
   }
 
-  const api = { TOKENS, palette, tokenValue, parse, swatch, fixed, withAlpha, previewCss, inputHex, normalizeHex };
+  const CSS_COLOR_FN = /^(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color-mix|color|var)\(/i;
+  const CSS_COLOR_KEYWORD = /^(?:transparent|currentcolor)$/i;
+
+  function isCssColor(value) {
+    const v = typeof value === 'string' ? value.trim() : '';
+    if (!v) return false;
+    if (HEX.test(v)) return true;
+    if (CSS_COLOR_KEYWORD.test(v)) return true;
+    return CSS_COLOR_FN.test(v);
+  }
+
+  function computedToHex(str) {
+    const s = String(str || '').trim();
+    let m = s.match(/^rgba?\(\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*[, ]\s*(\d+(?:\.\d+)?)\s*(?:[,/]\s*[\d.%]+\s*)?\)$/i);
+    if (m) return toHex(Number(m[1]), Number(m[2]), Number(m[3]));
+    m = s.match(/^color\(\s*srgb\s+([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*[\d.%]+\s*)?\)$/i);
+    if (m) return toHex(Number(m[1]) * 255, Number(m[2]) * 255, Number(m[3]) * 255);
+    return normalizeHex(s);
+  }
+
+  function documentOf(scope) {
+    try {
+      if (!scope) return typeof document !== 'undefined' ? document : null;
+      if (scope.nodeType === 9) return scope;
+      if (scope.ownerDocument) return scope.ownerDocument;
+    } catch (e) { /* ignore */ }
+    return typeof document !== 'undefined' ? document : null;
+  }
+
+  function resolveToHex(value, fallback, scope) {
+    const fb = normalizeHex(fallback) || '#000000';
+    const v = typeof value === 'string' ? value.trim() : '';
+    if (!v) return fb;
+    const parsed = parse(v);
+    if (parsed.hex) return parsed.hex;
+    if (parsed.kind === 'transparent') return fb;
+
+    let probe = null;
+    try {
+      const doc = documentOf(scope);
+      if (!doc || !doc.createElement) return fb;
+      const host = (scope && scope.nodeType === 1) ? scope : (doc.documentElement || doc.body);
+      if (!host) return fb;
+      const win = doc.defaultView;
+      if (!win || typeof win.getComputedStyle !== 'function') return fb;
+
+      probe = doc.createElement('span');
+      probe.setAttribute('aria-hidden', 'true');
+      probe.setAttribute('data-tb-color-probe', '');
+      probe.style.cssText = 'position:absolute!important;left:-9999px!important;top:-9999px!important;width:0!important;height:0!important;pointer-events:none!important;visibility:hidden!important;';
+      probe.style.color = v;
+      if (!probe.style.color) return fb;
+      host.appendChild(probe);
+      const hex = computedToHex(win.getComputedStyle(probe).color);
+      return hex || fb;
+    } catch (e) {
+      return fb;
+    } finally {
+      try { if (probe && probe.parentNode) probe.parentNode.removeChild(probe); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function replaceColorInExpression(value, newHex) {
+    const hex = normalizeHex(newHex);
+    if (!hex) return value;
+    const v = typeof value === 'string' ? value.trim() : '';
+    if (!v) return hex;
+    const rgb = toRgb(hex);
+    let m;
+
+    if (/^var\(/i.test(v)) return hex;
+
+    m = v.match(/^color-mix\(\s*in\s+([^,]+?)\s*,\s*(.+?)(\s+\d{1,3}(?:\.\d+)?%)?\s*,\s*(.+?)\s*\)$/i);
+    if (m) {
+      const space = m[1].trim();
+      const p1 = m[3] ? m[3] : '';
+      const second = m[4].trim();
+      return `color-mix(in ${space}, ${hex}${p1}, ${second})`;
+    }
+
+    m = v.match(/^(oklch|lch|oklab|lab)\(\s*(?:from\s+\S+\s+)?([^/)]*?)(?:\s*\/\s*([^)]+?))?\s*\)$/i);
+    if (m) {
+      const fn = m[1].toLowerCase();
+      const channels = (fn === 'oklch' || fn === 'lch') ? 'l c h' : 'l a b';
+      const alpha = (m[3] || '').trim();
+      return alpha ? `${fn}(from ${hex} ${channels} / ${alpha})` : `${fn}(from ${hex} ${channels})`;
+    }
+
+    m = v.match(/^rgba?\(\s*[\d.]+\s*,\s*[\d.]+\s*,\s*[\d.]+\s*(?:,\s*([\d.]+%?)\s*)?\)$/i);
+    if (m) {
+      return m[1] !== undefined
+        ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${m[1]})`
+        : `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    }
+
+    m = v.match(/^rgba?\(\s*[\d.]+%?\s+[\d.]+%?\s+[\d.]+%?\s*(?:\/\s*([\d.]+%?)\s*)?\)$/i);
+    if (m) {
+      return m[1] !== undefined
+        ? `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]} / ${m[1]})`
+        : `rgb(${rgb[0]} ${rgb[1]} ${rgb[2]})`;
+    }
+
+    m = v.match(/^(?:hsla?|hwb)\(\s*[^/,)]+(?:\s*,\s*[^,)]+){0,2}\s*(?:[,/]\s*([\d.]+%?)\s*)?\)$/i);
+    if (m) {
+      return m[1] !== undefined
+        ? `rgba(${rgb[0]}, ${rgb[1]}, ${rgb[2]}, ${m[1]})`
+        : `rgb(${rgb[0]}, ${rgb[1]}, ${rgb[2]})`;
+    }
+
+    return hex;
+  }
+
+  const api = {
+    TOKENS, palette, tokenValue, parse, swatch, fixed, withAlpha, previewCss, inputHex, normalizeHex,
+    isCssColor, resolveToHex, replaceColorInExpression,
+  };
   root.CanvasColor = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
