@@ -964,9 +964,13 @@ class CanvasAssetMarketplaceApiController extends Controller
             ], 403);
         }
 
+        // Normalize blocks to canonical SharedHeaderSchema structure
+        // This ensures presets integrate properly with base:header and use
+        // proper schema fields (color pickers, repeaters) instead of raw CSS vars
+        $blocks = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::normalizePresetBlocks($data['blocks']);
+
         // Inject base_skin into the nav_header block's props as header_skin
         // This ensures the preset carries its base render skin (default/glass_nimbus/curved)
-        $blocks = $data['blocks'];
         foreach ($blocks as &$block) {
             if (($block['type'] ?? '') === 'nav_header') {
                 if (!isset($block['props']) || !is_array($block['props'])) {

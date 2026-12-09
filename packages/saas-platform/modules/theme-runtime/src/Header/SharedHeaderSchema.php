@@ -839,4 +839,174 @@ final class SharedHeaderSchema
 
         return $full;
     }
+
+    /**
+     * Normalize a header preset's blocks to the canonical SharedHeaderSchema.
+     *
+     * This ensures that presets created from the live editor or imported from
+     * external sources conform to the base structure (base:header) and use
+     * proper schema fields (color pickers, repeaters, etc.) instead of raw
+     * CSS variables or ad-hoc structures.
+     *
+     * @param  list<array<string, mixed>>  $blocks
+     * @return list<array<string, mixed>>
+     */
+    public static function normalizePresetBlocks(array $blocks): array
+    {
+        $schema = self::schema();
+        $schemaKeys = array_keys($schema);
+
+        $normalized = [];
+        foreach ($blocks as $block) {
+            if (! is_array($block)) {
+                continue;
+            }
+            $type = (string) ($block['type'] ?? '');
+            if (! in_array($type, ['nav_header', 'header_glass_nimbus', 'header_modern_v1'], true)) {
+                // Keep non-header blocks as-is (e.g., child blocks)
+                $normalized[] = $block;
+                continue;
+            }
+
+            $rawProps = $block['props'] ?? [];
+            if (is_string($rawProps)) {
+                $rawProps = json_decode($rawProps, true) ?: [];
+            }
+            $props = is_array($rawProps) ? $rawProps : [];
+
+            // Normalize props: keep only schema-defined keys, convert raw CSS vars to proper fields
+            $normalizedProps = [];
+            foreach ($schemaKeys as $key) {
+                $field = $schema[$key];
+                if (isset($props[$key])) {
+                    $value = $props[$key];
+                    // Ensure color fields are proper hex/rgba values, not CSS variable references
+                    if (($field['type'] ?? '') === 'color' && is_string($value) && str_starts_with(trim($value), '--')) {
+                        // Skip raw CSS variable references; let the schema default apply
+                        continue;
+                    }
+                    // Ensure repeater fields are arrays
+                    if (($field['type'] ?? '') === 'repeater' && ! is_array($value)) {
+                        $value = [];
+                    }
+                    // Ensure array fields are arrays
+                    if (($field['type'] ?? '') === 'array' && ! is_array($value)) {
+                        $value = [];
+                    }
+                    $normalizedProps[$key] = $value;
+                }
+            }
+
+            // Preserve _preset_slug and header_skin if present
+            if (isset($props['_preset_slug'])) {
+                $normalizedProps['_preset_slug'] = $props['_preset_slug'];
+            }
+            if (isset($props['header_skin'])) {
+                $normalizedProps['header_skin'] = $props['header_skin'];
+            }
+
+            // Ensure header_skin is set
+            if (! isset($normalizedProps['header_skin'])) {
+                $normalizedProps['header_skin'] = 'default';
+            }
+
+            // Normalize nav_links structure if present
+            if (isset($normalizedProps['nav_links']) && is_array($normalizedProps['nav_links'])) {
+                $normalizedProps['nav_links'] = self::normalizeNavLinks($normalizedProps['nav_links']);
+            }
+
+            $normalized[] = [
+                'id' => $block['id'] ?? 'hdr_' . uniqid(),
+                'type' => 'nav_header',
+                'props' => $normalizedProps,
+            ];
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize nav_links array to canonical structure.
+     *
+     * @param  list<array<string, mixed>>  $links
+     * @return list<array<string, mixed>>
+     */
+    private static function normalizeNavLinks(array $links): array
+    {
+        $normalized = [];
+        foreach ($links as $link) {
+            if (! is_array($link)) {
+                continue;
+            }
+            $item = [
+                'label' => (string) ($link['label'] ?? ''),
+                'url'   => (string) ($link['url'] ?? '#'),
+                'icon'  => (string) ($link['icon'] ?? ''),
+            ];
+            // Preserve mega menu structure if present
+            if (isset($link['mega_columns']) && is_array($link['mega_columns'])) {
+                $item['mega_columns'] = self::normalizeMegaColumns($link['mega_columns']);
+            }
+            if (isset($link['mega_banner_image'])) {
+                $item['mega_banner_image'] = (string) $link['mega_banner_image'];
+            }
+            if (isset($link['mega_banner_url'])) {
+                $item['mega_banner_url'] = (string) $link['mega_banner_url'];
+            }
+            if (isset($link['mega_banner_text'])) {
+                $item['mega_banner_text'] = (string) $link['mega_banner_text'];
+            }
+            if (isset($link['mega_banner_cta'])) {
+                $item['mega_banner_cta'] = (string) $link['mega_banner_cta'];
+            }
+            if (isset($link['mega_promo_cards']) && is_array($link['mega_promo_cards'])) {
+                $item['mega_promo_cards'] = $link['mega_promo_cards'];
+            }
+            if (isset($link['mega_show_desktop'])) {
+                $item['mega_show_desktop'] = (bool) $link['mega_show_desktop'];
+            }
+            if (isset($link['mega_mobile_behavior'])) {
+                $item['mega_mobile_behavior'] = (string) $link['mega_mobile_behavior'];
+            }
+            $normalized[] = $item;
+        }
+        return $normalized;
+    }
+
+    /**
+     * Normalize mega menu columns.
+     *
+     * @param  list<array<string, mixed>>  $columns
+     * @return list<array<string, mixed>>
+     */
+    private static function normalizeMegaColumns(array $columns): array
+    {
+        $normalized = [];
+        foreach ($columns as $column) {
+            if (! is_array($column)) {
+                continue;
+            }
+            $col = [
+                'title' => (string) ($column['title'] ?? ''),
+                'items' => [],
+            ];
+            if (isset($column['items']) && is_array($column['items'])) {
+                foreach ($column['items'] as $item) {
+                    if (! is_array($item)) {
+                        continue;
+                    }
+                    $col['items'][] = [
+                        'label'         => (string) ($item['label'] ?? ''),
+                        'url'           => (string) ($item['url'] ?? '#'),
+                        'icon'          => (string) ($item['icon'] ?? ''),
+                        'image'         => (string) ($item['image'] ?? ''),
+                        'badge'         => (string) ($item['badge'] ?? ''),
+                        'badge_variant' => (string) ($item['badge_variant'] ?? 'primary'),
+                    ];
+                }
+            }
+            $normalized[] = $col;
+        }
+        return $normalized;
+    }
 }
