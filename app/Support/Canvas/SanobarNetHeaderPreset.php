@@ -5,7 +5,7 @@ namespace App\Support\Canvas;
 final class SanobarNetHeaderPreset
 {
     public const SLUG = 'header-sanobar-net';
-    public const VERSION = '1.1.0';
+    public const VERSION = '1.2.0';
 
     public static function cssVars(): array
     {
@@ -96,94 +96,76 @@ final class SanobarNetHeaderPreset
             'header_skin' => 'default',
             '_preset_slug' => self::SLUG,
             'asset_version' => self::VERSION,
-            'announcement_enabled' => true,
-            'announcement_badge' => 'پیشنهاد ویژه',
-            'announcement_text' => 'دو ماه استفاده رایگان با خرید اشتراک سالانه',
-            'announcement_link_text' => 'مشاهده شرایط ←',
-            'announcement_link_url' => '/pricing',
-            'announcement_bg' => 'var(--navy-900)',
-            'announcement_text_color' => '#ffffff',
-            'announcement_link_color' => '#ffd4ae',
-            'announcement_badge_bg' => 'var(--orange-600)',
+
+            // نوار بالایی (قرارداد واقعی رزولور: topbar_*)
+            'topbar_enable' => true,
+            'topbar_text' => 'پیشنهاد ویژه: دو ماه استفاده رایگان با خرید اشتراک سالانه',
+            'topbar_end_text' => 'مشاهده شرایط ←',
+            'topbar_bg' => 'var(--navy-900)',
+            'topbar_color' => '#ffffff',
+            'topbar_links' => [
+                ['label' => 'مشاهده شرایط', 'url' => '/pricing', 'icon' => ''],
+            ],
+
+            // برند و لوگو
             'brand_name' => 'صنوبر نت',
             'logo_text' => 'صنوبر نت',
             'logo_tagline' => 'نرم‌افزار مدیریت کسب‌وکار',
-            'logo_tagline_enabled' => true,
-            'logo_url' => '/',
-            'home_url' => '/',
-            'logo_badge_symbol' => '◆',
-            'logo_text_color' => 'var(--navy-900)',
             'logo_tagline_color' => 'var(--turquoise-700)',
-            'logo_font_family' => 'Lalezar, Vazirmatn, sans-serif',
-            'logo_font_size' => 25,
+            'logo_url' => '/',
+            'logo_badge_symbol' => '◆',
+
+            // منبع منو و مگامنو
             'menu_source' => 'custom_links',
+            'menu_align' => 'center',
             'selected_menu_id' => 'primary',
             'selected_page_ids' => [],
             'nav_links' => self::navLinks(),
-            'mega_menu_enabled' => true,
-            'mega_menu_width' => 'container',
-            'mega_menu_columns' => 4,
-            'mega_footer_enabled' => true,
-            'mega_footer_items' => [
-                ['label' => 'میزبانی داخل ایران', 'icon' => 'server'],
-                ['label' => 'پشتیبان‌گیری روزانه', 'icon' => 'shield-check'],
-            ],
-            'mega_footer_cta_text' => 'درخواست دموی اختصاصی',
-            'mega_footer_cta_url' => '/demo',
-            'search_enabled' => false,
+
+            // اکشن‌ها (قرارداد واقعی: show_search / show_cart / cta* / cta2*)
+            'show_search' => true,
+            'search_mode' => 'icon',
             'search_placeholder' => 'جستجو در محصولات…',
-            'cart_enabled' => false,
+            'show_cart' => false,
             'cta2_text' => 'ورود',
             'cta2_url' => '/login',
             'cta2_style' => 'outline',
             'cta2_icon' => 'arrow-left-on-rectangle',
             'cta_text' => 'شروع رایگان',
             'cta_url' => '/signup',
-            'cta_style' => 'solid',
-            'cta_bg' => 'var(--turquoise-700)',
-            'cta_text_color' => '#ffffff',
-            'sticky' => true,
-            'bg_color' => 'rgba(255, 255, 255, 0.93)',
+            'cta_style' => 'primary',
+            'cta_color_start' => '#166a74',
+            'cta_color_end' => '#238390',
+
+            // رنگ‌های منو (قرارداد واقعی: menu_color*)
+            'bg_color' => '#ffffff',
             'text_color' => '#263751',
-            'link_color' => '#263751',
-            'link_hover_color' => 'var(--turquoise-700)',
-            'link_hover_bg' => 'var(--surface-soft)',
-            'active_link_color' => 'var(--turquoise-700)',
-            'border_color' => 'color-mix(in srgb, var(--turquoise-700) 16%, transparent)',
-            'border_width' => 1,
-            'shadow' => 'medium',
-            'shadow_color' => 'var(--mega-shadow)',
-            'header_height' => 78,
-            'container_width' => 1240,
-            'padding_x' => 24,
-            'padding_y' => 0,
-            'gap' => 24,
-            'radius' => 11,
-            'font_family' => 'Vazirmatn, sans-serif',
-            'font_size' => 14,
-            'font_weight' => 700,
-            'blur_enabled' => true,
-            'blur_amount' => 16,
-            'accent_bar_enabled' => true,
-            'accent_bar_colors' => ['var(--turquoise-600)', 'var(--orange-500)', 'var(--navy-800)'],
-            'mobile_breakpoint' => 768,
-            'mobile_menu_enabled' => true,
-            'mobile_menu_style' => 'drawer',
-            'mobile_drawer_side' => 'right',
-            'mobile_drawer_scrollable' => true,
-            'mobile_accordion_submenu' => true,
-            'mobile_show_cta' => true,
-            'mobile_hide_announcement_link' => true,
+            'menu_color' => '#263751',
+            'menu_color_hover' => 'var(--turquoise-700)',
+            'menu_color_active' => 'var(--turquoise-700)',
+            'menu_bg_hover' => 'var(--surface-soft)',
+            'menu_item_radius' => 11,
+
+            // استیکی و موبایل
+            'sticky' => true,
+            'backdrop_blur' => 16,
+            'burger_breakpoint' => 'mobile',
+            'drawer_style' => 'popover',
+            'drawer_side' => 'end',
+
+            // رنگ‌های اختصاصی دارایی برای گروه رنگ‌ها در تب استایل
             'custom_css_vars' => self::cssVars(),
         ];
     }
 
     public static function blocks(): array
     {
-        return [[
-            'id' => 'hdr_sanobar_net',
-            'type' => 'nav_header',
-            'props' => self::props(),
-        ]];
+        return [
+            [
+                'id' => 'sanobar-net-header-block',
+                'type' => 'nav_header',
+                'settings' => self::props(),
+            ],
+        ];
     }
 }

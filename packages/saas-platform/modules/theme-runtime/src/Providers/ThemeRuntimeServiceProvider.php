@@ -51,6 +51,12 @@ class ThemeRuntimeServiceProvider extends ServiceProvider
         return __DIR__ . '/../../resources/css/vazirmatn-font-faces.css';
     }
 
+    /** Local Lalezar @font-face rules (brand display font), same seam as Vazirmatn. */
+    public static function lalezarFontFacesPath(): string
+    {
+        return __DIR__ . '/../../resources/css/lalezar-font-faces.css';
+    }
+
     /** Phase 0.5 (ADR-064) — the Canvas colour control's shared value model. */
     public static function canvasColorPath(): string
     {
