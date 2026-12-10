@@ -1,4 +1,4 @@
-{{-- Phase 6.1-B — the ONE include every host Canvas editor page needs.
+﻿{{-- Phase 6.1-B â€” the ONE include every host Canvas editor page needs.
      Hosts previously had to remember a fragile include ORDER:
 
          theme-runtime::canvas.runtime        (protocol bridge, required first)
@@ -21,15 +21,15 @@
      disturbing any existing pair.
 
      Contract (do not reorder without bumping both):
-       0. capabilities — host feature flags (window.CanvasCapabilities);
+       0. capabilities â€” host feature flags (window.CanvasCapabilities);
                        both hosts render the same partials and gate UI on it.
-       1. runtime   — version-gated ThemeCanvasRuntime protocol bridge.
-       2. block-sdk — version-gated ThemeBlockSDK (requires 1; defines no
+       1. runtime   â€” version-gated ThemeCanvasRuntime protocol bridge.
+       2. block-sdk â€” version-gated ThemeBlockSDK (requires 1; defines no
                       blocks on its own, so pure preview surfaces are safe).
-       3. identity  — version-gated CanvasIdentity contract; nothing below
+       3. identity  â€” version-gated CanvasIdentity contract; nothing below
                       it may run without window.CanvasIdentity.version === 1.
        4. host structural services partial (structural services hard-depend
-          on the identity contract — fail-fast instead of a null deref).
+          on the identity contract â€” fail-fast instead of a null deref).
        5. interaction runtime (interaction widgets render as sanitized
           data-tb-interaction intention attributes; this is the listener).
 
@@ -50,14 +50,14 @@
 (function () {
     'use strict';
 
-    // Fail-fast version gate — a missing or mismatched contract must never
+    // Fail-fast version gate â€” a missing or mismatched contract must never
     // be silently ignored (silent drift is how "works on my machine" editor
     // bugs ship): platform and customer MUST run the same contract.
     var v = window.CanvasIdentity && window.CanvasIdentity.version;
     if (v !== 1) {
         throw 'CanvasIdentity contract is required (found ' +
             (v === undefined ? 'no version' : 'version ' + v) +
-            ' — refresh the theme-runtime package)';
+            ' â€” refresh the theme-runtime package)';
     }
     if (!window.ThemeCanvasRuntime || window.ThemeCanvasRuntime.version !== 1) {
         throw 'ThemeCanvasRuntime contract is required before structural services';
@@ -82,3 +82,7 @@
     }
 @endphp
 <script data-tb-block-asset="site_header">{!! $siteHeaderScript !!}</script>
+
+
+
+
