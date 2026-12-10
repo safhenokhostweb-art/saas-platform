@@ -45,6 +45,11 @@ class ThemeRuntimeServiceProvider extends ServiceProvider
         return __DIR__ . '/../../resources/css/theme-runtime-header.css';
     }
 
+    public static function cssSanobarHeaderPath(): string
+    {
+        return __DIR__ . '/../../resources/css/sanobar-net-header.css';
+    }
+
     /** Phase 0.4 (ADR-063) — the local Vazirmatn @font-face rules, same seam. */
     public static function fontFacesPath(): string
     {

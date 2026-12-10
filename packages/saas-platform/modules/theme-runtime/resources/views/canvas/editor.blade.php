@@ -77,6 +77,7 @@ window.CANVAS_TREE_LIMITS = @json($canvasTreeLimits);
 @include('theme-runtime::canvas.icons')
 @include('theme-runtime::canvas.tab-strip')
 @include('theme-runtime::canvas.inspect')
+@includeIf('theme-runtime::canvas.inspector-focus')
 @include('theme-runtime::canvas.editor-bootstrap', ['canvasStructuralServices' => ['theme-runtime::canvas.structural-services']])
 @include('theme-runtime::canvas.section-library')
 @if(!empty($hostScriptsPartial))
