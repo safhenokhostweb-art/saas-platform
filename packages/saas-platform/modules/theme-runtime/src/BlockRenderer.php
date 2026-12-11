@@ -4982,6 +4982,9 @@ class BlockRenderer
 
     public function renderNavHeader(array $props, string $inner, string $id): string
     {
+        if (SanobarNetHeaderRenderer::supports($props)) {
+            return SanobarNetHeaderRenderer::render($props);
+        }
         $siteEntitlements = $this->siteAssetEntitlements();
         $props = HeaderSkinPolicy::sanitizeProps($props, $siteEntitlements);
         $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
