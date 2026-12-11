@@ -712,6 +712,60 @@ final class SharedHeaderSchema
             ]);
         }
 
+        if ($skin === 'header-sanobar-net' || $skin === 'sanobar-net' || $skin === 'header_sanobar_net') {
+            return array_merge($base, [
+                '_preset_slug' => 'header-sanobar-net',
+                'header_skin' => 'header-sanobar-net',
+                'use_mega_shell' => true,
+                'topbar_enable' => true,
+                'topbar_badge' => 'پیشنهاد ویژه',
+                'topbar_text' => 'تا پایان آذر: ۲ ماه رایگان روی تمام پلن‌های سالانه + استقرار رایگان برای تیم‌های بالای ۲۰ نفر',
+                'topbar_end_text' => 'مشاهده پلن‌ها',
+                'topbar_end_url' => '/pricing',
+                'logo_text' => 'صنوبر نت',
+                'logo_tagline' => 'سامانه مدیریت کسب‌وکار',
+                'cta_text' => 'شروع رایگان',
+                'cta_url' => '/register',
+                'cta2_text' => 'ورود',
+                'cta2_url' => '/login',
+                'nav_links' => [
+                    [
+                        'label' => 'محصولات و راهکارها',
+                        'url' => '#',
+                        'mega_title' => 'محصولات و راهکارها',
+                        'mega_subtitle' => 'ابزارهای اصلی سامانه و راهکارهای تخصصی کسب‌وکار',
+                        'mega_columns' => [
+                            [
+                                'title' => 'محصولات',
+                                'subtitle' => 'ابزارهای اصلی سامانه',
+                                'items' => [
+                                    ['title' => 'مدیریت مشتریان (CRM)', 'desc' => 'پیگیری سرنخ، فروش و پشتیبانی در یک‌جا', 'url' => '/crm'],
+                                    ['title' => 'فاکتور و حسابداری', 'desc' => 'صدور فاکتور رسمی، سامانه مودیان و گزارش مالی', 'url' => '/accounting', 'badge' => 'جدید'],
+                                    ['title' => 'انبار و موجودی', 'desc' => 'چند انباره، بارکد، هشدار کسری کالا', 'url' => '/inventory'],
+                                    ['title' => 'حضور و غیاب و حقوق', 'desc' => 'شیفت‌بندی، مرخصی، فیش حقوقی خودکار', 'url' => '/hr'],
+                                    ['title' => 'اتوماسیون فرایند', 'desc' => 'گردش کار بدون کدنویسی، یادآوری و تأییدیه', 'url' => '/automation'],
+                                ],
+                            ],
+                            [
+                                'title' => 'راهکارها',
+                                'subtitle' => 'بر اساس نوع کسب‌وکار شما',
+                                'items' => [
+                                    ['title' => 'فروشگاه‌ها و خرده‌فروشی', 'desc' => 'صندوق، باشگاه مشتریان، اتصال به سایت', 'url' => '/solutions/retail'],
+                                    ['title' => 'شرکت‌های خدماتی', 'desc' => 'قرارداد، تیکت پشتیبانی، قراردادهای دوره‌ای', 'url' => '/solutions/services'],
+                                    ['title' => 'تولیدی و صنعتی', 'desc' => 'سفارش تولید، BOM، بهای تمام‌شده', 'url' => '/solutions/manufacturing'],
+                                    ['title' => 'مطب و کلینیک', 'desc' => 'نوبت‌دهی آنلاین، پرونده بیمار، پیامک یادآوری', 'url' => '/solutions/clinic'],
+                                    ['title' => 'آژانس‌ها و استارتاپ‌ها', 'desc' => 'مدیریت پروژه، تایم‌شیت، صورت‌حساب مشتری', 'url' => '/solutions/agencies'],
+                                ],
+                            ],
+                        ],
+                    ],
+                    ['label' => 'مشتریان', 'url' => '/customers'],
+                    ['label' => 'قیمت‌گذاری', 'url' => '/pricing'],
+                    ['label' => 'وبلاگ', 'url' => '/blog'],
+                    ['label' => 'تماس با ما', 'url' => '/contact'],
+                ],
+            ]);
+        }
         // nav_header default
         return array_merge($base, [
             'bg_color' => '#ffffff',

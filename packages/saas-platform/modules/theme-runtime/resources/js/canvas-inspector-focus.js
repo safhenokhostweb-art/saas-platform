@@ -32,6 +32,29 @@
     return v.replace(/["\\\]\[]/g, '\\$&');
   }
 
+  function activateTabForControl(el) {
+    if (!el || typeof el.closest !== "function") return;
+    var panel = el.closest("[role=\"tabpanel\"],[data-inspector-panel],[data-tab-panel],[data-panel]");
+    if (!panel) return;
+    var isHidden = panel.hidden || panel.getAttribute("aria-hidden") === "true" ||
+      (root.getComputedStyle && root.getComputedStyle(panel).display === "none");
+    if (!isHidden) return;
+    var tabId = panel.id || panel.getAttribute("data-tab-panel") || panel.getAttribute("data-inspector-panel") || "";
+    var tabBtn = null;
+    if (tabId) {
+      tabBtn = document.querySelector("[role=\"tab\"][aria-controls=\"" + esc(tabId) + "\"]," +
+        "[data-inspector-tab=\"" + esc(tabId) + "\"]," +
+        "[data-tab-target=\"" + esc(tabId) + "\"]");
+    }
+    if (!tabBtn) {
+      var panelKey = panel.getAttribute("data-panel") || "";
+      if (panelKey) {
+        tabBtn = document.querySelector("[data-inspector-tab=\"" + esc(panelKey) + "\"]," +
+          "[data-tab=\"" + esc(panelKey) + "\"]");
+      }
+    }
+    if (tabBtn && typeof tabBtn.click === "function") tabBtn.click();
+  }
   function focusCtrl(info) {
     if (!info) return;
     var qSel = [];
@@ -45,6 +68,7 @@
       try { el = document.querySelector(qSel[i]); } catch (e) { el = null; }
     }
     if (!el) return;
+    activateTabForControl(el);
 
     if (el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     el.classList.add('tb-inspector-flash');

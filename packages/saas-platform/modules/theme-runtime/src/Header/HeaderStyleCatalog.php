@@ -184,7 +184,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'title' => 'هدر صنوبر نت',
                 'kind' => self::KIND_STYLE_PACK,
                 'render_skin' => 'default',
-                'grant' => 'header:header-sanobar-net',
+                'grant' => null,
                 'preset_slug' => 'header-sanobar-net',
                 'scope' => self::SCOPE_GENERAL,
                 'selectable' => true,
