@@ -148,6 +148,17 @@ final class HeaderSkinPolicy
         if (in_array($skin, self::SANOBAR_SKINS, true)) {
             return 'header-sanobar-net';
         }
+        // Preset-authored Sanobar blocks carry `header_skin=default` plus
+        // `_preset_slug=header-sanobar-net`. The slug is an explicit
+        // Sanobar signal and the skin is free (catalog grant is null), so
+        // resolving it here can never bypass another skin's grant: a
+        // glass/curved slug still goes through its own grant check below.
+        foreach (['_preset_slug', 'preset_slug'] as $slugKey) {
+            $slug = $props[$slugKey] ?? '';
+            if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::SANOBAR_SKINS, true)) {
+                return 'header-sanobar-net';
+            }
+        }
         if (in_array($skin, self::GLASS_SKINS, true)) {
             return self::isGlassNimbus($props, $site) ? 'glass_nimbus' : 'default';
         }
@@ -183,6 +194,12 @@ final class HeaderSkinPolicy
                 unset($props[$key]);
             }
         }
+        // Skin-scoped isolation, mirroring glass/curved above: the Sanobar
+        // blur control only exists on the Sanobar skin, so a base/glass/
+        // curved header must never inherit a stray authored value.
+        if ($effectiveSkin !== 'header-sanobar-net') {
+            unset($props['sanobar_blur']);
+        }
 
         // Style packs are base-rendered, but their selected key must survive
         // so the inspector keeps showing the purchased pack and a later edit
@@ -195,6 +212,15 @@ final class HeaderSkinPolicy
             $props['header_skin'] = $styleKey;
         } else {
             $props['header_skin'] = $effectiveSkin;
+        }
+
+        // Canonical Sanobar identity: any spelling (skin alias or preset
+        // slug) settles on the one skin+slug pair, so the editor, the
+        // SaaS preview and the customer render all agree on which header
+        // this is. The skin is free; no grant is consulted or bypassed.
+        if ($props['header_skin'] === 'header-sanobar-net') {
+            $props['_preset_slug'] = 'header-sanobar-net';
+            unset($props['preset_slug']);
         }
 
         return $props;

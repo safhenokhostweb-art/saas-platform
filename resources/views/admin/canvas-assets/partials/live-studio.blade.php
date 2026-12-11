@@ -277,14 +277,10 @@
     // ADR-091: the exact visual/feature defaults of every catalog style, per
     // target. The studio used to switch only `header_skin`/`_preset_slug`, so
     // a newly chosen skin kept the old header's colors until a manual reset.
-    var STYLE_DEFAULTS = @json([
-        'top_header' => collect(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styles())
-            ->mapWithKeys(fn ($style, $key) => [$key => \SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::defaultPropsForTarget((string) $key, 'top_header')])
-            ->all(),
-        'mobile_bottom_bar' => collect(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styles())
-            ->mapWithKeys(fn ($style, $key) => [$key => \SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::defaultPropsForTarget((string) $key, 'mobile_bottom_bar')])
-            ->all(),
-    ]);
+    // Computed by HeaderStyleCatalog::styleDefaultsByTarget() — never build
+    // collections/closures inside a Blade directive again: the compiler
+    // miscounts nested brackets and the whole page dies with a 500.
+    var STYLE_DEFAULTS = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styleDefaultsByTarget());
     var SITES = @json($grantSites ?? []);
     var GRANTS = @json($siteGrantsByAsset ?? []);
     var ROUTES = {

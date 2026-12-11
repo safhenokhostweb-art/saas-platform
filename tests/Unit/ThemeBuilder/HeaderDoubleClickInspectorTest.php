@@ -27,9 +27,14 @@ class HeaderDoubleClickInspectorTest extends TestCase
         $this->assertStringContainsString('focusInspectorTarget(targetKey, preserveCurrentTab = true, explicitTargets = {})', $editor);
         $this->assertStringContainsString('let explicit = explicitTargets[currentTab] || null;', $editor);
         $this->assertStringContainsString('this.styleSection[styleSectionMap[targetField]] = true;', $editor);
-        $this->assertStringContainsString('this.$nextTick(() => {', $editor);
-        $this->assertStringContainsString('[data-inspector-field="${targetField}"]', $editor);
-        $this->assertStringContainsString('[data-inspector-group="${targetField}"]', $editor);
+        // The owning tab is activated first (only its controls exist in the
+        // DOM), then the control is located by field/group hooks and focused
+        // after Vue renders the switched tab.
+        $this->assertStringContainsString('this.activateTabForControl(targetField);', $editor);
+        $this->assertStringContainsString('findInspectorControl(field) {', $editor);
+        $this->assertStringContainsString('[data-inspector-field="${field}"]', $editor);
+        $this->assertStringContainsString('[data-inspector-group="${field}"]', $editor);
+        $this->assertStringContainsString('this.$nextTick(() => this.focusInspectorControl(targetField, altField));', $editor);
         $this->assertStringContainsString("fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });", $editor);
         $this->assertStringContainsString("fieldEl.querySelector('input, select, textarea, button')", $editor);
         $this->assertStringContainsString('input.focus()', $editor);

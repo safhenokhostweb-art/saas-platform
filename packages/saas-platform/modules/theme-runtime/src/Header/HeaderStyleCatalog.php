@@ -136,10 +136,13 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             // Sanobar Net is a complete, free header skin (not a style pack):
             // it has its own renderer/markup and its own visual defaults, and
             // it must stay selectable for every site without a grant.
+            // Grant stays `null` on purpose: the free skin must never become
+            // a back door around the glass/curved/modern grants of the base
+            // header, and those entries keep their own `grant` untouched.
             'header-sanobar-net' => [
                 'key' => 'header-sanobar-net',
                 'asset_slug' => 'header-sanobar-net',
-                'title' => 'هدر سانوبار نت',
+                'title' => 'هدر صنوبر نت',
                 'kind' => self::KIND_SKIN,
                 'render_skin' => 'sanobar_net',
                 'grant' => null,
@@ -147,10 +150,16 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'scope' => self::SCOPE_GENERAL,
                 'selectable' => true,
                 'deprecated' => false,
+                // Applying this skin means adopting the complete Sanobar
+                // look (palette + feature toggles), exactly like the Live
+                // Studio apply. Content keys stay protected either way.
+                'apply_mode' => 'overwrite',
+                'extra_prefixes' => ['mega_', 'logo_', 'topbar_', 'cta_', 'sn_'],
                 // Feature/capability toggles live on the Content tab (no
                 // `panel`), so they need to be named explicitly for a style
                 // application to switch them on with the skin.
                 'extra_keys' => [
+                    'use_mega_shell',
                     'topbar_enable',
                     'show_search',
                     'show_cart',
@@ -295,7 +304,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
     public static function normalizeStyleKey(array $props): string
     {
         $raw = $props['header_skin'] ?? '';
-        $raw = is_scalar($raw) ? trim((string) $raw) : '';
+        $raw = is_scalar($raw) ? strtolower(trim((string) $raw)) : '';
         $aliases = [
             'header_glass_nimbus' => 'glass_nimbus',
             'header_modern_v1' => 'modern',
@@ -311,23 +320,70 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             'sanobar-net' => 'header-sanobar-net',
             'header_sanobar_net' => 'header-sanobar-net',
         ];
-        if (isset($aliases[$raw])) {
-            return $aliases[$raw];
-        }
-        if ($raw !== '' && isset(self::styles()[$raw])) {
-            return $raw;
+        $resolved = $aliases[$raw] ?? $raw;
+        // A specific skin always wins. `default` (or empty) is not specific:
+        // preset-authored blocks historically carry `header_skin=default`
+        // plus `_preset_slug=<their slug>`, so the slug must get its say
+        // before we settle on the base skin. Grant enforcement does NOT
+        // live here — HeaderSkinPolicy still downgrades a gated skin whose
+        // grant is missing; this method only names the intended style.
+        if ($resolved !== '' && $resolved !== 'default' && isset(self::styles()[$resolved])) {
+            return $resolved;
         }
 
-        $preset = $props['_preset_slug'] ?? '';
-        $preset = is_scalar($preset) ? trim((string) $preset) : '';
-        if ($preset !== '') {
+        foreach (['_preset_slug', 'preset_slug'] as $slugKey) {
+            $preset = $props[$slugKey] ?? '';
+            $preset = is_scalar($preset) ? trim((string) $preset) : '';
+            if ($preset === '') {
+                continue;
+            }
+            if (isset($aliases[strtolower($preset)])) {
+                return $aliases[strtolower($preset)];
+            }
             $key = self::keyForAssetSlug($preset);
             if ($key !== null) {
                 return $key;
             }
         }
 
-        return 'default';
+        return isset(self::styles()[$resolved]) ? $resolved : 'default';
+    }
+
+    /**
+     * How a style application should treat the style's own defaults:
+     * `overwrite` adopts the complete look, `fill` only fills gaps.
+     * Style packs overwrite their slice; skins fill — except a complete
+     * free skin such as Sanobar Net, which opts into `overwrite` via its
+     * catalog entry. Gated skins keep the historical `fill` semantics.
+     */
+    public static function applyMode(string $key): string
+    {
+        $mode = self::styles()[$key]['apply_mode'] ?? null;
+        if ($mode === 'overwrite' || $mode === 'fill') {
+            return $mode;
+        }
+
+        return self::isStylePack($key) ? 'overwrite' : 'fill';
+    }
+
+    /**
+     * Per-target defaults of every catalog style, for editors that embed
+     * them as JSON (Live Studio). Kept here — not in Blade — so no Blade
+     * directive ever wraps a closure/array literal again.
+     *
+     * @return array<string, array<string, array<string, mixed>>>
+     */
+    public static function styleDefaultsByTarget(): array
+    {
+        $out = [];
+        foreach ([self::TARGET_TOP_HEADER, self::TARGET_MOBILE_BOTTOM_BAR] as $target) {
+            $out[$target] = [];
+            foreach (array_keys(self::styles()) as $key) {
+                $out[$target][(string) $key] = self::defaultPropsForTarget((string) $key, $target);
+            }
+        }
+
+        return $out;
     }
 
     /**

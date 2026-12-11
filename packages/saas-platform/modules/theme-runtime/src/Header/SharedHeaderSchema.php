@@ -723,9 +723,20 @@ final class SharedHeaderSchema
         }
 
         if (in_array($skin, ['header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar'], true)) {
+            // The unified Sanobar Net header on the canonical base
+            // (`nav_header` + `header_skin=header-sanobar-net`): concrete
+            // palette, complete factory content (brand, topbar, mega-menu
+            // navigation, actions) and the skin's CSS/design tokens. This
+            // is the single factory source both hosts render from — the
+            // SaaS preset asset delegates here so Live Studio, Canvas and
+            // the customer site can never drift apart. Content keys below
+            // are factory defaults for a NEW header only; HeaderStyleCatalog
+            // still protects them when a style is applied to an existing
+            // customer-authored header.
             return array_merge($base, [
                 '_preset_slug' => 'header-sanobar-net',
                 'header_skin' => 'header-sanobar-net',
+                'use_mega_shell' => true,
                 // Surface palette (tokens in sanobar-net-header.css).
                 'bg_color' => '#FFFDF8',
                 'text_color' => '#10213F',
@@ -733,30 +744,41 @@ final class SharedHeaderSchema
                 'topbar_bg' => '#10213F',
                 'topbar_color' => '#FFFDF8',
                 'topbar_badge' => 'پیشنهاد ویژه',
-                'topbar_text' => 'ارسال رایگان برای سفارش‌های بالای ۵۰۰ هزار تومان',
-                'topbar_end_text' => 'تعرفه‌ها',
+                'topbar_text' => 'پیشنهاد ویژه: دو ماه استفاده رایگان با خرید اشتراک سالانه',
+                'topbar_end_text' => 'مشاهده شرایط ←',
                 'topbar_end_url' => '/pricing',
+                'topbar_links' => [
+                    ['label' => 'مشاهده شرایط', 'url' => '/pricing', 'icon' => ''],
+                ],
+                'logo_text' => 'صنوبر نت',
+                'logo_tagline' => 'نرم‌افزار مدیریت کسب‌وکار',
+                'logo_tagline_color' => '#166a74',
+                'menu_source' => 'custom_links',
+                'menu_align' => 'center',
+                'nav_links' => self::sanobarNavLinks(),
+                'custom_css_vars' => self::sanobarCssVars(),
                 'menu_color' => '#263751',
                 'menu_color_hover' => '#166a74',
                 'menu_color_active' => '#166a74',
                 'menu_bg_hover' => 'rgba(22, 106, 116, 0.08)',
-                'logo_tagline' => 'همراه کسب‌وکار شما',
-                'logo_tagline_color' => '#166a74',
                 'cta_style' => 'gradient',
                 'cta_color_start' => '#173052',
                 'cta_color_end' => '#166a74',
-                'cta_text' => 'مشاوره رایگان',
-                'cta_url' => '/contact',
+                'cta_text' => 'شروع رایگان',
+                'cta_url' => '/signup',
+                'ctaUrl' => '/signup',
+                'ctaLabel' => 'شروع رایگان',
                 'cta2_text' => 'ورود',
                 'cta2_url' => '/login',
+                'cta2_style' => 'outline',
                 'show_search' => true,
                 'show_cart' => true,
                 'show_account' => true,
                 'show_login_btn' => true,
                 'search_mode' => 'icon',
+                'search_placeholder' => 'جستجو در محصولات…',
                 'pointer' => 'pill',
                 'menu_item_radius' => 11,
-                'menu_align' => 'end',
                 'backdrop_blur' => 16,
                 'sanobar_blur' => 16,
                 'sticky' => true,
@@ -825,6 +847,103 @@ final class SharedHeaderSchema
         }
 
         return array_replace($full, self::defaultProps($skin));
+    }
+
+    /**
+     * Sanobar Net design tokens (`custom_css_vars` rows: name/value/is_color).
+     * The single source both the package renderer and the SaaS preset asset
+     * read, so the design tokens can never drift between hosts.
+     *
+     * @return list<array{name: string, value: string, is_color: bool}>
+     */
+    public static function sanobarCssVars(): array
+    {
+        return [
+            ['name' => '--navy-900', 'value' => '#10213f', 'is_color' => true],
+            ['name' => '--navy-800', 'value' => '#1b3157', 'is_color' => true],
+            ['name' => '--turquoise-700', 'value' => '#166a74', 'is_color' => true],
+            ['name' => '--turquoise-600', 'value' => '#3f9aa2', 'is_color' => true],
+            ['name' => '--turquoise-400', 'value' => '#65b3b2', 'is_color' => true],
+            ['name' => '--orange-600', 'value' => '#e55f12', 'is_color' => true],
+            ['name' => '--orange-500', 'value' => '#f2761a', 'is_color' => true],
+            ['name' => '--orange-400', 'value' => '#f79b43', 'is_color' => true],
+            ['name' => '--surface-soft', 'value' => 'color-mix(in srgb, var(--turquoise-400) 14%, #ffffff)', 'is_color' => true],
+            ['name' => '--surface-card', 'value' => '#fffdf8', 'is_color' => true],
+            ['name' => '--header-ring', 'value' => 'oklch(62% 0.07 205 / 0.18)', 'is_color' => true],
+            ['name' => '--mega-shadow', 'value' => 'rgba(12, 25, 49, 0.09)', 'is_color' => true],
+        ];
+    }
+
+    /**
+     * Sanobar Net factory navigation: one mega-menu link (four columns)
+     * plus the plain links, in the exact shape SanobarNetHeaderRenderer
+     * and the base header repeater both consume (label/url/icon/description).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function sanobarNavLinks(): array
+    {
+        return [
+            [
+                'label' => 'محصولات و راهکارها',
+                'url' => '#',
+                'icon' => 'squares-2x2',
+                'has_mega' => true,
+                'mega_title' => 'راهکار مناسب کسب‌وکار خود را پیدا کنید',
+                'mega_subtitle' => 'همه ابزارهای فروش، مالی، عملیات و منابع انسانی در یک سامانه',
+                'mega_columns' => [
+                    [
+                        'title' => 'محصولات',
+                        'icon' => 'box',
+                        'description' => 'ابزارهای یکپارچه برای مدیریت روزانه',
+                        'items' => [
+                            ['label' => 'مدیریت مشتریان', 'url' => '/products/crm', 'icon' => 'users', 'description' => 'پیگیری سرنخ، فرصت و قرارداد', 'badge' => 'محبوب'],
+                            ['label' => 'حسابداری و مالی', 'url' => '/products/accounting', 'icon' => 'calculator', 'description' => 'دفاتر، اسناد و صورت‌های مالی', 'badge' => ''],
+                            ['label' => 'فروش و فاکتور', 'url' => '/products/sales', 'icon' => 'receipt', 'description' => 'پیش‌فاکتور، فاکتور و وصول', 'badge' => ''],
+                            ['label' => 'انبار و موجودی', 'url' => '/products/inventory', 'icon' => 'archive-box', 'description' => 'کاردکس، شمارش و انتقال', 'badge' => ''],
+                        ],
+                    ],
+                    [
+                        'title' => 'راهکارهای صنعتی',
+                        'icon' => 'building-office',
+                        'description' => 'بسته‌های آماده بر اساس نوع کسب‌وکار',
+                        'items' => [
+                            ['label' => 'تولیدی و صنعتی', 'url' => '/solutions/manufacturing', 'icon' => 'cog', 'description' => 'BOM، سفارش کار و بهای تمام‌شده', 'badge' => ''],
+                            ['label' => 'خرده‌فروشی', 'url' => '/solutions/retail', 'icon' => 'shopping-bag', 'description' => 'صندوق فروش و باشگاه مشتریان', 'badge' => ''],
+                            ['label' => 'پخش و توزیع', 'url' => '/solutions/distribution', 'icon' => 'truck', 'description' => 'ویزیتور، مسیر فروش و تسویه', 'badge' => 'جدید'],
+                            ['label' => 'شرکت‌های خدماتی', 'url' => '/solutions/services', 'icon' => 'briefcase', 'description' => 'قرارداد، پروژه و صورت‌وضعیت', 'badge' => ''],
+                        ],
+                    ],
+                    [
+                        'title' => 'عملیات و منابع انسانی',
+                        'icon' => 'identification',
+                        'description' => 'از حضور و غیاب تا گزارش مدیریتی',
+                        'items' => [
+                            ['label' => 'حضور و غیاب', 'url' => '/products/attendance', 'icon' => 'clock', 'description' => 'شیفت، مرخصی و ماموریت', 'badge' => ''],
+                            ['label' => 'حقوق و دستمزد', 'url' => '/products/payroll', 'icon' => 'banknotes', 'description' => 'فیش حقوقی و لیست بیمه', 'badge' => ''],
+                            ['label' => 'مدیریت وظایف', 'url' => '/products/tasks', 'icon' => 'clipboard-check', 'description' => 'کارتابل، وظیفه و یادآور', 'badge' => ''],
+                            ['label' => 'گزارش‌های مدیریتی', 'url' => '/products/reports', 'icon' => 'chart-bar', 'description' => 'داشبورد زنده و خروجی اکسل', 'badge' => ''],
+                        ],
+                    ],
+                    [
+                        'title' => 'منابع و پشتیبانی',
+                        'icon' => 'lifebuoy',
+                        'description' => 'آموزش، مستندات و تیم پشتیبانی',
+                        'items' => [
+                            ['label' => 'راهنمای شروع', 'url' => '/docs', 'icon' => 'book-open', 'description' => 'راه‌اندازی در کمتر از یک روز', 'badge' => ''],
+                            ['label' => 'آموزش ویدیویی', 'url' => '/academy', 'icon' => 'play-circle', 'description' => 'دوره‌های کوتاه کاربردی', 'badge' => ''],
+                            ['label' => 'مجله صنوبر', 'url' => '/blog', 'icon' => 'newspaper', 'description' => 'تجربه‌های مدیریت کسب‌وکار', 'badge' => ''],
+                            ['label' => 'پشتیبانی', 'url' => '/support', 'icon' => 'chat-bubble-left-right', 'description' => 'پاسخ‌گویی در ساعات کاری', 'badge' => ''],
+                        ],
+                    ],
+                ],
+            ],
+            ['label' => 'امکانات', 'url' => '/features', 'icon' => 'sparkles', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'مشتریان', 'url' => '/customers', 'icon' => 'user-group', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'قیمت‌گذاری', 'url' => '/pricing', 'icon' => 'tag', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'مجله', 'url' => '/blog', 'icon' => 'book-open', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'تماس با ما', 'url' => '/contact', 'icon' => 'phone', 'has_mega' => false, 'mega_columns' => []],
+        ];
     }
 
     /**

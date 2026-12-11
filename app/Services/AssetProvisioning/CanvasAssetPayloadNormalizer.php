@@ -391,6 +391,12 @@ class CanvasAssetPayloadNormalizer
 
             $props = $block['props'] ?? null;
 
+            if (! is_array($props) && is_array($block['settings'] ?? null)) {
+                // Legacy preset shape (`settings` instead of `props`): the
+                // authored values are the settings bag, never a nested key.
+                $props = $block['settings'];
+            }
+
             if (! is_array($props)) {
                 // A block without props may itself be the props bag.
                 $props = array_filter($block, fn ($key) => is_string($key) && ! in_array($key, ['id', 'type', 'block_type', 'skin'], true), ARRAY_FILTER_USE_KEY);
@@ -417,21 +423,39 @@ class CanvasAssetPayloadNormalizer
 
             // ADR-091: Guarantee 100% of the canonical family base schema props
             // are preserved on normalized assets while preserving explicit overrides.
-            $baseDefaults = $this->fullDefaultsForKind($kind, (string) ($props['header_skin'] ?? 'default'));
+            // Resolve the skin from the full props (skin spelling OR preset
+            // slug) first, so a preset-authored Sanobar block saved with
+            // `header_skin=default` still receives the complete Sanobar
+            // defaults instead of the plain base header's.
+            $canonicalSkin = $kind === 'header'
+                ? HeaderStyleCatalog::normalizeStyleKey($props)
+                : (string) ($props['header_skin'] ?? 'default');
+            $baseDefaults = $this->fullDefaultsForKind($kind, $canonicalSkin);
             unset($baseDefaults['_preset_slug']);
             $props = array_replace($baseDefaults, $props);
+            if ($kind === 'header') {
+                $props['header_skin'] = $canonicalSkin;
+            }
 
             if ($kind === 'header') {
-                // ADR-091: keep the skin's own preset slug. The import
-                // `preset_key` is a *family* slug and used to overwrite the
-                // selected skin's slug, so the editor lost `header-sanobar-net`
-                // even though `header_skin` had been accepted.
-                $derivedKey = HeaderStyleCatalog::normalizeStyleKey($props);
-                $derived = $derivedKey !== 'default' ? HeaderStyleCatalog::find($derivedKey) : null;
-                if (is_array($derived) && ! empty($derived['preset_slug'])) {
-                    $props['_preset_slug'] = (string) $derived['preset_slug'];
-                } elseif (empty($props['_preset_slug']) && $presetSlug !== '') {
+                // ADR-091: two different identities to keep straight.
+                // 1) An explicit target slug (the asset being created by
+                //    this intake) is THAT asset's identity and always wins:
+                //    a custom glass preset must keep its own slug so the
+                //    preset-grant transitivity in HeaderSkinPolicy can
+                //    unlock it for its buyers.
+                // 2) Without a target slug, a payload's selected skin
+                //    derives its catalog preset slug — this is what keeps
+                //    `header-sanobar-net` from being lost when a Sanobar
+                //    payload arrives with only `header_skin` set.
+                if ($presetSlug !== '') {
                     $props['_preset_slug'] = $presetSlug;
+                } else {
+                    $derivedKey = HeaderStyleCatalog::normalizeStyleKey($props);
+                    $derived = $derivedKey !== 'default' ? HeaderStyleCatalog::find($derivedKey) : null;
+                    if (is_array($derived) && ! empty($derived['preset_slug'])) {
+                        $props['_preset_slug'] = (string) $derived['preset_slug'];
+                    }
                 }
             } elseif ($presetSlug !== '') {
                 $props['_preset_slug'] = $presetSlug;

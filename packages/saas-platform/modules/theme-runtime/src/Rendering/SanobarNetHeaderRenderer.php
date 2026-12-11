@@ -29,17 +29,19 @@ final class SanobarNetHeaderRenderer
 
     public static function supports(array $props): bool
     {
-        $slug = (string) ($props['_preset_slug'] ?? $props['preset_slug'] ?? '');
-        if ($slug === self::SLUG) {
-            return true;
+        // Only an explicit Sanobar signal selects this renderer, from
+        // either identity field and in any historical spelling. The former
+        // `use_mega_shell` check hijacked unrelated headers that merely
+        // contained a mega menu, so the flag alone never selects it; the
+        // canonical defaults always write skin + slug together.
+        foreach (['_preset_slug', 'preset_slug', 'header_skin'] as $key) {
+            $value = $props[$key] ?? '';
+            if (is_scalar($value) && in_array(strtolower(trim((string) $value)), self::SKIN_ALIASES, true)) {
+                return true;
+            }
         }
 
-        $skin = $props['header_skin'] ?? '';
-
-        // Only an explicit Sanobar signal selects this renderer. The former
-        // `use_mega_shell` check hijacked unrelated headers that merely
-        // contained a mega menu.
-        return is_scalar($skin) && in_array(trim((string) $skin), self::SKIN_ALIASES, true);
+        return false;
     }
 
     public static function render(array $props, array $context = [], bool $editor = false): string
@@ -291,7 +293,7 @@ final class SanobarNetHeaderRenderer
                     . '<span class="sn-price__top"><strong>'
                     . self::text((string) ($card['title'] ?? '')) . '</strong>'
                     . '<em>' . self::text((string) ($card['price'] ?? ($card['badge'] ?? ''))) . '</em>'
-                    . '</span><small>' . self::text((string) ($card['description'] ?? '')) . '</small></a>';
+                    . '</span><small>' . self::text((string) ($card['description'] ?? ($card['desc'] ?? ''))) . '</small></a>';
             }
             $h .= '</div>';
         }
@@ -301,7 +303,7 @@ final class SanobarNetHeaderRenderer
             $h .= '<div class="sn-links">';
             foreach ($items as $item) {
                 $badge = trim((string) ($item['badge'] ?? ''));
-                $desc2 = (string) ($item['description'] ?? '');
+                $desc2 = (string) ($item['description'] ?? ($item['desc'] ?? ''));
 
                 $h .= '<a class="sn-link" href="'
                     . self::attr(self::url((string) ($item['url'] ?? '#'))) . '">'
