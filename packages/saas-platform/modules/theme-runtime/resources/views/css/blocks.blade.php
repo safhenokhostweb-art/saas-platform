@@ -8,3 +8,4 @@
      <style> held, so both host partials ship it without a change. --}}
 {!! file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssBlocksPath()) !!}
 {!! file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssHeaderPath()) !!}
+{!! file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssSanobarHeaderPath()) !!}

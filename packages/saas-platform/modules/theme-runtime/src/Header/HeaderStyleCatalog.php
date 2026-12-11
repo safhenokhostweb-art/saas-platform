@@ -178,6 +178,20 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'deprecated' => false,
                 'extra_prefixes' => ['mega_', 'logo_', 'action_', 'focus_', 'sticky_', 'scrolled_', 'menu_', 'topbar_', 'cta_'],
             ],
+                        'header-sanobar-net' => [
+                'key' => 'header-sanobar-net',
+                'asset_slug' => 'header-sanobar-net',
+                'title' => 'هدر صنوبر نت',
+                'kind' => self::KIND_STYLE_PACK,
+                'render_skin' => 'default',
+                'grant' => 'header:header-sanobar-net',
+                'preset_slug' => 'header-sanobar-net',
+                'scope' => self::SCOPE_GENERAL,
+                'selectable' => true,
+                'deprecated' => false,
+                'extra_prefixes' => ['mega_', 'logo_', 'topbar_', 'cta_', 'sn_'],
+                'extra_keys' => ['use_mega_shell', 'topbar_badge', 'topbar_end_url'],
+            ],
             'safhe-header' => [
                 'key' => 'safhe-header',
                 'asset_slug' => 'safhe-header',
@@ -259,6 +273,8 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             'header_curved' => 'curved',
             'header-curved' => 'curved',
             'header-default' => 'default',
+            'sanobar-net' => 'header-sanobar-net',
+            'header_sanobar_net' => 'header-sanobar-net',
         ];
         if (isset($aliases[$raw])) {
             return $aliases[$raw];

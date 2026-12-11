@@ -139,6 +139,9 @@ final class HeaderSkinPolicy
         if (in_array($skin, self::CURVED_SKINS, true)) {
             return self::isCurved($props, $site) ? 'curved' : 'default';
         }
+        if (in_array($skin, ['header-sanobar-net', 'sanobar-net', 'header_sanobar_net'], true)) {
+            return 'header-sanobar-net';
+        }
         if (in_array($skin, self::MODERN_SKINS, true)) {
             return 'modern';
         }

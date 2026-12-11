@@ -6,6 +6,7 @@ use Illuminate\Support\Str;
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver;
 use SaaSPlatform\ThemeRuntime\Header\HeaderSkinPolicy;
+use SaaSPlatform\ThemeRuntime\Rendering\SanobarNetHeaderRenderer;
 use SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider;
 use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
 use SaaSPlatform\ThemeRuntime\Support\JalaliDate;
