@@ -195,6 +195,11 @@ final class SharedHeaderSchema
             'cta_margin_bottom'  => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی پایین', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
             'cta_margin_start'   => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی ابتدای سطر (راست)', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
             'cta_margin_end'     => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بیرونی انتهای سطر (چپ)', 'default' => '', 'min' => 0, 'max' => 60, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            // Sanobar Net only: the CTA's own transition, independent of the
+            // header-wide transition_duration/easing the base header shares.
+            // Changing it must never move any other element.
+            'cta_transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن دکمه CTA (میلی‌ثانیه)', 'default' => 250, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['header_skin' => 'header-sanobar-net', 'cta_text!' => '']],
+            'cta_transition_easing'   => ['type' => 'select', 'label' => 'نوع حرکت دکمه CTA', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['header_skin' => 'header-sanobar-net', 'cta_text!' => '']],
 
             'cta2_text'          => ['type' => 'string', 'label' => 'متن دکمه ثانویه (مانند ورود)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها'],
             'secondary_label'    => ['type' => 'string', 'label' => 'متن لینک ثانویه', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
@@ -369,6 +374,14 @@ final class SharedHeaderSchema
             // required grant) out of this free skin while still driving the
             // same --sn-blur token.
             'sanobar_blur'        => ['type' => 'range', 'unit' => 'px', 'label' => 'شدت محوشدگی پس‌زمینه هدر سانوبار', 'default' => 16, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر سانوبار', 'condition' => ['header_skin' => 'header-sanobar-net']],
+            // Shipped Font Awesome-free stacks: Vazirmatn (body, weights
+            // 400-800 vendored in both hosts) and Lalezar (brand display).
+            // `system` is the operating-system stack, always available.
+            'sanobar_brand_font'  => ['type' => 'select', 'label' => 'فونت نام برند (سانوبار)', 'options' => ['lalezar' => 'لاله‌زار (نمایشی برند)', 'vazirmatn' => 'وزیرمتن', 'system' => 'فونت سیستم'], 'default' => 'lalezar', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر سانوبار', 'condition' => ['header_skin' => 'header-sanobar-net']],
+            'sanobar_body_font'   => ['type' => 'select', 'label' => 'فونت متن هدر (سانوبار)', 'options' => ['vazirmatn' => 'وزیرمتن', 'lalezar' => 'لاله‌زار', 'system' => 'فونت سیستم'], 'default' => 'vazirmatn', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر سانوبار', 'condition' => ['header_skin' => 'header-sanobar-net']],
+            // Sanobar Net: independent header-wide transition (not tied to sticky)
+            'sanobar_transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن کل هدر (میلی‌ثانیه)', 'default' => 250, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر سانوبار', 'condition' => ['header_skin' => 'header-sanobar-net']],
+            'sanobar_transition_easing'   => ['type' => 'select', 'label' => 'نوع حرکت ترانزیشن هدر', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر سانوبار', 'condition' => ['header_skin' => 'header-sanobar-net']],
 
             // ─── Curved Skin Scoped Properties (ADR-091) ─────────────────────────────
             'curved_capsule_bg'           => ['type' => 'color', 'label' => 'رنگ پس‌زمینه بال‌های کپسولی اصلی', 'default' => '#FFFFFF', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
@@ -410,6 +423,12 @@ final class SharedHeaderSchema
             'cta_glow_color'      => ['type' => 'color', 'label' => 'رنگ افکت نورانی CTA', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['cta_glow_enabled' => true]],
             'phone_glow_enabled'  => ['type' => 'boolean', 'label' => 'افکت نورانی شماره تلفن', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'phone_glow_color'    => ['type' => 'color', 'label' => 'رنگ افکت نورانی تلفن', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['phone_glow_enabled' => true]],
+            // Sanobar Net only: the phone number's own surface + transition,
+            // fully independent from the CTA controls above.
+            'phone_color'             => ['type' => 'color', 'label' => 'رنگ شماره تماس', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['header_skin' => 'header-sanobar-net', 'phone!' => '']],
+            'phone_hover_color'       => ['type' => 'color', 'label' => 'رنگ شماره تماس در هاور', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['header_skin' => 'header-sanobar-net', 'phone!' => '']],
+            'phone_transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن شماره تماس (میلی‌ثانیه)', 'default' => 250, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['header_skin' => 'header-sanobar-net', 'phone!' => '']],
+            'phone_transition_easing'   => ['type' => 'select', 'label' => 'نوع حرکت شماره تماس', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['header_skin' => 'header-sanobar-net', 'phone!' => '']],
 
             // Style: Mobile Menu Dimensions & Styling (ADR-082)
             'mobile_drawer_width' => ['type' => 'range', 'unit' => 'px', 'label' => 'عرض کشوی منوی موبایل', 'default' => 320, 'min' => 240, 'max' => 600, 'step' => 10, 'panel' => 'style', 'group' => 'استایل منوی موبایل'],
@@ -775,6 +794,19 @@ final class SharedHeaderSchema
                 'show_cart' => true,
                 'show_account' => true,
                 'show_login_btn' => true,
+                'show_social_topbar' => true,
+                'show_social_main' => false,
+                'social_links' => [
+                    ['network' => 'instagram', 'url' => 'https://instagram.com/example', 'label' => 'اینستاگرام'],
+                    ['network' => 'telegram', 'url' => 'https://t.me/example', 'label' => 'تلگرام'],
+                    ['network' => 'whatsapp', 'url' => 'https://wa.me/example', 'label' => 'واتس‌اپ'],
+                ],
+                'sanobar_brand_font' => 'lalezar',
+                'sanobar_body_font' => 'vazirmatn',
+                'cta_transition_duration' => 250,
+                'cta_transition_easing' => 'ease-in-out',
+                'phone_transition_duration' => 250,
+                'phone_transition_easing' => 'ease-in-out',
                 'search_mode' => 'icon',
                 'search_placeholder' => 'جستجو در محصولات…',
                 'pointer' => 'pill',
@@ -826,10 +858,10 @@ final class SharedHeaderSchema
                 continue;
             }
             // Skin-scoped controls are only part of that skin's base defaults.
-            // Without this, a base/default header would inherit sanobar_blur.
-            if (($field['condition']['header_skin'] ?? null) === 'header-sanobar-net'
-                && $resolvedSkin !== 'header-sanobar-net'
-            ) {
+            // Without this, a base/default header would inherit sanobar_blur
+            // (or another skin's scoped controls) from the full schema sweep.
+            $conditionSkin = $field['condition']['header_skin'] ?? null;
+            if (is_string($conditionSkin) && $conditionSkin !== '' && $resolvedSkin !== $conditionSkin) {
                 continue;
             }
             if (!empty($field['required_grant'])) {

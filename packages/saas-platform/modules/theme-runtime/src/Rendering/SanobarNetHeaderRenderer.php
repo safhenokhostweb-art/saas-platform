@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace SaaSPlatform\ThemeRuntime\Rendering;
 
+use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
+use SaaSPlatform\ThemeRuntime\Support\SocialNetworks;
+
 final class SanobarNetHeaderRenderer
 {
     public const SLUG = 'header-sanobar-net';
@@ -12,6 +15,13 @@ final class SanobarNetHeaderRenderer
 
     /** Editor rendering gets the canonical Inspector target contract. */
     private static bool $editor = false;
+
+    /** Host context (site endpoints, account url, block id) for this render. */
+    private static array $context = [];
+
+    private static int $formSeq = 0;
+
+    private static string $drawerId = 'sn-drawer';
 
     /** Every historical spelling that means "render Sanobar Net". */
     private const SKIN_ALIASES = [
@@ -25,6 +35,7 @@ final class SanobarNetHeaderRenderer
     public static function resetDocumentState(): void
     {
         self::$spriteEmitted = false;
+        self::$formSeq = 0;
     }
 
     public static function supports(array $props): bool
@@ -47,6 +58,10 @@ final class SanobarNetHeaderRenderer
     public static function render(array $props, array $context = [], bool $editor = false): string
     {
         self::$editor = $editor;
+        self::$context = $context;
+        self::$formSeq++;
+        $blockKey = preg_replace('/[^A-Za-z0-9_-]+/', '-', (string) ($context['block_id'] ?? 'header')) ?? 'header';
+        self::$drawerId = 'sn-drawer-' . trim($blockKey, '-') . '-' . self::$formSeq;
 
         $vars  = self::styleVars($props);
         $style = '';
@@ -90,6 +105,14 @@ final class SanobarNetHeaderRenderer
         return $attrs;
     }
 
+    private static function inspectorField(string $field): string
+    {
+        if (! self::$editor) {
+            return '';
+        }
+        return ' data-inspector-field="' . self::attr($field) . '"';
+    }
+
     private static function styleVars(array $props): array
     {
         $out = [];
@@ -120,6 +143,23 @@ final class SanobarNetHeaderRenderer
             'logo_tagline_color' => '--sn-tagline',
             'cta_color_start'    => '--sn-cta-start',
             'cta_color_end'      => '--sn-cta-end',
+            // The CTA's own surface (independent from every other element).
+            'cta_bg_color'       => '--sn-cta-bg',
+            'cta_text_color'     => '--sn-cta-text',
+            'cta_hover_bg_color' => '--sn-cta-hover-bg',
+            'cta_hover_text_color' => '--sn-cta-hover-text',
+            'cta_border_color'   => '--sn-cta-border',
+            // The phone number's own colors (independent from the CTA).
+            'phone_color'        => '--sn-phone-color',
+            'phone_hover_color'  => '--sn-phone-hover',
+            'phone_glow_color'   => '--sn-phone-glow',
+            // Action icon buttons share one ring unless overridden below.
+            'action_icon_bg'     => '--sn-action-bg',
+            'action_icon_border' => '--sn-action-border',
+            'action_icon_color'  => '--sn-action-color',
+            'burger_color'       => '--sn-burger-color',
+            'drawer_bg'          => '--sn-drawer-bg',
+            'drawer_text'        => '--sn-drawer-text',
         ];
 
         foreach ($map as $prop => $token) {
@@ -135,8 +175,128 @@ final class SanobarNetHeaderRenderer
         if (isset($props['menu_item_radius']) && is_numeric($props['menu_item_radius'])) {
             $out['--sn-menu-radius'] = ((int) $props['menu_item_radius']) . 'px';
         }
+        if (isset($props['cta_border_width']) && is_numeric($props['cta_border_width'])) {
+            $out['--sn-cta-border-w'] = ((int) $props['cta_border_width']) . 'px';
+        }
+        if (isset($props['cta_radius']) && is_numeric($props['cta_radius'])) {
+            $out['--sn-cta-radius'] = ((int) $props['cta_radius']) . 'px';
+        }
+        foreach (['cta_padding_x' => '--sn-cta-pad-x', 'cta_padding_y' => '--sn-cta-pad-y',
+            'cta_margin_top' => '--sn-cta-mt', 'cta_margin_bottom' => '--sn-cta-mb',
+            'cta_margin_start' => '--sn-cta-ms', 'cta_margin_end' => '--sn-cta-me'] as $prop => $token) {
+            if (isset($props[$prop]) && is_numeric($props[$prop])) {
+                $out[$token] = ((int) $props[$prop]) . 'px';
+            }
+        }
+        if (isset($props['cta_font_size']) && is_numeric($props['cta_font_size'])) {
+            $out['--sn-cta-size'] = ((int) $props['cta_font_size']) . 'px';
+        }
+        if (isset($props['action_icon_radius']) && is_numeric($props['action_icon_radius'])) {
+            $out['--sn-action-radius'] = ((int) $props['action_icon_radius']) . 'px';
+        }
+        if (isset($props['social_icon_size']) && is_numeric($props['social_icon_size'])) {
+            $out['--sn-social-size'] = ((int) $props['social_icon_size']) . 'px';
+        }
+        if (isset($props['burger_size']) && is_numeric($props['burger_size'])) {
+            $out['--sn-burger-size'] = ((int) $props['burger_size']) . 'px';
+        }
+        if (isset($props['drawer_width']) && is_numeric($props['drawer_width'])) {
+            $out['--sn-drawer-w'] = ((int) $props['drawer_width']) . 'px';
+        }
+
+        // Fonts: brand/body stacks are separate variables so a text edit can
+        // never change typography — only these two fields can.
+        $out['--sn-font-brand'] = self::fontStack((string) ($props['sanobar_brand_font'] ?? 'lalezar'), '"Lalezar","Vazirmatn",Tahoma,sans-serif');
+        $out['--sn-font-body'] = self::fontStack((string) ($props['sanobar_body_font'] ?? 'vazirmatn'), '"Vazirmatn",Tahoma,sans-serif');
+
+        // Menu typography (the shared `menu_typography` object): size/weight/
+        // leading/tracking/family token, consumed only by the nav links.
+        $typo = is_array($props['menu_typography'] ?? null) ? $props['menu_typography'] : [];
+        if ($typo !== []) {
+            if (isset($typo['size']) && is_numeric($typo['size'])) {
+                $out['--sn-menu-size'] = ((int) $typo['size']) . 'px';
+            }
+            if (isset($typo['weight']) && is_numeric($typo['weight'])) {
+                $out['--sn-menu-weight'] = (string) (int) $typo['weight'];
+            }
+            if (isset($typo['lineHeight']) && is_numeric($typo['lineHeight'])) {
+                $out['--sn-menu-lh'] = (string) (float) $typo['lineHeight'];
+            }
+            if (isset($typo['letterSpacing']) && is_numeric($typo['letterSpacing'])) {
+                $out['--sn-menu-ls'] = ((int) $typo['letterSpacing']) . 'px';
+            }
+            $token = (string) ($typo['fontToken'] ?? '');
+            if ($token === 'heading') {
+                $out['--sn-menu-font'] = 'var(--sn-font-brand)';
+            } elseif ($token === 'body') {
+                $out['--sn-menu-font'] = 'var(--sn-font-body)';
+            }
+        }
+
+        // Transitions: Sanobar-specific header-wide pair first, then generic
+        // sticky-scoped ones as fallback, plus independent CTA and phone
+        // pairs that fall back to the header-wide values only when unset.
+        $dur = self::durationMs($props['sanobar_transition_duration'] ?? $props['transition_duration'] ?? null);
+        $ease = self::easing((string) ($props['sanobar_transition_easing'] ?? $props['transition_easing'] ?? ''));
+        $out['--sn-trans-dur'] = $dur . 'ms';
+        $out['--sn-trans-ease'] = $ease;
+        $out['--sn-cta-trans-dur'] = (isset($props['cta_transition_duration']) && is_numeric($props['cta_transition_duration'])
+            ? self::durationMs($props['cta_transition_duration']) : $dur) . 'ms';
+        $out['--sn-cta-trans-ease'] = isset($props['cta_transition_easing']) && (string) $props['cta_transition_easing'] !== ''
+            ? self::easing((string) $props['cta_transition_easing']) : $ease;
+        $out['--sn-phone-trans-dur'] = (isset($props['phone_transition_duration']) && is_numeric($props['phone_transition_duration'])
+            ? self::durationMs($props['phone_transition_duration']) : $dur) . 'ms';
+        $out['--sn-phone-trans-ease'] = isset($props['phone_transition_easing']) && (string) $props['phone_transition_easing'] !== ''
+            ? self::easing((string) $props['phone_transition_easing']) : $ease;
 
         return $out;
+    }
+
+    private static function fontStack(string $value, string $fallback): string
+    {
+        return match (strtolower(trim($value))) {
+            'lalezar' => '"Lalezar","Vazirmatn",Tahoma,sans-serif',
+            'vazirmatn' => '"Vazirmatn",Tahoma,sans-serif',
+            'system' => 'Tahoma,sans-serif',
+            default => $fallback,
+        };
+    }
+
+    private static function durationMs(mixed $value): int
+    {
+        return is_numeric($value) ? max(0, min(2000, (int) $value)) : 250;
+    }
+
+    private static function easing(string $value): string
+    {
+        $value = trim($value);
+        if (in_array($value, ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear'], true)) {
+            return $value;
+        }
+        if (preg_match('/^cubic-bezier\(\s*[-\d.]+\s*(?:,\s*[-\d.]+\s*){3}\)$/', $value) === 1) {
+            return $value;
+        }
+
+        return 'ease-in-out';
+    }
+
+    /** Boolean prop with an explicit schema default when the key is absent. */
+    private static function flag(array $props, string $key, bool $default): bool
+    {
+        if (!array_key_exists($key, $props)) {
+            return $default;
+        }
+
+        return filter_var($props[$key], FILTER_VALIDATE_BOOLEAN);
+    }
+
+    private static function formId(string $variant): string
+    {
+        self::$formSeq++;
+        $block = (string) (self::$context['block_id'] ?? 'header');
+        $block = preg_replace('/[^A-Za-z0-9_-]+/', '-', $block) ?? 'header';
+
+        return 'sn-' . $variant . '-' . trim($block, '-') . '-' . self::$formSeq;
     }
 
     private static function topbar(array $props): string
@@ -149,24 +309,159 @@ final class SanobarNetHeaderRenderer
         $text  = trim((string) ($props['topbar_text'] ?? ''));
         $cta   = trim((string) ($props['topbar_end_text'] ?? ''));
         $url   = trim((string) ($props['topbar_end_url'] ?? ($props['topbar_url'] ?? '/pricing')));
+        $hideMobile = self::flag($props, 'topbar_hide_mobile', false) ? ' sn-topbar--hide-mobile' : '';
 
-        $h  = '<div class="sn-topbar" data-inspector-field="topbar_text"'
+        $h  = '<div class="sn-topbar' . $hideMobile . '"'
+            . self::inspectorField('topbar_text')
             . self::inspector('topbar', 'topbar_bg', 'topbar_hide_mobile')
             . '><div class="sn-topbar__inner">';
         if ($badge !== '') {
-            $h .= '<span class="sn-topbar__badge" data-inspector-field="topbar_badge">'
+            $h .= '<span class="sn-topbar__badge"' . self::inspectorField('topbar_badge') . '>'
                 . self::text($badge) . '</span>';
         }
         if ($text !== '') {
             $h .= '<span>' . self::text($text) . '</span>';
         }
+        foreach ((array) ($props['topbar_links'] ?? []) as $link) {
+            if (! is_array($link)) {
+                continue;
+            }
+            $label = trim((string) ($link['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $h .= '<a class="sn-topbar__link" href="' . self::attr(self::url((string) ($link['url'] ?? '#'))) . '"'
+                . self::inspectorField('topbar_links')
+                . self::inspector('topbar', 'topbar_bg', 'topbar_hide_mobile') . '>'
+                . self::text($label) . '</a>';
+        }
         if ($cta !== '') {
             $h .= '<a class="sn-topbar__link" href="' . self::attr(self::url($url)) . '"'
-                . ' data-inspector-field="topbar_end_text">'
+                . self::inspectorField('topbar_end_text') . '>'
                 . self::text($cta) . '</a>';
         }
 
+        $contacts = '';
+        $phone = trim((string) ($props['topbar_phone'] ?? ''));
+        if ($phone !== '') {
+            $contacts .= '<a class="sn-topbar__contact" href="' . self::attr(self::telHref($phone)) . '"'
+                . self::inspectorField('topbar_phone') . '>' . self::icon('phone', 'sn-icon') . '<span>' . self::text($phone) . '</span></a>';
+        }
+        $email = trim((string) ($props['topbar_email'] ?? ''));
+        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false) {
+            $contacts .= '<a class="sn-topbar__contact" href="mailto:' . self::attr($email) . '"'
+                . self::inspectorField('topbar_email') . '>' . self::icon('mail', 'sn-icon') . '<span>' . self::text($email) . '</span></a>';
+        }
+        $address = trim((string) ($props['topbar_address'] ?? ''));
+        if ($address !== '') {
+            $contacts .= '<span class="sn-topbar__contact"' . self::inspectorField('topbar_address') . '>'
+                . self::icon('map-pin', 'sn-icon') . '<span>' . self::text($address) . '</span></span>';
+        }
+        if ($contacts !== '') {
+            $h .= '<span class="sn-topbar__contacts">' . $contacts . '</span>';
+        }
+
+        $h .= self::socialHtml($props, 'topbar');
+
         return $h . '</div></div>';
+    }
+
+    /** Digits-only tel: href from an authored (possibly Persian) number. */
+    private static function telHref(string $phone): string
+    {
+        $latin = strtr($phone, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+        $digits = preg_replace('/[^0-9+]/', '', $latin) ?? '';
+
+        return $digits !== '' ? 'tel:' . $digits : '#';
+    }
+
+    /** @return list<array<string, mixed>> */
+    private static function socialLinks(array $props): array
+    {
+        $links = $props['social_links'] ?? [];
+
+        return is_array($links) ? array_values(array_filter($links, 'is_array')) : [];
+    }
+
+    /**
+     * The shared social visibility resolution (mirrors HeaderDataResolver):
+     * absent keys keep the pre-split legacy behaviour exactly.
+     */
+    private static function socialVisible(array $props, string $variant): bool
+    {
+        if ($variant === 'topbar') {
+            return array_key_exists('show_social_topbar', $props)
+                ? (bool) $props['show_social_topbar']
+                : (bool) ($props['topbar_social_links'] ?? true);
+        }
+        if (array_key_exists('show_social_main', $props)) {
+            return (bool) $props['show_social_main'];
+        }
+        if (array_key_exists('show_social_in_main_header', $props)) {
+            return (bool) $props['show_social_in_main_header'];
+        }
+        if (array_key_exists('header_social_display', $props)) {
+            return in_array((string) $props['header_social_display'], ['main_header', 'all'], true);
+        }
+
+        return true;
+    }
+
+    private static function socialHtml(array $props, string $variant): string
+    {
+        $links = self::socialLinks($props);
+        $visible = $variant === 'drawer'
+            ? self::flag($props, 'drawer_show_social', true)
+            : self::socialVisible($props, $variant);
+        if ($links === [] || ! $visible) {
+            return '';
+        }
+        $brand = ($props['social_style'] ?? '') === 'brand';
+        $field = $variant === 'topbar' ? 'show_social_topbar' : ($variant === 'drawer' ? 'drawer_show_social' : 'show_social_main');
+        $target = $variant === 'drawer' ? 'mobile' : ($variant === 'topbar' ? 'topbar' : 'social');
+        $items = '';
+        foreach ($links as $link) {
+            $url = trim((string) ($link['url'] ?? ''));
+            if ($url === '' || $url === '#') {
+                continue;
+            }
+            $network = (string) ($link['network'] ?? '');
+            if (! SocialNetworks::has($network)) {
+                $network = SocialNetworks::detect($url) ?? '';
+            }
+            $label = trim((string) ($link['label'] ?? ''));
+            $name = $label !== '' ? $label : ($network !== '' ? SocialNetworks::label($network) : '');
+            if ($name === '' && $network === '') {
+                continue;
+            }
+            $inner = $network !== '' ? SocialNetworks::svg($network) : self::text($name);
+            $external = $network === '' || SocialNetworks::opensExternally($network)
+                ? ' target="_blank" rel="noopener noreferrer"' : '';
+            $style = '';
+            $custom = trim((string) ($link['custom_color'] ?? ''));
+            if ($custom !== '') {
+                $style = ' style="--sn-social-custom:' . self::attr($custom) . '"';
+            } elseif ($brand && $network !== '' && SocialNetworks::brandColor($network) !== '') {
+                $style = ' style="--sn-social-custom:' . self::attr(SocialNetworks::brandColor($network)) . '"';
+            }
+            $items .= '<a class="sn-social__link' . ($network !== '' ? ' sn-social__link--' . self::attr($network) : '') . '" href="'
+                . self::attr(self::url($url)) . '"' . $external . $style
+                . ' aria-label="' . self::attr($name) . '" title="' . self::attr($name) . '"'
+                . self::inspectorField('social_links')
+                . self::inspector($target, 'social_icon_size', 'show_social_main') . '>'
+                . $inner . '</a>';
+        }
+        if ($items === '') {
+            return '';
+        }
+
+        return '<span class="sn-social sn-social--' . $variant . '"' . self::inspectorField($field)
+            . self::inspector($target, 'social_icon_size', 'show_social_main') . '>' . $items . '</span>';
     }
 
     private static function header(array $props): string
@@ -191,7 +486,7 @@ final class SanobarNetHeaderRenderer
         $href    = self::url((string) ($props['logo_url'] ?? '/'));
 
         $h  = '<a class="sn-brand" href="' . self::attr($href) . '"'
-            . ' data-inspector-field="logo_text"'
+            . self::inspectorField('logo_text')
             . self::inspector('logo', 'logo_height', 'sticky') . '>';
 
         if ($logo !== '') {
@@ -203,7 +498,7 @@ final class SanobarNetHeaderRenderer
 
         $h .= '<span class="sn-brand__name"><strong>' . self::text($name) . '</strong>';
         if ($tagline !== '') {
-            $h .= '<small data-inspector-field="logo_tagline">' . self::text($tagline) . '</small>';
+            $h .= '<small' . self::inspectorField('logo_tagline') . '>' . self::text($tagline) . '</small>';
         }
 
         return $h . '</span></a>';
@@ -216,7 +511,7 @@ final class SanobarNetHeaderRenderer
             return '';
         }
 
-        $h = '<nav class="sn-nav" aria-label="ناوبری اصلی" data-inspector-field="nav_links"'
+        $h = '<nav class="sn-nav" aria-label="ناوبری اصلی"' . self::inspectorField('nav_links')
            . self::inspector('menu', 'menu_typography', 'burger_breakpoint')
            . '><ul class="sn-nav__list">';
 
@@ -226,15 +521,22 @@ final class SanobarNetHeaderRenderer
             $columns = self::columns($link);
 
             if ($columns === []) {
+                $icon = trim((string) ($link['icon'] ?? ''));
                 $h .= '<li class="sn-nav__item"><a class="sn-nav__link" href="'
-                    . self::attr($url) . '">' . self::text($label) . '</a></li>';
+                    . self::attr($url) . '"'
+                    . self::inspectorField('nav_links')
+                    . self::inspector('menu', 'menu_typography', 'burger_breakpoint') . '>'
+                    . ($icon !== '' ? self::icon($icon, 'sn-icon sn-nav__icon') : '')
+                    . self::text($label) . '</a></li>';
                 continue;
             }
 
             $id = 'sn-mega-' . $i;
             $h .= '<li class="sn-nav__item sn-nav__item--mega" data-sn-mega-item>';
             $h .= '<button class="sn-nav__link sn-nav__trigger" type="button" aria-expanded="false"'
-                . ' aria-controls="' . self::attr($id) . '" data-sn-mega-trigger>'
+                . ' aria-controls="' . self::attr($id) . '" data-sn-mega-trigger'
+                . self::inspectorField('nav_links')
+                . self::inspector('menu', 'menu_typography', 'burger_breakpoint') . '>'
                 . self::text($label) . self::icon('chevron', 'sn-icon sn-chevron') . '</button>';
             $h .= '<div class="sn-mega" id="' . self::attr($id) . '">'
                 . self::megaShell($link, $columns) . '</div>';
@@ -306,7 +608,9 @@ final class SanobarNetHeaderRenderer
                 $desc2 = (string) ($item['description'] ?? ($item['desc'] ?? ''));
 
                 $h .= '<a class="sn-link" href="'
-                    . self::attr(self::url((string) ($item['url'] ?? '#'))) . '">'
+                    . self::attr(self::url((string) ($item['url'] ?? '#'))) . '"'
+                    . self::inspectorField('nav_links')
+                    . self::inspector('menu', 'menu_typography', 'burger_breakpoint') . '>'
                     . '<span class="sn-link__icon">'
                     . self::icon((string) ($item['icon'] ?? 'box'), 'sn-icon') . '</span>'
                     . '<span class="sn-link__copy"><strong>'
@@ -326,7 +630,9 @@ final class SanobarNetHeaderRenderer
         $more = (string) ($col['footer_text'] ?? '');
         if ($more !== '') {
             $h .= '<a class="sn-col__more" href="'
-                . self::attr(self::url((string) ($col['footer_url'] ?? '#'))) . '">'
+                . self::attr(self::url((string) ($col['footer_url'] ?? '#'))) . '"'
+                . self::inspectorField('nav_links')
+                . self::inspector('menu', 'menu_typography', 'burger_breakpoint') . '>'
                 . self::icon('arrow', 'sn-icon') . self::text($more) . '</a>';
         }
 
@@ -353,11 +659,153 @@ final class SanobarNetHeaderRenderer
         }
         if ($cta !== '') {
             $h .= '<a class="sn-btn sn-btn--orange sn-mega__action" href="'
-                . self::attr(self::url((string) ($link['mega_footer_cta_url'] ?? '#'))) . '">'
+                . self::attr(self::url((string) ($link['mega_footer_cta_url'] ?? '#'))) . '"'
+                . self::inspectorField('mega_footer_cta_text')
+                . self::inspector('cta', 'cta_style', 'sticky') . '>'
                 . self::text($cta) . self::icon('arrow', 'sn-icon') . '</a>';
         }
 
         return $h . '</div>';
+    }
+
+    /**
+     * The host search routes from context (same contract as the base
+     * header's searchForm): scope => [action, params, param]. Validated
+     * the same way; [] means the inert preview form.
+     *
+     * @return array{routes: array<string, array{action: string, params: array<string, string>, param: string}>, scope: string, param: string, attrs: string, hidden: string}
+     */
+    private static function searchContext(array $props): array
+    {
+        $scope = (string) ($props['search_scope'] ?? 'all');
+        $scope = in_array($scope, ['all', 'products', 'posts'], true) ? $scope : 'all';
+        $search = self::$context['site_endpoints']['search'] ?? null;
+        $routes = [];
+        foreach (['all', 'products', 'posts'] as $key) {
+            $route = is_array($search) ? ($search[$key] ?? null) : null;
+            $action = is_array($route) ? (string) ($route['action'] ?? '') : '';
+            if ($action === '' || preg_match('/^\s*(javascript|data|vbscript):/i', $action) === 1) {
+                continue;
+            }
+            $params = [];
+            foreach ((array) ($route['params'] ?? []) as $k => $v) {
+                if (is_string($k) && preg_match('/^[a-z_]{1,32}$/', $k) === 1 && is_scalar($v)) {
+                    $params[$k] = (string) $v;
+                }
+            }
+            $param = preg_match('/^[a-z_]{1,32}$/', (string) ($route['param'] ?? 'q')) === 1
+                ? (string) ($route['param'] ?? 'q') : 'q';
+            $routes[$key] = ['action' => $action, 'params' => $params, 'param' => $param];
+        }
+        if ($routes === []) {
+            return ['routes' => [], 'scope' => $scope, 'param' => 'q', 'attrs' => ' action="#" onsubmit="event.preventDefault();"', 'hidden' => ''];
+        }
+        if (! isset($routes[$scope])) {
+            $scope = isset($routes['all']) ? 'all' : (string) array_key_first($routes);
+        }
+        $primary = $routes[$scope];
+        $attrs = ' method="get" action="' . self::attr($primary['action']) . '"'
+            . ' data-tb-search="' . self::attr((string) json_encode($routes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . '"'
+            . ' data-tb-scope="' . self::attr($scope) . '"';
+        $hidden = '';
+        foreach ($primary['params'] as $k => $v) {
+            $hidden .= '<input type="hidden" name="' . self::attr($k) . '" value="' . self::attr($v) . '">';
+        }
+
+        return ['routes' => $routes, 'scope' => $scope, 'param' => $primary['param'], 'attrs' => $attrs, 'hidden' => $hidden];
+    }
+
+    private static function searchFormHtml(array $props, string $variant): string
+    {
+        $ctx = self::searchContext($props);
+        $placeholder = trim((string) ($props['search_placeholder'] ?? '')) ?: 'جستجو...';
+        $formId = self::formId('search');
+        $input = '<input id="' . self::attr($formId . '-input') . '" type="search" name="' . self::attr($ctx['param']) . '"'
+            . ' placeholder="' . self::attr($placeholder) . '" autocomplete="off" enterkeyhint="search">'
+            . $ctx['hidden'];
+
+        if ($variant === 'drawer') {
+            return '<form class="sn-drawer__search" role="search"' . $ctx['attrs']
+                . self::inspectorField('drawer_show_search')
+                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+                . $input
+                . '<button type="submit" aria-label="جستجو"'
+                . self::inspectorField('drawer_show_search')
+                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+                . self::icon('search', 'sn-icon') . '</button></form>';
+        }
+
+        $mode = ($props['search_mode'] ?? 'icon') === 'input' ? 'input' : 'icon';
+        if ($mode === 'input') {
+            return '<form id="' . self::attr($formId) . '" class="sn-search sn-search--inline" role="search"' . $ctx['attrs']
+                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+                . $input . '</form>';
+        }
+
+        // Icon mode: with host routes the button opens the shared search
+        // dialog (data-tb-search-open, site-forms.js); without them it
+        // toggles the local popover form below (delegated sn script).
+        $toggleAttrs = $ctx['routes'] !== []
+            ? ' aria-haspopup="dialog" data-tb-search-open="' . self::attr($formId) . '"'
+            : ' aria-expanded="false" aria-controls="' . self::attr($formId) . '" data-sn-search-open';
+
+        return '<span class="sn-search__wrap"' . self::inspectorField('show_search')
+            . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+            . '<button class="sn-iconbtn" type="button" aria-label="جستجو"' . $toggleAttrs
+            . self::inspectorField('show_search')
+            . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+            . self::icon('search', 'sn-icon') . '</button>'
+            . '<form id="' . self::attr($formId) . '" class="sn-search__form" role="search" hidden' . $ctx['attrs'] . '>'
+            . $input
+            . '<button type="submit" aria-label="جستجو"'
+            . self::inspectorField('show_search')
+            . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+            . self::icon('search', 'sn-icon') . '</button></form>'
+            . '</span>';
+    }
+
+    private static function cartHtml(array $props): string
+    {
+        $cart = self::$context['site_endpoints']['cart'] ?? null;
+        $valid = is_array($cart);
+        $urls = [];
+        if ($valid) {
+            foreach (['page', 'mini', 'add', 'remove'] as $key) {
+                $url = is_string($cart[$key] ?? null) ? trim($cart[$key]) : '';
+                if ($url === '' || preg_match('/^\s*(javascript|data|vbscript):/i', $url) === 1) {
+                    $valid = false;
+                    break;
+                }
+                $urls[$key] = $url;
+            }
+        }
+        $icon = self::icon('cart', 'sn-icon');
+        if (! $valid) {
+            return '<a class="sn-iconbtn" href="/cart" aria-label="سبد خرید"' . self::inspectorField('show_cart')
+                . self::inspector('cart', 'action_icon_bg', 'sticky') . '>' . $icon . '</a>';
+        }
+        $count = max(0, (int) ($cart['count'] ?? 0));
+        $badge = '<span class="sn-cart-badge" data-tb-cart-count' . ($count > 0 ? '' : ' hidden') . '>' . $count . '</span>';
+
+        return '<a href="' . self::attr($urls['page']) . '" class="sn-iconbtn sn-cart-trigger tb-cart-trigger" data-tb-cart-open'
+            . ' data-tb-cart="' . self::attr((string) json_encode($urls, JSON_UNESCAPED_SLASHES)) . '"'
+            . ' aria-haspopup="dialog" aria-label="سبد خرید"' . self::inspectorField('show_cart')
+            . self::inspector('cart', 'action_icon_bg', 'sticky') . '>'
+            . $icon . $badge . '</a>';
+    }
+
+    private static function phoneHtml(array $props): string
+    {
+        $phone = trim((string) ($props['phone'] ?? ''));
+        if ($phone === '') {
+            return '';
+        }
+        $glow = self::flag($props, 'phone_glow_enabled', false) || trim((string) ($props['phone_glow_color'] ?? '')) !== '';
+
+        return '<a class="sn-phone' . ($glow ? ' sn-phone--glow' : '') . '" href="' . self::attr(self::telHref($phone)) . '"'
+            . self::inspectorField('phone')
+            . self::inspector('phone', 'phone_color', 'phone_glow_enabled') . '>'
+            . self::icon('phone', 'sn-icon') . '<span>' . self::text($phone) . '</span></a>';
     }
 
     private static function actions(array $props): string
@@ -365,80 +813,111 @@ final class SanobarNetHeaderRenderer
         $h = '<div class="sn-actions" data-inspector-group="actions">';
 
         if (! empty($props['show_search'])) {
-            $h .= '<button class="sn-iconbtn" type="button" aria-label="جستجو"'
-                . ' data-inspector-field="show_search"'
-                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-                . self::icon('search', 'sn-icon') . '</button>';
+            $h .= self::searchFormHtml($props, 'main');
         }
+        $h .= self::socialHtml($props, 'main');
+        $h .= self::phoneHtml($props);
         if (! empty($props['show_cart'])) {
-            $h .= '<a class="sn-iconbtn" href="/cart" aria-label="سبد خرید"'
-                . ' data-inspector-field="show_cart"'
-                . self::inspector('cart', 'action_icon_bg', 'sticky') . '>'
-                . self::icon('cart', 'sn-icon') . '</a>';
+            $h .= self::cartHtml($props);
         }
         if (! empty($props['show_account'])) {
-            $h .= '<a class="sn-iconbtn" href="/account" aria-label="حساب کاربری"'
-                . ' data-inspector-field="show_account"'
+            $accountUrl = self::url((string) (self::$context['account_url'] ?? '/account'));
+            $h .= '<a class="sn-iconbtn" href="' . self::attr($accountUrl) . '" aria-label="حساب کاربری"'
+                . self::inspectorField('show_account')
                 . self::inspector('account', 'action_icon_bg', 'sticky') . '>'
                 . self::icon('users', 'sn-icon') . '</a>';
         }
 
-        $cta2 = (string) ($props['cta2_text'] ?? '');
+        $cta2 = trim((string) ($props['cta2_text'] ?? ''));
+        if ($cta2 === '' && self::flag($props, 'show_login_btn', false)) {
+            $cta2 = 'ورود';
+        }
         if ($cta2 !== '') {
+            $cta2Icon = trim((string) ($props['cta2_icon'] ?? ''));
             $h .= '<a class="sn-btn sn-btn--outline" href="'
                 . self::attr(self::url((string) ($props['cta2_url'] ?? '#'))) . '"'
-                . ' data-inspector-field="cta2_text"'
+                . self::inspectorField('cta2_text')
                 . self::inspector('login', 'cta2_style', 'sticky') . '>'
-                . self::icon('login', 'sn-icon') . self::text($cta2) . '</a>';
+                . ($cta2Icon !== '' ? self::icon($cta2Icon, 'sn-icon') : self::icon('login', 'sn-icon'))
+                . self::text($cta2) . '</a>';
         }
 
-        $cta = (string) ($props['cta_text'] ?? '');
+        $cta = trim((string) ($props['cta_text'] ?? ($props['cta_label'] ?? '')));
+        if ($cta === '' && self::flag($props, 'show_register_btn', false)) {
+            $cta = 'ثبت‌نام';
+        }
         if ($cta !== '') {
+            $ctaIcon = trim((string) ($props['cta_icon'] ?? ''));
             $h .= '<a class="sn-btn sn-btn--primary" href="'
-                . self::attr(self::url((string) ($props['cta_url'] ?? '#'))) . '"'
-                . ' data-inspector-field="cta_text"'
+                . self::attr(self::url((string) ($props['cta_url'] ?? ($props['ctaUrl'] ?? '#')))) . '"'
+                . self::inspectorField('cta_text')
                 . self::inspector('cta', 'cta_style', 'sticky') . '>'
+                . ($ctaIcon !== '' ? self::icon($ctaIcon, 'sn-icon') : '')
                 . self::text($cta) . '</a>';
         }
 
-        $h .= '<button class="sn-burger" type="button" aria-label="باز کردن منو"'
-            . ' aria-expanded="false" aria-controls="sn-drawer" data-sn-drawer-open'
-            . self::inspector('burger', 'burger_color', 'burger_breakpoint') . '>'
-            . self::icon('menu', 'sn-icon') . '</button>';
+        $showBurger = (string) ($props['burger_breakpoint'] ?? 'tablet') !== 'never';
+        if ($showBurger) {
+            $h .= '<button class="sn-burger" type="button" aria-label="باز کردن منو"'
+                . ' aria-expanded="false" aria-controls="' . self::attr(self::$drawerId) . '" data-sn-drawer-open'
+                . self::inspector('burger', 'burger_color', 'burger_breakpoint') . '>'
+                . self::icon('menu', 'sn-icon') . '</button>';
+        }
 
         return $h . '</div>';
     }
 
     private static function drawer(array $props): string
     {
+        if ((string) ($props['burger_breakpoint'] ?? 'tablet') === 'never') {
+            return '';
+        }
         $links = self::links($props);
 
-        $h  = '<aside class="sn-drawer" id="sn-drawer" aria-hidden="true" aria-label="منوی موبایل">';
-        $h .= '<button class="sn-drawer__backdrop" type="button" aria-label="بستن منو" data-sn-drawer-close></button>';
+        $h  = '<aside class="sn-drawer" id="' . self::attr(self::$drawerId) . '" aria-hidden="true" aria-label="منوی موبایل">';
+        $h .= '<button class="sn-drawer__backdrop" type="button" aria-label="بستن منو" data-sn-drawer-close'
+            . self::inspectorField('drawer_style')
+            . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '></button>';
         $h .= '<div class="sn-drawer__panel" role="dialog" aria-modal="true"'
-            . ' data-inspector-field="drawer_style"'
+            . self::inspectorField('drawer_style')
             . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>';
         $h .= '<div class="sn-drawer__header">';
-        $h .= '<span class="sn-brand"><span class="sn-brand__mark" aria-hidden="true">'
-            . self::brandMark() . '</span><span class="sn-brand__name"><strong>'
-            . self::text((string) ($props['logo_text'] ?? '')) . '</strong></span></span>';
-        $h .= '<button class="sn-drawer__close" type="button" aria-label="بستن منو" data-sn-drawer-close>'
+        if (self::flag($props, 'drawer_show_logo', true)) {
+            $h .= '<span class="sn-brand"><span class="sn-brand__mark" aria-hidden="true">'
+                . self::brandMark() . '</span><span class="sn-brand__name"><strong>'
+                . self::text((string) ($props['logo_text'] ?? '')) . '</strong></span></span>';
+        }
+        $h .= '<button class="sn-drawer__close" type="button" aria-label="بستن منو" data-sn-drawer-close'
+            . self::inspectorField('drawer_style')
+            . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>'
             . self::icon('close', 'sn-icon') . '</button>';
-        $h .= '</div><nav class="sn-mobile" aria-label="ناوبری موبایل">';
+        $h .= '</div>';
+
+        if (! empty($props['show_search']) && self::flag($props, 'drawer_show_search', true)) {
+            $h .= self::searchFormHtml($props, 'drawer');
+        }
+
+        $h .= '<nav class="sn-mobile" aria-label="ناوبری موبایل">';
 
         foreach ($links as $link) {
             $label   = (string) ($link['label'] ?? '');
             $columns = self::columns($link);
 
             if ($columns === []) {
+                $icon = trim((string) ($link['icon'] ?? ''));
                 $h .= '<a class="sn-mobile__link" href="'
-                    . self::attr(self::url((string) ($link['url'] ?? '#'))) . '">'
+                    . self::attr(self::url((string) ($link['url'] ?? '#'))) . '"'
+                    . self::inspectorField('nav_links')
+                    . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>'
+                    . ($icon !== '' ? self::icon($icon, 'sn-icon') : '')
                     . self::text($label) . '</a>';
                 continue;
             }
 
             $h .= '<div class="sn-acc" data-sn-acc>';
-            $h .= '<button class="sn-acc__trigger" type="button" aria-expanded="false">'
+            $h .= '<button class="sn-acc__trigger" type="button" aria-expanded="false" data-sn-acc-trigger'
+                . self::inspectorField('nav_links')
+                . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>'
                 . self::text($label) . self::icon('chevron', 'sn-icon sn-chevron') . '</button>';
             $h .= '<div class="sn-acc__panel"><div class="sn-acc__inner">';
 
@@ -449,7 +928,9 @@ final class SanobarNetHeaderRenderer
                 if (is_array($items)) {
                     foreach ($items as $item) {
                         $h .= '<a class="sn-acc__link" href="'
-                            . self::attr(self::url((string) ($item['url'] ?? '#'))) . '">'
+                            . self::attr(self::url((string) ($item['url'] ?? '#'))) . '"'
+                            . self::inspectorField('nav_links')
+                            . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>'
                             . self::icon((string) ($item['icon'] ?? 'box'), 'sn-icon')
                             . self::text((string) ($item['label'] ?? ($item['title'] ?? ''))) . '</a>';
                     }
@@ -460,19 +941,53 @@ final class SanobarNetHeaderRenderer
             $h .= '</div></div></div>';
         }
 
-        $h .= '</nav><div class="sn-drawer__actions">';
-        if (($props['cta_text'] ?? '') !== '') {
-            $h .= '<a class="sn-btn sn-btn--primary" href="'
-                . self::attr(self::url((string) ($props['cta_url'] ?? '#'))) . '">'
-                . self::text((string) $props['cta_text']) . '</a>';
-        }
-        if (($props['cta2_text'] ?? '') !== '') {
-            $h .= '<a class="sn-btn sn-btn--outline" href="'
-                . self::attr(self::url((string) ($props['cta2_url'] ?? '#'))) . '">'
-                . self::text((string) $props['cta2_text']) . '</a>';
+        $h .= '</nav>';
+
+        $drawerSocial = self::socialHtml($props, 'drawer');
+        if ($drawerSocial !== '') {
+            $h .= '<div class="sn-drawer__social">' . $drawerSocial . '</div>';
         }
 
-        return $h . '</div></div></aside>';
+        if (self::flag($props, 'drawer_show_ctas', true)) {
+            $h .= '<div class="sn-drawer__actions">';
+            $cta = trim((string) ($props['cta_text'] ?? ($props['cta_label'] ?? '')));
+            if ($cta === '' && self::flag($props, 'show_register_btn', false)) {
+                $cta = 'ثبت‌نام';
+            }
+            if ($cta !== '') {
+                $h .= '<a class="sn-btn sn-btn--primary" href="'
+                    . self::attr(self::url((string) ($props['cta_url'] ?? ($props['ctaUrl'] ?? '#')))) . '"'
+                    . self::inspectorField('cta_text')
+                    . self::inspector('cta', 'cta_style', 'sticky') . '>'
+                    . self::text($cta) . '</a>';
+            }
+            $cta2 = trim((string) ($props['cta2_text'] ?? ''));
+            if ($cta2 === '' && self::flag($props, 'show_login_btn', false)) {
+                $cta2 = 'ورود';
+            }
+            if ($cta2 !== '') {
+                $h .= '<a class="sn-btn sn-btn--outline" href="'
+                    . self::attr(self::url((string) ($props['cta2_url'] ?? '#'))) . '"'
+                    . self::inspectorField('cta2_text')
+                    . self::inspector('login', 'cta2_style', 'sticky') . '>'
+                    . self::text($cta2) . '</a>';
+            }
+            $actionText = trim((string) ($props['drawer_action_text'] ?? ''));
+            if ($actionText !== '') {
+                $actionClass = (($props['drawer_action_style'] ?? 'primary') === 'outline')
+                    ? 'sn-btn sn-btn--outline' : 'sn-btn sn-btn--primary';
+                $actionIcon = trim((string) ($props['drawer_action_icon'] ?? ''));
+                $h .= '<a class="' . $actionClass . '" href="'
+                    . self::attr(self::url((string) ($props['drawer_action_url'] ?? '#'))) . '"'
+                    . self::inspectorField('drawer_action_text')
+                    . self::inspector('cta', 'cta_style', 'sticky') . '>'
+                    . ($actionIcon !== '' ? self::icon($actionIcon, 'sn-icon') : '')
+                    . self::text($actionText) . '</a>';
+            }
+            $h .= '</div>';
+        }
+
+        return $h . '</div></aside>';
     }
 
     private static function links(array $props): array
@@ -572,6 +1087,15 @@ final class SanobarNetHeaderRenderer
 
     private static function icon(string $name, string $class = 'sn-icon'): string
     {
+        // The package catalog is the one icon authority (legacy/fa/heroicon
+        // spellings included). The local sprite is only the fallback for
+        // Sanobar-specific marks the catalog does not carry, so a stored
+        // old key can never silently degrade to a wrong `check` glyph.
+        $catalog = IconLibrary::svg($name, null, $class);
+        if ($catalog !== '') {
+            return $catalog;
+        }
+
         $key = strtolower(trim($name));
         $key = preg_replace('/^(fas|far|fab|fa|heroicon(-[a-z]+)?)\s+fa-|^fa-|^i-/', '', $key) ?? $key;
         $key = self::ICON_ALIASES[$key] ?? $key;
@@ -629,33 +1153,90 @@ final class SanobarNetHeaderRenderer
 
     private static function behaviourScript(): string
     {
+        // Delegated (one document-level binding) on purpose: the canvas
+        // live update replaces this header's DOM node, and per-element
+        // bindings died with the old node — the mobile menu, mega menu and
+        // search popover all went dead after the first prop edit. Every
+        // handler below resolves its elements from the event target, so
+        // freshly replaced markup works without any re-bind step.
+        //
+        // The script tracks initialized roots via WeakMap so live updates
+        // (ThemeCanvasRuntime.replaceNode) re-initialize only the new header
+        // instance without adding duplicate document listeners.
         return <<<'HTML'
-<script>(function(){"use strict";if(window.__snHeaderBound)return;window.__snHeaderBound=!0;
-function all(s){return Array.prototype.slice.call(document.querySelectorAll(s));}
-all("[data-sn-mega-item]").forEach(function(item){var t=item.querySelector("[data-sn-mega-trigger]"),timer=null;
-if(!t)return;function set(o){item.classList.toggle("is-open",o);t.setAttribute("aria-expanded",String(o));}
-t.addEventListener("click",function(e){e.preventDefault();set(!item.classList.contains("is-open"));});
-item.addEventListener("mouseenter",function(){clearTimeout(timer);set(!0);});
-item.addEventListener("mouseleave",function(){clearTimeout(timer);timer=setTimeout(function(){set(!1);},140);});
-item.addEventListener("focusin",function(){clearTimeout(timer);set(!0);});
-item.addEventListener("focusout",function(e){if(!item.contains(e.relatedTarget))set(!1);});
-document.addEventListener("click",function(e){if(!item.contains(e.target))set(!1);});});
-var dr=document.getElementById("sn-drawer");
-function drawer(o){if(!dr)return;dr.classList.toggle("is-open",o);dr.setAttribute("aria-hidden",String(!o));
-document.body.classList.toggle("sn-locked",o);
-all("[data-sn-drawer-open]").forEach(function(b){b.setAttribute("aria-expanded",String(o));});}
-all("[data-sn-drawer-open]").forEach(function(b){b.addEventListener("click",function(){drawer(!0);});});
-all("[data-sn-drawer-close]").forEach(function(b){b.addEventListener("click",function(){drawer(!1);});});
-all("[data-sn-acc]").forEach(function(a){var t=a.querySelector(".sn-acc__trigger");if(!t)return;
-t.addEventListener("click",function(){var open=a.classList.contains("is-open");
-all("[data-sn-acc]").forEach(function(i){i.classList.remove("is-open");
-var it=i.querySelector(".sn-acc__trigger");if(it)it.setAttribute("aria-expanded","false");});
-if(!open){a.classList.add("is-open");t.setAttribute("aria-expanded","true");}});});
-document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;
-all("[data-sn-mega-item]").forEach(function(i){i.classList.remove("is-open");});drawer(!1);});
-var h=document.querySelector("[data-sn-header]");
-window.addEventListener("scroll",function(){if(h)h.classList.toggle("is-scrolled",window.scrollY>8);},{passive:!0});
-window.addEventListener("resize",function(){if(window.innerWidth>1160)drawer(!1);});})();</script>
+<script>(function(){"use strict";
+var initializedRoots=new WeakMap();
+function initRoot(root){
+  if(initializedRoots.has(root))return;
+  initializedRoots.set(root,true);
+  function all(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+  function closest(el,s){return el&&el.closest?el.closest(s):null;}
+  function rootOf(el){return closest(el,".sn-root")||document;}
+  function setMega(item,open){if(!item)return;item.classList.toggle("is-open",open);
+  var t=item.querySelector("[data-sn-mega-trigger]");if(t)t.setAttribute("aria-expanded",String(open));}
+  function closeMegas(scope){all("[data-sn-mega-item].is-open",scope).forEach(function(i){setMega(i,false);});}
+  function drawerOf(el){var r=rootOf(el),id=null,b=closest(el,"[data-sn-drawer-open]");
+  if(b)id=b.getAttribute("aria-controls");
+  return (id&&document.getElementById(id))||r.querySelector(".sn-drawer");}
+  function setDrawer(el,open){var dr=drawerOf(el);if(!dr)return;
+  dr.classList.toggle("is-open",open);dr.setAttribute("aria-hidden",String(!open));
+  document.body.classList.toggle("sn-locked",open);
+  all("[data-sn-drawer-open]",rootOf(dr)).forEach(function(b){b.setAttribute("aria-expanded",String(open));});}
+  function closeSearches(scope){all("[data-sn-search-open][aria-expanded='true']",scope).forEach(function(b){
+  b.setAttribute("aria-expanded","false");var f=document.getElementById(b.getAttribute("aria-controls")||"");if(f)f.hidden=true;});}
+  var megaTimer=null;
+  document.addEventListener("click",function(e){
+  var t;
+  if((t=closest(e.target,"[data-sn-mega-trigger]"))){e.preventDefault();var item=t.closest("[data-sn-mega-item]");
+  if(item){var was=item.classList.contains("is-open");closeMegas(rootOf(item));setMega(item,!was);}return;}
+  if((t=closest(e.target,"[data-sn-drawer-open]"))){e.preventDefault();setDrawer(t,true);return;}
+  if((t=closest(e.target,"[data-sn-drawer-close]"))){e.preventDefault();setDrawer(t,false);return;}
+  if((t=closest(e.target,"[data-sn-acc-trigger]"))){e.preventDefault();var acc=t.closest("[data-sn-acc]");if(!acc)return;
+  var openIt=!acc.classList.contains("is-open");
+  all("[data-sn-acc].is-open",rootOf(acc)).forEach(function(i){i.classList.remove("is-open");
+  var it=i.querySelector("[data-sn-acc-trigger]");if(it)it.setAttribute("aria-expanded","false");});
+  acc.classList.toggle("is-open",openIt);t.setAttribute("aria-expanded",String(openIt));return;}
+  if((t=closest(e.target,"[data-sn-search-open]"))){e.preventDefault();
+  var form=document.getElementById(t.getAttribute("aria-controls")||"");if(!form)return;
+  var willOpen=form.hidden;closeSearches(rootOf(t));form.hidden=!willOpen;
+  t.setAttribute("aria-expanded",String(willOpen));
+  if(willOpen){var inp=form.querySelector("input[type='search']");if(inp)inp.focus();}return;}
+  // Close drawer when clicking mobile nav links inside the drawer
+  if(closest(e.target,".sn-mobile__link")||closest(e.target,".sn-acc__link")){
+    all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});
+  }
+  if(!closest(e.target,".sn-drawer")){all(".sn-drawer.is-open").forEach(function(dr){dr.classList.remove("is-open");dr.setAttribute("aria-hidden","true");});document.body.classList.remove("sn-locked");}
+  if(!closest(e.target,".sn-search__wrap"))closeSearches(document);
+  var mi=closest(e.target,"[data-sn-mega-item]");if(mi&&!closest(e.target,"[data-sn-mega-trigger]")){/* links inside an open mega keep working on the public site */}else if(!mi){closeMegas(document);}
+  });
+  document.addEventListener("mouseover",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(!item)return;
+  clearTimeout(megaTimer);var r=rootOf(item);
+  all("[data-sn-mega-item].is-open",r).forEach(function(i){if(i!==item)setMega(i,false);});setMega(item,true);});
+  document.addEventListener("mouseout",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(!item)return;
+  if(e.relatedTarget&&item.contains(e.relatedTarget))return;
+  clearTimeout(megaTimer);megaTimer=setTimeout(function(){setMega(item,false);},140);});
+  document.addEventListener("focusin",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(item)setMega(item,true);});
+  document.addEventListener("focusout",function(e){var item=closest(e.target,"[data-sn-mega-item]");
+  if(item&&!(e.relatedTarget&&item.contains(e.relatedTarget)))setMega(item,false);});
+  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;
+  closeMegas(document);closeSearches(document);
+  all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});});
+  window.addEventListener("scroll",function(){all("[data-sn-header]").forEach(function(h){h.classList.toggle("is-scrolled",window.scrollY>8);});},{passive:true});
+  window.addEventListener("resize",function(){if(window.innerWidth>1160){all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});}});
+}
+function initAll(){
+  document.querySelectorAll(".sn-root").forEach(function(root){
+    if(!initializedRoots.has(root))initRoot(root);
+  });
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initAll,{once:true});
+else initAll();
+document.addEventListener("theme:canvas-lifecycle",function(e){
+  var detail=e.detail||{},root=detail.root;
+  if(root&&typeof root.matches==="function"&&root.matches(".sn-root"))initRoot(root);
+  else if(root&&root.querySelectorAll)root.querySelectorAll(".sn-root").forEach(initRoot);
+  else initAll();
+});})();</script>
 HTML;
     }
 }

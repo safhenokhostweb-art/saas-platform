@@ -5257,7 +5257,7 @@
         },
         {
             "name": "saas-platform/core-utils",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/core-utils",
@@ -5290,7 +5290,7 @@
         },
         {
             "name": "saas-platform/modules-crm",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/modules/crm",
@@ -5324,7 +5324,7 @@
         },
         {
             "name": "saas-platform/modules-education",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/modules/education",
@@ -5383,7 +5383,7 @@
         },
         {
             "name": "saas-platform/modules-forms",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/modules/forms",
@@ -5417,7 +5417,7 @@
         },
         {
             "name": "saas-platform/modules-seo-advanced",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/modules/seo-advanced",
@@ -5451,7 +5451,7 @@
         },
         {
             "name": "saas-platform/modules-theme-runtime",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/modules/theme-runtime",
@@ -5484,7 +5484,7 @@
         },
         {
             "name": "saas-platform/modules-tickets",
-            "version": "dev-audit/artifact-deployment-readiness",
+            "version": "dev-main",
             "dist": {
                 "type": "path",
                 "url": "packages/saas-platform/modules/tickets",
@@ -11645,5 +11645,5 @@
     "platform-overrides": {
         "php": "8.3.0"
     },
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }

@@ -86,7 +86,11 @@ class SanobarNetHeaderPresetTest extends TestCase
         $editor = SanobarNetHeaderRenderer::render($props, [], true);
         SanobarNetHeaderRenderer::resetDocumentState();
         $public = SanobarNetHeaderRenderer::render($props, [], false);
-        $strip = static fn (string $html): string => (string) preg_replace('/ data-tb-[a-z-]+="[^"]*"/', '', $html);
+        $strip = static fn (string $html): string => (string) preg_replace(
+            '/ data-(?:tb|inspector)-[a-z_-]+="[^"]*"/',
+            '',
+            $html
+        );
         $this->assertSame($strip($editor), $strip($public));
         $this->assertStringContainsString('مدیریت مشتریان', $public);
         $this->assertStringContainsString('data-tb-inspector-target="cta"', $editor);

@@ -4989,7 +4989,11 @@ class BlockRenderer
         // has normalized the stored spelling, with the editor flag forwarded
         // so it emits the canonical Inspector targets.
         if (SanobarNetHeaderRenderer::supports($props)) {
-            return SanobarNetHeaderRenderer::render($props, $this->context ?? [], $this->isEditorRendering());
+            return SanobarNetHeaderRenderer::render(
+                $props,
+                array_merge($this->context ?? [], ['block_id' => $id]),
+                $this->isEditorRendering()
+            );
         }
 
         $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
