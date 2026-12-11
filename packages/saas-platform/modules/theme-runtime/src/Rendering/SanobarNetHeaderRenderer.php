@@ -10,6 +10,18 @@ final class SanobarNetHeaderRenderer
 
     private static bool $spriteEmitted = false;
 
+    /** Editor rendering gets the canonical Inspector target contract. */
+    private static bool $editor = false;
+
+    /** Every historical spelling that means "render Sanobar Net". */
+    private const SKIN_ALIASES = [
+        'header-sanobar-net',
+        'header_sanobar_net',
+        'sanobar_net',
+        'sanobar-net',
+        'sanobar',
+    ];
+
     public static function resetDocumentState(): void
     {
         self::$spriteEmitted = false;
@@ -18,17 +30,22 @@ final class SanobarNetHeaderRenderer
     public static function supports(array $props): bool
     {
         $slug = (string) ($props['_preset_slug'] ?? $props['preset_slug'] ?? '');
-
         if ($slug === self::SLUG) {
             return true;
         }
 
-        return in_array((string) ($props['header_skin'] ?? ''), ['header-sanobar-net', 'sanobar-net'], true)
-            || ! empty($props['use_mega_shell']);
+        $skin = $props['header_skin'] ?? '';
+
+        // Only an explicit Sanobar signal selects this renderer. The former
+        // `use_mega_shell` check hijacked unrelated headers that merely
+        // contained a mega menu.
+        return is_scalar($skin) && in_array(trim((string) $skin), self::SKIN_ALIASES, true);
     }
 
-    public static function render(array $props, array $context = []): string
+    public static function render(array $props, array $context = [], bool $editor = false): string
     {
+        self::$editor = $editor;
+
         $vars  = self::styleVars($props);
         $style = '';
         foreach ($vars as $name => $value) {
@@ -37,7 +54,8 @@ final class SanobarNetHeaderRenderer
 
         $html  = self::sprite();
         $html .= '<div class="sn-root" data-tb-preset="' . self::attr(self::SLUG) . '"'
-               . ' data-inspector-group="header" style="' . $style . '">';
+               . ' data-inspector-group="header" style="' . $style . '"'
+               . self::inspector('header', 'header_skin', 'sticky') . '>';
         $html .= self::topbar($props);
         $html .= self::header($props);
         $html .= self::drawer($props);
@@ -45,6 +63,29 @@ final class SanobarNetHeaderRenderer
         $html .= self::behaviourScript();
 
         return $html;
+    }
+
+    /**
+     * Canonical Canvas Inspector contract: one stable target plus the exact
+     * field each tab should open. Emitted only inside the editor so the public
+     * site stays free of authoring attributes.
+     */
+    private static function inspector(string $target, ?string $style = null, ?string $advanced = null): string
+    {
+        if (! self::$editor) {
+            return '';
+        }
+
+        $attrs = ' data-tb-inspector-target="' . self::attr($target) . '"'
+               . ' data-tb-target-content="' . self::attr($target) . '"';
+        if ($style !== null && $style !== '') {
+            $attrs .= ' data-tb-target-style="' . self::attr($style) . '"';
+        }
+        if ($advanced !== null && $advanced !== '') {
+            $attrs .= ' data-tb-target-advanced="' . self::attr($advanced) . '"';
+        }
+
+        return $attrs;
     }
 
     private static function styleVars(array $props): array
@@ -85,8 +126,9 @@ final class SanobarNetHeaderRenderer
             }
         }
 
-        if (isset($props['backdrop_blur']) && is_numeric($props['backdrop_blur'])) {
-            $out['--sn-blur'] = ((int) $props['backdrop_blur']) . 'px';
+        $blur = $props['sanobar_blur'] ?? $props['backdrop_blur'] ?? null;
+        if (is_numeric($blur)) {
+            $out['--sn-blur'] = ((int) $blur) . 'px';
         }
         if (isset($props['menu_item_radius']) && is_numeric($props['menu_item_radius'])) {
             $out['--sn-menu-radius'] = ((int) $props['menu_item_radius']) . 'px';
@@ -107,15 +149,18 @@ final class SanobarNetHeaderRenderer
         $url   = trim((string) ($props['topbar_end_url'] ?? ($props['topbar_url'] ?? '/pricing')));
 
         $h  = '<div class="sn-topbar" data-inspector-field="topbar_text"'
-            . ' data-tb-inspector-target="topbar"><div class="sn-topbar__inner">';
+            . self::inspector('topbar', 'topbar_bg', 'topbar_hide_mobile')
+            . '><div class="sn-topbar__inner">';
         if ($badge !== '') {
-            $h .= '<span class="sn-topbar__badge">' . self::text($badge) . '</span>';
+            $h .= '<span class="sn-topbar__badge" data-inspector-field="topbar_badge">'
+                . self::text($badge) . '</span>';
         }
         if ($text !== '') {
             $h .= '<span>' . self::text($text) . '</span>';
         }
         if ($cta !== '') {
-            $h .= '<a class="sn-topbar__link" href="' . self::attr(self::url($url)) . '">'
+            $h .= '<a class="sn-topbar__link" href="' . self::attr(self::url($url)) . '"'
+                . ' data-inspector-field="topbar_end_text">'
                 . self::text($cta) . '</a>';
         }
 
@@ -144,7 +189,8 @@ final class SanobarNetHeaderRenderer
         $href    = self::url((string) ($props['logo_url'] ?? '/'));
 
         $h  = '<a class="sn-brand" href="' . self::attr($href) . '"'
-            . ' data-inspector-field="logo_text" data-tb-inspector-target="logo">';
+            . ' data-inspector-field="logo_text"'
+            . self::inspector('logo', 'logo_height', 'sticky') . '>';
 
         if ($logo !== '') {
             $h .= '<span class="sn-brand__mark"><img src="' . self::attr($logo) . '" alt="'
@@ -169,7 +215,8 @@ final class SanobarNetHeaderRenderer
         }
 
         $h = '<nav class="sn-nav" aria-label="ناوبری اصلی" data-inspector-field="nav_links"'
-           . ' data-tb-inspector-target="menu"><ul class="sn-nav__list">';
+           . self::inspector('menu', 'menu_typography', 'burger_breakpoint')
+           . '><ul class="sn-nav__list">';
 
         foreach ($links as $i => $link) {
             $label   = (string) ($link['label'] ?? '');
@@ -317,18 +364,29 @@ final class SanobarNetHeaderRenderer
 
         if (! empty($props['show_search'])) {
             $h .= '<button class="sn-iconbtn" type="button" aria-label="جستجو"'
-                . ' data-inspector-field="show_search">' . self::icon('search', 'sn-icon') . '</button>';
+                . ' data-inspector-field="show_search"'
+                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
+                . self::icon('search', 'sn-icon') . '</button>';
         }
         if (! empty($props['show_cart'])) {
             $h .= '<a class="sn-iconbtn" href="/cart" aria-label="سبد خرید"'
-                . ' data-inspector-field="show_cart">' . self::icon('cart', 'sn-icon') . '</a>';
+                . ' data-inspector-field="show_cart"'
+                . self::inspector('cart', 'action_icon_bg', 'sticky') . '>'
+                . self::icon('cart', 'sn-icon') . '</a>';
+        }
+        if (! empty($props['show_account'])) {
+            $h .= '<a class="sn-iconbtn" href="/account" aria-label="حساب کاربری"'
+                . ' data-inspector-field="show_account"'
+                . self::inspector('account', 'action_icon_bg', 'sticky') . '>'
+                . self::icon('users', 'sn-icon') . '</a>';
         }
 
         $cta2 = (string) ($props['cta2_text'] ?? '');
         if ($cta2 !== '') {
             $h .= '<a class="sn-btn sn-btn--outline" href="'
                 . self::attr(self::url((string) ($props['cta2_url'] ?? '#'))) . '"'
-                . ' data-inspector-field="cta2_text">'
+                . ' data-inspector-field="cta2_text"'
+                . self::inspector('login', 'cta2_style', 'sticky') . '>'
                 . self::icon('login', 'sn-icon') . self::text($cta2) . '</a>';
         }
 
@@ -336,11 +394,14 @@ final class SanobarNetHeaderRenderer
         if ($cta !== '') {
             $h .= '<a class="sn-btn sn-btn--primary" href="'
                 . self::attr(self::url((string) ($props['cta_url'] ?? '#'))) . '"'
-                . ' data-inspector-field="cta_text">' . self::text($cta) . '</a>';
+                . ' data-inspector-field="cta_text"'
+                . self::inspector('cta', 'cta_style', 'sticky') . '>'
+                . self::text($cta) . '</a>';
         }
 
         $h .= '<button class="sn-burger" type="button" aria-label="باز کردن منو"'
-            . ' aria-expanded="false" aria-controls="sn-drawer" data-sn-drawer-open>'
+            . ' aria-expanded="false" aria-controls="sn-drawer" data-sn-drawer-open'
+            . self::inspector('burger', 'burger_color', 'burger_breakpoint') . '>'
             . self::icon('menu', 'sn-icon') . '</button>';
 
         return $h . '</div>';
@@ -352,7 +413,9 @@ final class SanobarNetHeaderRenderer
 
         $h  = '<aside class="sn-drawer" id="sn-drawer" aria-hidden="true" aria-label="منوی موبایل">';
         $h .= '<button class="sn-drawer__backdrop" type="button" aria-label="بستن منو" data-sn-drawer-close></button>';
-        $h .= '<div class="sn-drawer__panel" role="dialog" aria-modal="true">';
+        $h .= '<div class="sn-drawer__panel" role="dialog" aria-modal="true"'
+            . ' data-inspector-field="drawer_style"'
+            . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>';
         $h .= '<div class="sn-drawer__header">';
         $h .= '<span class="sn-brand"><span class="sn-brand__mark" aria-hidden="true">'
             . self::brandMark() . '</span><span class="sn-brand__name"><strong>'

@@ -45,6 +45,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
     private const CONTENT_KEYS = [
         'brand_name',
         'brand_tagline',
+        'logo_tagline',
         'home_url',
         'logo_text',
         'logo_url',
@@ -57,8 +58,11 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         'nav_links',
         'nav_source',
         'menu_source',
+        'menu_items',
         'menu_id',
         'menu_location',
+        'selected_menu_id',
+        'selected_page_ids',
         'cta_text',
         'cta_url',
         'cta_label',
@@ -66,7 +70,10 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         'cta2_url',
         'social_links',
         'topbar_text',
+        'topbar_badge',
         'topbar_end_text',
+        'topbar_end_url',
+        'topbar_url',
         'topbar_phone',
         'topbar_email',
         'topbar_address',
@@ -126,6 +133,43 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'deprecated' => false,
                 'extra_prefixes' => ['curved_'],
             ],
+            // Sanobar Net is a complete, free header skin (not a style pack):
+            // it has its own renderer/markup and its own visual defaults, and
+            // it must stay selectable for every site without a grant.
+            'header-sanobar-net' => [
+                'key' => 'header-sanobar-net',
+                'asset_slug' => 'header-sanobar-net',
+                'title' => 'هدر سانوبار نت',
+                'kind' => self::KIND_SKIN,
+                'render_skin' => 'sanobar_net',
+                'grant' => null,
+                'preset_slug' => 'header-sanobar-net',
+                'scope' => self::SCOPE_GENERAL,
+                'selectable' => true,
+                'deprecated' => false,
+                // Feature/capability toggles live on the Content tab (no
+                // `panel`), so they need to be named explicitly for a style
+                // application to switch them on with the skin.
+                'extra_keys' => [
+                    'topbar_enable',
+                    'show_search',
+                    'show_cart',
+                    'show_account',
+                    'show_login_btn',
+                    'search_mode',
+                    'search_scope',
+                    'sticky',
+                    'sticky_offset',
+                    'drawer_style',
+                    'drawer_side',
+                    'burger_breakpoint',
+                    'pointer',
+                    'menu_item_radius',
+                    'menu_bg_hover',
+                    'logo_tagline_color',
+                    'sanobar_blur',
+                ],
+            ],
             'modern' => [
                 'key' => 'modern',
                 'asset_slug' => 'header-modern',
@@ -177,20 +221,6 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'selectable' => true,
                 'deprecated' => false,
                 'extra_prefixes' => ['mega_', 'logo_', 'action_', 'focus_', 'sticky_', 'scrolled_', 'menu_', 'topbar_', 'cta_'],
-            ],
-                        'header-sanobar-net' => [
-                'key' => 'header-sanobar-net',
-                'asset_slug' => 'header-sanobar-net',
-                'title' => 'هدر صنوبر نت',
-                'kind' => self::KIND_STYLE_PACK,
-                'render_skin' => 'default',
-                'grant' => null,
-                'preset_slug' => 'header-sanobar-net',
-                'scope' => self::SCOPE_GENERAL,
-                'selectable' => true,
-                'deprecated' => false,
-                'extra_prefixes' => ['mega_', 'logo_', 'topbar_', 'cta_', 'sn_'],
-                'extra_keys' => ['use_mega_shell', 'topbar_badge', 'topbar_end_url'],
             ],
             'safhe-header' => [
                 'key' => 'safhe-header',
@@ -249,14 +279,13 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
      */
     protected static function isContentKey(string $key): bool
     {
-        if (in_array($key, self::CONTENT_KEYS, true)) {
-            return true;
-        }
-        if (str_starts_with($key, 'menu_') && !str_starts_with($key, 'mobile_') && !str_starts_with($key, 'drawer_') && !str_starts_with($key, 'burger_')) {
-            return true;
-        }
-
-        return false;
+        // ADR-091 follow-up: only authored menu *content* is protected. The
+        // former blanket `menu_` prefix treated every visual menu property
+        // (`menu_color`, `menu_bg_hover`, `menu_item_radius`, …) as content,
+        // so a style application could never re-theme a menu. Those keys are
+        // Style/Advanced schema fields and must stay patchable; `nav_links`,
+        // `menu_items`, `menu_source` and friends are listed explicitly above.
+        return in_array($key, self::CONTENT_KEYS, true);
     }
 
     /**
@@ -273,6 +302,12 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             'header_curved' => 'curved',
             'header-curved' => 'curved',
             'header-default' => 'default',
+            // Sanobar Net was authored under several spellings (CSS token
+            // name, preset slug and renderer skin name). They all resolve to
+            // the single catalog entry so a saved header can never fall back
+            // to `default` just because the spelling differed.
+            'sanobar' => 'header-sanobar-net',
+            'sanobar_net' => 'header-sanobar-net',
             'sanobar-net' => 'header-sanobar-net',
             'header_sanobar_net' => 'header-sanobar-net',
         ];
@@ -303,6 +338,32 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
     protected static function getSchema(): array
     {
         return SharedHeaderSchema::schema();
+    }
+
+    /**
+     * ADR-091: the skin -> grant map that HeaderSkinPolicy used to own.
+     *
+     * Only `KIND_SKIN` entries carry a renderer-level grant; style packs and
+     * templates are governed by their own preset grants. An entry with a
+     * null/empty grant is a free skin and is never listed here, which is why
+     * `header-sanobar-net` is selectable on every site.
+     *
+     * @return array<string, string>
+     */
+    public static function lockedSkinGrants(): array
+    {
+        $out = [];
+        foreach (self::styles() as $key => $style) {
+            if (($style['kind'] ?? '') !== self::KIND_SKIN) {
+                continue;
+            }
+            $grant = $style['grant'] ?? null;
+            if (is_string($grant) && $grant !== '') {
+                $out[$key] = $grant;
+            }
+        }
+
+        return $out;
     }
 
     /**

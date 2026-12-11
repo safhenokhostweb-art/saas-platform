@@ -2796,6 +2796,7 @@ function themeCanvas() {
                 'curved_menu_start': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
                 'curved_menu_end': { content: 'nav_links', style: 'menu_typography', advanced: 'burger_breakpoint', altStyle: 'curved_ribbon_bg' },
                 'mobile_bottom_bar': { content: 'mobile_bottom_bar_items', style: 'mobile_bottom_bar_bg', advanced: 'mobile_bottom_bar_safe_area', altContent: 'mobile_bottom_bar_enable' },
+                'header': { content: 'header_skin', style: 'bg_color', advanced: 'sticky' },
                 // ADR-091: the header's own surface opens Transitions & Scroll
                 // Motion directly; the blockDblClicked handler selects the
                 // Style tab for this target so the transition field resolves.
@@ -2840,40 +2841,78 @@ function themeCanvas() {
                 }
             }
 
-            this.$nextTick(() => {
-                const selectors = [
-                    `[data-inspector-field="${targetField}"]`,
-                    `[data-inspector-group="${targetField}"]`,
-                    `[data-testid="tb-field-${targetField}"]`,
-                    `[data-testid="tb-prop-${targetField}"]`,
-                    altField ? `[data-inspector-field="${altField}"]` : null,
-                    altField ? `[data-inspector-group="${altField}"]` : null,
-                    altField ? `[data-testid="tb-field-${altField}"]` : null,
-                    altField ? `[data-testid="tb-prop-${altField}"]` : null,
-                    `#ctrl-${targetField}`,
-                    altField ? `#ctrl-${altField}` : null
-                ].filter(Boolean);
+            // ADR-091 follow-up: only the active tab's controls exist in the
+            // DOM (panelFields(selectedTab)), so a control owned by another
+            // tab could never be revealed. Switch to that tab first, then
+            // focus after Vue has rendered it.
+            this.activateTabForControl(targetField);
+            this.$nextTick(() => this.focusInspectorControl(targetField, altField));
+        },
 
-                let fieldEl = null;
-                for (const selector of selectors) {
-                    fieldEl = document.querySelector(selector);
-                    if (fieldEl) break;
-                }
-                if (!fieldEl) return;
+        /**
+         * The panel that owns a schema field. Returns null for targets the
+         * schema does not know (they must not switch tabs).
+         */
+        panelForControl(field) {
+            const schema = this.selectedSchema || {};
+            const fieldDef = field ? schema[field] : null;
+            // Unknown targets (e.g. a renderer-only group) must not yank the
+            // user off the tab they were working in.
+            if (!fieldDef) return null;
+            const panel = fieldDef.panel || 'content';
+            return ['content', 'style', 'advanced'].includes(panel) ? panel : 'content';
+        },
 
-                const group = fieldEl.closest('[data-inspector-group]');
-                const toggle = group?.querySelector(':scope > button[aria-expanded="false"]');
-                if (toggle) toggle.click();
-                fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                fieldEl.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'rounded-lg', 'transition-all');
-                setTimeout(() => {
-                    fieldEl.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
-                }, 2500);
-                const input = fieldEl.querySelector('input, select, textarea, button') || fieldEl;
-                if (typeof input.focus === 'function') {
-                    try { input.focus(); } catch (e) {}
+        /**
+         * Make the tab owning `field` the active one. Returns true when the
+         * tab actually changed (the caller should wait for the next render).
+         */
+        activateTabForControl(field) {
+            const tab = this.panelForControl(field);
+            if (!tab || this.selectedTab === tab) return false;
+            this.selectedTab = tab;
+            return true;
+        },
+
+        findInspectorControl(field) {
+            if (!field) return null;
+            const selectors = [
+                `[data-inspector-field="${field}"]`,
+                `[data-inspector-group="${field}"]`,
+                `[data-testid="tb-field-${field}"]`,
+                `[data-testid="tb-prop-${field}"]`,
+                `#ctrl-${field}`
+            ];
+            for (const selector of selectors) {
+                const match = document.querySelector(selector);
+                if (match) return match;
+            }
+            return null;
+        },
+
+        focusInspectorControl(targetField, altField) {
+            let fieldEl = this.findInspectorControl(targetField);
+            if (!fieldEl && altField) {
+                if (this.activateTabForControl(altField)) {
+                    this.$nextTick(() => this.focusInspectorControl(altField, null));
+                    return;
                 }
-            });
+                fieldEl = this.findInspectorControl(altField);
+            }
+            if (!fieldEl) return;
+
+            const group = fieldEl.closest('[data-inspector-group]');
+            const toggle = group?.querySelector(':scope > button[aria-expanded="false"]');
+            if (toggle) toggle.click();
+            fieldEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            fieldEl.classList.add('ring-2', 'ring-indigo-500', 'ring-offset-2', 'rounded-lg', 'transition-all');
+            setTimeout(() => {
+                fieldEl.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2');
+            }, 2500);
+            const input = fieldEl.querySelector('input, select, textarea, button') || fieldEl;
+            if (typeof input.focus === 'function') {
+                try { input.focus(); } catch (e) {}
+            }
         },
 
         structuralError(error) {

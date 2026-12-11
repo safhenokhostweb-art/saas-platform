@@ -274,6 +274,17 @@
         mbb_items: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::defaultMobileBottomBarItems())
     };
     var HEADER_STYLE_CATALOG = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::all());
+    // ADR-091: the exact visual/feature defaults of every catalog style, per
+    // target. The studio used to switch only `header_skin`/`_preset_slug`, so
+    // a newly chosen skin kept the old header's colors until a manual reset.
+    var STYLE_DEFAULTS = @json([
+        'top_header' => collect(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styles())
+            ->mapWithKeys(fn ($style, $key) => [$key => \SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::defaultPropsForTarget((string) $key, 'top_header')])
+            ->all(),
+        'mobile_bottom_bar' => collect(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styles())
+            ->mapWithKeys(fn ($style, $key) => [$key => \SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::defaultPropsForTarget((string) $key, 'mobile_bottom_bar')])
+            ->all(),
+    ]);
     var SITES = @json($grantSites ?? []);
     var GRANTS = @json($siteGrantsByAsset ?? []);
     var ROUTES = {
@@ -1162,17 +1173,24 @@
         var current = clone(props());
         var styleInfo = HEADER_STYLE_CATALOG && HEADER_STYLE_CATALOG[styleKey] ? HEADER_STYLE_CATALOG[styleKey] : null;
         if (target === 'top_header') {
-            Object.keys(BASE_STYLES.top_header).forEach(function (k) {
-                if (k !== 'logo_text' && k !== 'nav_links' && k !== 'cta_text' && k !== 'cta_url' && k !== 'social_links') {
-                    current[k] = clone(BASE_STYLES.top_header[k]);
-                }
+            // Prefer the selected style's own catalog defaults (already
+            // filtered to patch-allowed, non-content keys) over the generic
+            // base snapshot, so skin colors/toggles actually change.
+            var topDefaults = (STYLE_DEFAULTS.top_header && STYLE_DEFAULTS.top_header[styleKey])
+                ? STYLE_DEFAULTS.top_header[styleKey]
+                : BASE_STYLES.top_header;
+            Object.keys(topDefaults).forEach(function (k) {
+                current[k] = clone(topDefaults[k]);
             });
             current.header_skin = styleKey || 'default';
             if (styleInfo && styleInfo.asset_slug) { current._preset_slug = styleInfo.asset_slug; }
             setMessage('استایل انتخابی روی منوی بالا اعمال شد.', false);
         } else if (target === 'mobile_bottom_bar') {
-            Object.keys(BASE_STYLES.mobile_bottom_bar).forEach(function (k) {
-                current[k] = clone(BASE_STYLES.mobile_bottom_bar[k]);
+            var mbbDefaults = (STYLE_DEFAULTS.mobile_bottom_bar && STYLE_DEFAULTS.mobile_bottom_bar[styleKey])
+                ? STYLE_DEFAULTS.mobile_bottom_bar[styleKey]
+                : BASE_STYLES.mobile_bottom_bar;
+            Object.keys(mbbDefaults).forEach(function (k) {
+                current[k] = clone(mbbDefaults[k]);
             });
             current.mobile_bottom_bar_enable = true;
             if (!Array.isArray(current.mobile_bottom_bar_items) || !current.mobile_bottom_bar_items.length) {

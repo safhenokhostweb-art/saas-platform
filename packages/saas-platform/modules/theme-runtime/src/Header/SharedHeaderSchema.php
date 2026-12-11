@@ -41,6 +41,7 @@ final class SharedHeaderSchema
             'logo_icon'          => ['type' => 'icon', 'label' => 'آیکون کنار نام برند (اختیاری)', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_text_accent'   => ['type' => 'string', 'label' => 'بخش رنگی نام برند', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_tagline'       => ['type' => 'string', 'label' => 'شعار زیر نام برند', 'default' => '', 'group' => 'لوگو و برند'],
+            'logo_tagline_color' => ['type' => 'color', 'label' => 'رنگ شعار زیر نام برند', 'default' => '', 'panel' => 'style', 'group' => 'لوگو و برند'],
             'logo_animation'     => ['type' => 'select', 'label' => 'انیمیشن لوگو / آیکون برند', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'group' => 'لوگو و برند'],
             'logo_animation_duration' => ['type' => 'number', 'label' => 'مدت چرخه انیمیشن (ثانیه)', 'default' => 5, 'min' => 1, 'max' => 20, 'step' => 1, 'group' => 'لوگو و برند', 'condition' => ['logo_animation!' => 'none']],
 
@@ -49,6 +50,8 @@ final class SharedHeaderSchema
             'topbar_hide_mobile' => ['type' => 'boolean', 'label' => 'مخفی‌سازی نوار بالایی در موبایل', 'default' => false, 'panel' => 'advanced', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_text'        => ['type' => 'string', 'label' => 'متن اطلاعیه / پیام خوش‌آمد (سمت راست)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_end_text'    => ['type' => 'string', 'label' => 'متن سمت چپ نوار بالایی (اختیاری)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_badge'       => ['type' => 'string', 'label' => 'برچسب کوتاه نوار بالایی (Badge)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_end_url'     => ['type' => 'link', 'label' => 'لینک متن سمت چپ نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_phone'       => ['type' => 'string', 'label' => 'شماره تماس نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_email'       => ['type' => 'string', 'label' => 'آدرس ایمیل نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_address'     => ['type' => 'string', 'label' => 'آدرس یا موقعیت مکانی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
@@ -361,6 +364,12 @@ final class SharedHeaderSchema
             'glass_floating_top'  => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله شناور هدر از بالا', 'default' => 12, 'min' => 0, 'max' => 100, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
             'glass_shadow'        => ['type' => 'shadow', 'label' => 'سایه هدر شیشه‌ای', 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر شیشه‌ای', 'condition' => ['_preset_slug' => 'header-glass-nimbus'], 'required_grant' => HeaderSkinPolicy::GLASS_GRANT],
 
+            // ─── Sanobar Net Skin Scoped Properties (ADR-091) ────────────────────────
+            // Its own blur key keeps the glass `backdrop_blur` control (and its
+            // required grant) out of this free skin while still driving the
+            // same --sn-blur token.
+            'sanobar_blur'        => ['type' => 'range', 'unit' => 'px', 'label' => 'شدت محوشدگی پس‌زمینه هدر سانوبار', 'default' => 16, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'تنظیمات اختصاصی هدر سانوبار', 'condition' => ['header_skin' => 'header-sanobar-net']],
+
             // ─── Curved Skin Scoped Properties (ADR-091) ─────────────────────────────
             'curved_capsule_bg'           => ['type' => 'color', 'label' => 'رنگ پس‌زمینه بال‌های کپسولی اصلی', 'default' => '#FFFFFF', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
             'curved_medallion_bg'         => ['type' => 'color', 'label' => 'رنگ مدالیون منحنی بیرونی', 'default' => '#FFFFFF', 'panel' => 'style', 'group' => 'هدر منحنی', 'condition' => ['header_skin' => 'curved'], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
@@ -385,6 +394,7 @@ final class SharedHeaderSchema
             'menu_color'          => ['type' => 'color', 'label' => 'رنگ متن آیتم', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی ناوبری', 'state_group' => 'menu_text', 'state' => 'normal'],
             'menu_color_hover'    => ['type' => 'color', 'label' => 'رنگ متن آیتم (هاور)', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی ناوبری', 'state_group' => 'menu_text', 'state' => 'hover'],
             'menu_color_active'   => ['type' => 'color', 'label' => 'رنگ متن آیتم فعال', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی ناوبری', 'state_group' => 'menu_text', 'state' => 'active'],
+            'menu_bg_hover'       => ['type' => 'color', 'label' => 'رنگ پس‌زمینه آیتم در هاور', 'default' => '', 'panel' => 'style', 'group' => 'استایل منوی ناوبری', 'state_group' => 'menu_text', 'state' => 'hover'],
             'pointer'             => ['type' => 'select', 'label' => 'افکت اشاره‌گر (Pointer)', 'options' => ['underline' => 'زیرخط', 'overline' => 'روخط', 'double' => 'دوخط', 'framed' => 'قاب', 'background' => 'پس‌زمینه', 'pill' => 'کپسول شیشه‌ای (Pill)', 'text' => 'فقط رنگ متن', 'none' => 'بدون افکت'], 'default' => 'pill', 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
             'menu_item_radius'    => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه کپسول', 'default' => 12, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
             'menu_icon_size'      => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه آیکون منو', 'default' => 18, 'min' => 10, 'max' => 32, 'step' => 1, 'panel' => 'style', 'group' => 'استایل منوی ناوبری'],
@@ -712,60 +722,51 @@ final class SharedHeaderSchema
             ]);
         }
 
-        if ($skin === 'header-sanobar-net' || $skin === 'sanobar-net' || $skin === 'header_sanobar_net') {
+        if (in_array($skin, ['header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar'], true)) {
             return array_merge($base, [
                 '_preset_slug' => 'header-sanobar-net',
                 'header_skin' => 'header-sanobar-net',
-                'use_mega_shell' => true,
+                // Surface palette (tokens in sanobar-net-header.css).
+                'bg_color' => '#FFFDF8',
+                'text_color' => '#10213F',
                 'topbar_enable' => true,
+                'topbar_bg' => '#10213F',
+                'topbar_color' => '#FFFDF8',
                 'topbar_badge' => 'پیشنهاد ویژه',
-                'topbar_text' => 'تا پایان آذر: ۲ ماه رایگان روی تمام پلن‌های سالانه + استقرار رایگان برای تیم‌های بالای ۲۰ نفر',
-                'topbar_end_text' => 'مشاهده پلن‌ها',
+                'topbar_text' => 'ارسال رایگان برای سفارش‌های بالای ۵۰۰ هزار تومان',
+                'topbar_end_text' => 'تعرفه‌ها',
                 'topbar_end_url' => '/pricing',
-                'logo_text' => 'صنوبر نت',
-                'logo_tagline' => 'سامانه مدیریت کسب‌وکار',
-                'cta_text' => 'شروع رایگان',
-                'cta_url' => '/register',
+                'menu_color' => '#263751',
+                'menu_color_hover' => '#166a74',
+                'menu_color_active' => '#166a74',
+                'menu_bg_hover' => 'rgba(22, 106, 116, 0.08)',
+                'logo_tagline' => 'همراه کسب‌وکار شما',
+                'logo_tagline_color' => '#166a74',
+                'cta_style' => 'gradient',
+                'cta_color_start' => '#173052',
+                'cta_color_end' => '#166a74',
+                'cta_text' => 'مشاوره رایگان',
+                'cta_url' => '/contact',
                 'cta2_text' => 'ورود',
                 'cta2_url' => '/login',
-                'nav_links' => [
-                    [
-                        'label' => 'محصولات و راهکارها',
-                        'url' => '#',
-                        'mega_title' => 'محصولات و راهکارها',
-                        'mega_subtitle' => 'ابزارهای اصلی سامانه و راهکارهای تخصصی کسب‌وکار',
-                        'mega_columns' => [
-                            [
-                                'title' => 'محصولات',
-                                'subtitle' => 'ابزارهای اصلی سامانه',
-                                'items' => [
-                                    ['title' => 'مدیریت مشتریان (CRM)', 'desc' => 'پیگیری سرنخ، فروش و پشتیبانی در یک‌جا', 'url' => '/crm'],
-                                    ['title' => 'فاکتور و حسابداری', 'desc' => 'صدور فاکتور رسمی، سامانه مودیان و گزارش مالی', 'url' => '/accounting', 'badge' => 'جدید'],
-                                    ['title' => 'انبار و موجودی', 'desc' => 'چند انباره، بارکد، هشدار کسری کالا', 'url' => '/inventory'],
-                                    ['title' => 'حضور و غیاب و حقوق', 'desc' => 'شیفت‌بندی، مرخصی، فیش حقوقی خودکار', 'url' => '/hr'],
-                                    ['title' => 'اتوماسیون فرایند', 'desc' => 'گردش کار بدون کدنویسی، یادآوری و تأییدیه', 'url' => '/automation'],
-                                ],
-                            ],
-                            [
-                                'title' => 'راهکارها',
-                                'subtitle' => 'بر اساس نوع کسب‌وکار شما',
-                                'items' => [
-                                    ['title' => 'فروشگاه‌ها و خرده‌فروشی', 'desc' => 'صندوق، باشگاه مشتریان، اتصال به سایت', 'url' => '/solutions/retail'],
-                                    ['title' => 'شرکت‌های خدماتی', 'desc' => 'قرارداد، تیکت پشتیبانی، قراردادهای دوره‌ای', 'url' => '/solutions/services'],
-                                    ['title' => 'تولیدی و صنعتی', 'desc' => 'سفارش تولید، BOM، بهای تمام‌شده', 'url' => '/solutions/manufacturing'],
-                                    ['title' => 'مطب و کلینیک', 'desc' => 'نوبت‌دهی آنلاین، پرونده بیمار، پیامک یادآوری', 'url' => '/solutions/clinic'],
-                                    ['title' => 'آژانس‌ها و استارتاپ‌ها', 'desc' => 'مدیریت پروژه، تایم‌شیت، صورت‌حساب مشتری', 'url' => '/solutions/agencies'],
-                                ],
-                            ],
-                        ],
-                    ],
-                    ['label' => 'مشتریان', 'url' => '/customers'],
-                    ['label' => 'قیمت‌گذاری', 'url' => '/pricing'],
-                    ['label' => 'وبلاگ', 'url' => '/blog'],
-                    ['label' => 'تماس با ما', 'url' => '/contact'],
-                ],
+                'show_search' => true,
+                'show_cart' => true,
+                'show_account' => true,
+                'show_login_btn' => true,
+                'search_mode' => 'icon',
+                'pointer' => 'pill',
+                'menu_item_radius' => 11,
+                'menu_align' => 'end',
+                'backdrop_blur' => 16,
+                'sanobar_blur' => 16,
+                'sticky' => true,
+                'sticky_offset' => 0,
+                'drawer_style' => 'side',
+                'drawer_side' => 'start',
+                'burger_breakpoint' => 'tablet',
             ]);
         }
+
         // nav_header default
         return array_merge($base, [
             'bg_color' => '#ffffff',
@@ -793,12 +794,20 @@ final class SharedHeaderSchema
             'header_glass_nimbus', 'glass_nimbus' => 'glass_nimbus',
             'header_modern_v1', 'modern' => 'modern',
             'header_curved', 'curved', 'header-curved' => 'curved',
+            'header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar' => 'header-sanobar-net',
             default => 'default',
         };
 
         $full = [];
         foreach (self::schema() as $key => $field) {
             if (!is_array($field) || !empty($field['hidden']) || !empty($field['theme_scope'])) {
+                continue;
+            }
+            // Skin-scoped controls are only part of that skin's base defaults.
+            // Without this, a base/default header would inherit sanobar_blur.
+            if (($field['condition']['header_skin'] ?? null) === 'header-sanobar-net'
+                && $resolvedSkin !== 'header-sanobar-net'
+            ) {
                 continue;
             }
             if (!empty($field['required_grant'])) {

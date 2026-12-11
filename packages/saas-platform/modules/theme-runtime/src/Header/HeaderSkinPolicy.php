@@ -20,6 +20,15 @@ final class HeaderSkinPolicy
 
     private const CURVED_SKINS = ['curved', 'header_curved', 'header-curved'];
 
+    /** Free skin: no grant, but its stored spelling still has to resolve. */
+    private const SANOBAR_SKINS = [
+        'header-sanobar-net',
+        'header_sanobar_net',
+        'sanobar_net',
+        'sanobar-net',
+        'sanobar',
+    ];
+
     /**
      * ADR-091: the skin -> grant map is owned by HeaderStyleCatalog. This
      * method is the one compatibility accessor for callers that used to read
@@ -133,14 +142,17 @@ final class HeaderSkinPolicy
     {
         $rawSkin = $props['header_skin'] ?? (($props['_preset_slug'] ?? null) === self::CURVED_PRESET ? 'curved' : 'default');
         $skin = is_scalar($rawSkin) ? trim((string) $rawSkin) : 'default';
+        // Sanobar Net is a free, always-available skin. Recognize every
+        // spelling so a saved header keeps its renderer instead of silently
+        // degrading to the default header after normalization.
+        if (in_array($skin, self::SANOBAR_SKINS, true)) {
+            return 'header-sanobar-net';
+        }
         if (in_array($skin, self::GLASS_SKINS, true)) {
             return self::isGlassNimbus($props, $site) ? 'glass_nimbus' : 'default';
         }
         if (in_array($skin, self::CURVED_SKINS, true)) {
             return self::isCurved($props, $site) ? 'curved' : 'default';
-        }
-        if (in_array($skin, ['header-sanobar-net', 'sanobar-net', 'header_sanobar_net'], true)) {
-            return 'header-sanobar-net';
         }
         if (in_array($skin, self::MODERN_SKINS, true)) {
             return 'modern';
@@ -153,10 +165,14 @@ final class HeaderSkinPolicy
     {
         $effectiveSkin = self::effectiveSkin($props, $site);
         $isModern = $effectiveSkin === 'modern';
+        // Sanobar Net drives its own --sn-blur from `sanobar_blur` and keeps
+        // `backdrop_blur` as the authored fallback, so the glass-only strip
+        // must not remove it.
+        $retainsBlur = $isModern || $effectiveSkin === 'header-sanobar-net';
 
         if ($effectiveSkin !== 'glass_nimbus') {
             foreach (self::GLASS_PROPS as $key) {
-                if ($isModern && in_array($key, self::MODERN_RETAINED_GLASS_PROPS, true)) {
+                if ($retainsBlur && in_array($key, self::MODERN_RETAINED_GLASS_PROPS, true)) {
                     continue;
                 }
                 unset($props[$key]);

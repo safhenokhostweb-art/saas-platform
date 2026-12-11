@@ -52,6 +52,9 @@ class SiteAssetEntitlementService
         if ($siteId !== null) {
             \Illuminate\Support\Facades\Cache::forget("site_asset_entitlements_{$siteId}");
             \Illuminate\Support\Facades\Cache::forget("site_{$siteId}_entitlements");
+            // The tenant keeps its own entitlement cache; without this ping a
+            // grant/revoke only became visible after the customer-side TTL.
+            CustomerEntitlementInvalidator::ping($siteId);
         }
     }
 

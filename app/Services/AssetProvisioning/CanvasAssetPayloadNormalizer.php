@@ -4,6 +4,7 @@ namespace App\Services\AssetProvisioning;
 
 use Illuminate\Validation\ValidationException;
 use SaaSPlatform\ThemeRuntime\BlockRegistry;
+use SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog;
 use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 
 /**
@@ -31,8 +32,6 @@ class CanvasAssetPayloadNormalizer
         'icon_pack' => 'icon_list',
         'module:motion' => 'motion',
     ];
-
-    private const HEADER_SKINS = ['default', 'modern', 'glass_nimbus', 'curved'];
 
     private const URL_KEYS = [
         'url', 'logo_url', 'home_url', 'cta_url', 'cta2_url', 'drawer_action_url',
@@ -422,7 +421,19 @@ class CanvasAssetPayloadNormalizer
             unset($baseDefaults['_preset_slug']);
             $props = array_replace($baseDefaults, $props);
 
-            if ($presetSlug !== '') {
+            if ($kind === 'header') {
+                // ADR-091: keep the skin's own preset slug. The import
+                // `preset_key` is a *family* slug and used to overwrite the
+                // selected skin's slug, so the editor lost `header-sanobar-net`
+                // even though `header_skin` had been accepted.
+                $derivedKey = HeaderStyleCatalog::normalizeStyleKey($props);
+                $derived = $derivedKey !== 'default' ? HeaderStyleCatalog::find($derivedKey) : null;
+                if (is_array($derived) && ! empty($derived['preset_slug'])) {
+                    $props['_preset_slug'] = (string) $derived['preset_slug'];
+                } elseif (empty($props['_preset_slug']) && $presetSlug !== '') {
+                    $props['_preset_slug'] = $presetSlug;
+                }
+            } elseif ($presetSlug !== '') {
                 $props['_preset_slug'] = $presetSlug;
             }
 
@@ -569,8 +580,12 @@ class CanvasAssetPayloadNormalizer
             }
 
             if ($key === 'header_skin' || $key === 'skin') {
-                $skin = is_string($value) ? strtolower(trim($value)) : '';
-                $clean[$key] = in_array($skin, self::HEADER_SKINS, true) ? $skin : 'default';
+                // ADR-091: the catalog is the only skin authority. The old
+                // hardcoded list silently coerced every new/unknown skin
+                // (e.g. `header-sanobar-net`) to `default`, which is why a
+                // saved Sanobar header came back as the base header.
+                $skin = is_string($value) ? trim($value) : '';
+                $clean[$key] = HeaderStyleCatalog::normalizeStyleKey(['header_skin' => $skin]);
                 continue;
             }
 
@@ -627,6 +642,7 @@ class CanvasAssetPayloadNormalizer
             || str_ends_with($key, '_bg')
             || in_array($key, [
                 'bg_color', 'text_color', 'ink_color', 'menu_color', 'drawer_bg', 'drawer_text',
+                'menu_color_hover', 'menu_color_active', 'menu_bg_hover',
                 'ctaColor', 'burger_color', 'cta_color_start', 'cta_color_end',
                 'gradient_from', 'gradient_to', 'topbar_color', 'topbar_bg',
             ], true);

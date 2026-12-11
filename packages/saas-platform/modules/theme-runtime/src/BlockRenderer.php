@@ -2,11 +2,11 @@
 
 namespace SaaSPlatform\ThemeRuntime;
 
+use SaaSPlatform\ThemeRuntime\Rendering\SanobarNetHeaderRenderer;
 use Illuminate\Support\Str;
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver;
 use SaaSPlatform\ThemeRuntime\Header\HeaderSkinPolicy;
-use SaaSPlatform\ThemeRuntime\Rendering\SanobarNetHeaderRenderer;
 use SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider;
 use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
 use SaaSPlatform\ThemeRuntime\Support\JalaliDate;
@@ -4982,11 +4982,16 @@ class BlockRenderer
 
     public function renderNavHeader(array $props, string $inner, string $id): string
     {
-        if (SanobarNetHeaderRenderer::supports($props)) {
-            return SanobarNetHeaderRenderer::render($props);
-        }
         $siteEntitlements = $this->siteAssetEntitlements();
         $props = HeaderSkinPolicy::sanitizeProps($props, $siteEntitlements);
+
+        // Sanobar Net owns its markup and must be resolved after skin policy
+        // has normalized the stored spelling, with the editor flag forwarded
+        // so it emits the canonical Inspector targets.
+        if (SanobarNetHeaderRenderer::supports($props)) {
+            return SanobarNetHeaderRenderer::render($props, $this->context ?? [], $this->isEditorRendering());
+        }
+
         $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
         $isGlass = $skin === 'glass_nimbus';
         $isModern = $skin === 'modern';
