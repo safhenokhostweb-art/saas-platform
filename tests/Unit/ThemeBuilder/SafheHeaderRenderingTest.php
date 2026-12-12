@@ -120,4 +120,43 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('tb-nav-header-drawer-ctas', $html);
         $this->assertStringContainsString('تماس فوری با کارشناسان', $html);
     }
+
+    public function test_salimi_extensions_render_from_saved_props_without_a_second_renderer(): void
+    {
+        $props = TemplateLibrary::find(self::TEMPLATE_ID)['blocks'][0]['props'];
+        $props['topbar_enable'] = true;
+        $props['topbar_badge'] = 'ویژه';
+        $props['topbar_text'] = 'پیشنهاد ویژه برای شروع همکاری';
+        $props['topbar_end_text'] = 'مشاهده دمو';
+        $props['topbar_end_url'] = '/demo';
+        $props['topbar_accent_color'] = '#C8A253';
+        $props['topbar_gradient_start'] = '#071026';
+        $props['topbar_gradient_end'] = '#10213F';
+        $props['topbar_pattern'] = 'geometric';
+        $props['topbar_pattern_opacity'] = 14;
+        $props['nav_links'][0]['mega_columns'][] = [
+            'title' => 'منابع',
+            'subtitle' => 'برای رشد سریع‌تر',
+            'items' => [[
+                'label' => 'راهنمای شروع',
+                'url' => '/guide',
+                'description' => 'مسیر کوتاه راه‌اندازی پروژه',
+                'icon' => 'book-open',
+            ]],
+        ];
+        $props['nav_links'][0]['mega_footer_text'] = 'برای انتخاب بهتر، نسخه نمایشی را ببینید.';
+        $props['nav_links'][0]['mega_footer_demo_label'] = 'مشاهده دمو';
+        $props['nav_links'][0]['mega_footer_demo_url'] = '/demo';
+        $props['nav_links'][0]['mega_footer_cta_label'] = 'شروع رایگان';
+        $props['nav_links'][0]['mega_footer_cta_url'] = '/start';
+
+        $html = $this->render($props, 'safhe-salimi-extensions');
+
+        $this->assertStringContainsString('tb-topbar-badge', $html);
+        $this->assertStringContainsString('tb-topbar--pattern', $html);
+        $this->assertStringContainsString('مشاهده دمو', $html);
+        $this->assertStringContainsString('tb-mega-menu-col-subtitle', $html);
+        $this->assertStringContainsString('tb-mega-menu-link-description', $html);
+        $this->assertStringContainsString('tb-mega-menu-footer-cta', $html);
+    }
 }

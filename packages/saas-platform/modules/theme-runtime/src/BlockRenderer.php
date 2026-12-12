@@ -4649,15 +4649,16 @@ class BlockRenderer
                         // ADR-084: an optional short badge and its token colour.
                         'badge' => is_scalar($it['badge'] ?? null) ? mb_substr(trim((string) $it['badge']), 0, 24) : '',
                         'badge_variant' => in_array($it['badge_variant'] ?? '', self::MEGA_BADGE_VARIANTS, true) ? $it['badge_variant'] : 'primary',
+                        'description' => is_scalar($it['description'] ?? null) ? mb_substr(trim((string) $it['description']), 0, 160) : '',
                     ];
                 }
                 if (empty($links) && trim((string) ($col['title'] ?? '')) === '') {
                     continue;
                 }
-                $columns[] = ['title' => (string) ($col['title'] ?? ''), 'links' => $links];
+                $columns[] = ['title' => (string) ($col['title'] ?? ''), 'subtitle' => is_scalar($col['subtitle'] ?? null) ? mb_substr(trim((string) $col['subtitle']), 0, 120) : '', 'links' => $links];
             }
             if (!empty($columns)) {
-                return $common + ['columns' => $columns];
+                return $common + ['columns' => $columns, 'footer_text' => (string) ($link['mega_footer_text'] ?? ''), 'footer_demo_label' => (string) ($link['mega_footer_demo_label'] ?? 'مشاهده دمو'), 'footer_demo_url' => $this->linkValue($link['mega_footer_demo_url'] ?? ''), 'footer_cta_label' => (string) ($link['mega_footer_cta_label'] ?? 'شروع رایگان'), 'footer_cta_url' => $this->linkValue($link['mega_footer_cta_url'] ?? '')];
             }
         }
 
@@ -4771,13 +4772,19 @@ class BlockRenderer
                 } else {
                     $textHtml = "<span>{$lLabel}</span>";
                 }
+                $description = is_array($l) ? trim((string) ($l['description'] ?? '')) : '';
+                if ($description !== '') {
+                    $textHtml .= '<small class="tb-mega-menu-link-description">' . $this->escape($description) . '</small>';
+                }
                 $linksHtml .= "<a href=\"{$lUrl}\" class=\"tb-mega-menu-link\">{$mediaHtml}{$textHtml}</a>";
             }
             if ($colTitle === '' && $linksHtml === '') {
                 continue;
             }
+            $colSubtitle = $this->escape(is_array($col) ? ($col['subtitle'] ?? '') : '');
             $columnsHtml .= "<div class=\"tb-mega-menu-col\">"
                 . ($colTitle !== '' ? "<div class=\"tb-mega-menu-col-title\">{$colTitle}</div>" : '')
+                . ($colSubtitle !== '' ? "<div class=\"tb-mega-menu-col-subtitle\">{$colSubtitle}</div>" : '')
                 . "<div class=\"tb-mega-menu-col-links\">{$linksHtml}</div>"
                 . "</div>";
         }
@@ -4817,6 +4824,19 @@ class BlockRenderer
             $promoClass = 'tb-mega-menu-promos' . (substr_count($promoHtml, 'class="tb-mega-menu-promo"') === 1 ? ' tb-mega-menu-promos--single' : '');
             $panelBody = "<div class=\"tb-mega-menu-main\">{$panelBody}<div class=\"{$promoClass}\">{$promoHtml}</div></div>";
         }
+        $footerHtml = '';
+        $footerText = trim((string) ($mega['footer_text'] ?? ''));
+        $demoLabel = trim((string) ($mega['footer_demo_label'] ?? ''));
+        $demoUrl = $this->linkHref($mega['footer_demo_url'] ?? '', '');
+        $ctaLabel = trim((string) ($mega['footer_cta_label'] ?? ''));
+        $ctaUrl = $this->linkHref($mega['footer_cta_url'] ?? '', '');
+        if ($footerText !== '' || ($demoLabel !== '' && $demoUrl !== '') || ($ctaLabel !== '' && $ctaUrl !== '')) {
+            $footerHtml = '<div class="tb-mega-menu-footer">'
+                . ($footerText !== '' ? '<span class="tb-mega-menu-footer-text">' . $this->escape($footerText) . '</span>' : '')
+                . (($demoLabel !== '' && $demoUrl !== '') ? '<a class="tb-mega-menu-footer-demo" href="' . $demoUrl . '">' . $this->escape($demoLabel) . ' ' . $this->iconHtml('arrow-left') . '</a>' : '')
+                . (($ctaLabel !== '' && $ctaUrl !== '') ? '<a class="tb-mega-menu-footer-cta" href="' . $ctaUrl . '">' . $this->escape($ctaLabel) . '</a>' : '')
+                . '</div>';
+        }
 
         $showDesktop = ($mega['show_desktop'] ?? true) !== false;
         $mobileBehavior = $mega['mobile_behavior'] ?? 'accordion';
@@ -4832,6 +4852,7 @@ class BlockRenderer
             <div class=\"tb-mega-menu-panel\" id=\"{$itemId}-panel\">
                 {$panelBody}
                 {$bannerHtml}
+                {$footerHtml}
             </div>
         </div>";
     }
@@ -4855,9 +4876,16 @@ class BlockRenderer
         $topbarHideMobile = !empty($topbar['hide_mobile']) ? ' tb-topbar--hide-mobile' : '';
         $topbarBg = $this->escapeAttr($this->cssColor($topbar['bg'] ?? '', ''));
         $topbarColor = $this->escapeAttr($this->cssColor($topbar['color'] ?? '', ''));
+        $topbarAccent = $this->escapeAttr($this->cssColor($topbar['accent_color'] ?? '', 'var(--tb-primary,#c8a253)'));
+        $gradientStart = $this->escapeAttr($this->cssColor($topbar['gradient_start'] ?? '', ''));
+        $gradientEnd = $this->escapeAttr($this->cssColor($topbar['gradient_end'] ?? '', ''));
+        $topbarPattern = ($topbar['pattern'] ?? 'none') === 'geometric' ? ' tb-topbar--pattern' : '';
+        $patternOpacity = max(0, min(40, (int) ($topbar['pattern_opacity'] ?? 12))) / 100;
         $topbarStyle = '';
         if ($topbarBg !== '') $topbarStyle .= "background:{$topbarBg};";
+        if ($gradientStart !== '' && $gradientEnd !== '') $topbarStyle .= "background:linear-gradient(90deg,{$gradientStart},{$gradientEnd});";
         if ($topbarColor !== '') $topbarStyle .= "color:{$topbarColor};";
+        $topbarStyle .= "--tb-hdr-topbar-accent:{$topbarAccent};--tb-hdr-topbar-pattern-opacity:{$patternOpacity};";
         $topbarHeight = isset($topbar['height']) && is_numeric($topbar['height']) ? max(0, min(200, (int) $topbar['height'])) : 0;
         if ($topbarHeight > 0) {
             $topbarStyle .= "--tb-hdr-topbar-h:{$topbarHeight}px;height:{$topbarHeight}px;min-height:{$topbarHeight}px;";
@@ -4880,13 +4908,18 @@ class BlockRenderer
         }
         $topbarText = trim($this->stringify($topbar['text'] ?? ''));
         if ($topbarText !== '') {
-            $topbarStart .= '<span class="tb-topbar-item tb-topbar-text"><span>' . $this->escape($topbarText) . '</span></span>';
+            $badge = trim($this->stringify($topbar['badge'] ?? ''));
+            $badgeHtml = $badge !== '' ? '<span class="tb-topbar-badge">' . $this->escape($badge) . '</span>' : '';
+            $topbarStart .= '<span class="tb-topbar-item tb-topbar-text">' . $badgeHtml . '<span>' . $this->escape($topbarText) . '</span></span>';
         }
 
         $topbarEnd = '';
         $topbarEndText = trim($this->stringify($topbar['end_text'] ?? ''));
         if ($topbarEndText !== '') {
-            $topbarEnd .= '<span class="tb-topbar-item tb-topbar-end-text"><span>' . $this->escape($topbarEndText) . '</span></span>';
+            $endUrl = $this->linkHref($topbar['end_url'] ?? '', '');
+            $endTag = $endUrl !== '' ? 'a href="' . $endUrl . '"' : 'span';
+            $endClose = $endUrl !== '' ? 'a' : 'span';
+            $topbarEnd .= '<' . $endTag . ' class="tb-topbar-item tb-topbar-end-text"><span>' . $this->escape($topbarEndText) . '</span></' . $endClose . '>';
         }
         $topbarLinks = is_array($topbar['links'] ?? null) ? $topbar['links'] : [];
         if (!empty($topbarLinks)) {
@@ -4918,7 +4951,7 @@ class BlockRenderer
             return '';
         }
 
-        return '<div class="tb-nav-header-topbar' . $topbarHideMobile . '"' . $topbarStyleAttr . $this->inspectorTargetAttrs('topbar', 'topbar_bg', 'topbar_hide_mobile') . '>'
+        return '<div class="tb-nav-header-topbar' . $topbarHideMobile . $topbarPattern . '"' . $topbarStyleAttr . $this->inspectorTargetAttrs('topbar', 'topbar_bg', 'topbar_hide_mobile', 'topbar_badge', 'topbar_accent_color') . '>'
             . '<div class="tb-nav-header-topbar-inner">'
             . ($topbarStart !== '' ? '<div class="tb-topbar-start">' . $topbarStart . '</div>' : '')
             . ($topbarEnd !== '' ? '<div class="tb-topbar-end">' . $topbarEnd . '</div>' : '')
@@ -5545,6 +5578,13 @@ class BlockRenderer
                 'hide_mobile' => $this->flag($props['topbar_hide_mobile'] ?? false),
                 'bg' => $props['topbar_bg'] ?? '',
                 'color' => $props['topbar_color'] ?? '',
+                'accent_color' => $props['topbar_accent_color'] ?? '',
+                'gradient_start' => $props['topbar_gradient_start'] ?? '',
+                'gradient_end' => $props['topbar_gradient_end'] ?? '',
+                'pattern' => $props['topbar_pattern'] ?? 'none',
+                'pattern_opacity' => $props['topbar_pattern_opacity'] ?? 12,
+                'badge' => $props['topbar_badge'] ?? '',
+                'end_url' => $props['topbar_end_url'] ?? '',
                 'phone' => $props['topbar_phone'] ?? '',
                 'email' => $props['topbar_email'] ?? '',
                 'address' => $props['topbar_address'] ?? '',
