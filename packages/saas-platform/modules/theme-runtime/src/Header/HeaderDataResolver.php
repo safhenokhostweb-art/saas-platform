@@ -103,7 +103,7 @@ final class HeaderDataResolver
             'accent_color' => self::safeString($props['topbar_accent_color'] ?? ''),
             'gradient_start' => self::safeString($props['topbar_gradient_start'] ?? ''),
             'gradient_end' => self::safeString($props['topbar_gradient_end'] ?? ''),
-            'pattern' => in_array(($props['topbar_pattern'] ?? 'none'), ['none', 'geometric'], true) ? (string) $props['topbar_pattern'] : 'none',
+            'pattern' => (is_string($props['topbar_pattern'] ?? null) && in_array($props['topbar_pattern'], ['none', 'geometric'], true)) ? $props['topbar_pattern'] : 'none',
             'pattern_opacity' => max(0, min(40, (int) ($props['topbar_pattern_opacity'] ?? 12))),
             'badge' => self::safeString($props['topbar_badge'] ?? ''),
             'end_url' => self::safeString($props['topbar_end_url'] ?? ''),
