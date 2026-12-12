@@ -1209,21 +1209,23 @@ final class SharedHeaderSchema
     {
         $normalized = [];
         foreach ($columns as $column) {
-            if (! is_array($column)) {
+            if (!is_array($column)) {
                 continue;
             }
             $col = [
-                'title' => (string) ($column['title'] ?? ''),
-                'items' => [],
+                'title'    => (string) ($column['title'] ?? ''),
+                'subtitle' => is_scalar($column['subtitle'] ?? null) ? mb_substr(trim((string) $column['subtitle']), 0, 120) : '',
+                'items'    => [],
             ];
             if (isset($column['items']) && is_array($column['items'])) {
                 foreach ($column['items'] as $item) {
-                    if (! is_array($item)) {
+                    if (!is_array($item)) {
                         continue;
                     }
                     $col['items'][] = [
                         'label'         => (string) ($item['label'] ?? ''),
                         'url'           => (string) ($item['url'] ?? '#'),
+                        'description'   => is_scalar($item['description'] ?? null) ? mb_substr(trim((string) $item['description']), 0, 160) : '',
                         'icon'          => (string) ($item['icon'] ?? ''),
                         'image'         => (string) ($item['image'] ?? ''),
                         'badge'         => (string) ($item['badge'] ?? ''),
