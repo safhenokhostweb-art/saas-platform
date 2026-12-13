@@ -125,6 +125,9 @@ class SafheHeaderRenderingTest extends TestCase
     {
         $props = TemplateLibrary::find(self::TEMPLATE_ID)['blocks'][0]['props'];
         $props['_preset_slug'] = 'header-salimi-mega';
+        $props['cta2_text'] = 'ورود';
+        $props['cta2_url'] = '/login';
+        $props['cta2_style'] = 'outline';
         $props['topbar_enable'] = true;
         $props['topbar_badge'] = 'ویژه';
         $props['topbar_text'] = 'پیشنهاد ویژه برای شروع همکاری';
@@ -154,6 +157,8 @@ class SafheHeaderRenderingTest extends TestCase
         $html = $this->render($props, 'safhe-salimi-extensions');
 
         $this->assertStringContainsString('tb-nav-header--salimi-mega', $html);
+        $this->assertStringContainsString('tb-nav-header-cta--second', $html);
+        $this->assertStringContainsString('tb-mega-menu-footer', $html);
         $this->assertStringContainsString('tb-topbar-badge', $html);
         $this->assertStringContainsString('tb-topbar--pattern', $html);
         $this->assertStringContainsString('مشاهده دمو', $html);

@@ -54,8 +54,62 @@ return new class extends Migration
                             'icon' => 'layers',
                             'mega_columns' => [
                                 [
+                                    'title' => 'محصولات',
+                                    'subtitle' => 'ابزارهای اصلی سامانه',
+                                    'items' => [
+                                        [
+                                            'label' => 'مدیریت مشتریان (CRM)',
+                                            'url' => '/products/crm',
+                                            'description' => 'پیگیری سرنخ، فروش و پشتیبانی در یک‌جا',
+                                            'icon' => 'users',
+                                        ],
+                                        [
+                                            'label' => 'فاکتور و حسابداری',
+                                            'url' => '/products/invoice',
+                                            'description' => 'صدور فاکتور رسمی، سامانه مودیان و گزارش مالی',
+                                            'icon' => 'file-text',
+                                        ],
+                                    ],
+                                ],
+                                [
+                                    'title' => 'راهکارها',
+                                    'subtitle' => 'بر اساس نوع کسب‌وکار شما',
+                                    'items' => [
+                                        [
+                                            'label' => 'فروشگاه‌ها و خرده‌فروشی',
+                                            'url' => '/solutions/retail',
+                                            'description' => 'صندوق، باشگاه مشتریان، اتصال به سایت',
+                                            'icon' => 'shopping-bag',
+                                        ],
+                                        [
+                                            'label' => 'شرکت‌های خدماتی',
+                                            'url' => '/solutions/services',
+                                            'description' => 'قرارداد، تیکت پشتیبانی، قراردادهای دوره‌ای',
+                                            'icon' => 'briefcase',
+                                        ],
+                                    ],
+                                ],
+                                [
+                                    'title' => 'قیمت‌گذاری',
+                                    'subtitle' => 'شفاف، ماهانه یا سالانه، بدون هزینه پنهان',
+                                    'items' => [
+                                        [
+                                            'label' => 'پایه — رایگان',
+                                            'url' => '/pricing#starter',
+                                            'description' => 'تا ۳ کاربر • ۱ ماژول',
+                                            'icon' => 'check-circle',
+                                        ],
+                                        [
+                                            'label' => 'حرفه‌ای — ۸۹۰ هزار تومان/ماه',
+                                            'url' => '/pricing#pro',
+                                            'description' => 'تا ۱۵ کاربر • همه ماژول‌ها',
+                                            'icon' => 'star',
+                                        ],
+                                    ],
+                                ],
+                                [
                                     'title' => 'منابع',
-                                    'subtitle' => 'برای رشد سریع‌تر',
+                                    'subtitle' => 'یادگیری، پشتیبانی و توسعه',
                                     'items' => [
                                         [
                                             'label' => 'راهنمای شروع',
@@ -80,8 +134,11 @@ return new class extends Migration
                     ],
                     'sticky' => true,
                     'asset_version' => '1.3.0',
-                    'cta_text' => 'شروع کنید',
-                    'cta_url' => '/register',
+                    'cta_text' => 'شروع رایگان',
+                    'cta_url' => '/signup',
+                    'cta2_text' => 'ورود',
+                    'cta2_url' => '/login',
+                    'cta2_style' => 'outline',
                 ],
             ],
         ];
