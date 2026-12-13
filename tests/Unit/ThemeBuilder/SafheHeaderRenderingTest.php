@@ -182,4 +182,19 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertNotEmpty($props['nav_links'][0]['mega_footer_items'] ?? []);
         $this->assertNotEmpty($props['nav_links'][0]['mega_footer_cta_url'] ?? null);
     }
+
+    public function test_salimi_color_props_map_to_css_variables(): void
+    {
+        $props = TemplateLibrary::find(self::TEMPLATE_ID)['blocks'][0]['props'];
+        $props['_preset_slug'] = 'header-salimi-mega';
+        $props['salimi_lapis_color'] = '#1F3A93';
+        $props['salimi_turquoise_color'] = '#13A89E';
+        $props['salimi_gold_color'] = '#C9A227';
+
+        $html = $this->render($props, 'safhe-salimi-colors');
+
+        $this->assertStringContainsString('--salimi-lapis:#1F3A93', $html);
+        $this->assertStringContainsString('--salimi-turq:#13A89E', $html);
+        $this->assertStringContainsString('--salimi-gold:#C9A227', $html);
+    }
 }

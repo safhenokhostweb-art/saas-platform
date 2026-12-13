@@ -5585,6 +5585,22 @@ class BlockRenderer
         $headerSetAttr = $headerStyle['set'] !== [] ? ' data-tb-hdr-set="' . implode(' ', $headerStyle['set']) . '"' : '';
         // ADR-091: the authored stylesheet is scoped to this header only.
         $customCssStyle = Header\HeaderCustomCss::render($rootId, $props['custom_css'] ?? '');
+        $salimiVarMap = [
+            'salimi_lapis_color' => '--salimi-lapis',
+            'salimi_navy_color' => '--salimi-lapis-d',
+            'salimi_turquoise_color' => '--salimi-turq',
+            'salimi_teal_dark_color' => '--salimi-turq-d',
+            'salimi_gold_color' => '--salimi-gold',
+        ];
+        $salimiDecls = [];
+        foreach ($salimiVarMap as $propKey => $cssVar) {
+            if (!empty($props[$propKey]) && is_string($props[$propKey])) {
+                $salimiDecls[] = $cssVar . ':' . $this->escapeAttr($this->cssColor($props[$propKey], '')) . ' !important';
+            }
+        }
+        if ($salimiDecls !== []) {
+            $customCssStyle .= '<style data-tb-salimi-vars="' . $this->escapeAttr($rootId) . '">#' . $this->escapeAttr($rootId) . '{' . implode(';', $salimiDecls) . '}</style>';
+        }
         // Double-clicking the header's own (non-part) surface opens the
         // Transitions & Scroll Motion accordion; the Canvas handler switches
         // to the Style tab for this target, so the transition field resolves.
