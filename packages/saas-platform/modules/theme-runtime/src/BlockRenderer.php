@@ -4392,6 +4392,9 @@ class BlockRenderer
     {
         if (is_string($value)) {
             $val = trim($value);
+            if ($val === 'plus-circle') {
+                $val = 'plus';
+            }
             if ($val === '') {
                 return '';
             }
@@ -5552,6 +5555,9 @@ class BlockRenderer
         // (theme-runtime-header.css, shipped by theme-runtime::css.blocks and
         // css.header), driven by --tb-hdr-* properties; no per-header <style>.
 
+        $skinKey = strtolower(trim($this->stringify($props['_preset_slug'] ?? $props['preset_slug'] ?? $props['header_skin'] ?? $props['skin'] ?? $props['preset'] ?? '')));
+        $isSalimiMega = in_array($skinKey, ['salimi_mega', 'salimi-mega', 'header-salimi-mega', 'header_salimi_mega', 'salimi'], true);
+
         $skinClass = '';
         $curvedHideCircle = $isCurved && $this->flag($props['curved_hide_circle_on_scroll'] ?? true);
         if ($isGlass) {
@@ -5560,6 +5566,8 @@ class BlockRenderer
             $skinClass = ' tb-header-skin--modern tb-header-modern';
         } elseif ($isCurved) {
             $skinClass = ' tb-header-skin--curved' . ($curvedHideCircle ? ' tb-hdr-curved--hide-circle-scroll' : '');
+        } elseif ($isSalimiMega) {
+            $skinClass = ' tb-nav-header--salimi-mega';
         }
 
         $rootClass = 'tb-nav-header-root' . ($mobileLogo !== '' ? ' tb-nav-header-root--has-mobile-logo' : '');
