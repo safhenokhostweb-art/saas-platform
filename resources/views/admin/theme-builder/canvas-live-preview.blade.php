@@ -366,6 +366,13 @@ body.tb-drag-active .tb-drop-zone {
 
     /* ── Block click → select (or inline edit on double-click) ─── */
     document.addEventListener('dblclick', function (e) {
+        var inspectorFieldEl = e.target.closest('[data-inspector-field]');
+        if (inspectorFieldEl && e.target.closest('a[href]')) {
+            e.preventDefault();
+            var field = inspectorFieldEl.getAttribute('data-inspector-field');
+            notifyParent({ action: 'inspectorFocus', field: field });
+            return;
+        }
         var inspectorTarget = e.target.closest('[data-tb-target-content], [data-tb-inspector-target], [data-tb-target-style], [data-tb-target-advanced], [data-tb-focus-section], [data-inspector-section]');
         if (inspectorTarget) {
             disableInlineEditing();

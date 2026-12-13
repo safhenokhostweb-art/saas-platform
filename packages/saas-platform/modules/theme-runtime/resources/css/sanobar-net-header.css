@@ -68,7 +68,7 @@ body.sn-locked{overflow:hidden}
   font-size:var(--sn-menu-size,14px);font-weight:var(--sn-menu-weight,700);
   line-height:var(--sn-menu-lh,1.7);letter-spacing:var(--sn-menu-ls,normal);
   transition:color var(--sn-trans-dur) var(--sn-trans-ease),background-color var(--sn-trans-dur) var(--sn-trans-ease)}
-.sn-nav__icon{width:16px!important;height:16px!important;flex:0 0 auto}
+.sn-nav__icon{width:16px!important;height:16px!important;flex:0 0 auto;transition:transform var(--sn-trans-dur) var(--sn-trans-ease)}
 .sn-nav__link::after{content:"";position:absolute;inset-inline:14px;bottom:5px;height:2px;border-radius:99px;
   transform:scaleX(0);transition:transform var(--sn-trans-dur) var(--sn-trans-ease);
   background:linear-gradient(90deg,var(--turquoise-600),var(--orange-500))}
@@ -90,7 +90,7 @@ body.sn-locked{overflow:hidden}
   font-weight:800;font-size:13px;white-space:nowrap;
   transition:color var(--sn-phone-trans-dur) var(--sn-phone-trans-ease)}
 .sn-phone:hover,.sn-phone:focus-visible{color:var(--sn-phone-hover,var(--sn-menu-hover))}
-.sn-phone--glow{text-shadow:0 0 14px var(--sn-phone-glow,var(--orange-400))}
+.sn-phone--glow{text-shadow:0 0 14px var(--sn-phone-glow,var(--orange-400));transition:text-shadow var(--sn-phone-trans-dur) var(--sn-phone-trans-ease)}
 .sn-phone .sn-icon{width:18px;height:18px}
 .sn-search__wrap{position:relative;display:inline-flex}
 .sn-search__form{position:absolute;top:calc(100% + 10px);inset-inline-end:0;z-index:1200;
@@ -118,7 +118,8 @@ body.sn-locked{overflow:hidden}
 .sn-topbar__contact .sn-icon{width:14px;height:14px}
 .sn-btn{display:inline-flex;min-height:43px;align-items:center;justify-content:center;gap:8px;padding:8px 17px;
   border:1px solid transparent;border-radius:11px;cursor:pointer;font-size:13px;font-weight:800;
-  transition:transform var(--sn-trans-dur) var(--sn-trans-ease),box-shadow var(--sn-trans-dur) var(--sn-trans-ease),background-color var(--sn-trans-dur) var(--sn-trans-ease),color var(--sn-trans-dur) var(--sn-trans-ease)}
+  transition:transform var(--sn-cta-trans-dur) var(--sn-cta-trans-ease),box-shadow var(--sn-cta-trans-dur) var(--sn-cta-trans-ease),background-color var(--sn-cta-trans-dur) var(--sn-cta-trans-ease),color var(--sn-cta-trans-dur) var(--sn-cta-trans-ease)}
+.sn-btn--glow{box-shadow:0 0 12px 2px var(--sn-cta-glow,var(--orange-400));transition:box-shadow var(--sn-cta-trans-dur) var(--sn-cta-trans-ease)}
 .sn-btn .sn-icon{width:17px;height:17px;flex:0 0 auto}
 .sn-btn:hover{transform:translateY(-1px)}
 .sn-btn--outline{color:var(--navy-900);background:#fff;border-color:#cddcdd}

@@ -69,10 +69,10 @@ final class SanobarNetHeaderRenderer
             $style .= $name . ':' . self::attr((string) $value) . ';';
         }
 
-        $html  = self::sprite();
-        $html .= '<div class="sn-root" data-tb-preset="' . self::attr(self::SLUG) . '"'
+        $html  = '<div class="sn-root" data-tb-preset="' . self::attr(self::SLUG) . '"'
                . ' data-inspector-group="header" style="' . $style . '"'
                . self::inspector('header', 'header_skin', 'sticky') . '>';
+        $html .= self::sprite();
         $html .= self::topbar($props);
         $html .= self::header($props);
         $html .= self::drawer($props);
@@ -781,17 +781,19 @@ final class SanobarNetHeaderRenderer
         }
         $icon = self::icon('cart', 'sn-icon');
         if (! $valid) {
-            return '<a class="sn-iconbtn" href="/cart" aria-label="سبد خرید"' . self::inspectorField('show_cart')
-                . self::inspector('cart', 'action_icon_bg', 'sticky') . '>' . $icon . '</a>';
+            return '<button class="sn-iconbtn sn-cart-trigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-label="سبد خرید"'
+                . self::inspectorField('show_cart')
+                . self::inspector('cart', 'action_icon_bg', 'sticky') . '>' . $icon . '</button>';
         }
         $count = max(0, (int) ($cart['count'] ?? 0));
         $badge = '<span class="sn-cart-badge" data-tb-cart-count' . ($count > 0 ? '' : ' hidden') . '>' . $count . '</span>';
 
-        return '<a href="' . self::attr($urls['page']) . '" class="sn-iconbtn sn-cart-trigger tb-cart-trigger" data-tb-cart-open'
+        return '<button class="sn-iconbtn sn-cart-trigger tb-cart-trigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-label="سبد خرید"'
+            . ' data-tb-cart-open'
             . ' data-tb-cart="' . self::attr((string) json_encode($urls, JSON_UNESCAPED_SLASHES)) . '"'
-            . ' aria-haspopup="dialog" aria-label="سبد خرید"' . self::inspectorField('show_cart')
+            . self::inspectorField('show_cart')
             . self::inspector('cart', 'action_icon_bg', 'sticky') . '>'
-            . $icon . $badge . '</a>';
+            . $icon . $badge . '</button>';
     }
 
     private static function phoneHtml(array $props): string

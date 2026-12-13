@@ -4650,15 +4650,20 @@ class BlockRenderer
                         'badge' => is_scalar($it['badge'] ?? null) ? mb_substr(trim((string) $it['badge']), 0, 24) : '',
                         'badge_variant' => in_array($it['badge_variant'] ?? '', self::MEGA_BADGE_VARIANTS, true) ? $it['badge_variant'] : 'primary',
                         'description' => is_scalar($it['description'] ?? null) ? mb_substr(trim((string) $it['description']), 0, 160) : '',
+                        'icon_svg' => (string) ($it['icon_svg'] ?? ''),
+                        'item_type' => in_array($it['item_type'] ?? '', ['link', 'plan'], true) ? $it['item_type'] : 'link',
+                        'plan_meta' => is_scalar($it['plan_meta'] ?? null) ? mb_substr(trim((string) $it['plan_meta']), 0, 120) : '',
+                        'plan_price' => is_scalar($it['plan_price'] ?? null) ? mb_substr(trim((string) $it['plan_price']), 0, 80) : '',
+                        'plan_hot' => !empty($it['plan_hot']),
                     ];
                 }
                 if (empty($links) && trim((string) ($col['title'] ?? '')) === '') {
                     continue;
                 }
-                $columns[] = ['title' => (string) ($col['title'] ?? ''), 'subtitle' => is_scalar($col['subtitle'] ?? null) ? mb_substr(trim((string) $col['subtitle']), 0, 120) : '', 'links' => $links];
+                $columns[] = ['title' => (string) ($col['title'] ?? ''), 'subtitle' => is_scalar($col['subtitle'] ?? null) ? mb_substr(trim((string) $col['subtitle']), 0, 120) : '', 'icon_svg' => (string) ($col['icon_svg'] ?? ''), 'links' => $links];
             }
             if (!empty($columns)) {
-                return $common + ['columns' => $columns, 'footer_text' => (string) ($link['mega_footer_text'] ?? ''), 'footer_demo_label' => (string) ($link['mega_footer_demo_label'] ?? 'مشاهده دمو'), 'footer_demo_url' => $this->linkValue($link['mega_footer_demo_url'] ?? ''), 'footer_cta_label' => (string) ($link['mega_footer_cta_label'] ?? 'شروع رایگان'), 'footer_cta_url' => $this->linkValue($link['mega_footer_cta_url'] ?? '')];
+                return $common + ['columns' => $columns, 'footer_text' => (string) ($link['mega_footer_text'] ?? ''), 'footer_items' => is_array($link['mega_footer_items'] ?? null) ? $link['mega_footer_items'] : [], 'footer_demo_label' => (string) ($link['mega_footer_demo_label'] ?? 'مشاهده دمو'), 'footer_demo_url' => $this->linkValue($link['mega_footer_demo_url'] ?? ''), 'footer_cta_label' => (string) ($link['mega_footer_cta_label'] ?? 'شروع رایگان'), 'footer_cta_url' => $this->linkValue($link['mega_footer_cta_url'] ?? '')];
             }
         }
 
@@ -4910,7 +4915,13 @@ class BlockRenderer
         if ($topbarText !== '') {
             $badge = trim($this->stringify($topbar['badge'] ?? ''));
             $badgeHtml = $badge !== '' ? '<span class="tb-topbar-badge">' . $this->escape($badge) . '</span>' : '';
-            $topbarStart .= '<span class="tb-topbar-item tb-topbar-text">' . $badgeHtml . '<span>' . $this->escape($topbarText) . '</span></span>';
+            $highlight = trim($this->stringify($topbar['highlight'] ?? ''));
+            $textHtml = $this->escape($topbarText);
+            if ($highlight !== '' && str_contains($topbarText, $highlight)) {
+                $parts = explode($highlight, $topbarText, 2);
+                $textHtml = $this->escape($parts[0]) . '<b>' . $this->escape($highlight) . '</b>' . $this->escape($parts[1]);
+            }
+            $topbarStart .= '<span class="tb-topbar-item tb-topbar-text">' . $badgeHtml . '<span>' . $textHtml . '</span></span>';
         }
 
         $topbarEnd = '';
