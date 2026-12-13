@@ -1180,6 +1180,14 @@ final class SharedHeaderSchema
             if (isset($link['mega_columns']) && is_array($link['mega_columns'])) {
                 $item['mega_columns'] = self::normalizeMegaColumns($link['mega_columns']);
             }
+            if (isset($link['mega_footer_items']) && is_array($link['mega_footer_items'])) {
+                $item['mega_footer_items'] = array_values(array_map('strval', $link['mega_footer_items']));
+            }
+            foreach (['mega_footer_text', 'mega_footer_demo_label', 'mega_footer_demo_url', 'mega_footer_cta_label', 'mega_footer_cta_url'] as $footerKey) {
+                if (isset($link[$footerKey])) {
+                    $item[$footerKey] = (string) $link[$footerKey];
+                }
+            }
             if (isset($link['mega_banner_image'])) {
                 $item['mega_banner_image'] = (string) $link['mega_banner_image'];
             }
@@ -1229,7 +1237,7 @@ final class SharedHeaderSchema
                     if (!is_array($item)) {
                         continue;
                     }
-                    $col['items'][] = [
+                    $normalizedItem = [
                         'label'         => (string) ($item['label'] ?? ''),
                         'url'           => (string) ($item['url'] ?? '#'),
                         'description'   => is_scalar($item['description'] ?? null) ? mb_substr(trim((string) $item['description']), 0, 160) : '',
@@ -1238,6 +1246,19 @@ final class SharedHeaderSchema
                         'badge'         => (string) ($item['badge'] ?? ''),
                         'badge_variant' => (string) ($item['badge_variant'] ?? 'primary'),
                     ];
+                    if (isset($item['item_type'])) {
+                        $normalizedItem['item_type'] = (string) $item['item_type'];
+                    }
+                    if (isset($item['plan_meta'])) {
+                        $normalizedItem['plan_meta'] = (string) $item['plan_meta'];
+                    }
+                    if (isset($item['plan_price'])) {
+                        $normalizedItem['plan_price'] = (string) $item['plan_price'];
+                    }
+                    if (array_key_exists('plan_hot', $item)) {
+                        $normalizedItem['plan_hot'] = (bool) $item['plan_hot'];
+                    }
+                    $col['items'][] = $normalizedItem;
                 }
             }
             $normalized[] = $col;

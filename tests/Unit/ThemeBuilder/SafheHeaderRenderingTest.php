@@ -166,4 +166,20 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('tb-mega-menu-link-description', $html);
         $this->assertStringContainsString('tb-mega-menu-footer-cta', $html);
     }
+
+    public function test_salimi_snapshot_survives_shared_header_schema_normalization(): void
+    {
+        $snapshot = require base_path('database/data/salimi_mega_header_snapshot.php');
+        $normalized = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::normalizePresetBlocks([$snapshot]);
+        $props = $normalized[0]['props'] ?? [];
+
+        $this->assertSame('header-salimi-mega', $props['_preset_slug'] ?? null);
+        $planItem = $props['nav_links'][0]['mega_columns'][2]['items'][1] ?? [];
+        $this->assertSame('plan', $planItem['item_type'] ?? null);
+        $this->assertNotEmpty($planItem['plan_meta'] ?? null);
+        $this->assertNotEmpty($planItem['plan_price'] ?? null);
+        $this->assertTrue((bool) ($planItem['plan_hot'] ?? false));
+        $this->assertNotEmpty($props['nav_links'][0]['mega_footer_items'] ?? []);
+        $this->assertNotEmpty($props['nav_links'][0]['mega_footer_cta_url'] ?? null);
+    }
 }
