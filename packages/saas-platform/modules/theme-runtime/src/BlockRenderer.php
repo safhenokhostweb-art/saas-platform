@@ -4774,6 +4774,21 @@ class BlockRenderer
                     $mediaHtml = "<span class=\"tb-mega-menu-link-icon\">{$lIcon}</span>";
                 }
                 $lBadge = is_array($l) ? trim((string) ($l['badge'] ?? '')) : '';
+                $itemType = is_array($l) ? ($l['item_type'] ?? 'link') : 'link';
+                if ($itemType === 'plan') {
+                    $planMeta = is_array($l) ? trim((string) ($l['plan_meta'] ?? '')) : '';
+                    $planPrice = is_array($l) ? trim((string) ($l['plan_price'] ?? '')) : '';
+                    $planHot = is_array($l) && !empty($l['plan_hot']);
+                    $planClasses = 'tb-mega-menu-link tb-mega-menu-plan' . ($planHot ? ' tb-mega-menu-plan--hot' : '');
+                    $linksHtml .= "<a href=\"{$lUrl}\" class=\"{$planClasses}\">"
+                        . '<span class="tb-mega-menu-plan-body">'
+                        . '<span class="tb-mega-menu-plan-title">' . $lLabel . ($lBadge !== '' ? '<span class="tb-mega-badge tb-mega-badge--' . (in_array($l['badge_variant'] ?? '', self::MEGA_BADGE_VARIANTS, true) ? $l['badge_variant'] : 'primary') . '">' . $this->escape($lBadge) . '</span>' : '') . '</span>'
+                        . ($planMeta !== '' ? '<small class="tb-mega-menu-plan-meta">' . $this->escape($planMeta) . '</small>' : '')
+                        . '</span>'
+                        . ($planPrice !== '' ? '<span class="tb-mega-menu-plan-price">' . $this->escape($planPrice) . '</span>' : '')
+                        . '</a>';
+                    continue;
+                }
                 if ($lBadge !== '') {
                     $variant = in_array($l['badge_variant'] ?? '', self::MEGA_BADGE_VARIANTS, true) ? $l['badge_variant'] : 'primary';
                     $textHtml = "<span class=\"tb-mega-menu-link-text\"><span>{$lLabel}</span><span class=\"tb-mega-badge tb-mega-badge--{$variant}\">" . $this->escape($lBadge) . '</span></span>';
@@ -4790,8 +4805,10 @@ class BlockRenderer
                 continue;
             }
             $colSubtitle = $this->escape(is_array($col) ? ($col['subtitle'] ?? '') : '');
+            $colIconSvg = is_array($col) ? trim((string) ($col['icon_svg'] ?? '')) : '';
+            $colIconHtml = $colIconSvg !== '' ? '<span class="tb-mega-menu-col-icon" aria-hidden="true">' . $colIconSvg . '</span>' : '';
             $columnsHtml .= "<div class=\"tb-mega-menu-col\">"
-                . ($colTitle !== '' ? "<div class=\"tb-mega-menu-col-title\">{$colTitle}</div>" : '')
+                . ($colTitle !== '' ? "<div class=\"tb-mega-menu-col-title\">{$colIconHtml}{$colTitle}</div>" : '')
                 . ($colSubtitle !== '' ? "<div class=\"tb-mega-menu-col-subtitle\">{$colSubtitle}</div>" : '')
                 . "<div class=\"tb-mega-menu-col-links\">{$linksHtml}</div>"
                 . "</div>";
@@ -4838,9 +4855,23 @@ class BlockRenderer
         $demoUrl = $this->linkHref($mega['footer_demo_url'] ?? '', '');
         $ctaLabel = trim((string) ($mega['footer_cta_label'] ?? ''));
         $ctaUrl = $this->linkHref($mega['footer_cta_url'] ?? '', '');
-        if ($footerText !== '' || ($demoLabel !== '' && $demoUrl !== '') || ($ctaLabel !== '' && $ctaUrl !== '')) {
+        $footerItemsHtml = '';
+        $footerItems = is_array($mega['footer_items'] ?? null) ? $mega['footer_items'] : [];
+        foreach ($footerItems as $fItem) {
+            if (is_array($fItem)) {
+                $fLabel = trim((string) ($fItem['label'] ?? ''));
+                $fIcon = trim((string) ($fItem['icon'] ?? '✦'));
+                if ($fLabel !== '') {
+                    $footerItemsHtml .= '<span class="tb-mega-menu-footer-item">' . ($fIcon !== '' ? '<span aria-hidden="true">' . $this->escape($fIcon) . '</span> ' : '') . $this->escape($fLabel) . '</span>';
+                }
+            } elseif (is_scalar($fItem) && trim((string) $fItem) !== '') {
+                $footerItemsHtml .= '<span class="tb-mega-menu-footer-item"><span aria-hidden="true">✦</span> ' . $this->escape(trim((string) $fItem)) . '</span>';
+            }
+        }
+        if ($footerText !== '' || $footerItemsHtml !== '' || ($demoLabel !== '' && $demoUrl !== '') || ($ctaLabel !== '' && $ctaUrl !== '')) {
             $footerHtml = '<div class="tb-mega-menu-footer">'
                 . ($footerText !== '' ? '<span class="tb-mega-menu-footer-text">' . $this->escape($footerText) . '</span>' : '')
+                . ($footerItemsHtml !== '' ? '<div class="tb-mega-menu-footer-items">' . $footerItemsHtml . '</div>' : '')
                 . (($demoLabel !== '' && $demoUrl !== '') ? '<a class="tb-mega-menu-footer-demo" href="' . $demoUrl . '">' . $this->escape($demoLabel) . ' ' . $this->iconHtml('arrow-left') . '</a>' : '')
                 . (($ctaLabel !== '' && $ctaUrl !== '') ? '<a class="tb-mega-menu-footer-cta" href="' . $ctaUrl . '">' . $this->escape($ctaLabel) . '</a>' : '')
                 . '</div>';
