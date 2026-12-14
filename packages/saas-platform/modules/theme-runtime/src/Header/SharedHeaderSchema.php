@@ -1186,7 +1186,21 @@ final class SharedHeaderSchema
                 $item['mega_columns'] = self::normalizeMegaColumns($link['mega_columns']);
             }
             if (isset($link['mega_footer_items']) && is_array($link['mega_footer_items'])) {
-                $item['mega_footer_items'] = array_values(array_map('strval', $link['mega_footer_items']));
+                $footerItems = [];
+                foreach ($link['mega_footer_items'] as $fItem) {
+                    if (is_array($fItem)) {
+                        $fLabel = trim((string) ($fItem['label'] ?? ''));
+                        if ($fLabel !== '') {
+                            $footerItems[] = [
+                                'label' => $fLabel,
+                                'icon'  => (string) ($fItem['icon'] ?? '✦'),
+                            ];
+                        }
+                    } elseif (is_scalar($fItem) && trim((string) $fItem) !== '') {
+                        $footerItems[] = (string) $fItem;
+                    }
+                }
+                $item['mega_footer_items'] = $footerItems;
             }
             foreach (['mega_footer_text', 'mega_footer_demo_label', 'mega_footer_demo_url', 'mega_footer_cta_label', 'mega_footer_cta_url'] as $footerKey) {
                 if (isset($link[$footerKey])) {
