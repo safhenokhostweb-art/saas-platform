@@ -36,7 +36,7 @@ class SyncSalimiHeaderCommand extends Command
         $force = (bool) $this->option('force');
 
         if (!Schema::hasTable('site_theme_templates')) {
-            $this->warn('Table site_theme_templates does not exist; nothing to sync.');
+            $this->warn('Table site_theme_templates does not exist in saas-platform. This table belongs to customer-site; run `php artisan theme:sync-salimi-header` inside customer-site instead.');
             return self::SUCCESS;
         }
 
