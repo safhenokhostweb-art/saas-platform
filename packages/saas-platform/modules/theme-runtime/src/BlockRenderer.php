@@ -4799,7 +4799,7 @@ class BlockRenderer
                 if ($description !== '') {
                     $textHtml .= '<small class="tb-mega-menu-link-description">' . $this->escape($description) . '</small>';
                 }
-                $linksHtml .= "<a href=\"{$lUrl}\" class=\"tb-mega-menu-link\">{$mediaHtml}{$textHtml}</a>";
+                $linksHtml .= "<a href=\"{$lUrl}\" class=\"tb-mega-menu-link\">{$mediaHtml}<span class=\"tb-mega-menu-link-body\">{$textHtml}</span></a>";
             }
             if ($colTitle === '' && $linksHtml === '') {
                 continue;
