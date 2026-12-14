@@ -3007,3 +3007,11 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header--salimi-mega .tb-mega-menu-link-body{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 auto}
 .tb-nav-header--salimi-mega .tb-mega-menu-link-body>span:first-child,.tb-nav-header--salimi-mega .tb-mega-menu-link-text{font-size:14px;font-weight:700;color:var(--salimi-ink)}
 .tb-nav-header--salimi-mega .tb-mega-menu-link-description{display:block;font-size:12px;color:var(--salimi-muted);line-height:1.5}
+
+.tb-nav-header--salimi-mega .tb-nav-header-link,.tb-nav-header--salimi-mega .tb-mega-menu-trigger{border-bottom:0!important;box-shadow:none!important}
+.tb-nav-header--salimi-mega .tb-nav-header-link:hover,.tb-nav-header--salimi-mega .tb-mega-menu-item.tb-mega-open>.tb-mega-menu-trigger{background:var(--salimi-turq-l)!important;color:var(--salimi-turq-d)!important;border-radius:10px!important}
+.tb-nav-header--salimi-mega .tb-mega-menu-col,.tb-nav-header--salimi-mega .tb-mega-menu-link-body,.tb-nav-header--salimi-mega .tb-mega-menu-plan-body{text-align:start!important;align-items:flex-start!important}
+.tb-nav-header--salimi-mega .tb-mega-menu-link-icon{width:38px!important;height:38px!important;border-radius:10px!important;background:#EEF2FA!important;color:var(--salimi-lapis)!important;display:grid!important;place-items:center!important;flex-shrink:0!important}
+.tb-nav-header--salimi-mega .tb-mega-menu-link:hover .tb-mega-menu-link-icon{background:var(--salimi-turq)!important;color:#fff!important}
+.tb-nav-header--salimi-mega .tb-mega-menu-link-text{display:inline-flex!important;align-items:center!important;gap:6px!important;flex-wrap:nowrap!important}
+.tb-nav-header--salimi-mega .tb-mega-badge{background:var(--salimi-gold)!important;color:#fff!important;font-size:10px!important;font-weight:700!important;border-radius:6px!important;padding:1px 7px!important}
