@@ -2207,10 +2207,11 @@ class CanvasAssetAdminController extends Controller
 
                     $preset->update($attributes);
 
-                    CanvasAssetVersion::create([
+                    CanvasAssetVersion::updateOrCreate([
                         'asset_kind' => $assetKind,
                         'asset_slug' => $preset->slug,
                         'version' => $nextVersion,
+                    ], [
                         'changelog' => trim((string) ($data['changelog'] ?? '')) !== ''
                             ? trim((string) $data['changelog'])
                             : 'ذخیره آخرین تغییرات از استودیوی زنده دارایی',
