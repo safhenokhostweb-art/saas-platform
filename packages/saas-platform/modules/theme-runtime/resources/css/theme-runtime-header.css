@@ -3023,3 +3023,6 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header--salimi-mega .tb-nav-header-inner{height:auto!important;min-height:74px!important;flex-wrap:nowrap!important;gap:16px!important}
 .tb-nav-header--salimi-mega .tb-nav-header-actions{display:flex!important;align-items:center!important;flex-wrap:nowrap!important;flex-shrink:0!important;gap:8px!important}
 .tb-nav-header--salimi-mega .tb-nav-header-cta,.tb-nav-header--salimi-mega .tb-nav-header-phone{white-space:nowrap!important;transition:all .2s ease!important}
+
+.tb-nav-header--salimi-mega .tb-nav-header-cta:hover{transform:translateY(-1px)!important;box-shadow:0 12px 26px rgba(19,168,158,.38)!important}
+.tb-nav-header--salimi-mega .tb-nav-header-phone:hover{color:var(--salimi-turq-d)!important}

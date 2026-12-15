@@ -5276,7 +5276,7 @@ class BlockRenderer
             $searchInput = '<label class="tb-nav-header-visually-hidden" for="' . $this->escapeAttr($searchInputId) . '">' . $placeholder . '</label>'
                 . '<input id="' . $this->escapeAttr($searchInputId) . '" type="search" name="' . $this->escapeAttr($searchParam) . '" class="tb-nav-header-search-input" placeholder="' . $placeholder . '" autocomplete="off" enterkeyhint="search">'
                 . $hiddenSearchInputs;
-            $searchMode = ($props['search_mode'] ?? ($isCurved ? 'icon' : 'input')) === 'icon' ? 'icon' : 'input';
+            $searchMode = ($props['search_mode'] ?? 'icon') === 'icon' ? 'icon' : 'input';
             if ($searchMode === 'icon') {
                 // With host routes the icon opens the one search dialog
                 // (site-forms.js, data-tb-search-open) and nothing else. The
