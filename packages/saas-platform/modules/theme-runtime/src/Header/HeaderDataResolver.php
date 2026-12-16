@@ -549,6 +549,12 @@ final class HeaderDataResolver
                 'badge' => $row['badge'] ?? null,
                 'children' => $children,
                 'mega_columns' => is_array($row['mega_columns'] ?? null) ? $row['mega_columns'] : [],
+                'mega_footer_items' => is_array($row['mega_footer_items'] ?? null) ? $row['mega_footer_items'] : [],
+                'mega_footer_text' => (string) ($row['mega_footer_text'] ?? ''),
+                'mega_footer_demo_label' => (string) ($row['mega_footer_demo_label'] ?? ''),
+                'mega_footer_demo_url' => (string) ($row['mega_footer_demo_url'] ?? ''),
+                'mega_footer_cta_label' => (string) ($row['mega_footer_cta_label'] ?? ''),
+                'mega_footer_cta_url' => (string) ($row['mega_footer_cta_url'] ?? ''),
                 'is_active' => !empty($row['active_trail']) || self::isUrlActive($url, $currentUrl),
             ];
         }
