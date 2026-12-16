@@ -3050,3 +3050,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   .tb-nav-header--salimi-mega .tb-nav-header-root--drawer .tb-mega-menu-footer{flex-direction:column!important;align-items:stretch!important;padding:12px!important;gap:10px!important}
   .tb-nav-header--salimi-mega .tb-nav-header-root--drawer .tb-mega-menu-footer-cta{width:100%;text-align:center;margin-inline-start:0!important}
 }
+
+@media (max-width:1024px){
+  .tb-nav-header.tb-nav-header--salimi-mega{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important}
+}
