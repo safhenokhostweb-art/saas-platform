@@ -3320,10 +3320,10 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   position: absolute;
   top: -6px;
   left: -6px;
-  min-width: 20px;
+  width: 20px;
   height: 20px;
-  padding: 0 5px;
-  border-radius: 999px;
+  padding: 0;
+  border-radius: 50%;
   background: #ef4444;
   color: #ffffff;
   border: 2px solid #ffffff;
