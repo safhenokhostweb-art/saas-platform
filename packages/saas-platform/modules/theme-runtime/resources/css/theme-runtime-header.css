@@ -3065,3 +3065,22 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 
 .tb-nav-header--salimi-mega .tb-mega-menu-panel{height:auto!important;max-height:none!important}
 .tb-nav-header--salimi-mega .tb-mega-menu-footer{display:flex!important;visibility:visible!important;opacity:1!important}
+
+/* ===== هدر فروشگاهی شماره 1 (storefront_v1) ===== */
+.tb-nav-header.tb-nav-header--storefront-v1{background:#fff!important;border-bottom:1px solid #e5e7eb;box-shadow:0 4px 20px rgba(15,23,42,.05);font-family:Vazirmatn,Tahoma,sans-serif}
+.tb-nav-header--storefront-v1 .tb-nav-header-topbar{background:#0f172a!important;color:#f8fafc!important;font-size:12.5px;padding:7px 16px}
+.tb-nav-header--storefront-v1 .tb-nav-header-inner{max-width:1280px;margin:0 auto;padding:0 20px;min-height:72px;gap:18px}
+.tb-nav-header--storefront-v1 .tb-nav-header-logo-title{font-weight:800;font-size:19px;color:#0f172a}
+.tb-nav-header--storefront-v1 .tb-nav-header-search{flex:1 1 320px;max-width:460px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:10px;padding:6px 12px}
+.tb-nav-header--storefront-v1 .tb-nav-header-link,.tb-nav-header--storefront-v1 .tb-mega-menu-trigger{padding:9px 13px;border-radius:8px;font-weight:600;font-size:14px;color:#1e293b}
+.tb-nav-header--storefront-v1 .tb-nav-header-link:hover,.tb-nav-header--storefront-v1 .tb-mega-menu-item:hover>.tb-mega-menu-trigger,.tb-nav-header--storefront-v1 .tb-mega-menu-item.tb-mega-open>.tb-mega-menu-trigger{background:#eff6ff;color:#2563eb}
+.tb-nav-header--storefront-v1 .tb-mega-menu-item:hover>.tb-mega-menu-panel,.tb-nav-header--storefront-v1 .tb-mega-menu-item.tb-mega-open>.tb-mega-menu-panel{opacity:1!important;visibility:visible!important;transform:none!important;pointer-events:auto!important}
+.tb-nav-header--storefront-v1 .tb-mega-menu-panel{max-width:1240px;margin-inline:auto;background:#fff!important;border:1px solid #e2e8f0!important;border-radius:14px!important;box-shadow:0 20px 45px rgba(15,23,42,.12)!important;padding:20px 24px!important}
+.tb-nav-header--storefront-v1 .tb-mega-menu-cols{display:grid!important;grid-template-columns:repeat(4,1fr)!important;gap:20px!important}
+.tb-nav-header--storefront-v1 .tb-mega-menu-col-title{font-weight:800;font-size:14.5px;color:#0f172a;margin-bottom:8px;padding-bottom:6px;border-bottom:2px solid #2563eb}
+.tb-nav-header--storefront-v1 .tb-mega-menu-link{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;font-size:13.5px;color:#334155}
+.tb-nav-header--storefront-v1 .tb-mega-menu-link:hover{background:#f8fafc;color:#2563eb}
+@media (max-width:1024px){
+  .tb-nav-header--storefront-v1 .tb-nav-header-search,.tb-nav-header--storefront-v1 .tb-nav-header-root:not([data-menu-open="true"]) .tb-nav-header-links{display:none!important}
+  .tb-nav-header--storefront-v1 .tb-nav-header-toggle{display:inline-flex!important;align-items:center;justify-content:center;width:42px;height:42px;border-radius:10px;border:1px solid #e2e8f0;color:#0f172a}
+}

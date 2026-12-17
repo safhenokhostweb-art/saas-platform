@@ -5588,6 +5588,7 @@ class BlockRenderer
 
         $skinKey = strtolower(trim($this->stringify($props['_preset_slug'] ?? $props['preset_slug'] ?? $props['header_skin'] ?? $props['skin'] ?? $props['preset'] ?? '')));
         $isSalimiMega = in_array($skinKey, ['salimi_mega', 'salimi-mega', 'header-salimi-mega', 'header_salimi_mega', 'salimi'], true);
+        $isStorefrontV1 = in_array($skinKey, ['storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1'], true);
 
         $skinClass = '';
         $curvedHideCircle = $isCurved && $this->flag($props['curved_hide_circle_on_scroll'] ?? true);
@@ -5599,6 +5600,8 @@ class BlockRenderer
             $skinClass = ' tb-header-skin--curved' . ($curvedHideCircle ? ' tb-hdr-curved--hide-circle-scroll' : '');
         } elseif ($isSalimiMega) {
             $skinClass = ' tb-nav-header--salimi-mega';
+        } elseif ($isStorefrontV1) {
+            $skinClass = ' tb-nav-header--storefront-v1';
         }
 
         $rootClass = 'tb-nav-header-root' . ($mobileLogo !== '' ? ' tb-nav-header-root--has-mobile-logo' : '');
