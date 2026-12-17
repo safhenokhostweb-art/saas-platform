@@ -323,6 +323,7 @@ final class HeaderDataResolver
                 'menu_color_hover' => self::safeString($props['menu_color_hover'] ?? ''),
             ],
             'header_skin' => $skin,
+            'custom_css' => is_string($props['custom_css'] ?? null) ? trim($props['custom_css']) : '',
             'order' => is_array($props['header_order'] ?? null) ? $props['header_order'] : ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'],
             'asset_version' => self::safeString($props['asset_version'] ?? '1.2.0', '1.2.0'),
             'raw_props' => $props,

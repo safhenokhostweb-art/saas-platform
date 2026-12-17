@@ -255,4 +255,26 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertArrayHasKey('topbar_highlight', $schema);
         $this->assertSame('boolean', $schema['show_wishlist']['type']);
     }
+
+    public function test_nav_header_custom_css_is_scoped_and_sanitized(): void
+    {
+        $renderer = app(\SaaSPlatform\ThemeRuntime\BlockRenderer::class);
+        $block = [
+            'id' => 'hdr-custom-css-1',
+            'type' => 'nav_header',
+            'props' => [
+                'header_skin' => 'storefront_v1',
+                'brand_text' => 'فروشگاه تست',
+                'custom_css' => ".my-btn { color: #ff0000; }\n</style><script>alert(1)</script>\n@import url('https://evil.test/x.css');\nbody { background: url(javascript:alert(1)); }",
+            ],
+        ];
+
+        $html = $renderer->renderBlock($block);
+
+        $this->assertStringContainsString('data-tb-hdr-css="', $html);
+        $this->assertStringContainsString('#tb-hdr-custom-css-1 .my-btn', $html);
+        $this->assertStringNotContainsString('</style><script>', $html);
+        $this->assertStringNotContainsString('@import', $html);
+        $this->assertStringNotContainsString('javascript:', $html);
+    }
 }
