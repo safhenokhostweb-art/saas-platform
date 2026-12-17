@@ -29,6 +29,14 @@ final class HeaderSkinPolicy
         'sanobar',
     ];
 
+    /** Free skin: the Persian storefront header, no grant. */
+    private const STOREFRONT_SKINS = [
+        'storefront_v1',
+        'storefront-v1',
+        'header-storefront-v1',
+        'header_storefront_v1',
+    ];
+
     /**
      * ADR-091: the skin -> grant map is owned by HeaderStyleCatalog. This
      * method is the one compatibility accessor for callers that used to read
@@ -148,6 +156,9 @@ final class HeaderSkinPolicy
         if (in_array($skin, self::SANOBAR_SKINS, true)) {
             return 'header-sanobar-net';
         }
+        if (in_array($skin, self::STOREFRONT_SKINS, true)) {
+            return 'storefront_v1';
+        }
         // Preset-authored Sanobar blocks carry `header_skin=default` plus
         // `_preset_slug=header-sanobar-net`. The slug is an explicit
         // Sanobar signal and the skin is free (catalog grant is null), so
@@ -157,6 +168,9 @@ final class HeaderSkinPolicy
             $slug = $props[$slugKey] ?? '';
             if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::SANOBAR_SKINS, true)) {
                 return 'header-sanobar-net';
+            }
+            if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::STOREFRONT_SKINS, true)) {
+                return 'storefront_v1';
             }
         }
         if (in_array($skin, self::GLASS_SKINS, true)) {
@@ -220,6 +234,12 @@ final class HeaderSkinPolicy
         // this is. The skin is free; no grant is consulted or bypassed.
         if ($props['header_skin'] === 'header-sanobar-net') {
             $props['_preset_slug'] = 'header-sanobar-net';
+            unset($props['preset_slug']);
+        }
+        // Canonical Storefront V1 identity: every spelling settles on the one
+        // skin+slug pair so editor, preview and customer render agree.
+        if ($props['header_skin'] === 'storefront_v1') {
+            $props['_preset_slug'] = 'header-storefront-v1';
             unset($props['preset_slug']);
         }
 

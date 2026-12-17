@@ -142,7 +142,11 @@ final class SharedHeaderSchema
                         'fields' => [
                             'title' => ['type' => 'string', 'label' => 'عنوان ستون', 'default' => ''],
                             'subtitle' => ['type' => 'string', 'label' => 'زیرعنوان ستون (اختیاری)', 'default' => ''],
+                            'icon' => ['type' => 'icon', 'label' => 'آیکون کنار عنوان ستون (اختیاری)', 'default' => ''],
+                            'image' => ['type' => 'image', 'label' => 'تصویر پایین ستون (اختیاری)', 'default' => ''],
                             'icon_svg' => ['type' => 'textarea', 'label' => 'SVG آیکون عنوان ستون (اختیاری)', 'default' => ''],
+                            'show_all_label' => ['type' => 'string', 'label' => 'متن لینک «مشاهده همه» (اختیاری)', 'default' => ''],
+                            'show_all_url' => ['type' => 'link', 'label' => 'لینک «مشاهده همه» (اختیاری)', 'default' => ''],
                             'items' => [
                                 'type' => 'repeater',
                                 'label' => 'آیتم‌های این ستون',
@@ -166,6 +170,7 @@ final class SharedHeaderSchema
                     'mega_banner_image' => ['type' => 'image', 'label' => 'تصویر بنر Mega Menu', 'default' => ''],
                     'mega_banner_url' => ['type' => 'link', 'label' => 'لینک بنر', 'default' => '#'],
                     'mega_banner_text' => ['type' => 'string', 'label' => 'متن روی بنر', 'default' => ''],
+                    'mega_feature_subtitle' => ['type' => 'string', 'label' => 'زیرعنوان کارت ویژه مگامنو (اختیاری)', 'default' => ''],
                     'mega_banner_cta' => ['type' => 'string', 'label' => 'متن دکمه بنر', 'default' => ''],
                     'mega_promo_cards' => [
                         'type' => 'repeater',
@@ -361,6 +366,31 @@ final class SharedHeaderSchema
             'curved_badge_text'  => ['type' => 'string', 'label' => 'متن نشانگر ویژه', 'default' => 'ارسال روز', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
             'curved_badge_icon'  => ['type' => 'icon', 'label' => 'آیکن SVG نشانگر ویژه', 'default' => 'delivery-scooter', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
             'curved_badge_url'   => ['type' => 'link', 'label' => 'لینک اختیاری نشانگر ویژه', 'default' => '', 'panel' => 'content', 'group' => 'نشانگر ویژه هدر منحنی', 'condition' => ['header_skin' => 'curved', 'curved_show_badge' => true], 'required_grant' => HeaderSkinPolicy::CURVED_GRANT],
+
+            // ─── Storefront V1 Skin Scoped Content (ADR-091) ────────────────────
+            'storefront_topbar_close' => ['type' => 'boolean', 'label' => 'نمایش دکمه بستن نوار بالایی', 'default' => true, 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_search_suggestions_title' => ['type' => 'string', 'label' => 'عنوان جستجوهای پیشنهادی', 'default' => 'جستجوهای پرطرفدار', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_search_suggestions' => [
+                'type' => 'repeater',
+                'label' => 'جستجوهای پیشنهادی',
+                'item_label' => 'جستجو',
+                'storage' => 'array',
+                'fields' => [
+                    'label' => ['type' => 'string', 'label' => 'عبارت جستجو', 'default' => ''],
+                    'url' => ['type' => 'link', 'label' => 'آدرس لینک نتایج', 'default' => ''],
+                ],
+                'default' => [],
+                'panel' => 'content',
+                'group' => 'هدر فروشگاهی شماره 1',
+                'condition' => ['header_skin' => 'storefront_v1'],
+            ],
+            'storefront_account_label' => ['type' => 'string', 'label' => 'متن دکمه حساب کاربری', 'default' => 'حساب کاربری', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_wishlist_badge' => ['type' => 'string', 'label' => 'عدد نشان علاقه‌مندی‌ها', 'default' => '۱', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_cart_label' => ['type' => 'string', 'label' => 'عنوان سبد خرید', 'default' => 'سبد خرید', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_cart_total' => ['type' => 'string', 'label' => 'مبلغ سبد خرید', 'default' => '۲,۸۵۰,۰۰۰ تومان', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_cart_badge' => ['type' => 'string', 'label' => 'عدد نشان سبد خرید (نمایشی)', 'default' => '۲', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_category_label' => ['type' => 'string', 'label' => 'عنوان دکمه دسته‌بندی کالاها', 'default' => 'دسته‌بندی کالاها', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            'storefront_daily_icon' => ['type' => 'icon', 'label' => 'آیکون دکمه پیشنهاد روز', 'default' => 'gift', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
 
             // ─── Style: Colors, Spacing & Container ──────────────────────────────────
             'header_skin'        => [
@@ -767,8 +797,7 @@ final class SharedHeaderSchema
             ]);
         }
 
-        if (in_array($skin, ['header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar'], true)) {
-            // The unified Sanobar Net header on the canonical base
+        if (in_array($skin, ['header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar'], true)) {            // The unified Sanobar Net header on the canonical base
             // (`nav_header` + `header_skin=header-sanobar-net`): concrete
             // palette, complete factory content (brand, topbar, mega-menu
             // navigation, actions) and the skin's CSS/design tokens. This
@@ -847,6 +876,10 @@ final class SharedHeaderSchema
             ]);
         }
 
+        if (in_array($skin, ['storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1'], true)) {
+            return array_merge($base, self::storefrontDefaults());
+        }
+
         // nav_header default
         return array_merge($base, [
             'bg_color' => '#ffffff',
@@ -875,6 +908,7 @@ final class SharedHeaderSchema
             'header_modern_v1', 'modern' => 'modern',
             'header_curved', 'curved', 'header-curved' => 'curved',
             'header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar' => 'header-sanobar-net',
+            'storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1' => 'storefront_v1',
             default => 'default',
         };
 
@@ -905,6 +939,170 @@ final class SharedHeaderSchema
         }
 
         return array_replace($full, self::defaultProps($skin));
+    }
+
+    /**
+     * ADR-091: the complete factory content of the free Storefront V1 skin
+     * («هدر فروشگاهی شماره 1»). This is the single source the package
+     * renderer, the Canvas preset asset and the customer site read, so the
+     * three can never drift apart. Content keys here are factory defaults
+     * for a NEW header only; HeaderStyleCatalog still protects authored
+     * content when a style is applied to an existing header.
+     *
+     * @return array<string, mixed>
+     */
+    public static function storefrontDefaults(): array
+    {
+        return [
+            '_preset_slug' => 'header-storefront-v1',
+            'header_skin' => 'storefront_v1',
+            'bg_color' => '#ffffff',
+            'text_color' => '#172b45',
+            'logo_text' => 'صفحه نخست',
+            'logo_text_accent' => 'نخست',
+            'logo_tagline' => 'فروشگاه اینترنتی',
+            'logo_url' => '/',
+            'topbar_enable' => true,
+            'topbar_bg' => '#102e50',
+            'topbar_color' => '#ffffff',
+            'topbar_height' => 42,
+            'topbar_links' => [
+                ['label' => 'ارسال رایگان سفارش‌های بالای ۲ میلیون تومان', 'url' => '/shipping', 'icon' => 'sparkles'],
+                ['label' => 'ضمانت اصالت کالا', 'url' => '/guarantee', 'icon' => 'shield-check'],
+                ['label' => 'پشتیبانی ۲۴ ساعته', 'url' => '/support', 'icon' => 'headset'],
+            ],
+            'storefront_topbar_close' => true,
+            'menu_source' => 'custom_links',
+            'menu_align' => 'start',
+            'show_search' => true,
+            'search_mode' => 'input',
+            'search_placeholder' => 'جستجوی محصول، برند و دسته‌بندی...',
+            'storefront_search_suggestions_title' => 'جستجوهای پرطرفدار',
+            'storefront_search_suggestions' => [
+                ['label' => 'گوشی موبایل', 'url' => ''],
+                ['label' => 'هدفون بی‌سیم', 'url' => ''],
+                ['label' => 'لوازم خانه', 'url' => ''],
+                ['label' => 'کفش ورزشی', 'url' => ''],
+            ],
+            'show_account' => true,
+            'storefront_account_label' => 'حساب کاربری',
+            'show_wishlist' => true,
+            'wishlist_url' => '/wishlist',
+            'storefront_wishlist_badge' => '۱',
+            'show_cart' => true,
+            'storefront_cart_label' => 'سبد خرید',
+            'storefront_cart_total' => '۲,۸۵۰,۰۰۰ تومان',
+            'storefront_cart_badge' => '۲',
+            'storefront_category_label' => 'دسته‌بندی کالاها',
+            'cta_text' => 'پیشنهاد شگفت‌انگیز امروز',
+            'cta_url' => '/offers',
+            'cta_icon' => '',
+            'storefront_daily_icon' => 'gift',
+            'cta2_text' => '',
+            'show_login_btn' => false,
+            'nav_links' => self::storefrontNavLinks(),
+            'sticky' => true,
+            'sticky_offset' => 0,
+            'drawer_show_logo' => true,
+            'burger_breakpoint' => 'mobile',
+            'drawer_style' => 'side',
+            'drawer_side' => 'start',
+        ];
+    }
+
+    /**
+     * Storefront V1 factory navigation: one mega-menu category trigger (four
+     * columns, sale card, feature card) plus the plain store links. The
+     * trailing `٪`/`★` in a label is a presentation badge parsed by the
+     * renderer only; the stored label stays plain text.
+     *
+     * @return list<array<string, mixed>>
+     */
+    public static function storefrontNavLinks(): array
+    {
+        return [
+            [
+                'label' => 'دسته‌بندی کالاها',
+                'url' => '#',
+                'icon' => '',
+                'mega_columns' => [
+                    [
+                        'title' => 'خانه و آشپزخانه',
+                        'icon' => 'house',
+                        'image' => '/images/storefront-v1/home-appliances.avif',
+                        'show_all_label' => 'مشاهده همه',
+                        'show_all_url' => '/cat/home',
+                        'items' => [
+                            ['label' => 'لوازم آشپزخانه', 'url' => '/cat/kitchen'],
+                            ['label' => 'لوازم خانگی', 'url' => '/cat/home-appliances'],
+                            ['label' => 'دکوراسیون', 'url' => '/cat/decor'],
+                            ['label' => 'لوازم نظافتی', 'url' => '/cat/cleaning'],
+                        ],
+                    ],
+                    [
+                        'title' => 'زیبایی و سلامت',
+                        'icon' => 'heart',
+                        'image' => '/images/storefront-v1/beauty-health.avif',
+                        'show_all_label' => 'مشاهده همه',
+                        'show_all_url' => '/cat/beauty',
+                        'items' => [
+                            ['label' => 'آرایشی و بهداشتی', 'url' => '/cat/cosmetics'],
+                            ['label' => 'محصولات مراقبتی', 'url' => '/cat/skincare'],
+                            ['label' => 'عطر و ادکلن', 'url' => '/cat/perfume'],
+                            ['label' => 'ورزش و سلامت', 'url' => '/cat/health'],
+                        ],
+                    ],
+                    [
+                        'title' => 'مد و پوشاک',
+                        'icon' => 'shopping-bag',
+                        'image' => '/images/storefront-v1/fashion.avif',
+                        'show_all_label' => 'مشاهده همه',
+                        'show_all_url' => '/cat/fashion',
+                        'items' => [
+                            ['label' => 'پوشاک زنانه', 'url' => '/cat/women'],
+                            ['label' => 'پوشاک مردانه', 'url' => '/cat/men'],
+                            ['label' => 'کفش و کیف', 'url' => '/cat/shoes'],
+                            ['label' => 'اکسسوری', 'url' => '/cat/accessories'],
+                        ],
+                    ],
+                    [
+                        'title' => 'موبایل و دیجیتال',
+                        'icon' => 'smartphone',
+                        'image' => '/images/storefront-v1/mobile-digital.avif',
+                        'show_all_label' => 'مشاهده همه',
+                        'show_all_url' => '/cat/digital',
+                        'items' => [
+                            ['label' => 'موبایل و تبلت', 'url' => '/cat/mobile'],
+                            ['label' => 'لپ‌تاپ و کامپیوتر', 'url' => '/cat/laptop'],
+                            ['label' => 'لوازم جانبی', 'url' => '/cat/accessories-digital'],
+                            ['label' => 'هدفون و اسپیکر', 'url' => '/cat/audio'],
+                        ],
+                    ],
+                ],
+                'mega_promo_cards' => [
+                    ['eyebrow' => 'فروش ویژه', 'title' => 'تخفیف تا ۷۰٪', 'url' => '/discounts', 'icon' => 'headphones'],
+                ],
+                'mega_banner_image' => '/images/storefront-v1/laptop-featured.avif',
+                'mega_banner_url' => '/featured',
+                'mega_banner_text' => 'جدیدترین محصولات',
+                'mega_feature_subtitle' => 'با بهترین قیمت',
+                'mega_banner_cta' => 'مشاهده محصولات',
+                'mega_footer_items' => [
+                    ['label' => 'ارسال سریع', 'icon' => '✦'],
+                    ['label' => 'ضمانت اصالت کالا', 'icon' => '✦'],
+                ],
+                'mega_footer_demo_label' => 'مشاهده همه دسته‌بندی‌ها',
+                'mega_footer_demo_url' => '/categories',
+                'mega_footer_cta_label' => 'شروع خرید',
+                'mega_footer_cta_url' => '/shop',
+            ],
+            ['label' => 'صفحه اصلی', 'url' => '/'],
+            ['label' => 'تخفیف‌ها ٪', 'url' => '/discounts'],
+            ['label' => 'محصولات ویژه ★', 'url' => '/featured'],
+            ['label' => 'وبلاگ', 'url' => '/blog'],
+            ['label' => 'درباره ما', 'url' => '/about'],
+            ['label' => 'تماس با ما', 'url' => '/contact'],
+        ];
     }
 
     /**
@@ -1218,6 +1416,9 @@ final class SharedHeaderSchema
             if (isset($link['mega_banner_text'])) {
                 $item['mega_banner_text'] = (string) $link['mega_banner_text'];
             }
+            if (isset($link['mega_feature_subtitle'])) {
+                $item['mega_feature_subtitle'] = (string) $link['mega_feature_subtitle'];
+            }
             if (isset($link['mega_banner_cta'])) {
                 $item['mega_banner_cta'] = (string) $link['mega_banner_cta'];
             }
@@ -1251,6 +1452,10 @@ final class SharedHeaderSchema
             $col = [
                 'title'    => (string) ($column['title'] ?? ''),
                 'subtitle' => is_scalar($column['subtitle'] ?? null) ? mb_substr(trim((string) $column['subtitle']), 0, 120) : '',
+                'icon'     => (string) ($column['icon'] ?? ''),
+                'image'    => (string) ($column['image'] ?? ''),
+                'show_all_label' => (string) ($column['show_all_label'] ?? ''),
+                'show_all_url'   => (string) ($column['show_all_url'] ?? ''),
                 'items'    => [],
             ];
             if (isset($column['items']) && is_array($column['items'])) {

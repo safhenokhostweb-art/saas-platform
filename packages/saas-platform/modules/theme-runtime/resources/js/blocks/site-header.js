@@ -541,6 +541,30 @@
     }
   });
 
+  /* ── Storefront V1 helpers ───────────────────────────────────────────── */
+  // Delegated so a re-rendered header (Canvas update) keeps working: the
+  // close button dismisses the announcement bar, and a suggestion without a
+  // URL fills the search field instead of navigating.
+  document.addEventListener('click', function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var close = target.closest('.tb-sfv1-topbar-close');
+    if (close) {
+      var bar = close.closest('.tb-sfv1-topbar');
+      if (bar) bar.hidden = true;
+      return;
+    }
+    var fill = target.closest('.tb-sfv1-suggest-item[data-tb-search-fill]');
+    if (fill) {
+      var wrap = fill.closest('.tb-sfv1-search-wrap');
+      var input = wrap && wrap.querySelector('.tb-sfv1-search-input');
+      if (input) {
+        input.value = fill.getAttribute('data-tb-search-fill') || '';
+        input.focus();
+      }
+    }
+  });
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -14,8 +14,10 @@ class HeaderStyleCatalogTest extends TestCase
     {
         $schema = SharedHeaderSchema::schema(SiteAssetEntitlements::none());
 
-        // Only 'default' is a skin with no grant; 'modern' is now a style pack requiring a grant
-        $this->assertSame(['default'], array_keys($schema['header_skin']['options']));
+        // Free skins without a grant stay selectable: the base skin, the free
+        // Sanobar Net skin and the free Storefront V1 skin. 'modern' is now a
+        // style pack requiring a grant, so it is not listed.
+        $this->assertSame(['default', 'header-sanobar-net', 'storefront_v1'], array_keys($schema['header_skin']['options']));
     }
 
     public function test_glass_and_curved_appear_only_with_their_grants(): void

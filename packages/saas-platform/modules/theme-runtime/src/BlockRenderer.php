@@ -7,6 +7,7 @@ use Illuminate\Support\Str;
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Header\HeaderDataResolver;
 use SaaSPlatform\ThemeRuntime\Header\HeaderSkinPolicy;
+use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 use SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider;
 use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
 use SaaSPlatform\ThemeRuntime\Support\JalaliDate;
@@ -4615,6 +4616,7 @@ class BlockRenderer
             'banner_url' => $this->linkValue($link['mega_banner_url'] ?? ''),
             'banner_text' => (string) ($link['mega_banner_text'] ?? ''),
             'banner_cta' => (string) ($link['mega_banner_cta'] ?? ''),
+            'feature_subtitle' => (string) ($link['mega_feature_subtitle'] ?? ''),
             'show_desktop' => array_key_exists('mega_show_desktop', $link) ? $this->flag($link['mega_show_desktop']) : true,
             'mobile_behavior' => in_array($link['mega_mobile_behavior'] ?? '', ['accordion', 'flat', 'hidden'], true) ? $link['mega_mobile_behavior'] : 'accordion',
             'promo_cards' => $this->normalizeMegaPromoCards($link['mega_promo_cards'] ?? null),
@@ -4663,7 +4665,16 @@ class BlockRenderer
                 if (empty($links) && trim((string) ($col['title'] ?? '')) === '') {
                     continue;
                 }
-                $columns[] = ['title' => (string) ($col['title'] ?? ''), 'subtitle' => is_scalar($col['subtitle'] ?? null) ? mb_substr(trim((string) $col['subtitle']), 0, 120) : '', 'icon_svg' => (string) ($col['icon_svg'] ?? ''), 'links' => $links];
+                $columns[] = [
+                    'title' => (string) ($col['title'] ?? ''),
+                    'subtitle' => is_scalar($col['subtitle'] ?? null) ? mb_substr(trim((string) $col['subtitle']), 0, 120) : '',
+                    'icon' => (string) ($col['icon'] ?? ''),
+                    'image' => $this->mediaSrc($col['image'] ?? ''),
+                    'show_all_label' => is_scalar($col['show_all_label'] ?? null) ? mb_substr(trim((string) $col['show_all_label']), 0, 60) : '',
+                    'show_all_url' => $this->linkValue($col['show_all_url'] ?? ''),
+                    'icon_svg' => (string) ($col['icon_svg'] ?? ''),
+                    'links' => $links,
+                ];
             }
             if (!empty($columns)) {
                 return $common + ['columns' => $columns, 'footer_text' => (string) ($link['mega_footer_text'] ?? ''), 'footer_items' => is_array($link['mega_footer_items'] ?? null) ? $link['mega_footer_items'] : [], 'footer_demo_label' => (string) ($link['mega_footer_demo_label'] ?? 'مشاهده دمو'), 'footer_demo_url' => $this->linkValue($link['mega_footer_demo_url'] ?? ''), 'footer_cta_label' => (string) ($link['mega_footer_cta_label'] ?? 'شروع رایگان'), 'footer_cta_url' => $this->linkValue($link['mega_footer_cta_url'] ?? '')];
@@ -5595,7 +5606,10 @@ class BlockRenderer
 
         $skinKey = strtolower(trim($this->stringify($props['_preset_slug'] ?? $props['preset_slug'] ?? $props['header_skin'] ?? $props['skin'] ?? $props['preset'] ?? '')));
         $isSalimiMega = in_array($skinKey, ['salimi_mega', 'salimi-mega', 'header-salimi-mega', 'header_salimi_mega', 'salimi'], true);
-        $isStorefrontV1 = in_array($skinKey, ['storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1'], true);
+        // ADR-091/092: the storefront skin is resolved once by HeaderSkinPolicy,
+        // so the renderer branches on that single canonical value instead of
+        // re-reading every stored spelling here.
+        $isStorefrontV1 = $skin === 'storefront_v1';
 
         $skinClass = '';
         $curvedHideCircle = $isCurved && $this->flag($props['curved_hide_circle_on_scroll'] ?? true);
@@ -5793,6 +5807,21 @@ class BlockRenderer
 
         // Mobile Bottom Bar
         $mobileBottomBarHtml = $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
+
+        if ($isStorefrontV1) {
+            $headerAssetId = Header\HeaderStyleCatalog::uniqueIdFor($skin);
+
+            return $headerStyle['style']
+                . $customCssStyle
+                . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header" data-tb-base-id="base:header" data-tb-asset-id="' . $this->escapeAttr($headerAssetId) . '"' . $headerAttrs . $motionInspectorAttrs . '>'
+                . '<div class="' . $rootClass . '">'
+                . $this->renderStorefrontV1NavHeaderBody($props, $rootId, $menuLabel)
+                . $scrollProgressHtml
+                . '</div></div>'
+                . $mobileBottomBarHtml
+                . $searchAssets
+                . $scripts;
+        }
 
         if ($isCurved) {
             $curvedBody = $this->renderCurvedNavHeaderBody(
@@ -6044,6 +6073,620 @@ class BlockRenderer
         $overlay = $hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>' : '';
 
         return $topbarRow . $mainRow . $ribbonRow . $drawerMenuHtml . $overlay;
+    }
+
+    /**
+     * ADR-091/ADR-092: the Persian storefront header («هدر فروشگاهی شماره 1»)
+     * rendered on top of the canonical `nav_header` engine — top bar, brand +
+     * search + account/wishlist/cart row, and the category/nav row carrying
+     * the full-width mega panel. Every value comes from the shared schema;
+     * nothing here invents data the Inspector cannot edit.
+     */
+    private function renderStorefrontV1NavHeaderBody(array $props, string $rootId, string $menuLabel): string
+    {
+        // ADR-091: a theme published before this skin's content fields existed
+        // carries no `storefront_*`/`show_wishlist` keys at all. Fill only the
+        // MISSING keys from the factory content so the live site renders the
+        // same header the Canvas preview shows; authored values always win.
+        $authored = $props;
+        $props = array_replace(SharedHeaderSchema::storefrontDefaults(), $props);
+        // A header authored with the legacy single `topbar_text` (+
+        // `topbar_highlight`) must keep it: the factory `topbar_links`
+        // default is only for headers that carry neither shape.
+        $authoredLinks = $authored['topbar_links'] ?? null;
+        $authoredText = trim($this->stringify($authored['topbar_text'] ?? ''));
+        if ($authoredText !== '' && (!is_array($authoredLinks) || $authoredLinks === [])) {
+            unset($props['topbar_links']);
+        }
+        $props = $this->storefrontFillMegaPresentation($props);
+
+        $items = $this->storefrontNavItems($props);
+        $megaItem = null;
+        foreach ($items as $item) {
+            if ($item['mega'] !== null) {
+                $megaItem = $item;
+                break;
+            }
+        }
+        $plainItems = array_values(array_filter($items, static fn(array $i): bool => $i['mega'] === null));
+
+        $topbar = $this->storefrontTopbarHtml($props);
+        $main = $this->storefrontMainRowHtml($props, $rootId);
+        $navRow = $this->storefrontNavRowHtml($props, $rootId, $menuLabel, $megaItem, $plainItems);
+        $drawer = $this->storefrontDrawerHtml($props, $rootId, $menuLabel, $megaItem, $plainItems);
+        $overlay = $items !== []
+            ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>'
+            : '';
+
+        $this->headerNeedsScript = true;
+
+        return $topbar . $main . $navRow . $drawer . $overlay;
+    }
+
+    /**
+     * Storefront V1 navigation, read from the same `nav_links` source the
+     * canonical header uses. Each item keeps its raw mega payload so the
+     * mega panel can render the sale/feature cards the base mega does not.
+     *
+     * @return list<array{label: string, url: string, icon: string, active: bool, mega: array<string, mixed>|null}>
+     */
+    private function storefrontNavItems(array $props): array
+    {
+        $raw = $props['nav_links'] ?? [];
+        if (is_string($raw)) {
+            $decoded = json_decode($raw, true);
+            $raw = is_array($decoded) ? $decoded : [];
+        }
+        if (!is_array($raw)) {
+            return [];
+        }
+        $currentUrl = rtrim(trim($this->stringify($this->context['current_url'] ?? '')), '/');
+        $out = [];
+        foreach ($raw as $link) {
+            if (!is_array($link)) {
+                continue;
+            }
+            $label = trim($this->stringify($link['label'] ?? $link['title'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $url = $this->linkHref($link['url'] ?? '#', '#');
+            $active = !empty($link['is_active'])
+                || !empty($link['active'])
+                || ($currentUrl !== '' && rtrim($url, '/') === $currentUrl);
+            $out[] = [
+                'label' => $label,
+                'url' => $url,
+                'icon' => trim($this->stringify($link['icon'] ?? '')),
+                'active' => $active,
+                'mega' => $this->normalizeMegaMenuData($link),
+            ];
+        }
+
+        return $out;
+    }
+
+    /**
+     * ADR-091 data backfill, presentation-only: a storefront header published
+     * before the per-column `icon`/`image`/`show_all_*` and
+     * `mega_feature_subtitle` fields existed has columns with a title and
+     * links only, so the mega panel renders without its bottom images and
+     * the feature card without its subtitle. Match the factory columns by
+     * title and fill only the MISSING presentation keys; every authored
+     * value (and any authored column the factory does not know) is kept.
+     *
+     * @param  array<string, mixed>  $props
+     * @return array<string, mixed>
+     */
+    private function storefrontFillMegaPresentation(array $props): array
+    {
+        $links = $props['nav_links'] ?? null;
+        if (!is_array($links)) {
+            return $props;
+        }
+
+        $factoryByTitle = [];
+        $factorySubtitle = '';
+        foreach (SharedHeaderSchema::storefrontNavLinks() as $factoryLink) {
+            foreach ((array) ($factoryLink['mega_columns'] ?? []) as $factoryColumn) {
+                $title = trim($this->stringify($factoryColumn['title'] ?? ''));
+                if ($title !== '') {
+                    $factoryByTitle[$title] = $factoryColumn;
+                }
+            }
+            if (!empty($factoryLink['mega_feature_subtitle'])) {
+                $factorySubtitle = trim($this->stringify($factoryLink['mega_feature_subtitle']));
+            }
+        }
+
+        $presentationKeys = ['icon', 'image', 'show_all_label', 'show_all_url'];
+
+        foreach ($links as $index => $link) {
+            if (!is_array($link)) {
+                continue;
+            }
+            if ($factorySubtitle !== '' && trim($this->stringify($link['mega_feature_subtitle'] ?? '')) === '') {
+                $links[$index]['mega_feature_subtitle'] = $factorySubtitle;
+            }
+            $columns = $link['mega_columns'] ?? null;
+            if (!is_array($columns)) {
+                continue;
+            }
+            foreach ($columns as $columnIndex => $column) {
+                if (!is_array($column)) {
+                    continue;
+                }
+                $factoryColumn = $factoryByTitle[trim($this->stringify($column['title'] ?? ''))] ?? null;
+                if ($factoryColumn === null) {
+                    continue;
+                }
+                foreach ($presentationKeys as $key) {
+                    $current = $column[$key] ?? null;
+                    if ($current === null || $current === '' || $current === []) {
+                        $links[$index]['mega_columns'][$columnIndex][$key] = $factoryColumn[$key] ?? '';
+                    }
+                }
+            }
+        }
+
+        $props['nav_links'] = $links;
+
+        return $props;
+    }
+
+    /**
+     * A nav label with its presentation badge: a trailing `٪` becomes the red
+     * discount disc, a trailing `★` the gold star. The stored label stays
+     * plain text; this is render-time only.
+     */
+    private function storefrontNavLabelHtml(string $label): string
+    {
+        $label = trim($label);
+        $badge = '';
+        if (mb_substr($label, -1) === '٪') {
+            $label = rtrim(mb_substr($label, 0, -1));
+            $badge = '<b class="tb-sfv1-discount" aria-hidden="true">٪</b>';
+        } elseif (mb_substr($label, -1) === '★') {
+            $label = rtrim(mb_substr($label, 0, -1));
+            $badge = '<b class="tb-sfv1-star" aria-hidden="true">★</b>';
+        }
+
+        return $this->escape($label) . $badge;
+    }
+
+    /** The 42px announcement bar: repeater links first, then the legacy text split on «•». */
+    private function storefrontTopbarHtml(array $props): string
+    {
+        if (!$this->flag($props['topbar_enable'] ?? ($props['show_topbar'] ?? false))) {
+            return '';
+        }
+
+        $messages = '';
+        $links = is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [];
+        foreach ($links as $link) {
+            if (!is_array($link)) {
+                continue;
+            }
+            $label = trim($this->stringify($link['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $url = trim($this->linkValue($link['url'] ?? ''));
+            $icon = trim($this->stringify($link['icon'] ?? ''));
+            $inner = ($icon !== '' ? '<span class="tb-sfv1-topbar-icon" aria-hidden="true">' . $this->iconHtml($icon) . '</span>' : '')
+                . '<span>' . $this->escape($label) . '</span>';
+            $messages .= $url !== ''
+                ? '<a class="tb-sfv1-topbar-msg" href="' . $this->linkHref($url, '#') . '"' . $this->deadLinkMark($url) . '>' . $inner . '</a>'
+                : '<span class="tb-sfv1-topbar-msg">' . $inner . '</span>';
+        }
+
+        if ($messages === '') {
+            $text = trim($this->stringify($props['topbar_text'] ?? ''));
+            if ($text === '') {
+                return '';
+            }
+            $highlight = trim($this->stringify($props['topbar_highlight'] ?? ''));
+            $parts = preg_split('/\s*•\s*/u', $text) ?: [$text];
+            $rendered = [];
+            foreach ($parts as $part) {
+                $part = trim($part);
+                if ($part === '') {
+                    continue;
+                }
+                $safe = $this->escape($part);
+                if ($highlight !== '') {
+                    $safeHighlight = $this->escape($highlight);
+                    $safe = str_replace($safeHighlight, '<b>' . $safeHighlight . '</b>', $safe);
+                }
+                $rendered[] = '<span class="tb-sfv1-topbar-msg">' . $safe . '</span>';
+            }
+            $messages = implode('<i class="tb-sfv1-sep" aria-hidden="true"></i>', $rendered);
+        }
+
+        if ($messages === '') {
+            return '';
+        }
+
+        $bg = $this->escapeAttr($this->cssColor($props['topbar_bg'] ?? '', '#102e50'));
+        $gradientStart = trim($this->stringify($props['topbar_gradient_start'] ?? ''));
+        $gradientEnd = trim($this->stringify($props['topbar_gradient_end'] ?? ''));
+        $color = $this->escapeAttr($this->cssColor($props['topbar_color'] ?? '', '#ffffff'));
+        $height = isset($props['topbar_height']) && is_numeric($props['topbar_height'])
+            ? max(0, min(200, (int) $props['topbar_height']))
+            : 42;
+
+        $style = '--tb-sfv1-topbar-h:' . $height . 'px;';
+        if ($gradientStart !== '' && $gradientEnd !== '') {
+            $style .= 'background:linear-gradient(90deg,' . $this->escapeAttr($this->cssColor($gradientStart, $bg)) . ',' . $this->escapeAttr($this->cssColor($gradientEnd, $bg)) . ');';
+        } else {
+            $style .= 'background:' . $bg . ';';
+        }
+        $style .= 'color:' . $color . ';';
+
+        $close = $this->flag($props['storefront_topbar_close'] ?? true)
+            ? '<button type="button" class="tb-sfv1-topbar-close" aria-label="بستن نوار اطلاع‌رسانی">×</button>'
+            : '';
+
+        return '<div class="tb-sfv1-topbar"' . $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'topbar_bg', 'topbar_hide_mobile') . ' style="' . $style . '">'
+            . '<div class="tb-sfv1-topbar-inner"><div class="tb-sfv1-topbar-msgs">' . $messages . '</div>' . $close . '</div>'
+            . '</div>';
+    }
+
+    /** Brand + search + actions row (the reference `.head-main`). */
+    private function storefrontMainRowHtml(array $props, string $rootId): string
+    {
+        $logoText = trim($this->stringify($props['logo_text'] ?? ''));
+        $accent = trim($this->stringify($props['logo_text_accent'] ?? ''));
+        $mainText = $logoText;
+        if ($accent !== '' && $logoText !== '' && mb_substr($logoText, -mb_strlen($accent)) === $accent) {
+            $mainText = rtrim(mb_substr($logoText, 0, mb_strlen($logoText) - mb_strlen($accent)));
+        }
+        $tagline = trim($this->stringify($props['logo_tagline'] ?? ''));
+        $logoUrl = $this->linkHref($props['logo_url'] ?? ($props['home_url'] ?? '/'), '/');
+
+        $mark = '<span class="tb-sfv1-brand-mark" aria-hidden="true">'
+            . '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" focusable="false">'
+            . '<path d="M8 20 32 7l24 13v25L32 58 8 45Z" fill="#1267d8"/>'
+            . '<path d="m8 20 24 13 24-13M32 33v25" fill="none" stroke="white" stroke-width="3"/>'
+            . '<path d="M44 9q10 4 12 14" fill="none" stroke="#ffc928" stroke-width="5" stroke-linecap="round"/>'
+            . '</svg></span>';
+
+        $logoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
+        if ($logoImage !== '') {
+            $mark = '<img class="tb-sfv1-brand-img" src="' . $logoImage . '" alt="' . $this->escapeAttr($mainText !== '' ? $logoText : 'لوگو') . '" decoding="async">';
+        }
+
+        $brandText = '<span class="tb-sfv1-brand-text">'
+            . ($tagline !== '' ? '<small class="tb-nav-header-logo-tagline">' . $this->escape($tagline) . '</small>' : '')
+            . '<strong class="tb-nav-header-logo-title">' . $this->escape($mainText)
+            . ($accent !== '' ? ' <em class="tb-nav-header-logo-accent">' . $this->escape($accent) . '</em>' : '')
+            . '</strong></span>';
+
+        $brand = '<a href="' . $logoUrl . '" class="tb-nav-header-logo tb-sfv1-brand" data-widget-slot="logo"' . $this->inspectorTargetAttrs('logo', 'logo_height', 'sticky') . '>'
+            . $mark . $brandText . '</a>';
+
+        $search = $this->storefrontSearchHtml($props, $rootId);
+
+        $actions = '';
+        if ($this->flag($props['show_account'] ?? false)) {
+            $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
+            $accountLabel = trim($this->stringify($props['storefront_account_label'] ?? '')) ?: 'حساب کاربری';
+            $actions .= '<a href="' . $accountUrl . '" class="tb-sfv1-account tb-nav-header-account"'
+                . $this->inspectorSectionAttrs('account', 'show_account', 'action_icon_bg', 'sticky') . '>'
+                . '<span class="tb-sfv1-account-chev" aria-hidden="true">' . $this->iconHtml('chevron-down') . '</span>'
+                . '<span class="tb-sfv1-account-icon" aria-hidden="true">' . $this->iconHtml('user') . '</span>'
+                . '<span class="tb-sfv1-account-label">' . $this->escape($accountLabel) . '</span></a>';
+        }
+        if ($this->flag($props['show_wishlist'] ?? false)) {
+            $wishlistUrl = $this->linkHref($props['wishlist_url'] ?? '/wishlist', '/wishlist');
+            $wishlistBadge = trim($this->stringify($props['storefront_wishlist_badge'] ?? ''));
+            $wishlistIcon = '<svg class="tb-wishlist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 8.8c0 5-8.5 10.2-8.5 10.2S3.5 13.8 3.5 8.8A4.3 4.3 0 0 1 12 6.5a4.3 4.3 0 0 1 8.5 2.3Z"/></svg>';
+            $actions .= '<a href="' . $wishlistUrl . '" class="tb-sfv1-icon-action tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"'
+                . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'wishlist_url', 'sticky') . '>'
+                . $wishlistIcon
+                . ($wishlistBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($wishlistBadge) . '</b>' : '')
+                . '</a>';
+        }
+        if ($this->flag($props['show_cart'] ?? false)) {
+            $cartLabel = trim($this->stringify($props['storefront_cart_label'] ?? '')) ?: 'سبد خرید';
+            $cartTotal = trim($this->stringify($props['storefront_cart_total'] ?? ''));
+            $cartBadge = trim($this->stringify($props['storefront_cart_badge'] ?? ''));
+            $hasLiveCart = $this->cartEndpoints() !== null;
+            $cartInner = '<span class="tb-sfv1-cart-symbol" aria-hidden="true">' . $this->iconHtml('shopping-cart')
+                . (!$hasLiveCart && $cartBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($cartBadge) . '</b>' : '')
+                . '</span>'
+                . '<span class="tb-sfv1-cart-text"><strong>' . $this->escape($cartLabel) . '</strong>'
+                . ($cartTotal !== '' ? '<small>' . $this->escape($cartTotal) . '</small>' : '')
+                . '</span>';
+            $actions .= '<span' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . '>'
+                . $this->cartTriggerHtml('tb-sfv1-cart tb-nav-header-cart', $cartInner)
+                . '</span>';
+        }
+
+        $toggle = '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link tb-sfv1-burger" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($rootId . '-menu-panel') . '">'
+            . '<span class="tb-sfv1-hamb" aria-hidden="true"><i></i><i></i><i></i></span></button>';
+
+        return '<div class="tb-nav-header-inner tb-sfv1-main">'
+            . $toggle
+            . $brand
+            . $search
+            . '<div class="tb-nav-header-actions tb-sfv1-actions" data-widget-slot="actions">' . $actions . '</div>'
+            . '</div>';
+    }
+
+    /** The 64px pill search with the suggestions popover (revealed on focus by CSS). */
+    private function storefrontSearchHtml(array $props, string $rootId): string
+    {
+        if (!$this->flag($props['show_search'] ?? false)) {
+            return '';
+        }
+        $requestedScope = $props['search_scope'] ?? 'all';
+        $scope = in_array($requestedScope, ['all', 'products', 'posts'], true) ? $requestedScope : 'all';
+        [$searchAttrs, $hiddenInputs, , $searchParam] = $this->searchForm($scope);
+
+        $placeholder = trim($this->stringify($props['search_placeholder'] ?? ''));
+        if ($placeholder === '') {
+            $placeholder = 'جستجو...';
+        }
+        $placeholderAttr = $this->escapeAttr($placeholder);
+        $inputId = $rootId . '-search';
+        $formId = $rootId . '-search-form';
+
+        $suggestTitle = trim($this->stringify($props['storefront_search_suggestions_title'] ?? ''));
+        $suggestItems = is_array($props['storefront_search_suggestions'] ?? null) ? $props['storefront_search_suggestions'] : [];
+        $suggestHtml = '';
+        foreach ($suggestItems as $suggestion) {
+            if (!is_array($suggestion)) {
+                continue;
+            }
+            $label = trim($this->stringify($suggestion['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $url = trim($this->linkValue($suggestion['url'] ?? ''));
+            $suggestHtml .= $url !== ''
+                ? '<a class="tb-sfv1-suggest-item" href="' . $this->linkHref($url, '#') . '">' . $this->escape($label) . '</a>'
+                : '<button type="button" class="tb-sfv1-suggest-item" data-tb-search-fill="' . $this->escapeAttr($label) . '">' . $this->escape($label) . '</button>';
+        }
+        $suggest = ($suggestTitle !== '' || $suggestHtml !== '')
+            ? '<div class="tb-sfv1-suggest">'
+                . ($suggestTitle !== '' ? '<strong class="tb-sfv1-suggest-title">' . $this->escape($suggestTitle) . '</strong>' : '')
+                . $suggestHtml
+                . '</div>'
+            : '';
+
+        return '<div class="tb-sfv1-search-wrap"' . $this->inspectorSectionAttrs('search', 'show_search', 'action_icon_bg', 'search_scope') . '>'
+            . '<form id="' . $this->escapeAttr($formId) . '" class="tb-sfv1-search" role="search"' . $searchAttrs . '>'
+            . '<label class="tb-nav-header-visually-hidden" for="' . $this->escapeAttr($inputId) . '">' . $placeholderAttr . '</label>'
+            . '<input id="' . $this->escapeAttr($inputId) . '" type="search" name="' . $this->escapeAttr($searchParam) . '" class="tb-sfv1-search-input" placeholder="' . $placeholderAttr . '" autocomplete="off" enterkeyhint="search">'
+            . $hiddenInputs
+            . '<button type="submit" class="tb-sfv1-search-submit" aria-label="جستجو">' . $this->iconHtml('search') . '</button>'
+            . '</form>'
+            . $suggest
+            . '</div>';
+    }
+
+    /** Category button + links + daily pill, with the full-width mega panel anchored to the row. */
+    private function storefrontNavRowHtml(array $props, string $rootId, string $menuLabel, ?array $megaItem, array $plainItems): string
+    {
+        if ($megaItem === null && $plainItems === []) {
+            return '';
+        }
+
+        $categoryHtml = '';
+        if ($megaItem !== null) {
+            $megaId = $rootId . '-mega';
+            $categoryLabel = trim($this->stringify($props['storefront_category_label'] ?? '')) ?: 'دسته‌بندی کالاها';
+            $categoryHtml = '<div class="tb-mega-menu-item tb-mega-mobile-flat tb-sfv1-mega-item">'
+                . '<button type="button" class="tb-sfv1-cat tb-mega-menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="' . $this->escapeAttr($megaId . '-panel') . '">'
+                . '<span class="tb-sfv1-hamb" aria-hidden="true"><i></i><i></i><i></i></span>'
+                . '<span class="tb-sfv1-cat-label">' . $this->escape($categoryLabel) . '</span>'
+                . '<span class="tb-sfv1-cat-caret" aria-hidden="true">' . $this->iconHtml('chevron-down') . '</span>'
+                . '</button>'
+                . $this->storefrontMegaPanelHtml($megaItem['mega'], $megaId . '-panel')
+                . '</div>';
+        }
+
+        $linksHtml = '';
+        foreach ($plainItems as $item) {
+            $linksHtml .= '<a href="' . $item['url'] . '" class="tb-sfv1-link' . ($item['active'] ? ' is-active' : '') . '"'
+                . ($item['active'] ? ' aria-current="page"' : '') . $this->deadLinkMark($item['url']) . '>'
+                . $this->storefrontNavLabelHtml($item['label']) . '</a>';
+        }
+
+        $dailyHtml = '';
+        $dailyText = trim($this->stringify($props['cta_text'] ?? ''));
+        if ($dailyText !== '') {
+            $dailyUrl = $this->linkHref($props['cta_url'] ?? '', '#');
+            $dailyIcon = trim($this->stringify($props['storefront_daily_icon'] ?? ''));
+            $dailyHtml = '<a href="' . $dailyUrl . '" class="tb-sfv1-daily"' . $this->deadLinkMark($dailyUrl)
+                . $this->inspectorSectionAttrs('cta', 'cta_text', 'cta_style', 'sticky') . '>'
+                . ($dailyIcon !== '' ? '<span class="tb-sfv1-daily-icon" aria-hidden="true">' . $this->iconHtml($dailyIcon) . '</span>' : '')
+                . '<span>' . $this->escape($dailyText) . '</span>'
+                . '<span class="tb-sfv1-daily-arrow" aria-hidden="true">‹</span></a>';
+        }
+
+        return '<nav class="tb-sfv1-nav" aria-label="' . $menuLabel . '" data-widget-slot="menu">'
+            . '<div class="tb-sfv1-nav-inner">' . $categoryHtml
+            . ($linksHtml !== '' ? '<div class="tb-sfv1-links">' . $linksHtml . '</div>' : '')
+            . $dailyHtml . '</div></nav>';
+    }
+
+    /**
+     * The mega panel: sale card, the four authored columns, the feature card
+     * and the trust/footer strip. Column elements keep the bare
+     * `tb-mega-menu-col` class the base mega contract and its tests expect.
+     */
+    private function storefrontMegaPanelHtml(array $mega, string $panelId): string
+    {
+        $saleHtml = '';
+        $promo = is_array($mega['promo_cards'] ?? null) ? ($mega['promo_cards'][0] ?? null) : null;
+        if (is_array($promo) && trim($this->stringify($promo['title'] ?? '')) !== '') {
+            $saleUrl = $this->linkHref($promo['url'] ?? '', '#');
+            $eyebrow = trim($this->stringify($promo['eyebrow'] ?? ''));
+            $title = trim($this->stringify($promo['title']));
+            $titleHtml = $this->escape($title);
+            if (preg_match('/^(.*?)\s*(٪[\d۰-۹]*)$/u', $title, $m) === 1) {
+                $titleHtml = $this->escape(trim($m[1])) . ' <em>' . $this->escape($m[2]) . '</em>';
+            }
+            $saleIcon = trim($this->stringify($promo['icon'] ?? ''));
+            $saleHtml = '<a href="' . $saleUrl . '" class="tb-sfv1-sale"' . $this->deadLinkMark($saleUrl) . '>'
+                . ($eyebrow !== '' ? '<small class="tb-sfv1-sale-eyebrow">' . $this->escape($eyebrow) . '</small>' : '')
+                . '<strong class="tb-sfv1-sale-title">' . $titleHtml . '</strong>'
+                . ($saleIcon !== '' ? '<span class="tb-sfv1-sale-icon" aria-hidden="true">' . $this->iconHtml($saleIcon) . '</span>' : '')
+                . '<span class="tb-sfv1-sale-cta">خرید همین حالا <span aria-hidden="true">‹</span></span>'
+                . '</a>';
+        }
+
+        $columnsHtml = '';
+        foreach ((array) ($mega['columns'] ?? []) as $col) {
+            if (!is_array($col)) {
+                continue;
+            }
+            $colTitle = trim($this->stringify($col['title'] ?? ''));
+            $colLinks = '';
+            foreach ((array) ($col['links'] ?? []) as $link) {
+                if (!is_array($link)) {
+                    continue;
+                }
+                $linkLabel = trim($this->stringify($link['label'] ?? ''));
+                if ($linkLabel === '') {
+                    continue;
+                }
+                $linkUrl = $this->linkHref($link['url'] ?? '', '#');
+                $colLinks .= '<a class="tb-sfv1-mega-link" href="' . $linkUrl . '"' . $this->deadLinkMark($linkUrl) . '>'
+                    . $this->escape($linkLabel) . ' <span aria-hidden="true">‹</span></a>';
+            }
+            $showAllLabel = trim($this->stringify($col['show_all_label'] ?? ''));
+            $showAllUrl = trim($this->linkValue($col['show_all_url'] ?? ''));
+            $showAllHtml = ($showAllLabel !== '' && $showAllUrl !== '')
+                ? '<a class="tb-sfv1-mega-all" href="' . $this->linkHref($showAllUrl, '#') . '">' . $this->escape($showAllLabel) . ' <span aria-hidden="true">‹</span></a>'
+                : '';
+            $colIcon = trim($this->stringify($col['icon'] ?? ''));
+            $colIconSvg = trim($this->stringify($col['icon_svg'] ?? ''));
+            $colIconHtml = $colIconSvg !== ''
+                ? '<span class="tb-sfv1-mega-icon" aria-hidden="true">' . $colIconSvg . '</span>'
+                : ($colIcon !== '' ? '<span class="tb-sfv1-mega-icon" aria-hidden="true">' . $this->iconHtml($colIcon) . '</span>' : '');
+            $colImage = trim($this->stringify($col['image'] ?? ''));
+            $colImageHtml = $colImage !== ''
+                ? '<img class="tb-sfv1-mega-img" src="' . $this->escapeAttr($this->escapeUrl($colImage, '')) . '" alt="' . $this->escapeAttr($colTitle) . '" loading="lazy" decoding="async">'
+                : '';
+
+            if ($colTitle === '' && $colLinks === '') {
+                continue;
+            }
+            $columnsHtml .= '<div class="tb-mega-menu-col">'
+                . ($colTitle !== '' ? '<h3 class="tb-sfv1-mega-title">' . $colIconHtml . $this->escape($colTitle) . '</h3>' : '')
+                . '<div class="tb-sfv1-mega-links">' . $colLinks . $showAllHtml . '</div>'
+                . $colImageHtml
+                . '</div>';
+        }
+
+        $featureHtml = '';
+        $featureText = trim($this->stringify($mega['banner_text'] ?? ''));
+        $featureImage = trim($this->stringify($mega['banner_image'] ?? ''));
+        if ($featureText !== '' || $featureImage !== '') {
+            $featureUrl = $this->linkHref($mega['banner_url'] ?? '', '#');
+            $featureSubtitle = trim($this->stringify($mega['feature_subtitle'] ?? ''));
+            $featureCta = trim($this->stringify($mega['banner_cta'] ?? ''));
+            $featureHtml = '<a href="' . $featureUrl . '" class="tb-sfv1-feature"' . $this->deadLinkMark($featureUrl) . '>'
+                . ($featureText !== '' ? '<span class="tb-sfv1-feature-title">' . $this->escape($featureText) . '</span>' : '')
+                . ($featureSubtitle !== '' ? '<strong class="tb-sfv1-feature-sub">' . $this->escape($featureSubtitle) . '</strong>' : '')
+                . ($featureImage !== '' ? '<img class="tb-sfv1-feature-img" src="' . $this->escapeAttr($this->escapeUrl($featureImage, '')) . '" alt="' . $this->escapeAttr($featureText) . '" loading="lazy" decoding="async">' : '')
+                . ($featureCta !== '' ? '<b class="tb-sfv1-feature-cta">' . $this->escape($featureCta) . ' <span aria-hidden="true">‹</span></b>' : '')
+                . '</a>';
+        }
+
+        $footerItemsHtml = '';
+        foreach ((array) ($mega['footer_items'] ?? []) as $footerItem) {
+            if (is_array($footerItem)) {
+                $footerLabel = trim($this->stringify($footerItem['label'] ?? ''));
+                $footerIcon = trim($this->stringify($footerItem['icon'] ?? '✦'));
+                if ($footerLabel === '') {
+                    continue;
+                }
+                $footerItemsHtml .= '<span class="tb-mega-menu-footer-item">'
+                    . ($footerIcon !== '' ? '<span aria-hidden="true">' . $this->escape($footerIcon) . '</span> ' : '')
+                    . $this->escape($footerLabel) . '</span>';
+            } elseif (is_scalar($footerItem) && trim((string) $footerItem) !== '') {
+                $footerItemsHtml .= '<span class="tb-mega-menu-footer-item"><span aria-hidden="true">✦</span> ' . $this->escape(trim((string) $footerItem)) . '</span>';
+            }
+        }
+        $demoLabel = trim($this->stringify($mega['footer_demo_label'] ?? ''));
+        $demoUrl = trim($this->linkValue($mega['footer_demo_url'] ?? ''));
+        $ctaLabel = trim($this->stringify($mega['footer_cta_label'] ?? ''));
+        $ctaUrl = trim($this->linkValue($mega['footer_cta_url'] ?? ''));
+
+        $footerHtml = '';
+        if ($footerItemsHtml !== '' || ($demoLabel !== '' && $demoUrl !== '') || ($ctaLabel !== '' && $ctaUrl !== '')) {
+            $footerHtml = '<div class="tb-mega-menu-footer tb-sfv1-mega-footer">'
+                . ($footerItemsHtml !== '' ? '<div class="tb-mega-menu-footer-items">' . $footerItemsHtml . '</div>' : '')
+                . (($demoLabel !== '' && $demoUrl !== '') ? '<a class="tb-mega-menu-footer-demo" href="' . $this->linkHref($demoUrl, '#') . '">' . $this->escape($demoLabel) . '</a>' : '')
+                . (($ctaLabel !== '' && $ctaUrl !== '') ? '<a class="tb-mega-menu-footer-cta" href="' . $this->linkHref($ctaUrl, '#') . '">' . $this->escape($ctaLabel) . '</a>' : '')
+                . '</div>';
+        }
+
+        return '<div class="tb-mega-menu-panel tb-sfv1-mega" id="' . $this->escapeAttr($panelId) . '">'
+            . '<div class="tb-sfv1-mega-grid">'
+            . $saleHtml
+            . '<div class="tb-mega-menu-cols">' . $columnsHtml . '</div>'
+            . $featureHtml
+            . $footerHtml
+            . '</div></div>';
+    }
+
+    /** The phone drawer: brand head, plain links, the category accordion and the rest. */
+    private function storefrontDrawerHtml(array $props, string $rootId, string $menuLabel, ?array $megaItem, array $plainItems): string
+    {
+        if ($megaItem === null && $plainItems === []) {
+            return '';
+        }
+
+        $logoText = trim($this->stringify($props['logo_text'] ?? ''));
+        $drawerAccent = trim($this->stringify($props['logo_text_accent'] ?? ''));
+        $drawerBrandText = $logoText !== '' ? $logoText : 'منو';
+        if ($drawerAccent !== '' && $logoText !== '' && !str_contains($logoText, $drawerAccent)) {
+            $drawerBrandText = $logoText . ' ' . $drawerAccent;
+        }
+        $head = '<div class="tb-sfv1-drawer-head">'
+            . '<b class="tb-sfv1-drawer-brand">' . $this->escape($drawerBrandText) . '</b>'
+            . '<button type="button" class="tb-nav-header-menu-close tb-sfv1-drawer-close" aria-label="بستن منو">' . $this->iconHtml('x') . '</button>'
+            . '</div>';
+
+        $linkHtml = static function (array $item): string {
+            return '<a href="' . $item['url'] . '" class="tb-nav-header-link tb-sfv1-drawer-link"'
+                . ($item['active'] ? ' aria-current="page"' : '') . '>'
+                . htmlspecialchars($item['label'], ENT_QUOTES, 'UTF-8') . '</a>';
+        };
+
+        $first = implode('', array_map($linkHtml, array_slice($plainItems, 0, 3)));
+        $rest = implode('', array_map($linkHtml, array_slice($plainItems, 3)));
+
+        $accordion = '';
+        if ($megaItem !== null) {
+            $categoryLabel = trim($this->stringify($props['storefront_category_label'] ?? '')) ?: $megaItem['label'];
+            $rows = '';
+            foreach ((array) ($megaItem['mega']['columns'] ?? []) as $col) {
+                if (!is_array($col)) {
+                    continue;
+                }
+                $colTitle = trim($this->stringify($col['title'] ?? ''));
+                if ($colTitle === '') {
+                    continue;
+                }
+                $colUrl = trim($this->linkValue($col['show_all_url'] ?? ''));
+                $rows .= '<a href="' . $this->linkHref($colUrl !== '' ? $colUrl : '#', '#') . '">' . $this->escape($colTitle) . '</a>';
+            }
+            $accordion = '<details class="tb-sfv1-drawer-acc" open>'
+                . '<summary>' . $this->escape($categoryLabel) . '</summary>'
+                . $rows
+                . '</details>';
+        }
+
+        return '<nav class="tb-nav-header-links tb-sfv1-drawer" aria-label="' . $menuLabel . '" data-widget-slot="menu">'
+            . '<div id="' . $this->escapeAttr($rootId . '-menu-panel') . '" class="tb-nav-header-menu-panel">'
+            . $head . $first . $accordion . $rest
+            . '</div></nav>';
     }
 
     /**

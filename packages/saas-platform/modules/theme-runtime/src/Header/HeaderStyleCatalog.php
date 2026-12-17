@@ -179,6 +179,36 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                     'sanobar_blur',
                 ],
             ],
+            // Storefront V1 is a complete, free Persian e-commerce header skin:
+            // it keeps the canonical `nav_header` base and adds its own markup
+            // and visual defaults. Grant stays `null` on purpose (free skin).
+            'storefront_v1' => [
+                'key' => 'storefront_v1',
+                'asset_slug' => 'header-storefront-v1',
+                'title' => 'هدر فروشگاهی شماره 1',
+                'kind' => self::KIND_SKIN,
+                'render_skin' => 'storefront_v1',
+                'grant' => null,
+                'preset_slug' => 'header-storefront-v1',
+                'scope' => self::SCOPE_GENERAL,
+                'selectable' => true,
+                'deprecated' => false,
+                'apply_mode' => 'overwrite',
+                'extra_prefixes' => ['mega_', 'logo_', 'topbar_', 'cta_', 'storefront_', 'search_', 'sfv1_'],
+                'extra_keys' => [
+                    'topbar_enable',
+                    'show_search',
+                    'show_cart',
+                    'show_wishlist',
+                    'show_account',
+                    'show_login_btn',
+                    'search_mode',
+                    'sticky',
+                    'sticky_offset',
+                    'drawer_show_logo',
+                    'burger_breakpoint',
+                ],
+            ],
             'modern' => [
                 'key' => 'modern',
                 'asset_slug' => 'header-modern',
@@ -319,6 +349,12 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             'sanobar_net' => 'header-sanobar-net',
             'sanobar-net' => 'header-sanobar-net',
             'header_sanobar_net' => 'header-sanobar-net',
+            // Storefront V1 was authored under several spellings (renderer
+            // skin name, preset slug and asset slug). They all resolve to the
+            // single catalog entry.
+            'storefront-v1' => 'storefront_v1',
+            'header-storefront-v1' => 'storefront_v1',
+            'header_storefront_v1' => 'storefront_v1',
         ];
         $resolved = $aliases[$raw] ?? $raw;
         // A specific skin always wins. `default` (or empty) is not specific:
