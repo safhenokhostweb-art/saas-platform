@@ -3312,13 +3312,22 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   gap: 3rem;
 }
 
+.tb-nav-header--storefront-v1 .tb-sfv1-cart {
+  position: relative;
+}
+
 .tb-nav-header--storefront-v1 .tb-sfv1-cart .tb-cart-badge {
+  position: absolute;
+  top: -6px;
+  left: -6px;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
   border-radius: 999px;
   background: #ef4444;
   color: #ffffff;
+  border: 2px solid #ffffff;
+  box-sizing: content-box;
   font-size: 11px;
   font-weight: 700;
   display: inline-flex;
