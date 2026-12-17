@@ -240,6 +240,8 @@ final class SharedHeaderSchema
             'show_register_btn'  => ['type' => 'boolean', 'label' => 'نمایش دکمه ثبت‌نام', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_search'        => ['type' => 'boolean', 'label' => 'نمایش جستجو', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_cart'          => ['type' => 'boolean', 'label' => 'نمایش سبد خرید (با شمارنده زنده)', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
+            'show_wishlist'      => ['type' => 'boolean', 'label' => 'نمایش علاقه‌مندی‌ها', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
+            'wishlist_url'       => ['type' => 'link', 'label' => 'لینک علاقه‌مندی‌ها', 'default' => '/wishlist', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['show_wishlist' => true]],
             'show_account'       => ['type' => 'boolean', 'label' => 'نمایش حساب کاربری', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],
             'show_calc_btn'      => ['type' => 'boolean', 'label' => 'نمایش دکمه ماشین‌حساب خورشیدی', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها', 'theme_scope' => 'solar-industry'],
             'show_dark_toggle'   => ['type' => 'boolean', 'label' => 'نمایش تغییر حالت روشن/تاریک', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها'],

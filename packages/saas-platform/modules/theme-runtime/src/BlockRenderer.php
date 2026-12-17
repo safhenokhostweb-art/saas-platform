@@ -5340,6 +5340,12 @@ class BlockRenderer
             $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
             $accountHtml = '<a href="' . $accountUrl . '" class="tb-nav-header-icon-link tb-nav-header-account" aria-label="حساب کاربری"' . $this->inspectorSectionAttrs('account', 'show_account', 'action_icon_bg', 'sticky') . '>' . $this->iconHtml('user') . '</a>';
         }
+        $wishlistHtml = '';
+        if ($this->flag($props['show_wishlist'] ?? false)) {
+            $wishlistUrl = $this->linkHref($props['wishlist_url'] ?? '/wishlist', '/wishlist');
+            $wishlistIcon = '<svg class="tb-wishlist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>';
+            $wishlistHtml = '<a href="' . $wishlistUrl . '" class="tb-nav-header-icon-link tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"' . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'wishlist_url', 'sticky') . '>' . $wishlistIcon . '</a>';
+        }
         $darkToggleHtml = '';
         if ($this->flag($props['show_dark_toggle'] ?? false)) {
             $darkToggleHtml = $this->renderDarkModeToggle($safeId, 'desktop');
@@ -5470,7 +5476,7 @@ class BlockRenderer
         } elseif (is_array($headerOrderRaw)) {
             $headerOrder = $headerOrderRaw;
         }
-        $defaultOrder = ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'];
+        $defaultOrder = ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
         // The stored order positions elements; it never hides one. Unknown
         // keys are dropped, and every known element the stored order omits
         // (an empty value, or a template saved before the element existed)
@@ -5490,12 +5496,13 @@ class BlockRenderer
             'phone' => $phoneHtml,
             'cta' => $cta2Html . $ctaHtml,
             'cart' => $cartHtml,
+            'wishlist' => $wishlistHtml,
             'account' => $accountHtml,
             'dark_toggle' => $darkToggleHtml,
             'burger' => $burger,
         ];
 
-        $actionKeys = ['search', 'social', 'phone', 'cta', 'cart', 'account', 'dark_toggle', 'burger'];
+        $actionKeys = ['search', 'social', 'phone', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
         $orderedInner = '';
         $actionsInner = '';
         foreach ($headerOrder as $key) {
@@ -5658,6 +5665,7 @@ class BlockRenderer
                 'email' => $props['topbar_email'] ?? '',
                 'address' => $props['topbar_address'] ?? '',
                 'text' => $props['topbar_text'] ?? '',
+                'highlight' => $props['topbar_highlight'] ?? '',
                 'end_text' => $props['topbar_end_text'] ?? '',
                 'height' => $props['topbar_height'] ?? 0,
                 'links' => is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [],

@@ -94,6 +94,7 @@ final class HeaderDataResolver
             'enabled' => $topbarEnable,
             'hide_mobile' => (bool) ($props['topbar_hide_mobile'] ?? false),
             'text' => self::safeString($props['topbar_text'] ?? ''),
+            'highlight' => self::safeString($props['topbar_highlight'] ?? ''),
             'end_text' => self::safeString($props['topbar_end_text'] ?? ''),
             'phone' => self::safeString($props['topbar_phone'] ?? ''),
             'email' => self::safeString($props['topbar_email'] ?? ''),
@@ -149,6 +150,8 @@ final class HeaderDataResolver
         $searchScope = self::safeString($props['search_scope'] ?? 'all', 'all');
 
         $showCart = (bool) ($props['show_cart'] ?? false);
+        $showWishlist = (bool) ($props['show_wishlist'] ?? false);
+        $wishlistUrl = self::safeString($props['wishlist_url'] ?? '/wishlist', '/wishlist');
         $showAccount = (bool) ($props['show_account'] ?? false);
         $showLoginBtn = (bool) ($props['show_login_btn'] ?? false);
         $showRegisterBtn = (bool) ($props['show_register_btn'] ?? false);
@@ -238,6 +241,8 @@ final class HeaderDataResolver
                 'search_placeholder' => $searchPlaceholder,
                 'search_scope' => $searchScope,
                 'show_cart' => $showCart,
+                'show_wishlist' => $showWishlist,
+                'wishlist_url' => $wishlistUrl,
                 'show_account' => $showAccount,
                 'show_dark_toggle' => $showDarkToggle,
                 'show_social_topbar' => $showSocialTopbar,

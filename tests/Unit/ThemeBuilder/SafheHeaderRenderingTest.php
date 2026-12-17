@@ -197,4 +197,62 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('--salimi-turq:#13A89E', $html);
         $this->assertStringContainsString('--salimi-gold:#C9A227', $html);
     }
+
+    public function test_storefront_v1_renders_full_persian_store_header_from_canonical_renderer(): void
+    {
+        $props = [
+            '_preset_slug' => 'header-storefront-v1',
+            'header_skin' => 'storefront_v1',
+            'logo_text' => 'صفحه نخست',
+            'logo_text_accent' => 'نخست',
+            'logo_tagline' => 'فروشگاه اینترنتی',
+            'topbar_enable' => true,
+            'topbar_text' => 'ارسال رایگان سفارش‌های بالای ۲ میلیون تومان',
+            'topbar_highlight' => 'بالای ۲ میلیون تومان',
+            'show_search' => true,
+            'search_mode' => 'input',
+            'show_wishlist' => true,
+            'show_cart' => true,
+            'show_account' => true,
+            'cta2_text' => 'ورود / ثبت‌نام',
+            'cta2_url' => '/login',
+            'cta_text' => 'پیشنهاد شگفت‌انگیز امروز',
+            'cta_url' => '/offers',
+            'nav_links' => [[
+                'label' => 'دسته‌بندی کالاها',
+                'url' => '/categories',
+                'mega_columns' => [
+                    ['title' => 'خانه و آشپزخانه', 'items' => [['label' => 'لوازم آشپزخانه', 'url' => '/cat/kitchen', 'icon' => 'home']]],
+                    ['title' => 'زیبایی و سلامت', 'items' => [['label' => 'آرایشی و بهداشتی', 'url' => '/cat/beauty', 'icon' => 'sparkles']]],
+                    ['title' => 'مد و پوشاک', 'items' => [['label' => 'پوشاک زنانه', 'url' => '/cat/women', 'icon' => 'shopping-bag']]],
+                    ['title' => 'موبایل و دیجیتال', 'items' => [['label' => 'موبایل و تبلت', 'url' => '/cat/mobile', 'icon' => 'smartphone']]],
+                ],
+                'mega_footer_items' => [['label' => 'ارسال سریع', 'icon' => '✦'], ['label' => 'ضمانت اصالت کالا', 'icon' => '✦']],
+                'mega_footer_demo_label' => 'مشاهده همه دسته‌بندی‌ها',
+                'mega_footer_demo_url' => '/categories',
+                'mega_footer_cta_label' => 'شروع خرید',
+                'mega_footer_cta_url' => '/shop',
+            ]],
+        ];
+
+        $html = $this->render($props, 'storefront-v1-test');
+
+        $this->assertStringContainsString('tb-nav-header--storefront-v1', $html);
+        $this->assertStringContainsString('<b>بالای ۲ میلیون تومان</b>', $html);
+        $this->assertStringContainsString('tb-nav-header-wishlist', $html);
+        $this->assertSame(4, substr_count($html, 'class="tb-mega-menu-col"'));
+        $this->assertStringContainsString('tb-mega-menu-footer-items', $html);
+        $this->assertStringContainsString('مشاهده همه دسته‌بندی‌ها', $html);
+        $this->assertStringContainsString('شروع خرید', $html);
+    }
+
+    public function test_storefront_actions_are_exposed_in_shared_schema(): void
+    {
+        $schema = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema();
+
+        $this->assertArrayHasKey('show_wishlist', $schema);
+        $this->assertArrayHasKey('wishlist_url', $schema);
+        $this->assertArrayHasKey('topbar_highlight', $schema);
+        $this->assertSame('boolean', $schema['show_wishlist']['type']);
+    }
 }
