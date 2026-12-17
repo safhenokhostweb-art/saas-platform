@@ -554,8 +554,8 @@
   function initHeaderCartTotals() {
     const trigger = document.querySelector('[data-tb-cart-open][data-tb-cart]');
     if (!trigger || !document.querySelector('[data-tb-cart-total]')) return;
-    const parsed = parseConfig(trigger);
-    if (!parsed) return;
+    const parsed = config(trigger);
+    if (!parsed || !parsed.mini) return;
     cfg = parsed;
     refresh().catch(() => {});
   }
