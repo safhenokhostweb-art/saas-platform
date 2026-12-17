@@ -547,4 +547,15 @@
   });
 
   Object.assign(api, { open, close, refresh, add, step, flush });
+
+  function initHeaderCartTotals() {
+    const trigger = document.querySelector('[data-tb-cart-open][data-tb-cart]');
+    if (!trigger || !document.querySelector('[data-tb-cart-total]')) return;
+    const parsed = parseConfig(trigger);
+    if (!parsed) return;
+    cfg = parsed;
+    refresh().catch(() => {});
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initHeaderCartTotals);
+  else initHeaderCartTotals();
 })(typeof window !== 'undefined' ? window : globalThis);
