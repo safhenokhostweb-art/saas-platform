@@ -6396,7 +6396,9 @@ class BlockRenderer
                 . (!$hasLiveCart && $cartBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($cartBadge) . '</b>' : '')
                 . '</span>'
                 . '<span class="tb-sfv1-cart-text"><strong>' . $this->escape($cartLabel) . '</strong>'
-                . ($cartTotal !== '' ? '<small>' . $this->escape($cartTotal) . '</small>' : '')
+                . ($hasLiveCart
+                    ? '<small data-tb-cart-total>' . ($cartTotal !== '' ? $this->escape($cartTotal) : '') . '</small>'
+                    : ($cartTotal !== '' ? '<small>' . $this->escape($cartTotal) . '</small>' : ''))
                 . '</span>';
             $actions .= '<span' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . '>'
                 . $this->cartTriggerHtml('tb-sfv1-cart tb-nav-header-cart', $cartInner)

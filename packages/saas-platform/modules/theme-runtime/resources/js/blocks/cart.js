@@ -147,6 +147,18 @@
     document.querySelectorAll('[data-tb-cart-open]').forEach((t) => t.setAttribute('aria-label', 'سبد خرید، ' + countLabel(count)));
   }
 
+  function setTotals(subtotalHtml) {
+    document.querySelectorAll('[data-tb-cart-total]').forEach((el) => {
+      if (subtotalHtml) {
+        el.innerHTML = subtotalHtml;
+        el.hidden = false;
+      } else {
+        el.textContent = '';
+        el.hidden = true;
+      }
+    });
+  }
+
   /* ── Drawer ──────────────────────────────────────────────────────── */
   const SVG_OPEN = '<svg class="tb-icon-svg" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">';
   const X_SVG = SVG_OPEN + '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
@@ -306,6 +318,7 @@
 
   function paint() {
     if (!drawer || !model) return;
+    setTotals(model.subtotalHtml || '');
     drawer.querySelector('.tb-cart-drawer__count').textContent = countLabel(model.count);
     const foot = drawer.querySelector('.tb-cart-drawer__foot');
     const body = drawer.querySelector('.tb-cart-drawer__body');
