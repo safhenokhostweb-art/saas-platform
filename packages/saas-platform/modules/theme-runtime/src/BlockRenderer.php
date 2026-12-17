@@ -6397,7 +6397,7 @@ class BlockRenderer
                 . '</span>'
                 . '<span class="tb-sfv1-cart-text"><strong>' . $this->escape($cartLabel) . '</strong>'
                 . ($hasLiveCart
-                    ? '<small data-tb-cart-total>' . ($cartTotal !== '' ? $this->escape($cartTotal) : '') . '</small>'
+                    ? '<small data-tb-cart-total hidden></small>'
                     : ($cartTotal !== '' ? '<small>' . $this->escape($cartTotal) . '</small>' : ''))
                 . '</span>';
             $actions .= '<span' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . '>'

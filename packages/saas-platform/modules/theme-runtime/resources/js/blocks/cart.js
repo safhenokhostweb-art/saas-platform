@@ -349,6 +349,7 @@
       recalc(model);
     }
     setBadges(model.count);
+    setTotals(model.subtotalHtml || '');
     paint();
   }
 
@@ -403,6 +404,7 @@
     recalc(model);
     pending.set(key, next);
     setBadges(model.count);
+    setTotals(model.subtotalHtml || '');
     paint();
     if (flushTimer) clearTimeout(flushTimer);
     flushTimer = setTimeout(flush, STEP_DELAY);
@@ -489,6 +491,7 @@
     model.items.splice(index, 1);
     recalc(model);
     setBadges(model.count);
+    setTotals(model.subtotalHtml || '');
     paint();
     const lines = drawer.querySelectorAll('.tb-cart-drawer__item');
     const next = lines[Math.min(index, lines.length - 1)];
