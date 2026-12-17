@@ -3290,3 +3290,24 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header--storefront-v1 .tb-sfv1-cart-symbol .tb-icon-svg{width:23px;height:23px;}
 .tb-nav-header--storefront-v1 .tb-sfv1-nav{display:none;}
 }
+
+.tb-nav-header--storefront-v1 .tb-sfv1-search-submit {
+  width: 110px !important;
+  border-radius: 0 !important;
+}
+
+.tb-nav-header--storefront-v1 .tb-sfv1-daily {
+  border-radius: 12px !important;
+}
+
+.tb-nav-header--storefront-v1 .tb-sfv1-link {
+  font-size: 20px !important;
+}
+
+.tb-nav-header--storefront-v1 .tb-sfv1-links {
+  display: -webkit-box !important;
+  height: 100% !important;
+  min-width: 0 !important;
+  flex: 1 1 auto !important;
+  gap: 3rem;
+}
