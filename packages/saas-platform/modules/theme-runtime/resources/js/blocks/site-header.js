@@ -565,19 +565,72 @@
     }
   });
 
-  // Keep Storefront V1 inline search independent from global search-modal / form-loading hooks.
+  // Keep Storefront V1 inline search independent from global search-modal / form-loading hooks
+  // and wire live attached dropdown suggestions (/search/suggest).
+  function renderInlineSuggestions(wrap, items, query) {
+    var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
+    if (!box) return;
+    if (!items || !items.length) {
+      box.innerHTML = '<strong>نتیجه‌ای برای «' + String(query).replace(/[<>&"]/g, '') + '» یافت نشد.</strong>';
+      box.hidden = false;
+      return;
+    }
+    box.innerHTML = '<strong>نتایج جستجو</strong>' + items.map(function (it) {
+      var title = String(it.title || it.label || it.name || '').replace(/[<>&"]/g, '');
+      var url = String(it.url || it.href || '#').replace(/"/g, '&quot;');
+      return '<a href="' + url + '" class="tb-sfv1-suggest-item"><span>' + title + '</span><span>←</span></a>';
+    }).join('');
+    box.hidden = false;
+  }
+
+  var sfv1SuggestTimer = null;
   ['click', 'focusin'].forEach(function (evtName) {
     document.addEventListener(evtName, function (event) {
       var target = event.target;
-      if (target && target.closest && target.closest('.tb-sfv1-search-input')) {
+      var input = target && target.closest && target.closest('.tb-sfv1-search-input');
+      if (input) {
         event.stopPropagation();
+        var wrap = input.closest('.tb-sfv1-search-wrap');
+        var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
+        if (box) box.hidden = false;
+        return;
+      }
+      if (!target || !target.closest || !target.closest('.tb-sfv1-search-wrap')) {
+        document.querySelectorAll('.tb-sfv1-suggestions').forEach(function (b) { b.hidden = true; });
       }
     }, true);
   });
+
+  document.addEventListener('input', function (event) {
+    var input = event.target && event.target.closest && event.target.closest('.tb-sfv1-search-input');
+    if (!input) return;
+    var wrap = input.closest('.tb-sfv1-search-wrap');
+    var q = (input.value || '').trim();
+    clearTimeout(sfv1SuggestTimer);
+    if (q.length < 2) return;
+    sfv1SuggestTimer = setTimeout(function () {
+      fetch('/search/suggest?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : []; })
+        .then(function (data) {
+          var list = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : (Array.isArray(data && data.results) ? data.results : []));
+          renderInlineSuggestions(wrap, list, q);
+        })
+        .catch(function () {});
+    }, 220);
+  });
+
   document.addEventListener('submit', function (event) {
     var form = event.target;
     if (form && form.classList && form.classList.contains('tb-sfv1-search-form')) {
       event.stopPropagation();
+      var input = form.querySelector('.tb-sfv1-search-input');
+      var wrap = form.closest('.tb-sfv1-search-wrap');
+      var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
+      if (input && !(input.value || '').trim()) {
+        event.preventDefault();
+        input.focus();
+        if (box) box.hidden = false;
+      }
     }
   }, true);
 
