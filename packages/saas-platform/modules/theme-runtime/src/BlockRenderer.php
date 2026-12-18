@@ -5353,7 +5353,7 @@ class BlockRenderer
         }
         $wishlistHtml = '';
         if ($this->flag($props['show_wishlist'] ?? false)) {
-            $wishlistUrl = $this->linkHref($props['wishlist_url'] ?? '/wishlist', '/wishlist');
+            $wishlistUrl = $this->linkHref($props['wishlist_url'] ?? '/shop/wishlist', '/shop/wishlist');
             $wishlistIcon = '<svg class="tb-wishlist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg>';
             $wishlistHtml = '<a href="' . $wishlistUrl . '" class="tb-nav-header-icon-link tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"' . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'wishlist_url', 'sticky') . '>' . $wishlistIcon . '</a>';
         }
@@ -6378,7 +6378,7 @@ class BlockRenderer
                 . '<span class="tb-sfv1-account-label">' . $this->escape($accountLabel) . '</span></a>';
         }
         if ($this->flag($props['show_wishlist'] ?? false)) {
-            $wishlistUrl = $this->linkHref($props['wishlist_url'] ?? '/wishlist', '/wishlist');
+            $wishlistUrl = $this->linkHref($props['wishlist_url'] ?? '/shop/wishlist', '/shop/wishlist');
             $wishlistBadge = trim($this->stringify($props['storefront_wishlist_badge'] ?? ''));
             $wishlistIcon = '<svg class="tb-wishlist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 8.8c0 5-8.5 10.2-8.5 10.2S3.5 13.8 3.5 8.8A4.3 4.3 0 0 1 12 6.5a4.3 4.3 0 0 1 8.5 2.3Z"/></svg>';
             $actions .= '<a href="' . $wishlistUrl . '" class="tb-sfv1-icon-action tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"'
