@@ -6389,10 +6389,13 @@ class BlockRenderer
             $wishlistUrl = $this->linkHref($rawWishlistUrl, '/shop/wishlist');
             $wishlistBadge = trim($this->stringify($props['storefront_wishlist_badge'] ?? ''));
             $wishlistIcon = '<svg class="tb-wishlist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 8.8c0 5-8.5 10.2-8.5 10.2S3.5 13.8 3.5 8.8A4.3 4.3 0 0 1 12 6.5a4.3 4.3 0 0 1 8.5 2.3Z"/></svg>';
+            $wishlistCount = (int) ($this->siteEndpoints()['wishlist']['count'] ?? 0);
             $actions .= '<a href="' . $wishlistUrl . '" class="tb-sfv1-icon-action tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"'
                 . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'wishlist_url', 'sticky') . '>'
                 . $wishlistIcon
-                . ($this->cartEndpoints() === null && $wishlistBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($wishlistBadge) . '</b>' : '')
+                . ($this->cartEndpoints() === null
+                    ? ($wishlistBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($wishlistBadge) . '</b>' : '')
+                    : '<b class="tb-sfv1-badge" data-tb-wishlist-count' . ($wishlistCount > 0 ? '' : ' hidden') . '>' . $this->displayNumber($wishlistCount) . '</b>')
                 . '</a>';
         }
         if ($this->flag($props['show_cart'] ?? false)) {
