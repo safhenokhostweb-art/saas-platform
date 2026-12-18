@@ -5631,6 +5631,9 @@ class BlockRenderer
 
         $rootClass = 'tb-nav-header-root' . ($mobileLogo !== '' ? ' tb-nav-header-root--has-mobile-logo' : '');
         $headerClass = 'tb-nav-header' . $skinClass . $menuAlignment . $drawerClasses . $iconsAnimClass;
+        if (($props['content_width'] ?? 'boxed') === 'full') {
+            $headerClass .= ' tb-nav-header--full';
+        }
         $variantClass = trim($this->stringify($props['variant'] ?? $props['custom_class'] ?? ''));
         if ($variantClass !== '') {
             $headerClass .= ' ' . $this->escapeAttr($variantClass);
@@ -5691,7 +5694,9 @@ class BlockRenderer
             ], $socialLinks);
 
         $animStyleVar = $logoAnimClass !== '' ? ';--tb-hdr-logo-anim-dur:' . $logoAnimDur : '';
-        $colorVars = '';
+        // Keep the logo dimensions on the header root so the initial canvas
+        // document and every incremental render consume the same values.
+        $colorVars = ';--tb-logo-h:' . $logoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px;';
 
         $socialIconSize = isset($props['social_icon_size']) && is_numeric($props['social_icon_size'])
             ? (int)$props['social_icon_size'] . 'px'

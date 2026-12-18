@@ -217,6 +217,41 @@ class HeaderStyleVarsTest extends TestCase
         $this->assertSame([], HeaderStyleVars::forHeader('tb-h', ['pointer' => 'bogus', 'pointer_animation' => 'spin'])['classes']);
     }
 
+    public function test_container_radius_and_storefront_tokens_are_emitted_and_consumed(): void
+    {
+        $out = HeaderStyleVars::forHeader('tb-h', [
+            'content_width' => 'boxed',
+            'content_max_width' => 1440,
+            'header_radius' => 22,
+        ]);
+
+        $this->assertStringContainsString('--tb-hdr-max-w:1440px', $out['style']);
+        $this->assertStringContainsString('--tb-hdr-radius:22px', $out['style']);
+        $this->assertSame(['radius'], $out['set']);
+
+        $full = (new BlockRenderer())->renderBlock([
+            'type' => 'nav_header',
+            'id' => 'storefront',
+            'props' => [
+                'header_skin' => 'storefront_v1',
+                'logo_text' => 'فروشگاه',
+                'content_width' => 'full',
+                'header_radius' => 18,
+                'logo_height' => 72,
+                'menu_color' => '#dc2626',
+            ],
+        ]);
+
+        $this->assertStringContainsString('tb-nav-header--storefront-v1 tb-nav-header--full', $full);
+        $this->assertStringContainsString('--tb-logo-h:72px', $full);
+        $this->assertStringContainsString('data-tb-hdr-set="radius menu-color"', $full);
+
+        $css = (string) file_get_contents(ThemeRuntimeServiceProvider::cssHeaderPath());
+        $this->assertStringContainsString('.tb-nav-header[data-tb-hdr-set~="radius"]', $css);
+        $this->assertStringContainsString('width:min(var(--tb-hdr-max-w,1500px)', $css);
+        $this->assertStringContainsString('color:var(--tb-hdr-menu-color,#374a62)', $css);
+    }
+
     public function test_invalid_style_values_are_dropped_and_never_gate_a_rule(): void
     {
         $out = HeaderStyleVars::forHeader('tb-h', [

@@ -32,6 +32,7 @@ final class HeaderStyleVars
         'gap' => ['length', 'clamp(.65rem,2vw,1.5rem)'],
         'max-w' => ['length', '80rem'],
         'min-h' => ['length', '4.25rem'],
+        'radius' => ['length', null],
         'pad-block' => ['length', '.5rem'],
         'pad-inline' => ['length', '1rem'],
         'logo-gap' => ['length', '.55rem'],
@@ -229,7 +230,7 @@ final class HeaderStyleVars
      * name in data-tb-hdr-set. A header that sets none renders as before.
      */
     public const GATED = [
-        'border-w', 'shadow', 'blur', 'menu-size', 'menu-weight', 'menu-lh', 'menu-ls', 'menu-font',
+        'border-w', 'shadow', 'blur', 'radius', 'menu-size', 'menu-weight', 'menu-lh', 'menu-ls', 'menu-font',
         'menu-pad-y', 'menu-pad-x', 'menu-color', 'menu-color-hover', 'menu-color-active',
         'menu-bg', 'menu-bg-hover', 'menu-bg-active', 'pointer-color', 'pointer-h',
         'scrolled-bg', 'scrolled-text', 'scrolled-shadow', 'burger-color', 'burger-size',
@@ -274,6 +275,8 @@ final class HeaderStyleVars
      */
     private const FIELDS = [
         'min_height' => ['min-h', 'min-h-m'],
+        'content_max_width' => ['max-w', null],
+        'header_radius' => ['radius', null],
         'items_gap' => ['gap', 'gap-m'],
         'menu_gap' => ['menu-gap', 'drawer-gap'],
         'menu_item_padding_x' => ['menu-pad-x', 'drawer-item-pad-inline'],

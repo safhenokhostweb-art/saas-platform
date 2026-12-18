@@ -5,6 +5,7 @@ use App\Http\Controllers\Controller;
 use App\Models\PayoutRequest;
 use App\Models\ResellerCommission;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 
 class PayoutRequestController extends Controller
 {
@@ -24,16 +25,25 @@ class PayoutRequestController extends Controller
             return back()->with('error', 'این درخواست قبلاً پرداخت شده است.');
         }
 
-        \DB::transaction(function () use ($payoutRequest) {
-            ResellerCommission::where('reseller_id', $payoutRequest->reseller_id)
-                ->where('status', 'pending')
-                ->update(['status' => 'paid', 'paid_at' => now()]);
+        try {
+            \DB::transaction(function () use ($payoutRequest) {
+                ResellerCommission::where('reseller_id', $payoutRequest->reseller_id)
+                    ->where('status', 'pending')
+                    ->update(['status' => 'paid', 'paid_at' => now()]);
 
-            $payoutRequest->update([
-                'status' => PayoutRequest::STATUS_PAID,
-                'processed_at' => now(),
+                $payoutRequest->update([
+                    'status' => PayoutRequest::STATUS_PAID,
+                    'processed_at' => now(),
+                ]);
+            });
+        } catch (\Throwable $e) {
+            Log::error('Payout markPaid transaction failed', [
+                'payout_request_id' => $payoutRequest->id,
+                'error'             => $e->getMessage(),
             ]);
-        });
+
+            return back()->with('error', 'خطا در تسویه درخواست پرداخت. لطفاً مجدداً تلاش کنید.');
+        }
 
         return back()->with('success', 'تسویه انجام شد.');
     }

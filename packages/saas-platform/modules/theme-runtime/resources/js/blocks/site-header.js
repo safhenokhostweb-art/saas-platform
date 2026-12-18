@@ -466,9 +466,10 @@
     const trigger = e.target.closest && e.target.closest('.tb-mega-menu-trigger');
     if (trigger) {
       const href = (trigger.getAttribute('href') || '').trim();
-      if (touchMenus() || href === '' || href === '#') {
+      const item = trigger.closest('.tb-mega-menu-item');
+      const hasPanel = item && item.querySelector('.tb-mega-menu-panel');
+      if (touchMenus() || href === '' || href === '#' || hasPanel) {
         e.preventDefault();
-        const item = trigger.closest('.tb-mega-menu-item');
         if (item) {
           const open = !item.classList.contains('tb-mega-open');
           closeAll(item);
