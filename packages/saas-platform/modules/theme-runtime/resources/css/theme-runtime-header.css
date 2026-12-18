@@ -3441,3 +3441,19 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   font-size: 11px;
   font-weight: 800;
 }
+@media (max-width: 767px) {
+  .tb-nav-header--storefront-v1 .tb-nav-header-actions.tb-sfv1-actions {
+    flex: 0 0 auto;
+    gap: 6px;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-icon-action,
+  .tb-nav-header--storefront-v1 .tb-sfv1-cart {
+    width: 40px;
+    min-width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 10px;
+    justify-content: center;
+    flex: 0 0 auto;
+  }
+}
