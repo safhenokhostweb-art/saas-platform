@@ -590,6 +590,7 @@
       var input = target && target.closest && target.closest('.tb-sfv1-search-input');
       if (input) {
         event.stopPropagation();
+        document.querySelectorAll('[data-tb-search-modal], .tb-search-modal').forEach(function (m) { m.hidden = true; });
         var wrap = input.closest('.tb-sfv1-search-wrap');
         var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
         if (box) box.hidden = false;
