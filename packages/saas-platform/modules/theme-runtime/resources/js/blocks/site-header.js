@@ -565,6 +565,22 @@
     }
   });
 
+  // Keep Storefront V1 inline search independent from global search-modal / form-loading hooks.
+  ['click', 'focusin'].forEach(function (evtName) {
+    document.addEventListener(evtName, function (event) {
+      var target = event.target;
+      if (target && target.closest && target.closest('.tb-sfv1-search-input')) {
+        event.stopPropagation();
+      }
+    }, true);
+  });
+  document.addEventListener('submit', function (event) {
+    var form = event.target;
+    if (form && form.classList && form.classList.contains('tb-sfv1-search-form')) {
+      event.stopPropagation();
+    }
+  }, true);
+
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();
 })(typeof window !== 'undefined' ? window : globalThis);
