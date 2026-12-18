@@ -157,4 +157,74 @@ class Phase07SiteFormsTest extends TestCase
         $this->assertSame('all', $all['search_bar']['defaultProps']['scope']);
         $this->assertSame(['all', 'products', 'posts'], array_keys($all['nav_header']['schema']['search_scope']['options']));
     }
+
+    /**
+     * ADR-066/ADR-091: the Storefront V1 search pill opens its own attached
+     * advanced-search panel — anchored under the field, exactly its width —
+     * instead of the centred dialog. The panel carries the popular searches
+     * as its empty state, live-result and status containers for
+     * site-header.js, and the form stays a real GET to the results page.
+     */
+    public function test_the_storefront_search_opens_its_own_attached_panel(): void
+    {
+        $html = $this->render('nav_header', [
+            'header_skin' => 'storefront_v1',
+            'show_search' => true,
+            'search_mode' => 'input',
+            'storefront_search_suggestions_title' => 'جستجوهای پرطرفدار',
+            'storefront_search_suggestions' => [
+                ['label' => 'گوشی', 'url' => ''],
+                ['label' => 'لپ‌تاپ', 'url' => '/cat/laptop'],
+            ],
+        ], self::ENDPOINTS);
+
+        // The real form: GET to the results page, never a javascript: action.
+        $this->assertStringContainsString('class="tb-sfv1-search" role="search" method="get" action="/search"', $html);
+        $this->assertStringContainsString('data-tb-suggest="/api/search/suggest"', $html);
+        // The panel is anchored to the field and closed until the visitor opens it.
+        $this->assertStringContainsString('<div class="tb-sfv1-search-wrap">', $html);
+        $this->assertMatchesRegularExpression('/<div class="tb-sfv1-suggest" id="tb-b1-search-form-suggest" data-tb-sfv1-panel hidden>/', $html);
+        $this->assertStringContainsString('aria-controls="tb-b1-search-form-suggest" aria-expanded="false"', $html);
+        // Popular searches are the empty state; the live list and status are JS-filled.
+        $this->assertStringContainsString('<div class="tb-sfv1-suggest-static" data-tb-sfv1-static>', $html);
+        $this->assertStringContainsString('<strong class="tb-sfv1-suggest-title">جستجوهای پرطرفدار</strong>', $html);
+        $this->assertStringContainsString('data-tb-search-fill="گوشی"', $html);
+        $this->assertStringContainsString('<a class="tb-sfv1-suggest-item" href="/cat/laptop">', $html);
+        $this->assertStringContainsString('<div class="tb-sfv1-suggest-live" data-tb-sfv1-live hidden></div>', $html);
+        $this->assertStringContainsString('data-tb-sfv1-status role="status" aria-live="polite"', $html);
+        $this->assertStringContainsString('data-tb-sfv1-all', $html);
+        // The old, never-rendered dropdown class is gone from both sides.
+        $this->assertStringNotContainsString('tb-sfv1-suggestions', $html);
+        $this->assertStringNotContainsString('tb-sfv1-search-form', $html);
+        // The script never hardcodes a path; the endpoint is data-tb-suggest.
+        $headerJs = (string) file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::siteHeaderScriptPath());
+        $this->assertStringNotContainsString("'/search/suggest", $headerJs);
+        $this->assertStringContainsString("form.getAttribute('data-tb-suggest')", $headerJs);
+
+        // Without a suggest endpoint the panel still opens with popular searches only.
+        $noSuggest = $this->render('nav_header', [
+            'header_skin' => 'storefront_v1',
+            'show_search' => true,
+            'search_mode' => 'input',
+            'storefront_search_suggestions_title' => 'جستجوهای پرطرفدار',
+            'storefront_search_suggestions' => [['label' => 'گوشی', 'url' => '']],
+        ], ['search' => self::ENDPOINTS['search']]);
+        $this->assertStringNotContainsString('data-tb-suggest=', $noSuggest);
+        $this->assertStringContainsString('data-tb-sfv1-panel hidden', $noSuggest);
+    }
+
+    /**
+     * ADR-091: the attached panel is site-header.js' surface. site-forms.js
+     * must leave the Storefront V1 form alone so the centred dialog never
+     * opens on top of it, and it must not carry the old dead class guards.
+     */
+    public function test_site_forms_skips_the_attached_storefront_search(): void
+    {
+        $js = (string) file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::siteFormsScriptPath());
+
+        $this->assertStringContainsString('function isAttachedSearch(form)', $js);
+        $this->assertStringContainsString("form.classList.contains('tb-sfv1-search')", $js);
+        $this->assertStringContainsString('if (isAttachedSearch(form)) return;', $js);
+        $this->assertStringNotContainsString('tb-sfv1-search-form', $js);
+    }
 }

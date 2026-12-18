@@ -6461,21 +6461,38 @@ class BlockRenderer
                 ? '<a class="tb-sfv1-suggest-item" href="' . $this->linkHref($url, '#') . '">' . $this->escape($label) . '</a>'
                 : '<button type="button" class="tb-sfv1-suggest-item" data-tb-search-fill="' . $this->escapeAttr($label) . '">' . $this->escape($label) . '</button>';
         }
-        $suggest = ($suggestTitle !== '' || $suggestHtml !== '')
-            ? '<div class="tb-sfv1-suggest">'
+
+        // ADR-066/ADR-091: the attached panel is the site's real advanced
+        // search (live suggestions from `search.suggest` + "all results"),
+        // anchored to the header field and exactly as wide as it. The static
+        // "popular searches" list is the empty-query state; site-header.js
+        // replaces it with live results as the visitor types, reading the
+        // endpoint from the form's data-tb-suggest (never a hardcoded path).
+        $suggestEndpoint = (string) ($this->siteEndpoints()['suggest'] ?? '');
+        $hasLiveSuggest = $suggestEndpoint !== '' && \SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer::isValidUrl($suggestEndpoint);
+        $panel = '';
+        if ($suggestTitle !== '' || $suggestHtml !== '' || $hasLiveSuggest) {
+            $panel = '<div class="tb-sfv1-suggest" data-tb-sfv1-panel hidden>'
+                . '<div class="tb-sfv1-suggest-static" data-tb-sfv1-static>'
                 . ($suggestTitle !== '' ? '<strong class="tb-sfv1-suggest-title">' . $this->escape($suggestTitle) . '</strong>' : '')
                 . $suggestHtml
                 . '</div>'
-            : '';
+                . '<div class="tb-sfv1-suggest-live" data-tb-sfv1-live hidden></div>'
+                . '<p class="tb-sfv1-suggest-status" data-tb-sfv1-status role="status" aria-live="polite" hidden></p>'
+                . '<a class="tb-sfv1-suggest-all" data-tb-sfv1-all href="#" hidden></a>'
+                . '</div>';
+        }
 
         return '<div class="tb-sfv1-search-wrap"' . $this->inspectorSectionAttrs('search', 'show_search', 'action_icon_bg', 'search_scope') . '>'
             . '<form id="' . $this->escapeAttr($formId) . '" class="tb-sfv1-search" role="search"' . $searchAttrs . '>'
             . '<label class="tb-nav-header-visually-hidden" for="' . $this->escapeAttr($inputId) . '">' . $placeholderAttr . '</label>'
-            . '<input id="' . $this->escapeAttr($inputId) . '" type="search" name="' . $this->escapeAttr($searchParam) . '" class="tb-sfv1-search-input" placeholder="' . $placeholderAttr . '" autocomplete="off" enterkeyhint="search">'
+            . '<input id="' . $this->escapeAttr($inputId) . '" type="search" name="' . $this->escapeAttr($searchParam) . '" class="tb-sfv1-search-input" placeholder="' . $placeholderAttr . '" autocomplete="off" enterkeyhint="search"'
+            . ($panel !== '' ? ' aria-controls="' . $this->escapeAttr($formId . '-suggest') . '" aria-expanded="false"' : '')
+            . '>'
             . $hiddenInputs
             . '<button type="submit" class="tb-sfv1-search-submit" aria-label="جستجو">' . $this->iconHtml('search') . '</button>'
             . '</form>'
-            . $suggest
+            . ($panel !== '' ? str_replace('data-tb-sfv1-panel', 'id="' . $this->escapeAttr($formId . '-suggest') . '" data-tb-sfv1-panel', $panel) : '')
             . '</div>';
     }
 

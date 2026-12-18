@@ -3108,11 +3108,26 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header--storefront-v1 .tb-sfv1-search-input::placeholder{color:#8793a3;}
 .tb-nav-header--storefront-v1 .tb-sfv1-search-submit{display:grid;place-items:center;width:70px;height:70px;margin-inline-end:-4px;border:0;border-radius:50%;background:#0867db;color:#fff;cursor:pointer;flex:0 0 auto;}
 .tb-nav-header--storefront-v1 .tb-sfv1-search-submit .tb-icon-svg{width:29px;height:29px;stroke-width:2.4;}
-.tb-nav-header--storefront-v1 .tb-sfv1-suggest{position:absolute;z-index:150;top:calc(100% + 9px);inset-inline:0;display:none;gap:4px;padding:13px;background:#fff;border:1px solid #e8edf3;border-radius:15px;box-shadow:0 16px 38px rgba(23,54,91,.125);}
-.tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:focus-within .tb-sfv1-suggest{display:grid;}
-.tb-nav-header--storefront-v1 .tb-sfv1-suggest-title{padding:5px;font-size:12px;font-weight:700;color:#8793a3;}
-.tb-nav-header--storefront-v1 .tb-sfv1-suggest-item{border:0;background:none;padding:9px;border-radius:8px;font:inherit;font-size:12px;color:#172b45;text-align:right;text-decoration:none;cursor:pointer;}
-.tb-nav-header--storefront-v1 .tb-sfv1-suggest-item:hover{background:#f2f6fb;}
+/* Attached advanced-search panel: anchored under the search pill and exactly
+   its width (inset-inline:0 of the wrap), above the 130 mega panel. */
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest{position:absolute;z-index:200;top:calc(100% + 9px);inset-inline:0;left:0;right:0;width:100%;box-sizing:border-box;display:grid;gap:4px;max-height:min(26rem,70vh);overflow-y:auto;overscroll-behavior:contain;padding:13px;background:#fff;border:1px solid #e8edf3;border-radius:15px;box-shadow:0 16px 38px rgba(23,54,91,.125);}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest[hidden]{display:none!important;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-static,.tb-nav-header--storefront-v1 .tb-sfv1-suggest-live{display:grid;gap:4px;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-static[hidden],.tb-nav-header--storefront-v1 .tb-sfv1-suggest-live[hidden]{display:none!important;}
+.tb-nav-header--storefront-v1 .tb-sfv1-search-wrap.is-suggest-open .tb-sfv1-search-input{color:#172b45;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-title{display:block;padding:5px;font-size:12px;font-weight:700;color:#8793a3;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-item{display:flex;align-items:center;gap:9px;border:0;background:none;padding:8px 9px;border-radius:8px;font:inherit;font-size:12px;color:#172b45;text-align:right;text-decoration:none;cursor:pointer;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-item:hover,.tb-nav-header--storefront-v1 .tb-sfv1-suggest-item:focus-visible{background:#f2f6fb;outline:none;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-thumb{flex:0 0 auto;width:38px;height:38px;border-radius:8px;object-fit:cover;background:#f2f6fb;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-text{display:flex;flex-direction:column;min-width:0;gap:2px;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-meta{font-size:10px;color:#66758a;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-price{font-size:11px;font-weight:700;color:#0867db;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-status{margin:2px 4px;font-size:11px;color:#66758a;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-status[hidden]{display:none!important;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-all{display:block;margin-top:4px;padding:9px 10px;border-top:1px solid #edf0f4;border-radius:0 0 10px 10px;color:#0867db;font-size:12px;font-weight:700;text-align:center;text-decoration:none;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-all:hover{background:#f2f7ff;}
+.tb-nav-header--storefront-v1 .tb-sfv1-suggest-all[hidden]{display:none!important;}
 
 .tb-nav-header--storefront-v1 .tb-nav-header-actions.tb-sfv1-actions{display:flex;align-items:center;justify-content:flex-end;gap:13px;flex-wrap:nowrap;min-width:0;}
 .tb-nav-header--storefront-v1 .tb-sfv1-account{display:flex;align-items:center;justify-content:center;gap:10px;min-width:190px;height:58px;padding:0 14px;border:1px solid #edf0f4;border-radius:14px;background:#f7f8fa;color:#273d59;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;}

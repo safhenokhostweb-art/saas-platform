@@ -410,22 +410,12 @@
     dialog.hidden = false;
     const panel = dialog.querySelector('.tb-search-overlay__panel');
     if (panel) {
-      if (form.classList && form.classList.contains('tb-sfv1-search-form')) {
-        const rect = form.getBoundingClientRect();
-        panel.style.position = 'fixed';
-        panel.style.top = (rect.bottom + 6) + 'px';
-        panel.style.left = rect.left + 'px';
-        panel.style.width = rect.width + 'px';
-        panel.style.maxWidth = 'none';
-        panel.style.margin = '0';
-      } else {
-        panel.style.position = '';
-        panel.style.top = '';
-        panel.style.left = '';
-        panel.style.width = '';
-        panel.style.maxWidth = '';
-        panel.style.margin = '';
-      }
+      panel.style.position = '';
+      panel.style.top = '';
+      panel.style.left = '';
+      panel.style.width = '';
+      panel.style.maxWidth = '';
+      panel.style.margin = '';
     }
     document.documentElement.classList.add('tb-search-open');
     requestAnimationFrame(() => dialog.classList.add('is-open'));
@@ -446,9 +436,16 @@
     if (opener && typeof opener.focus === 'function' && document.contains(opener)) opener.focus({ preventScroll: true });
   }
 
+  // ADR-091: the Storefront V1 header search pill owns its own attached panel
+  // (site-header.js), so it never enters this centred dialog. Its form keeps
+  // data-tb-search for the real routes; only the dialog is skipped.
+  function isAttachedSearch(form) {
+    return !!(form && form.classList && form.classList.contains('tb-sfv1-search'));
+  }
+
   function searchFormOf(el) {
     const form = el && el.closest ? el.closest('form[data-tb-search]') : null;
-    if (form && form.classList && form.classList.contains('tb-sfv1-search-form')) return null;
+    if (isAttachedSearch(form)) return null;
     if (form) return form;
     const opener = el && el.closest ? el.closest('[data-tb-search-open]') : null;
     return opener ? document.getElementById(opener.getAttribute('data-tb-search-open')) : null;
@@ -459,11 +456,13 @@
     const input = e.target;
     if (!(input instanceof HTMLInputElement) || input.type !== 'search' || Date.now() < reopenBlockedUntil) return;
     const form = input.closest('form[data-tb-search]');
+    if (isAttachedSearch(form)) return;
     if (form && open(form, input.value)) input.blur();
   });
   document.addEventListener('click', (e) => {
     // A click on a field that kept focus (e.g. after Esc) reopens too.
     const field = e.target instanceof HTMLInputElement && e.target.type === 'search' ? e.target.closest('form[data-tb-search]') : null;
+    if (isAttachedSearch(field)) return;
     if (field && open(field, e.target.value)) {
       e.target.blur();
       return;
@@ -478,6 +477,7 @@
   document.addEventListener('submit', (e) => {
     const form = e.target;
     if (!(form instanceof HTMLFormElement) || !form.hasAttribute('data-tb-search')) return;
+    if (isAttachedSearch(form)) return; // attached panel: plain GET to the real results page
     const q = (form.querySelector('input[type="search"]') || {}).value || '';
     const routes = routesOf(form);
     const scope = form.getAttribute('data-tb-scope') || 'all';

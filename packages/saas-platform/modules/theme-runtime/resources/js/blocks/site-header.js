@@ -542,9 +542,15 @@
   });
 
   /* ── Storefront V1 helpers ───────────────────────────────────────────── */
-  // Delegated so a re-rendered header (Canvas update) keeps working: the
-  // close button dismisses the announcement bar, and a suggestion without a
-  // URL fills the search field instead of navigating.
+  // Delegated so a re-rendered header (Canvas update) keeps working.
+  // ADR-066/ADR-091: the search pill owns one attached panel — the site's
+  // real advanced search — anchored under it and exactly its width. The
+  // static "popular searches" list is the empty-query state; this script
+  // swaps it for live `search.suggest` results as the visitor types. The
+  // endpoint comes from the form's data-tb-suggest (never a hardcoded path)
+  // and the results routes/scope from data-tb-search / data-tb-scope.
+  var sfv1SuggestTimer = null;
+
   document.addEventListener('click', function (event) {
     var target = event.target;
     if (!target || !target.closest) return;
@@ -554,6 +560,9 @@
       if (bar) bar.hidden = true;
       return;
     }
+    // A popular search without its own URL fills the field instead of
+    // navigating; replaying the input event puts it through the same
+    // debounced live-suggestion flow as typing.
     var fill = target.closest('.tb-sfv1-suggest-item[data-tb-search-fill]');
     if (fill) {
       var wrap = fill.closest('.tb-sfv1-search-wrap');
@@ -561,79 +570,261 @@
       if (input) {
         input.value = fill.getAttribute('data-tb-search-fill') || '';
         input.focus();
+        input.dispatchEvent(new Event('input', { bubbles: true }));
       }
     }
   });
 
-  // Keep Storefront V1 inline search independent from global search-modal / form-loading hooks
-  // and wire live attached dropdown suggestions (/search/suggest).
-  function renderInlineSuggestions(wrap, items, query) {
-    var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
-    if (!box) return;
-    if (!items || !items.length) {
-      box.innerHTML = '<strong>نتیجه‌ای برای «' + String(query).replace(/[<>&"]/g, '') + '» یافت نشد.</strong>';
-      box.hidden = false;
-      return;
-    }
-    box.innerHTML = '<strong>نتایج جستجو</strong>' + items.map(function (it) {
-      var title = String(it.title || it.label || it.name || '').replace(/[<>&"]/g, '');
-      var url = String(it.url || it.href || '#').replace(/"/g, '&quot;');
-      return '<a href="' + url + '" class="tb-sfv1-suggest-item"><span>' + title + '</span><span>←</span></a>';
-    }).join('');
-    box.hidden = false;
+  function sfv1PanelOf(wrap) {
+    return wrap ? wrap.querySelector('[data-tb-sfv1-panel]') : null;
   }
 
-  var sfv1SuggestTimer = null;
-  ['pointerdown', 'mousedown', 'click', 'focusin'].forEach(function (evtName) {
-    document.addEventListener(evtName, function (event) {
+  function sfv1SetExpanded(wrap, open) {
+    var input = wrap && wrap.querySelector('.tb-sfv1-search-input');
+    if (input) input.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (wrap) wrap.classList.toggle('is-suggest-open', open);
+  }
+
+  function sfv1OpenPanel(wrap) {
+    var panel = sfv1PanelOf(wrap);
+    if (!panel) return;
+    panel.hidden = false;
+    sfv1SetExpanded(wrap, true);
+  }
+
+  function sfv1ClosePanel(wrap) {
+    var panel = sfv1PanelOf(wrap);
+    if (!panel) return;
+    panel.hidden = true;
+    sfv1SetExpanded(wrap, false);
+  }
+
+  function sfv1ShowState(wrap, state) {
+    var panel = sfv1PanelOf(wrap);
+    if (!panel) return;
+    var staticBox = panel.querySelector('[data-tb-sfv1-static]');
+    var liveBox = panel.querySelector('[data-tb-sfv1-live]');
+    if (staticBox) staticBox.hidden = state !== 'static';
+    if (liveBox) liveBox.hidden = state !== 'live';
+  }
+
+  function sfv1Status(wrap, text) {
+    var panel = sfv1PanelOf(wrap);
+    var status = panel && panel.querySelector('[data-tb-sfv1-status]');
+    if (!status) return;
+    status.textContent = text || '';
+    status.hidden = !text;
+  }
+
+  function sfv1Routes(form) {
+    var raw = form && form.getAttribute('data-tb-search');
+    if (!raw) return {};
+    try {
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  }
+
+  function sfv1ResultsUrl(form, query) {
+    var routes = sfv1Routes(form);
+    var scope = (form && form.getAttribute('data-tb-scope')) || 'all';
+    var route = routes[scope] || routes.all;
+    if (!route || typeof route.action !== 'string') return '';
+    try {
+      var url = new URL(route.action, location.href);
+      Object.keys(route.params || {}).forEach(function (k) { url.searchParams.set(k, String(route.params[k])); });
+      url.searchParams.set(route.param || 'q', String(query || '').trim());
+      return url.toString();
+    } catch (e) {
+      return '';
+    }
+  }
+
+  function sfv1AllLink(wrap, query) {
+    var panel = sfv1PanelOf(wrap);
+    var link = panel && panel.querySelector('[data-tb-sfv1-all]');
+    if (!link) return;
+    var form = wrap.querySelector('form.tb-sfv1-search');
+    var url = query ? sfv1ResultsUrl(form, query) : '';
+    if (!url) {
+      link.hidden = true;
+      link.removeAttribute('href');
+      return;
+    }
+    link.href = url;
+    link.textContent = 'مشاهدهٔ همهٔ نتایج برای «' + query + '»';
+    link.hidden = false;
+  }
+
+  function sfv1LiveItem(item) {
+    var a = document.createElement('a');
+    a.className = 'tb-sfv1-suggest-item';
+    a.href = item.url;
+    if (typeof item.image === 'string' && /^(https?:\/\/|\/)/i.test(item.image)) {
+      var img = document.createElement('img');
+      img.className = 'tb-sfv1-suggest-thumb';
+      img.src = item.image;
+      img.alt = '';
+      img.loading = 'lazy';
+      a.appendChild(img);
+    }
+    var text = document.createElement('span');
+    text.className = 'tb-sfv1-suggest-text';
+    var name = document.createElement('span');
+    name.className = 'tb-sfv1-suggest-name';
+    name.textContent = item.title || '';
+    text.appendChild(name);
+    var metaText = item.type === 'product' ? 'محصول' : item.type === 'post' ? 'مطلب' : '';
+    if (metaText) {
+      var meta = document.createElement('span');
+      meta.className = 'tb-sfv1-suggest-meta';
+      meta.textContent = metaText;
+      text.appendChild(meta);
+    }
+    a.appendChild(text);
+    return a;
+  }
+
+  function sfv1RunSuggest(wrap, query) {
+    var form = wrap.querySelector('form.tb-sfv1-search');
+    var panel = sfv1PanelOf(wrap);
+    if (!form || !panel) return;
+    var liveBox = panel.querySelector('[data-tb-sfv1-live]');
+    var endpoint = form.getAttribute('data-tb-suggest') || '';
+    if (!endpoint) {
+      sfv1ShowState(wrap, 'static');
+      sfv1Status(wrap, '');
+      return;
+    }
+    if (wrap.__tbSfv1Controller) wrap.__tbSfv1Controller.abort();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    wrap.__tbSfv1Controller = controller;
+    sfv1ShowState(wrap, 'live');
+    if (liveBox) liveBox.textContent = '';
+    sfv1Status(wrap, 'در حال جستجو…');
+    sfv1AllLink(wrap, '');
+    var url;
+    try {
+      url = new URL(endpoint, location.href);
+    } catch (e) {
+      sfv1Status(wrap, 'جستجو در دسترس نیست؛ برای دیدن نتایج Enter را بزنید.');
+      return;
+    }
+    url.searchParams.set('q', query);
+    fetch(url.toString(), {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+      signal: controller ? controller.signal : undefined
+    })
+      .then(function (res) { return res.ok ? res.json() : Promise.reject(res.status); })
+      .then(function (body) {
+        if (wrap.__tbSfv1Controller !== controller) return;
+        var scope = form.getAttribute('data-tb-scope') || 'all';
+        var want = scope === 'products' ? 'product' : scope === 'posts' ? 'post' : null;
+        var items = (Array.isArray(body && body.items) ? body.items : []).filter(function (it) {
+          return it && typeof it.title === 'string' && typeof it.url === 'string'
+            && /^(https?:\/\/|\/)/i.test(it.url) && (!want || it.type === want);
+        });
+        if (!items.length) {
+          sfv1Status(wrap, 'نتیجه‌ای برای «' + query + '» پیدا نشد.');
+          return;
+        }
+        sfv1Status(wrap, items.length.toLocaleString('fa-IR') + ' پیشنهاد');
+        items.forEach(function (it) { if (liveBox) liveBox.appendChild(sfv1LiveItem(it)); });
+        sfv1AllLink(wrap, query);
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        if (wrap.__tbSfv1Controller !== controller) return;
+        sfv1Status(wrap, 'پیشنهادها در دسترس نیست؛ برای دیدن نتایج Enter را بزنید.');
+      });
+  }
+
+  ['focusin', 'click'].forEach(function (name) {
+    document.addEventListener(name, function (event) {
       var target = event.target;
-      var input = target && target.closest && target.closest('.tb-sfv1-search-input');
+      if (!target || !target.closest) return;
+      var input = target.closest('.tb-sfv1-search-input');
       if (input) {
-        event.stopPropagation();
-        document.querySelectorAll('[data-tb-search-modal], .tb-search-modal').forEach(function (m) { m.hidden = true; });
         var wrap = input.closest('.tb-sfv1-search-wrap');
-        var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
-        if (box) box.hidden = false;
+        if (wrap) sfv1OpenPanel(wrap);
         return;
       }
-      if (!target || !target.closest || !target.closest('.tb-sfv1-search-wrap')) {
-        document.querySelectorAll('.tb-sfv1-suggestions').forEach(function (b) { b.hidden = true; });
+      if (!target.closest('.tb-sfv1-search-wrap')) {
+        document.querySelectorAll('.tb-sfv1-search-wrap.is-suggest-open').forEach(sfv1ClosePanel);
       }
-    }, true);
+    });
   });
 
   document.addEventListener('input', function (event) {
     var input = event.target && event.target.closest && event.target.closest('.tb-sfv1-search-input');
     if (!input) return;
     var wrap = input.closest('.tb-sfv1-search-wrap');
+    if (!wrap) return;
     var q = (input.value || '').trim();
+    sfv1OpenPanel(wrap);
     clearTimeout(sfv1SuggestTimer);
-    if (q.length < 2) return;
-    sfv1SuggestTimer = setTimeout(function () {
-      fetch('/search/suggest?q=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
-        .then(function (r) { return r.ok ? r.json() : []; })
-        .then(function (data) {
-          var list = Array.isArray(data) ? data : (Array.isArray(data && data.items) ? data.items : (Array.isArray(data && data.results) ? data.results : []));
-          renderInlineSuggestions(wrap, list, q);
-        })
-        .catch(function () {});
-    }, 220);
+    if (q.length < 2) {
+      if (wrap.__tbSfv1Controller) {
+        wrap.__tbSfv1Controller.abort();
+        wrap.__tbSfv1Controller = null;
+      }
+      sfv1ShowState(wrap, 'static');
+      sfv1Status(wrap, '');
+      sfv1AllLink(wrap, '');
+      return;
+    }
+    sfv1SuggestTimer = setTimeout(function () { sfv1RunSuggest(wrap, q); }, 220);
+  });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    var open = document.querySelector('.tb-sfv1-search-wrap.is-suggest-open');
+    if (!open) return;
+    sfv1ClosePanel(open);
+    var input = open.querySelector('.tb-sfv1-search-input');
+    if (input && input === document.activeElement) input.blur();
+  });
+
+  // Tabbing (or clicking) out of the search pill closes the attached panel;
+  // moving focus to a result inside it keeps it open. A press inside the
+  // panel (even on a non-focusable row such as the status text) must not
+  // count as leaving: the input blurs before the click lands.
+  document.addEventListener('pointerdown', function (event) {
+    var target = event.target;
+    if (!target || !target.closest) return;
+    var wrap = target.closest('.tb-sfv1-search-wrap');
+    if (!wrap) return;
+    wrap.__tbSfv1Press = true;
+    setTimeout(function () { wrap.__tbSfv1Press = false; }, 0);
+  });
+  document.addEventListener('focusout', function (event) {
+    var input = event.target;
+    if (!input || !input.closest || !input.closest('.tb-sfv1-search-wrap')) return;
+    var wrap = input.closest('.tb-sfv1-search-wrap');
+    if (wrap.__tbSfv1Press) return;
+    var next = event.relatedTarget;
+    if (next && wrap.contains(next)) return;
+    if (wrap.classList.contains('is-suggest-open')) sfv1ClosePanel(wrap);
   });
 
   document.addEventListener('submit', function (event) {
     var form = event.target;
-    if (form && form.classList && form.classList.contains('tb-sfv1-search-form')) {
-      event.stopPropagation();
-      var input = form.querySelector('.tb-sfv1-search-input');
-      var wrap = form.closest('.tb-sfv1-search-wrap');
-      var box = wrap && wrap.querySelector('.tb-sfv1-suggestions');
-      if (input && !(input.value || '').trim()) {
-        event.preventDefault();
-        input.focus();
-        if (box) box.hidden = false;
+    if (!form || !form.classList || !form.classList.contains('tb-sfv1-search')) return;
+    var wrap = form.closest('.tb-sfv1-search-wrap');
+    var input = form.querySelector('.tb-sfv1-search-input');
+    if (wrap) sfv1ClosePanel(wrap);
+    if (input && !(input.value || '').trim()) {
+      event.preventDefault();
+      if (wrap) {
+        sfv1OpenPanel(wrap);
+        sfv1ShowState(wrap, 'static');
       }
+      input.focus();
     }
-  }, true);
+  });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();
@@ -642,6 +833,8 @@
 /* === Sanobar-Net Mega-Menu & Scroll Helpers === */
 (function () {
   "use strict";
+  // No DOM (the Node helper tests) — nothing to bind, like the block above.
+  if (typeof document === 'undefined' || !document.addEventListener) return;
   document.addEventListener("click", function (ev) {
     var trigger = ev.target.closest ? ev.target.closest(".sn-mega-trigger") : null;
     var item = trigger ? trigger.closest(".sn-nav-item") : null;
