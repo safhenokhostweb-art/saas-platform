@@ -6392,7 +6392,7 @@ class BlockRenderer
             $actions .= '<a href="' . $wishlistUrl . '" class="tb-sfv1-icon-action tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"'
                 . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'wishlist_url', 'sticky') . '>'
                 . $wishlistIcon
-                . ($wishlistBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($wishlistBadge) . '</b>' : '')
+                . ($this->cartEndpoints() === null && $wishlistBadge !== '' ? '<b class="tb-sfv1-badge">' . $this->escape($wishlistBadge) . '</b>' : '')
                 . '</a>';
         }
         if ($this->flag($props['show_cart'] ?? false)) {
