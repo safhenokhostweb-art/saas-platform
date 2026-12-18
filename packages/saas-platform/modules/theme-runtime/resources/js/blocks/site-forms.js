@@ -408,6 +408,25 @@
     renderScopes();
     updateAll();
     dialog.hidden = false;
+    const panel = dialog.querySelector('.tb-search-overlay__panel');
+    if (panel) {
+      if (form.classList && form.classList.contains('tb-sfv1-search-form')) {
+        const rect = form.getBoundingClientRect();
+        panel.style.position = 'fixed';
+        panel.style.top = (rect.bottom + 6) + 'px';
+        panel.style.left = rect.left + 'px';
+        panel.style.width = rect.width + 'px';
+        panel.style.maxWidth = 'none';
+        panel.style.margin = '0';
+      } else {
+        panel.style.position = '';
+        panel.style.top = '';
+        panel.style.left = '';
+        panel.style.width = '';
+        panel.style.maxWidth = '';
+        panel.style.margin = '';
+      }
+    }
     document.documentElement.classList.add('tb-search-open');
     requestAnimationFrame(() => dialog.classList.add('is-open'));
     input.focus();
@@ -429,7 +448,6 @@
 
   function searchFormOf(el) {
     const form = el && el.closest ? el.closest('form[data-tb-search]') : null;
-    if (form && form.classList && form.classList.contains('tb-sfv1-search-form')) return null;
     if (form) return form;
     const opener = el && el.closest ? el.closest('[data-tb-search-open]') : null;
     return opener ? document.getElementById(opener.getAttribute('data-tb-search-open')) : null;
