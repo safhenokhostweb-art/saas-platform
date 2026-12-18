@@ -3441,7 +3441,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   font-size: 11px;
   font-weight: 800;
 }
-@media (max-width: 767px) {
+@media (max-width: 1024px) {
   .tb-nav-header--storefront-v1 .tb-nav-header-actions.tb-sfv1-actions {
     flex: 0 0 auto;
     gap: 6px;
