@@ -429,6 +429,7 @@
 
   function searchFormOf(el) {
     const form = el && el.closest ? el.closest('form[data-tb-search]') : null;
+    if (form && form.classList && form.classList.contains('tb-sfv1-search-form')) return null;
     if (form) return form;
     const opener = el && el.closest ? el.closest('[data-tb-search-open]') : null;
     return opener ? document.getElementById(opener.getAttribute('data-tb-search-open')) : null;
