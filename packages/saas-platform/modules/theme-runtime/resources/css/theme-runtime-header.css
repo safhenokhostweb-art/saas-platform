@@ -3324,14 +3324,105 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   height: 20px;
   padding: 0;
   border-radius: 50%;
-  background: #ef4444;
+  background: #e83c4d;
   color: #ffffff;
   border: 2px solid #ffffff;
   box-sizing: content-box;
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 700;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   line-height: 1;
+}
+
+/* ── Storefront V1 Exact Design Tokens & Layout Overrides ── */
+.tb-nav-header--storefront-v1 {
+  --navy: #12365f;
+  --navy-2: #0b2848;
+  --blue: #0867db;
+  --blue-2: #0754b6;
+  --yellow: #ffc928;
+  --red: #e83c4d;
+  --ink: #172b45;
+  --muted: #718096;
+  --line: #e7edf4;
+  --surface: #f6f8fb;
+  --shadow: 0 18px 48px rgba(13,42,76,.12);
+  background: rgba(255,255,255,.97);
+  box-shadow: 0 2px 14px rgba(21,45,75,.08);
+  backdrop-filter: blur(12px);
+  color: var(--ink);
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar {
+  height: 42px;
+  background: linear-gradient(90deg,#0c2c4d,#12365f);
+  color: #fff;
+  font-size: 12px;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-main {
+  min-height: 122px;
+  gap: 30px;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-search {
+  height: 60px;
+  border: 1px solid #dfe7f0;
+  border-radius: 18px;
+  background: #f7f9fc;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-search:focus-within {
+  border-color: #91bce9;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(8,103,219,.08);
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-search-submit {
+  height: 44px;
+  width: 78px !important;
+  border-radius: 13px !important;
+  background: #0867db;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-account,
+.tb-nav-header--storefront-v1 .tb-sfv1-icon-action,
+.tb-nav-header--storefront-v1 .tb-sfv1-cart {
+  height: 56px;
+  border: 1px solid #e4eaf1;
+  border-radius: 14px;
+  background: #f7f9fb;
+  color: #273d59;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-cart {
+  min-width: 170px;
+  background: #fff;
+  padding: 0 11px;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-nav {
+  border-top: 1px solid #edf0f4;
+  background: linear-gradient(#fff,#fbfcfd);
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-cat-btn {
+  height: 52px;
+  min-width: 205px;
+  border-radius: 12px;
+  background: linear-gradient(135deg,#24496f,#12365f);
+  color: #fff;
+  font-weight: 700;
+  font-size: 13px;
+  box-shadow: 0 8px 18px rgba(18,54,95,.18);
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-link {
+  font-size: 12px !important;
+  font-weight: 600;
+  color: #374a62;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-daily {
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 25px !important;
+  background: #eaf3ff;
+  color: #0867db;
+  font-size: 11px;
+  font-weight: 800;
 }
