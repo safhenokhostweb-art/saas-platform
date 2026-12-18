@@ -584,7 +584,7 @@
   }
 
   var sfv1SuggestTimer = null;
-  ['click', 'focusin'].forEach(function (evtName) {
+  ['pointerdown', 'mousedown', 'click', 'focusin'].forEach(function (evtName) {
     document.addEventListener(evtName, function (event) {
       var target = event.target;
       var input = target && target.closest && target.closest('.tb-sfv1-search-input');
