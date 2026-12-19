@@ -180,7 +180,13 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame([
             'logo_height', 'logo_height_mobile',
             'logo_badge_bg', 'logo_badge_color', 'logo_badge_radius', 'logo_badge_size',
-            'topbar_bg', 'topbar_color', 'topbar_height',
+            'logo_tagline_color',
+            'topbar_bg', 'topbar_color', 'topbar_accent_color', 'topbar_gradient_start', 'topbar_gradient_end',
+            'topbar_pattern', 'topbar_pattern_opacity', 'topbar_height',
+            // Scoped «اسلیمی» tokens, kept after the whole top-bar group so the
+            // Style tab never fragments its «نوار بالایی» section.
+            'salimi_lapis_color', 'salimi_navy_color', 'salimi_turquoise_color',
+            'salimi_teal_dark_color', 'salimi_gold_color',
             'cta_style', 'cta_bg_color', 'cta_color_start', 'cta_color_end', 'cta_text_color', 'cta_hover_bg_color',
             // ADR-091: the CTA's full visual surface — border, radius, padding
             // and margins are real Inspector controls, never frozen into
@@ -188,6 +194,7 @@ class Adr082InspectorControlsTest extends TestCase
             'cta_hover_text_color', 'cta_border_color', 'cta_border_width', 'cta_radius',
             'cta_padding_x', 'cta_padding_y',
             'cta_margin_top', 'cta_margin_bottom', 'cta_margin_start', 'cta_margin_end',
+            'cta_transition_duration', 'cta_transition_easing',
             'cta2_style', 'cta2_bg_color', 'cta2_text_color', 'cta2_border_color', 'cta2_hover_bg_color',
             // Mobile Bottom Bar (style panel)
             'mobile_bottom_bar_position', 'mobile_bottom_bar_bg', 'mobile_bottom_bar_text_color', 'mobile_bottom_bar_active_color',
@@ -197,11 +204,20 @@ class Adr082InspectorControlsTest extends TestCase
             'header_skin', 'bg_color', 'text_color',
             // Header container and navigation styling.
             'min_height', 'padding', 'items_gap', 'content_width', 'content_max_width', 'border_bottom_width', 'border_bottom_color', 'header_shadow', 'header_radius',
-            'menu_typography', 'menu_gap', 'menu_item_padding_x', 'menu_item_padding_y', 'menu_color', 'menu_color_hover', 'menu_color_active',
+            // Sanobar skin controls. Glass/curved controls are grant-gated and
+            // therefore intentionally absent from the default entitlement view.
+            'sanobar_blur', 'sanobar_brand_font', 'sanobar_body_font',
+            'sanobar_transition_duration', 'sanobar_transition_easing',
+            'menu_typography', 'menu_gap', 'menu_item_padding_x', 'menu_item_padding_y', 'menu_color', 'menu_color_hover', 'menu_color_active', 'menu_bg_hover',
             'pointer', 'menu_item_radius', 'menu_icon_size', 'menu_icon_color',
             // Actions and independent CTA/phone glow.
-            'social_icon_size', 'action_icon_bg', 'action_icon_border', 'action_icon_color', 'action_icon_radius',
+            'social_icon_size', 'action_icon_bg', 'action_icon_bg_hover', 'action_icon_border', 'action_icon_color', 'action_icon_radius',
+            'wishlist_bg_color', 'wishlist_icon_color',
+            'account_logged_in_bg', 'account_logged_in_color',
+            'account_logged_out_bg', 'account_logged_out_color',
+            'cart_active_effect', 'cart_active_bg', 'cart_active_border_color', 'cart_active_color',
             'cta_glow_enabled', 'cta_glow_color', 'phone_glow_enabled', 'phone_glow_color',
+            'phone_color', 'phone_hover_color', 'phone_transition_duration', 'phone_transition_easing',
             // Mobile drawer dimensions and appearance.
             'mobile_drawer_width', 'mobile_drawer_height', 'drawer_width', 'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_overlay_color', 'burger_color', 'burger_size',
             'mobile_glow_enabled', 'mobile_glow_color',

@@ -144,7 +144,10 @@
       b.textContent = faNumber(count);
       b.hidden = count <= 0;
     });
-    document.querySelectorAll('[data-tb-cart-open]').forEach((t) => t.setAttribute('aria-label', 'سبد خرید، ' + countLabel(count)));
+    document.querySelectorAll('[data-tb-cart-open]').forEach((t) => {
+      t.setAttribute('aria-label', 'سبد خرید، ' + countLabel(count));
+      t.classList.toggle('is-cart-active', count > 0);
+    });
   }
 
   function setTotals(subtotalHtml) {

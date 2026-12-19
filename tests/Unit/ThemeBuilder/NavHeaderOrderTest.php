@@ -11,7 +11,7 @@ use Tests\TestCase;
  */
 class NavHeaderOrderTest extends TestCase
 {
-    private const SEARCH = 'class="tb-nav-header-search"';
+    private const SEARCH = 'class="tb-nav-header-search';
     private const PHONE = 'class="tb-nav-header-phone';
     private const CTA = 'tb-nav-header-cta';
     private const LOGO = 'class="tb-nav-header-logo-slot';

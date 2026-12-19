@@ -27,7 +27,7 @@
                 :max="CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).max"
                 :step="CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).step"
                 :value="ctlRange(propKey).size"
-                @input.debounce.300ms="ctlRangeSet(propKey, $event.target.value, ctlRange(propKey).unit)"
+                @input.debounce.450ms="if ($event.target.value !== '' && Number($event.target.value) >= CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).min && Number($event.target.value) <= CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).max) ctlRangeSet(propKey, $event.target.value, ctlRange(propKey).unit)"
                 @change="ctlRangeSet(propKey, $event.target.value, ctlRange(propKey).unit)"
                 :aria-label="(schemaDef.label || propKey) + ' (عدد)'" :data-testid="'tbc-range-value-' + propKey">
             <template x-if="CanvasControls.rangeUnits(schemaDef).length > 1">

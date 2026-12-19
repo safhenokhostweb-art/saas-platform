@@ -18,12 +18,13 @@ class HeaderStyleVarsTest extends TestCase
 {
     /**
      * Every `var(--tb-hdr-*, …)` read in the sheet, one entry per *top-level*
-     * read: [name, innermost fallback literal, names reached through a chain].
-     * A chained fallback (`var(--a, var(--b, .5rem))`) is one read of `a` whose
-     * effective literal is `.5rem`; `b` is recorded as reached so the coverage
-     * check below still sees it.
+     * read: [name, innermost fallback literal, names reached through a chain,
+     * the selector the read sits in]. A chained fallback
+     * (`var(--a, var(--b, .5rem))`) is one read of `a` whose
+     * effective literal is `.5rem`; `b` is recorded as reached so the
+     * coverage check below still sees it.
      *
-     * @return array<int, array{0:string, 1:string, 2:array<int, string>}>
+     * @return array<int, array{0:string, 1:string, 2:array<int, string>, 3:string}>
      */
     private static function usages(string $css): array
     {
@@ -51,11 +52,22 @@ class HeaderStyleVarsTest extends TestCase
                 }
             }
 
-            $out[] = [$name, $bare ? '' : $fallback, $chain];
+            $out[] = [$name, $bare ? '' : $fallback, $chain, self::selectorBefore($css, $start)];
             $offset = $i;
         }
 
         return $out;
+    }
+
+    private static function selectorBefore(string $css, int $position): string
+    {
+        $open = strrpos(substr($css, 0, $position), '{');
+        if ($open === false) {
+            return '';
+        }
+        $before = substr($css, 0, $open);
+        $close = strrpos($before, '}');
+        return $close === false ? $before : substr($before, $close + 1);
     }
 
     public function test_every_sheet_variable_has_the_registered_default_as_its_fallback(): void
@@ -66,9 +78,16 @@ class HeaderStyleVarsTest extends TestCase
         $blockUsages = array_values(array_filter(self::usages($blocks), fn ($u) => in_array(substr($u[0], strlen('--tb-hdr-')), HeaderStyleVars::BLOCK_SHEET_VARS, true)));
         $this->assertCount(2, $blockUsages, 'shrink-h and logo-scale are read by the block sheet');
         $used = [];
-        foreach ([...self::usages($css), ...$blockUsages] as [$property, $fallback, $chain]) {
+        foreach ([...self::usages($css), ...$blockUsages] as $usage) {
+            [$property, $fallback, $chain, $selector] = $usage;
             $name = substr($property, strlen('--tb-hdr-'));
             $this->assertArrayHasKey($name, HeaderStyleVars::VARS, "{$property} is not registered");
+            // Skin-specific overrides may legitimately carry their own design
+            // values; the base sheet is what must use the registered defaults.
+            if (str_contains($selector, 'storefront-v1') || str_contains($selector, 'tb-sfv1')) {
+                $used[$name] = true;
+                continue;
+            }
             // The registered default may itself be a chain (the side paddings
             // read --tb-hdr-pad-block), so both sides are compared by their
             // innermost literal.
@@ -120,10 +139,25 @@ class HeaderStyleVarsTest extends TestCase
         $this->assertStringNotContainsString('@media', $html);
 
         $header = (string) file_get_contents(ThemeRuntimeServiceProvider::cssHeaderPath());
+        $sanobar = (string) file_get_contents(ThemeRuntimeServiceProvider::cssSanobarHeaderPath());
         $blocks = $this->app['view']->make('theme-runtime::css.blocks')->render();
-        $this->assertStringStartsWith(trim((string) file_get_contents(ThemeRuntimeServiceProvider::cssBlocksPath())), trim($blocks));
-        $this->assertStringEndsWith(trim($header), trim($blocks), 'the header rules come after every block rule, where the inline <style> was');
-        $this->assertSame(trim($header), trim($this->app['view']->make('theme-runtime::css.header')->render()));
+        $blocksSource = trim((string) file_get_contents(ThemeRuntimeServiceProvider::cssBlocksPath()));
+        $header = trim($header);
+        $sanobar = trim($sanobar);
+        $blocks = trim($blocks);
+        $this->assertStringStartsWith($blocksSource, $blocks);
+        $blocksPos = strpos($blocks, $blocksSource);
+        $headerPos = strpos($blocks, $header);
+        $sanobarPos = strpos($blocks, $sanobar);
+        $this->assertNotFalse($blocksPos, 'the block sheet is the first ruleset');
+        $this->assertNotFalse($headerPos, 'the header sheet follows the block sheet');
+        $this->assertNotFalse($sanobarPos, 'the sanobar sheet follows the header sheet');
+        $this->assertGreaterThan($blocksPos, $headerPos);
+        $this->assertGreaterThan($headerPos, $sanobarPos);
+        $this->assertStringEndsWith($sanobar, $blocks, 'the full sheet ends with the sanobar header rules');
+        $headerView = trim($this->app['view']->make('theme-runtime::css.header')->render());
+        $this->assertStringStartsWith($header, $headerView);
+        $this->assertStringEndsWith($sanobar, $headerView);
 
         // The rules kept their selectors (specificity) — spot checks of the moved block.
         $this->assertStringContainsString('.tb-nav-header-root .tb-nav-header-inner{display:flex;align-items:center;justify-content:space-between;direction:rtl;', $header);

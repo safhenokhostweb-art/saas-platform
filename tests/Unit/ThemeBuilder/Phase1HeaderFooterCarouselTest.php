@@ -81,7 +81,7 @@ class Phase1HeaderFooterCarouselTest extends TestCase
         $this->assertStringNotContainsString('data-tb-cart', $preview);
 
         $live = $this->render('nav_header', ['show_cart' => true], ['cart' => self::CART]);
-        $this->assertStringContainsString('<a href="/shop/cart" class="tb-nav-header-icon-link tb-nav-header-cart tb-cart-trigger" data-tb-cart-open', $live);
+        $this->assertMatchesRegularExpression('/<a href="\/shop\/cart"[^>]*class="[^"]*tb-nav-header-cart[^"]*"[^>]*data-tb-cart-open/', $live);
         $this->assertStringContainsString('<span class="tb-cart-badge" data-tb-cart-count>۳</span>', $live);
         $this->assertSame(1, substr_count($live, 'data-tb-block-asset="cart"'));
         preg_match('/data-tb-cart="([^"]+)"/', $live, $m);

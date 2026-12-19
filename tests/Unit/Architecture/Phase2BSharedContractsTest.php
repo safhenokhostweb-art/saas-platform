@@ -196,7 +196,7 @@ final class Phase2BSharedContractsTest extends TestCase
             PreviewProtocol::TO_PREVIEW
         );
         $this->assertSame(
-            ['ready', 'iframeHeight', 'blockSelected', 'blockDblClicked', 'dropIndexResult', 'inlinePropChange', 'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize'],
+            ['ready', 'iframeHeight', 'blockSelected', 'blockDblClicked', 'dropIndexResult', 'inlinePropChange', 'dragStart', 'dragOver', 'dropNode', 'dragCancel', 'columnResize', 'reorderMbbItems'],
             PreviewProtocol::TO_EDITOR
         );
     }

@@ -60,6 +60,17 @@ final class HeaderStyleVars
         'icon-pad' => ['length', '.45rem'],
         'icon-radius' => ['length', '.375rem'],
         'icon-bg' => ['color', 'transparent'],
+        // Wishlist/account/cart state overrides fall back to the action-icon
+        // tokens so a header that sets none matches the shared action styling.
+        'wishlist-bg' => ['color', 'var(--tb-hdr-icon-bg, #f7f9fb)'],
+        'wishlist-color' => ['color', 'var(--tb-hdr-icon-color, #273d59)'],
+        'account-in-bg' => ['color', 'var(--tb-hdr-icon-bg, #f7f9fb)'],
+        'account-in-color' => ['color', 'var(--tb-hdr-icon-color, #273d59)'],
+        'account-out-bg' => ['color', 'var(--tb-hdr-icon-bg, #f7f9fb)'],
+        'account-out-color' => ['color', 'var(--tb-hdr-icon-color, #273d59)'],
+        'cart-active-bg' => ['color', '#fff'],
+        'cart-active-border' => ['color', 'var(--tb-primary, #0867db)'],
+        'cart-active-color' => ['color', 'inherit'],
         'icon-bg-hover' => ['color', 'color-mix(in srgb,currentColor 9%,transparent)'],
         'phone-h' => ['length', '2.5rem'],
         'phone-pad-inline' => ['length', '.35rem'],
@@ -143,9 +154,18 @@ final class HeaderStyleVars
         'menu-bg-active' => ['color', null],
         'pointer-color' => ['color', 'currentColor'],
         'pointer-h' => ['length', '2px'],
-        // Top bar: divider line and row height.
+        // Custom header background/text (BlockRenderer emits both; CSS consumes them
+        // only under data-tb-hdr-set="bg"/"text").
+        'bg' => ['color', null],
+        'text' => ['color', null],
+        // Top bar: divider line, row height, badge/pattern accent and pattern opacity.
         'topbar-border' => ['color', 'color-mix(in srgb, currentColor 12%, transparent)'],
+        'topbar-accent' => ['color', '#c8a253'],
+        'topbar-pattern-opacity' => ['number', '.12'],
         'topbar-h' => ['length', '2rem'],
+        // Runtime measured header height (site-header.js); the block sheet falls
+        // back to 4.5rem when it has not run yet.
+        'h' => ['length', '4.5rem'],
         // ADR-082 step 4: scrolled look, sticky shrink (theme-runtime-blocks.css), burger, drawer side.
         'shrink-h' => ['length', '3.5rem'],
         'logo-scale' => ['number', '0.8'],
@@ -187,7 +207,7 @@ final class HeaderStyleVars
         'mega-bg' => ['color', null],
         'mega-border' => ['color', null],
         'mega-shadow' => ['shadow', null],
-        'mega-title-color' => ['color', null],
+        'mega-title-color' => ['color', '#c8a253'],
         'mega-divider' => ['color', 'var(--tb-border,#e5e7eb)'],
         'mega-link-color' => ['color', null],
         'mega-link-bg-hover' => ['color', null],
@@ -230,6 +250,7 @@ final class HeaderStyleVars
      * name in data-tb-hdr-set. A header that sets none renders as before.
      */
     public const GATED = [
+        'bg', 'text',
         'border-w', 'shadow', 'blur', 'radius', 'menu-size', 'menu-weight', 'menu-lh', 'menu-ls', 'menu-font',
         'menu-pad-y', 'menu-pad-x', 'menu-color', 'menu-color-hover', 'menu-color-active',
         'menu-bg', 'menu-bg-hover', 'menu-bg-active', 'pointer-color', 'pointer-h',
@@ -238,7 +259,7 @@ final class HeaderStyleVars
         'focus',
         // ADR-084
         'mega-bg', 'mega-border', 'mega-shadow', 'mega-title-color', 'mega-link-color', 'mega-link-bg-hover',
-        'icon-border', 'icon-color', 'cta-size',
+        'icon-bg', 'icon-bg-hover', 'icon-border', 'icon-color', 'icon-radius', 'cta-size',
         // Universal logo badge, CTA colors, and scroll progress
         'logo-badge-bg', 'logo-badge-color', 'logo-badge-radius', 'logo-badge-size',
         'cta-bg', 'cta-color', 'cta-bg-hover',
@@ -343,6 +364,15 @@ final class HeaderStyleVars
         'action_icon_border' => ['icon-border', null],
         'action_icon_color' => ['icon-color', null],
         'action_icon_radius' => ['icon-radius', null],
+        'wishlist_bg_color' => ['wishlist-bg', null],
+        'wishlist_icon_color' => ['wishlist-color', null],
+        'account_logged_in_bg' => ['account-in-bg', null],
+        'account_logged_in_color' => ['account-in-color', null],
+        'account_logged_out_bg' => ['account-out-bg', null],
+        'account_logged_out_color' => ['account-out-color', null],
+        'cart_active_bg' => ['cart-active-bg', null],
+        'cart_active_border_color' => ['cart-active-border', null],
+        'cart_active_color' => ['cart-active-color', null],
         'social_icon_size' => ['social-icon-h', null],
         'cta_radius' => ['cta-radius', null],
         'cta_font_size' => ['cta-size', null],

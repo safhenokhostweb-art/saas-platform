@@ -82,9 +82,14 @@ class CanvasInspectContractTest extends TestCase
     public function test_the_preview_protocol_is_unchanged(): void
     {
         $this->assertNotContains('setInspect', PreviewProtocol::TO_PREVIEW);
-        // updateHeaderLogoAnim added for live brand icon animation postMessage
+        // updateHeaderLogoAnim is additive for live brand icon animation; the
+        // protocol stays at version 1 and must not grow further here.
+        $this->assertContains('updateHeaderLogoAnim', PreviewProtocol::TO_PREVIEW);
+        $this->assertNotContains('selectMbbItem', PreviewProtocol::TO_PREVIEW);
+        $this->assertNotContains('syncMbbStyles', PreviewProtocol::TO_PREVIEW);
         $this->assertCount(10, PreviewProtocol::TO_PREVIEW);
         $this->assertContains('blockDblClicked', PreviewProtocol::TO_EDITOR);
-        $this->assertCount(11, PreviewProtocol::TO_EDITOR);
+        $this->assertContains('reorderMbbItems', PreviewProtocol::TO_EDITOR);
+        $this->assertCount(12, PreviewProtocol::TO_EDITOR);
     }
 }

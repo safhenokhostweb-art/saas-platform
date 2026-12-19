@@ -89,6 +89,7 @@ class BlockRenderer
     /** Phase 1/2 (ADR-067): site-header.js and cart.js, each once per render. */
     private bool $siteHeaderAssetsEmitted = false;
     private bool $cartAssetsEmitted = false;
+    private string $currentCartActiveEffect = 'pulse';
     private bool $headerNeedsScript = false;
 
     /** Phase 3b (ADR-069): blocks/pricing.js, once per render. */
@@ -4871,9 +4872,9 @@ class BlockRenderer
         foreach ($footerItems as $fItem) {
             if (is_array($fItem)) {
                 $fLabel = trim((string) ($fItem['label'] ?? ''));
-                $fIcon = trim((string) ($fItem['icon'] ?? '✦'));
+                $fIcon = trim((string) ($fItem['icon'] ?? 'sparkles'));
                 if ($fLabel !== '') {
-                    $footerItemsHtml .= '<span class="tb-mega-menu-footer-item">' . ($fIcon !== '' ? '<span aria-hidden="true">' . $this->escape($fIcon) . '</span> ' : '') . $this->escape($fLabel) . '</span>';
+                    $footerItemsHtml .= '<span class="tb-mega-menu-footer-item">' . ($fIcon !== '' ? '<span aria-hidden="true">' . $this->iconHtml($fIcon) . '</span> ' : '') . $this->escape($fLabel) . '</span>';
                 }
             } elseif (is_scalar($fItem) && trim((string) $fItem) !== '') {
                 $footerItemsHtml .= '<span class="tb-mega-menu-footer-item"><span aria-hidden="true">✦</span> ' . $this->escape(trim((string) $fItem)) . '</span>';
@@ -5090,6 +5091,8 @@ class BlockRenderer
         $isModern = $skin === 'modern';
         $isCurved = $skin === 'curved';
         $this->curvedInspectorSections = $isCurved;
+        $rawCartEffect = trim($this->stringify($props['cart_active_effect'] ?? 'pulse'));
+        $this->currentCartActiveEffect = in_array($rawCartEffect, ['none', 'pulse', 'blink_glow', 'shimmer', 'heartbeat'], true) ? $rawCartEffect : 'pulse';
         // ADR-091: the header's neutral data model (top bar, social sides,
         // search mode, curved circle) is resolved once through the canonical
         // resolver so every skin renders the same persisted settings.
@@ -5256,8 +5259,9 @@ class BlockRenderer
         }
         $hasMegaMenu = $hasMegaMenu || str_contains($menuHtml, 'tb-mega-menu');
 
-        $menuAlignment = in_array($props['menu_align'] ?? 'end', ['start', 'center'], true)
-            ? ' tb-nav-header--menu-' . $props['menu_align']
+        $menuAlign = $props['menu_align'] ?? 'end';
+        $menuAlignment = in_array($menuAlign, ['start', 'center'], true)
+            ? ' tb-nav-header--menu-' . $menuAlign
             : '';
         // ADR-082 step 5: a menu with no link renders no navigation landmark,
         // no burger and no drawer (every authored link may lack a label, e.g.
@@ -5347,9 +5351,32 @@ class BlockRenderer
             $cartHtml = '<span' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . '>' . $this->cartTriggerHtml($cartClass, $this->iconHtml('shopping-cart')) . '</span>';
         }
         $accountHtml = '';
+        $phone = trim($this->stringify($props['phone'] ?? ''));
+        if ($phone !== '') {
+            $phoneHref = strtr($phone, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9', '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
+            $phoneHref = preg_replace('/[^0-9+]/', '', $phoneHref) ?: '';
+            $safePhoneUrl = $phoneHref !== '' ? $this->linkHref('tel:' . $phoneHref, '') : '';
+            if ($safePhoneUrl !== '') {
+                $rawPhoneGlowColor = trim($this->stringify($props['phone_glow_color'] ?? ''));
+                $phoneGlow = $this->flag($props['phone_glow_enabled'] ?? false) || $rawPhoneGlowColor !== '';
+                $phoneGlowColor = $this->escapeAttr($this->cssColor($rawPhoneGlowColor, 'var(--tb-primary, #0867db)'));
+                $phoneGlowClass = $phoneGlow ? ' tb-phone--glow' : '';
+                $phoneGlowStyle = $phoneGlow ? ' style="--tb-phone-glow-color:' . $phoneGlowColor . ';--phone-glow-color:' . $phoneGlowColor . '"' : '';
+                $actions .= '<a href="' . $safePhoneUrl . '" class="tb-nav-header-phone tb-sfv1-phone' . $phoneGlowClass . '"' . $phoneGlowStyle . ' data-widget-slot="contact"'
+                    . $this->inspectorSectionAttrs('phone', 'phone', 'phone_glow_enabled', 'sticky') . '>'
+                    . '<span class="tb-sfv1-phone-icon" aria-hidden="true">' . $this->iconHtml('phone') . '</span>'
+                    . '<span class="tb-phone-digits">' . $this->escape($phone) . '</span></a>';
+            }
+        }
+        if ($this->flag($props['show_dark_toggle'] ?? false)) {
+            $actions .= $this->renderDarkModeToggle($rootId, 'desktop');
+        }
         if ($this->flag($props['show_account'] ?? false)) {
             $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
-            $accountHtml = '<a href="' . $accountUrl . '" class="tb-nav-header-icon-link tb-nav-header-account" aria-label="حساب کاربری"' . $this->inspectorSectionAttrs('account', 'show_account', 'action_icon_bg', 'sticky') . '>' . $this->iconHtml('user') . '</a>';
+            $isLoggedIn = (bool) ($this->siteEndpoints()['auth']['logged_in'] ?? ($this->context['is_authenticated'] ?? false));
+            $authClass = $isLoggedIn ? ' is-logged-in' : ' is-logged-out';
+            $authAttr = ' data-tb-auth-state="' . ($isLoggedIn ? 'in' : 'out') . '"';
+            $accountHtml = '<a href="' . $accountUrl . '" class="tb-nav-header-icon-link tb-nav-header-account' . $authClass . '"' . $authAttr . ' aria-label="حساب کاربری"' . $this->inspectorSectionAttrs('account', 'show_account', 'action_icon_bg', 'sticky') . '>' . $this->iconHtml('user') . '</a>';
         }
         $wishlistHtml = '';
         if ($this->flag($props['show_wishlist'] ?? false)) {
@@ -6119,9 +6146,33 @@ class BlockRenderer
         }
         $plainItems = array_values(array_filter($items, static fn(array $i): bool => $i['mega'] === null));
 
-        $topbar = $this->storefrontTopbarHtml($props);
-        $main = $this->storefrontMainRowHtml($props, $rootId);
-        $navRow = $this->storefrontNavRowHtml($props, $rootId, $menuLabel, $megaItem, $plainItems);
+        $topbarData = $this->storefrontTopbarData($props);
+        $allSlots = array_merge(
+            [
+                'topbar_msgs' => $topbarData['msgs'],
+                'topbar_social' => $topbarData['social'],
+            ],
+            $this->storefrontMainSlots($props, $rootId),
+            $this->storefrontNavSlots($props, $rootId, $megaItem, $plainItems)
+        );
+        $rows = $this->resolveStorefrontRows($props);
+
+        $topbarHtml = $this->renderStorefrontSlotSequence($rows['row1'], $allSlots);
+        $topbar = $topbarHtml !== ''
+            ? '<div class="tb-sfv1-topbar"' . $topbarData['attrs'] . ' style="' . $topbarData['style'] . '">'
+                . '<div class="tb-sfv1-topbar-inner">' . $topbarHtml . $topbarData['close'] . '</div></div>'
+            : '';
+
+        $mainInner = $this->renderStorefrontSlotSequence($rows['row2'], $allSlots);
+        $mainClass = 'tb-nav-header-inner tb-sfv1-main' . ($rows['isCustomRow2'] ? ' tb-sfv1-main--flex' : '');
+        $main = $mainInner !== '' ? '<div class="' . $mainClass . '">' . $mainInner . '</div>' : '';
+
+        $navInner = $this->renderStorefrontSlotSequence($rows['row3'], $allSlots);
+        $navRow = $navInner !== ''
+            ? '<nav class="tb-sfv1-nav" aria-label="' . $menuLabel . '" data-widget-slot="menu">'
+                . '<div class="tb-sfv1-nav-inner">' . $navInner . '</div></nav>'
+            : '';
+
         $drawer = $this->storefrontDrawerHtml($props, $rootId, $menuLabel, $megaItem, $plainItems);
         $overlay = $items !== []
             ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>'
@@ -6264,10 +6315,12 @@ class BlockRenderer
     }
 
     /** The 42px announcement bar: repeater links first, then the legacy text split on «•». */
-    private function storefrontTopbarHtml(array $props): string
+    /** @return array{msgs: string, social: string, style: string, close: string, attrs: string} */
+    private function storefrontTopbarData(array $props): array
     {
+        $empty = ['msgs' => '', 'social' => '', 'style' => '', 'close' => '', 'attrs' => ''];
         if (!$this->flag($props['topbar_enable'] ?? ($props['show_topbar'] ?? false))) {
-            return '';
+            return $empty;
         }
 
         $messages = '';
@@ -6291,29 +6344,24 @@ class BlockRenderer
 
         if ($messages === '') {
             $text = trim($this->stringify($props['topbar_text'] ?? ''));
-            if ($text === '') {
-                return '';
-            }
-            $highlight = trim($this->stringify($props['topbar_highlight'] ?? ''));
-            $parts = preg_split('/\s*•\s*/u', $text) ?: [$text];
-            $rendered = [];
-            foreach ($parts as $part) {
-                $part = trim($part);
-                if ($part === '') {
-                    continue;
+            if ($text !== '') {
+                $highlight = trim($this->stringify($props['topbar_highlight'] ?? ''));
+                $parts = preg_split('/\s*•\s*/u', $text) ?: [$text];
+                $rendered = [];
+                foreach ($parts as $part) {
+                    $part = trim($part);
+                    if ($part === '') {
+                        continue;
+                    }
+                    $safe = $this->escape($part);
+                    if ($highlight !== '') {
+                        $safeHighlight = $this->escape($highlight);
+                        $safe = str_replace($safeHighlight, '<b>' . $safeHighlight . '</b>', $safe);
+                    }
+                    $rendered[] = '<span class="tb-sfv1-topbar-msg">' . $safe . '</span>';
                 }
-                $safe = $this->escape($part);
-                if ($highlight !== '') {
-                    $safeHighlight = $this->escape($highlight);
-                    $safe = str_replace($safeHighlight, '<b>' . $safeHighlight . '</b>', $safe);
-                }
-                $rendered[] = '<span class="tb-sfv1-topbar-msg">' . $safe . '</span>';
+                $messages = implode('<i class="tb-sfv1-sep" aria-hidden="true"></i>', $rendered);
             }
-            $messages = implode('<i class="tb-sfv1-sep" aria-hidden="true"></i>', $rendered);
-        }
-
-        if ($messages === '') {
-            return '';
         }
 
         $bg = $this->escapeAttr($this->cssColor($props['topbar_bg'] ?? '', '#102e50'));
@@ -6341,17 +6389,22 @@ class BlockRenderer
                 . '</div>'
             : '';
 
+        $msgsHtml = $messages !== '' ? '<div class="tb-sfv1-topbar-msgs">' . $messages . '</div>' : '';
         $close = $this->flag($props['storefront_topbar_close'] ?? true)
             ? '<button type="button" class="tb-sfv1-topbar-close" aria-label="بستن نوار اطلاع‌رسانی">×</button>'
             : '';
 
-        return '<div class="tb-sfv1-topbar"' . $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'topbar_bg', 'topbar_hide_mobile') . ' style="' . $style . '">'
-            . '<div class="tb-sfv1-topbar-inner"><div class="tb-sfv1-topbar-msgs">' . $messages . '</div>' . $topbarSocialHtml . $close . '</div>'
-            . '</div>';
+        return [
+            'msgs' => $msgsHtml,
+            'social' => $topbarSocialHtml,
+            'style' => $style,
+            'close' => $close,
+            'attrs' => $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'topbar_bg', 'topbar_hide_mobile'),
+        ];
     }
 
-    /** Brand + search + actions row (the reference `.head-main`). */
-    private function storefrontMainRowHtml(array $props, string $rootId): string
+    /** Brand + search + actions slots (the reference `.head-main`). @return array<string, string> */
+    private function storefrontMainSlots(array $props, string $rootId): array
     {
         $logoText = trim($this->stringify($props['logo_text'] ?? ''));
         $accent = trim($this->stringify($props['logo_text_accent'] ?? ''));
@@ -6365,9 +6418,16 @@ class BlockRenderer
         $logoAnim = $this->escapeAttr(trim($this->stringify($props['logo_animation'] ?? 'none')));
         $logoAnimClass = ($logoAnim !== '' && $logoAnim !== 'none') ? ' tb-logo-anim--' . $logoAnim : '';
         $logoAnimDurRaw = trim($this->stringify($props['logo_animation_duration'] ?? ''));
+        if ($logoAnimDurRaw !== '' && is_numeric($logoAnimDurRaw)) {
+            $logoAnimDurRaw .= 's';
+        }
         $logoAnimStyle = ($logoAnimClass !== '' && $logoAnimDurRaw !== '')
             ? ' style="--tb-hdr-logo-anim-dur:' . $this->escapeAttr($logoAnimDurRaw) . ';"'
             : '';
+
+        $logoAlt = $this->escapeAttr($mainText !== '' ? $logoText : 'لوگو');
+        $logoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
+        $mobileLogoImage = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? ''), '');
 
         $mark = '<span class="tb-sfv1-brand-mark' . $logoAnimClass . '"' . $logoAnimStyle . ' aria-hidden="true">'
             . '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" focusable="false">'
@@ -6376,9 +6436,26 @@ class BlockRenderer
             . '<path d="M44 9q10 4 12 14" fill="none" stroke="#ffc928" stroke-width="5" stroke-linecap="round"/>'
             . '</svg></span>';
 
-        $logoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
-        if ($logoImage !== '') {
-            $mark = '<img class="tb-sfv1-brand-img' . $logoAnimClass . '"' . $logoAnimStyle . ' src="' . $logoImage . '" alt="' . $this->escapeAttr($mainText !== '' ? $logoText : 'لوگو') . '" decoding="async">';
+        if ($logoImage !== '' && $mobileLogoImage !== '') {
+            $mark = '<span class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop">'
+                . '<img class="tb-sfv1-brand-img' . $logoAnimClass . '"' . $logoAnimStyle . ' src="' . $logoImage . '" alt="' . $logoAlt . '" decoding="async">'
+                . '</span>'
+                . '<span class="tb-nav-header-logo-slot tb-nav-header-logo-slot--mobile">'
+                . '<img class="tb-sfv1-brand-img' . $logoAnimClass . '"' . $logoAnimStyle . ' src="' . $mobileLogoImage . '" alt="' . $logoAlt . '" decoding="async">'
+                . '</span>';
+        } elseif ($mobileLogoImage !== '') {
+            $mark = '<span class="tb-nav-header-logo-slot tb-nav-header-logo-slot--desktop">'
+                . '<span class="tb-sfv1-brand-mark' . $logoAnimClass . '"' . $logoAnimStyle . ' aria-hidden="true">'
+                . '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" focusable="false">'
+                . '<path d="M8 20 32 7l24 13v25L32 58 8 45Z" fill="#1267d8"/>'
+                . '<path d="m8 20 24 13 24-13M32 33v25" fill="none" stroke="white" stroke-width="3"/>'
+                . '<path d="M44 9q10 4 12 14" fill="none" stroke="#ffc928" stroke-width="5" stroke-linecap="round"/>'
+                . '</svg></span></span>'
+                . '<span class="tb-nav-header-logo-slot tb-nav-header-logo-slot--mobile">'
+                . '<img class="tb-sfv1-brand-img' . $logoAnimClass . '"' . $logoAnimStyle . ' src="' . $mobileLogoImage . '" alt="' . $logoAlt . '" decoding="async">'
+                . '</span>';
+        } elseif ($logoImage !== '') {
+            $mark = '<img class="tb-sfv1-brand-img' . $logoAnimClass . '"' . $logoAnimStyle . ' src="' . $logoImage . '" alt="' . $logoAlt . '" decoding="async">';
         }
 
         $brandText = '<span class="tb-sfv1-brand-text">'
@@ -6392,21 +6469,51 @@ class BlockRenderer
 
         $search = $this->storefrontSearchHtml($props, $rootId);
 
-        $actions = '';
+        $actionSlots = [
+            'social' => '',
+            'phone' => '',
+            'dark_toggle' => '',
+            'account' => '',
+            'wishlist' => '',
+            'cart' => '',
+        ];
         $socialLinks = is_array($props['social_links'] ?? null) ? $props['social_links'] : [];
         $socialStyle = ($props['social_style'] ?? '') === 'brand';
         $showSocialMain = $this->flag($props['show_social_main'] ?? ($props['header_show_social'] ?? false));
         if ($showSocialMain && $socialLinks !== []) {
             $socialClasses = 'tb-nav-header-social' . ($this->flag($props['social_show_mobile'] ?? false) ? ' tb-nav-header-social--mobile' : '');
-            $actions .= '<div class="tb-nav-header-social-wrap"'
+            $actionSlots['social'] = '<div class="tb-nav-header-social-wrap"'
                 . $this->inspectorSectionAttrs('social', 'social_links', 'social_icon_size', 'show_social_main', 'header_social_display') . '>'
                 . $this->socialIconsHtml($socialLinks, $rootId . '-quick', 'quick-access', $socialStyle, $socialClasses, true)
                 . '</div>';
         }
+        $phone = trim($this->stringify($props['phone'] ?? ''));
+        if ($phone !== '') {
+            $phoneHref = strtr($phone, ['۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4', '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9', '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4', '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9']);
+            $phoneHref = preg_replace('/[^0-9+]/', '', $phoneHref) ?: '';
+            $safePhoneUrl = $phoneHref !== '' ? $this->linkHref('tel:' . $phoneHref, '') : '';
+            if ($safePhoneUrl !== '') {
+                $rawPhoneGlowColor = trim($this->stringify($props['phone_glow_color'] ?? ''));
+                $phoneGlow = $this->flag($props['phone_glow_enabled'] ?? false) || $rawPhoneGlowColor !== '';
+                $phoneGlowColor = $this->escapeAttr($this->cssColor($rawPhoneGlowColor, 'var(--tb-primary, #0867db)'));
+                $phoneGlowClass = $phoneGlow ? ' tb-phone--glow' : '';
+                $phoneGlowStyle = $phoneGlow ? ' style="--tb-phone-glow-color:' . $phoneGlowColor . ';--phone-glow-color:' . $phoneGlowColor . '"' : '';
+                $actionSlots['phone'] = '<a href="' . $safePhoneUrl . '" class="tb-nav-header-phone tb-sfv1-phone' . $phoneGlowClass . '"' . $phoneGlowStyle . ' data-widget-slot="contact"'
+                    . $this->inspectorSectionAttrs('phone', 'phone', 'phone_glow_enabled', 'sticky') . '>'
+                    . '<span class="tb-sfv1-phone-icon" aria-hidden="true">' . $this->iconHtml('phone') . '</span>'
+                    . '<span class="tb-phone-digits">' . $this->escape($phone) . '</span></a>';
+            }
+        }
+        if ($this->flag($props['show_dark_toggle'] ?? false)) {
+            $actionSlots['dark_toggle'] = $this->renderDarkModeToggle($rootId, 'desktop');
+        }
         if ($this->flag($props['show_account'] ?? false)) {
             $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
             $accountLabel = trim($this->stringify($props['storefront_account_label'] ?? '')) ?: 'حساب کاربری';
-            $actions .= '<a href="' . $accountUrl . '" class="tb-sfv1-account tb-nav-header-account"'
+            $isLoggedIn = (bool) ($this->siteEndpoints()['auth']['logged_in'] ?? ($this->context['is_authenticated'] ?? false));
+            $authClass = $isLoggedIn ? ' is-logged-in' : ' is-logged-out';
+            $authAttr = ' data-tb-auth-state="' . ($isLoggedIn ? 'in' : 'out') . '"';
+            $actionSlots['account'] = '<a href="' . $accountUrl . '" class="tb-sfv1-account tb-nav-header-account' . $authClass . '"' . $authAttr
                 . $this->inspectorSectionAttrs('account', 'show_account', 'action_icon_bg', 'sticky') . '>'
                 . '<span class="tb-sfv1-account-chev" aria-hidden="true">' . $this->iconHtml('chevron-down') . '</span>'
                 . '<span class="tb-sfv1-account-icon" aria-hidden="true">' . $this->iconHtml('user') . '</span>'
@@ -6421,7 +6528,7 @@ class BlockRenderer
             $wishlistBadge = trim($this->stringify($props['storefront_wishlist_badge'] ?? ''));
             $wishlistIcon = '<svg class="tb-wishlist-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 8.8c0 5-8.5 10.2-8.5 10.2S3.5 13.8 3.5 8.8A4.3 4.3 0 0 1 12 6.5a4.3 4.3 0 0 1 8.5 2.3Z"/></svg>';
             $wishlistCount = (int) ($this->siteEndpoints()['wishlist']['count'] ?? 0);
-            $actions .= '<a href="' . $wishlistUrl . '" class="tb-sfv1-icon-action tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"'
+            $actionSlots['wishlist'] = '<a href="' . $wishlistUrl . '" class="tb-sfv1-icon-action tb-nav-header-wishlist" aria-label="علاقه‌مندی‌ها"'
                 . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'wishlist_url', 'sticky') . '>'
                 . $wishlistIcon
                 . ($this->cartEndpoints() === null
@@ -6442,7 +6549,7 @@ class BlockRenderer
                     ? '<small data-tb-cart-total hidden></small>'
                     : ($cartTotal !== '' ? '<small>' . $this->escape($cartTotal) . '</small>' : ''))
                 . '</span>';
-            $actions .= '<span' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . '>'
+            $actionSlots['cart'] = '<span' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . '>'
                 . $this->cartTriggerHtml('tb-sfv1-cart tb-nav-header-cart', $cartInner)
                 . '</span>';
         }
@@ -6450,12 +6557,17 @@ class BlockRenderer
         $toggle = '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link tb-sfv1-burger" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($rootId . '-menu-panel') . '">'
             . '<span class="tb-sfv1-hamb" aria-hidden="true"><i></i><i></i><i></i></span></button>';
 
-        return '<div class="tb-nav-header-inner tb-sfv1-main">'
-            . $toggle
-            . $brand
-            . $search
-            . '<div class="tb-nav-header-actions tb-sfv1-actions" data-widget-slot="actions">' . $actions . '</div>'
-            . '</div>';
+        return [
+            'burger' => $toggle,
+            'logo' => $brand,
+            'search' => $search,
+            'social' => $actionSlots['social'],
+            'phone' => $actionSlots['phone'],
+            'dark_toggle' => $actionSlots['dark_toggle'],
+            'account' => $actionSlots['account'],
+            'wishlist' => $actionSlots['wishlist'],
+            'cart' => $actionSlots['cart'],
+        ];
     }
 
     /** The 64px pill search with the suggestions popover (revealed on focus by CSS). */
@@ -6527,12 +6639,9 @@ class BlockRenderer
             . '</div>';
     }
 
-    /** Category button + links + daily pill, with the full-width mega panel anchored to the row. */
-    private function storefrontNavRowHtml(array $props, string $rootId, string $menuLabel, ?array $megaItem, array $plainItems): string
+    /** Category button + links + daily pill slots. @return array<string, string> */
+    private function storefrontNavSlots(array $props, string $rootId, ?array $megaItem, array $plainItems): array
     {
-        if ($megaItem === null && $plainItems === []) {
-            return '';
-        }
 
         $categoryHtml = '';
         if ($megaItem !== null) {
@@ -6550,7 +6659,7 @@ class BlockRenderer
 
         $linksHtml = '';
         foreach ($plainItems as $item) {
-            $linksHtml .= '<a href="' . $item['url'] . '" class="tb-sfv1-link' . ($item['active'] ? ' is-active' : '') . '"'
+            $linksHtml .= '<a href="' . $item['url'] . '" class="tb-nav-header-link tb-sfv1-link' . ($item['active'] ? ' is-active' : '') . '"'
                 . ($item['active'] ? ' aria-current="page"' : '') . $this->deadLinkMark($item['url']) . '>'
                 . $this->storefrontNavLabelHtml($item['label']) . '</a>';
         }
@@ -6574,10 +6683,139 @@ class BlockRenderer
                 . '<span class="tb-sfv1-daily-arrow" aria-hidden="true">‹</span></a>';
         }
 
-        return '<nav class="tb-sfv1-nav" aria-label="' . $menuLabel . '" data-widget-slot="menu">'
-            . '<div class="tb-sfv1-nav-inner">' . $categoryHtml
-            . ($linksHtml !== '' ? '<div class="tb-sfv1-links">' . $linksHtml . '</div>' : '')
-            . $dailyHtml . '</div></nav>';
+        $cta2Html = '';
+        $cta2Text = trim($this->stringify($props['cta2_text'] ?? $props['secondary_label'] ?? ''));
+        if ($cta2Text === '' && filter_var($props['show_login_btn'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+            $cta2Text = 'ورود';
+        }
+        if ($cta2Text !== '') {
+            $cta2Url = $this->linkHref($props['cta2_url'] ?? $props['secondary_url'] ?? '', '#');
+            $cta2StyleClass = ($props['cta2_style'] ?? 'outline') === 'primary' ? 'tb-btn-primary' : 'tb-nav-header-cta--outline';
+            $cta2Icon = trim($this->stringify($props['cta2_icon'] ?? ''));
+            $cta2Html = '<a href="' . $cta2Url . '" class="tb-btn ' . $cta2StyleClass . ' tb-nav-header-cta tb-nav-header-cta--second tb-sfv1-cta2"' . $this->deadLinkMark($cta2Url)
+                . $this->inspectorTargetAttrs('login', 'cta2_style', 'sticky') . '>'
+                . ($cta2Icon !== '' ? '<span class="tb-sfv1-daily-icon" aria-hidden="true">' . $this->iconHtml($cta2Icon) . '</span>' : '')
+                . '<span>' . $this->escape($cta2Text) . '</span></a>';
+        }
+
+        $linksWrap = $linksHtml !== '' ? '<div class="tb-sfv1-links">' . $linksHtml . '</div>' : '';
+
+        return [
+            'category' => $categoryHtml,
+            'menu' => $linksWrap,
+            'cta2' => $cta2Html,
+            'cta' => $dailyHtml,
+        ];
+    }
+
+    /**
+     * Resolve row1/row2/row3 element keys from `header_rows` (or `header_order` fallback).
+     *
+     * @return array{row1: list<string>, row2: list<string>, row3: list<string>, isCustomRow2: bool}
+     */
+    private function resolveStorefrontRows(array $props): array
+    {
+        $defaultRows = [
+            'row1' => ['topbar_msgs', 'topbar_social'],
+            'row2' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'],
+            'row3' => ['category', 'menu', 'cta2', 'cta'],
+        ];
+        $defaultRowOf = [];
+        foreach ($defaultRows as $rowId => $keys) {
+            foreach ($keys as $key) {
+                $defaultRowOf[$key] = $rowId;
+            }
+        }
+
+        $rawRows = $props['header_rows'] ?? null;
+        if (is_string($rawRows)) {
+            $decoded = json_decode($rawRows, true);
+            $rawRows = is_array($decoded) ? $decoded : null;
+        }
+
+        $rows = ['row1' => [], 'row2' => [], 'row3' => []];
+        $seen = [];
+
+        if (is_array($rawRows) && (isset($rawRows['row1']) || isset($rawRows['row2']) || isset($rawRows['row3']))) {
+            foreach (['row1', 'row2', 'row3'] as $rowId) {
+                $list = is_array($rawRows[$rowId] ?? null) ? $rawRows[$rowId] : [];
+                foreach ($list as $rawKey) {
+                    if (!is_string($rawKey) || $rawKey === '' || isset($seen[$rawKey])) {
+                        continue;
+                    }
+                    $rows[$rowId][] = $rawKey;
+                    $seen[$rawKey] = true;
+                }
+            }
+        } else {
+            $order = $props['header_order'] ?? null;
+            if (is_string($order)) {
+                $decodedOrder = json_decode($order, true);
+                $order = is_array($decodedOrder) ? $decodedOrder : [];
+            }
+            if (is_array($order)) {
+                foreach ($order as $rawKey) {
+                    if (!is_string($rawKey) || $rawKey === '' || isset($seen[$rawKey])) {
+                        continue;
+                    }
+                    $targetRow = $defaultRowOf[$rawKey] ?? 'row2';
+                    $rows[$targetRow][] = $rawKey;
+                    $seen[$rawKey] = true;
+                }
+            }
+        }
+
+        foreach ($defaultRows as $rowId => $keys) {
+            foreach ($keys as $key) {
+                if (!isset($seen[$key])) {
+                    $rows[$rowId][] = $key;
+                    $seen[$key] = true;
+                }
+            }
+        }
+
+        $row2Standard = ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'];
+        $isCustomRow2 = array_diff($rows['row2'], $row2Standard) !== []
+            || !in_array('logo', $rows['row2'], true)
+            || !in_array('search', $rows['row2'], true);
+
+        return [
+            'row1' => $rows['row1'],
+            'row2' => $rows['row2'],
+            'row3' => $rows['row3'],
+            'isCustomRow2' => $isCustomRow2,
+        ];
+    }
+
+    /** Render an ordered list of slot keys, grouping adjacent action-bar items into `.tb-sfv1-actions`. */
+    private function renderStorefrontSlotSequence(array $keys, array $slots): string
+    {
+        $actionKeys = ['social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'];
+        $out = '';
+        $actionBuffer = '';
+
+        $flushActions = static function () use (&$out, &$actionBuffer): void {
+            if ($actionBuffer !== '') {
+                $out .= '<div class="tb-nav-header-actions tb-sfv1-actions" data-widget-slot="actions">' . $actionBuffer . '</div>';
+                $actionBuffer = '';
+            }
+        };
+
+        foreach ($keys as $key) {
+            $html = $slots[$key] ?? '';
+            if ($html === '') {
+                continue;
+            }
+            if (in_array($key, $actionKeys, true)) {
+                $actionBuffer .= $html;
+            } else {
+                $flushActions();
+                $out .= $html;
+            }
+        }
+        $flushActions();
+
+        return $out;
     }
 
     /**
@@ -6669,12 +6907,12 @@ class BlockRenderer
         foreach ((array) ($mega['footer_items'] ?? []) as $footerItem) {
             if (is_array($footerItem)) {
                 $footerLabel = trim($this->stringify($footerItem['label'] ?? ''));
-                $footerIcon = trim($this->stringify($footerItem['icon'] ?? '✦'));
+                $footerIcon = trim($this->stringify($footerItem['icon'] ?? 'sparkles'));
                 if ($footerLabel === '') {
                     continue;
                 }
                 $footerItemsHtml .= '<span class="tb-mega-menu-footer-item">'
-                    . ($footerIcon !== '' ? '<span aria-hidden="true">' . $this->escape($footerIcon) . '</span> ' : '')
+                    . ($footerIcon !== '' ? '<span aria-hidden="true">' . $this->iconHtml($footerIcon) . '</span> ' : '')
                     . $this->escape($footerLabel) . '</span>';
             } elseif (is_scalar($footerItem) && trim((string) $footerItem) !== '') {
                 $footerItemsHtml .= '<span class="tb-mega-menu-footer-item"><span aria-hidden="true">✦</span> ' . $this->escape(trim((string) $footerItem)) . '</span>';
@@ -6743,11 +6981,58 @@ class BlockRenderer
                     continue;
                 }
                 $colUrl = trim($this->linkValue($col['show_all_url'] ?? ''));
-                $rows .= '<a href="' . $this->linkHref($colUrl !== '' ? $colUrl : '#', '#') . '">' . $this->escape($colTitle) . '</a>';
+                $colHref = $this->linkHref($colUrl !== '' ? $colUrl : '#', '#');
+                $colImg = $this->escapeUrl($this->mediaSrc($col['image'] ?? ''), '');
+                $colSubLinks = '';
+                foreach ((array) ($col['links'] ?? []) as $sub) {
+                    if (!is_array($sub)) {
+                        continue;
+                    }
+                    $subLabel = trim($this->stringify($sub['label'] ?? ''));
+                    if ($subLabel === '') {
+                        continue;
+                    }
+                    $subUrl = $this->linkHref($sub['url'] ?? '#', '#');
+                    $colSubLinks .= '<a class="tb-sfv1-drawer-sublink" href="' . $subUrl . '">' . $this->escape($subLabel) . '</a>';
+                }
+                $rows .= '<div class="tb-sfv1-drawer-cat">'
+                    . '<a class="tb-sfv1-drawer-cat-head" href="' . $colHref . '">'
+                    . ($colImg !== '' ? '<img class="tb-sfv1-drawer-cat-img" src="' . $colImg . '" alt="' . $this->escapeAttr($colTitle) . '" loading="lazy">' : '')
+                    . '<span class="tb-sfv1-drawer-cat-title">' . $this->escape($colTitle) . '</span>'
+                    . '</a>'
+                    . ($colSubLinks !== '' ? '<div class="tb-sfv1-drawer-cat-links">' . $colSubLinks . '</div>' : '')
+                    . '</div>';
             }
+            $drawerCards = '';
+            $promo = is_array($megaItem['mega']['promo_cards'] ?? null) ? ($megaItem['mega']['promo_cards'][0] ?? null) : null;
+            if (is_array($promo) && trim($this->stringify($promo['title'] ?? '')) !== '') {
+                $saleUrl = $this->linkHref($promo['url'] ?? '', '#');
+                $eyebrow = trim($this->stringify($promo['eyebrow'] ?? ''));
+                $saleTitle = trim($this->stringify($promo['title']));
+                $drawerCards .= '<a href="' . $saleUrl . '" class="tb-sfv1-drawer-card tb-sfv1-drawer-sale">'
+                    . ($eyebrow !== '' ? '<span class="tb-sfv1-drawer-card-badge">' . $this->escape($eyebrow) . '</span>' : '')
+                    . '<strong class="tb-sfv1-drawer-card-title">' . $this->escape($saleTitle) . '</strong>'
+                    . '<span class="tb-sfv1-drawer-card-cta">خرید همین حالا ‹</span>'
+                    . '</a>';
+            }
+            $featureTitle = trim($this->stringify($megaItem['mega']['banner_title'] ?? ($megaItem['mega']['banner_text'] ?? '')));
+            $featureSub = trim($this->stringify($megaItem['mega']['feature_subtitle'] ?? ''));
+            $featureImg = trim($this->stringify($megaItem['mega']['banner_image'] ?? ''));
+            if ($featureTitle !== '' || $featureImg !== '') {
+                $featUrl = $this->linkHref($megaItem['mega']['banner_url'] ?? '', '#');
+                $featCta = trim($this->stringify($megaItem['mega']['banner_cta'] ?? '')) ?: 'مشاهده محصولات';
+                $drawerCards .= '<a href="' . $featUrl . '" class="tb-sfv1-drawer-card tb-sfv1-drawer-feature">'
+                    . ($featureImg !== '' ? '<img class="tb-sfv1-drawer-feature-img" src="' . $this->escapeAttr($this->escapeUrl($featureImg, '')) . '" alt="' . $this->escapeAttr($featureTitle) . '" loading="lazy" decoding="async">' : '')
+                    . ($featureTitle !== '' ? '<span class="tb-sfv1-drawer-card-title">' . $this->escape($featureTitle) . '</span>' : '')
+                    . ($featureSub !== '' ? '<small class="tb-sfv1-drawer-card-sub">' . $this->escape($featureSub) . '</small>' : '')
+                    . '<span class="tb-sfv1-drawer-card-cta">' . $this->escape($featCta) . ' ‹</span>'
+                    . '</a>';
+            }
+
             $accordion = '<details class="tb-sfv1-drawer-acc" open>'
                 . '<summary>' . $this->escape($categoryLabel) . '</summary>'
-                . $rows
+                . '<div class="tb-sfv1-drawer-cats">' . $rows . '</div>'
+                . ($drawerCards !== '' ? '<div class="tb-sfv1-drawer-cards">' . $drawerCards . '</div>' : '')
                 . '</details>';
         }
 
@@ -7048,8 +7333,10 @@ class BlockRenderer
         }
         $count = $cart['count'];
         $badge = '<span class="tb-cart-badge" data-tb-cart-count' . ($count > 0 ? '' : ' hidden') . '>' . $this->displayNumber($count) . '</span>';
+        $activeClass = $count > 0 ? ' is-cart-active' : '';
+        $effectAttr = ' data-tb-cart-effect="' . $this->escapeAttr($this->currentCartActiveEffect) . '"';
 
-        return '<a href="' . $this->escapeAttr($cart['page']) . "\" class=\"{$class} tb-cart-trigger\"{$extraAttrs} data-tb-cart-open"
+        return '<a href="' . $this->escapeAttr($cart['page']) . "\" class=\"{$class} tb-cart-trigger{$activeClass}\"{$extraAttrs}{$effectAttr} data-tb-cart-open"
             . ' data-tb-cart="' . $this->escapeAttr(json_encode(array_diff_key($cart, ['count' => 1]), JSON_UNESCAPED_SLASHES)) . '"'
             . ' aria-haspopup="dialog" aria-label="سبد خرید">' . $inner . $badge . '</a>'
             . $this->cartAssets();

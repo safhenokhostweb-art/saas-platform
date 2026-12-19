@@ -96,9 +96,9 @@ class MobileBottomBarStyleContractTest extends TestCase
         $css = file_get_contents(ThemeRuntimeServiceProvider::cssHeaderPath());
         $this->assertIsString($css);
 
-        $this->assertStringContainsString('.tb-mobile-bottom-bar .tb-mbb-item{', $css);
+        $this->assertMatchesRegularExpression('/\.tb-mobile-bottom-bar \.tb-mbb-item(?::[a-z-]+)?\s*[,{]/', $css);
         $this->assertStringContainsString('overflow:visible;', $css);
-        $this->assertStringContainsString('.tb-mobile-bottom-bar .tb-mbb-item--active{', $css);
+        $this->assertMatchesRegularExpression('/\.tb-mobile-bottom-bar \.tb-mbb-item\.tb-mbb-item--active(?::[a-z-]+)?\s*[,{]/', $css);
         $this->assertStringContainsString('.tb-mobile-bottom-bar .tb-mbb-item-icon svg,', $css);
         $this->assertStringContainsString('border-radius:inherit;', $css);
     }
