@@ -294,6 +294,7 @@ final class SharedHeaderSchema
             'topbar_social_links'=> ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در نوار بالا (قدیمی)', 'default' => true, 'group' => 'شبکه‌های اجتماعی', 'hidden' => true],
             'show_social_topbar' => ['type' => 'boolean', 'label' => 'نمایش آیکن شبکه‌های اجتماعی در نوار بالایی (Top Bar)', 'default' => true, 'group' => 'شبکه‌های اجتماعی'],
             'show_social_main'   => ['type' => 'boolean', 'label' => 'نمایش آیکن شبکه‌های اجتماعی در هدر اصلی', 'default' => false, 'group' => 'شبکه‌های اجتماعی'],
+            'topbar_social_align' => ['type' => 'select', 'ui' => 'segmented', 'label' => 'جایگاه شبکه‌های اجتماعی نوار بالا', 'options' => ['inline' => 'وسط (کنار متن)', 'start' => 'راست', 'end' => 'چپ'], 'default' => 'inline', 'group' => 'شبکه‌های اجتماعی', 'condition' => ['show_social_topbar' => true]],
             'show_social_in_main_header' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در هدر اصلی (قدیمی)', 'default' => false, 'group' => 'شبکه‌های اجتماعی', 'hidden' => true],
             'header_social_display' => [
                 'type' => 'select',
@@ -685,6 +686,7 @@ final class SharedHeaderSchema
             'show_search' => false,
             'show_cart' => false,
             'show_account' => false,
+            'topbar_social_align' => 'inline',
             'wishlist_bg_color' => '',
             'wishlist_icon_color' => '',
             'account_logged_in_bg' => '',

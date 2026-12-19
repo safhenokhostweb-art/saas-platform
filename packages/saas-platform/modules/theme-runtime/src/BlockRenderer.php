@@ -6383,8 +6383,12 @@ class BlockRenderer
         $socialLinks = is_array($props['social_links'] ?? null) ? $props['social_links'] : [];
         $socialStyle = ($props['social_style'] ?? '') === 'brand';
         $showSocialTopbar = $this->flag($props['show_social_topbar'] ?? ($props['topbar_show_social'] ?? false));
+        $topbarSocialAlign = (string) ($props['topbar_social_align'] ?? 'inline');
+        if (!in_array($topbarSocialAlign, ['inline', 'start', 'end'], true)) {
+            $topbarSocialAlign = 'inline';
+        }
         $topbarSocialHtml = ($showSocialTopbar && $socialLinks !== [])
-            ? '<div class="tb-sfv1-topbar-social"' . $this->inspectorSectionAttrs('social', 'social_links', 'social_icon_size', 'show_social_topbar') . '>'
+            ? '<div class="tb-sfv1-topbar-social tb-sfv1-topbar-social--' . $topbarSocialAlign . '"' . $this->inspectorSectionAttrs('social', 'social_links', 'social_icon_size', 'show_social_topbar', 'topbar_social_align') . '>'
                 . $this->socialIconsHtml($socialLinks, 'sfv1-topbar', 'topbar', $socialStyle, 'tb-nav-header-social tb-nav-header-social--topbar', true)
                 . '</div>'
             : '';

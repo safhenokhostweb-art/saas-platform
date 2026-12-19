@@ -3298,11 +3298,10 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header--storefront-v1 .tb-sfv1-brand-img{width:40px;height:40px;}
 .tb-nav-header--storefront-v1 .tb-nav-header-logo-title{font-size:18px;}
 .tb-nav-header--storefront-v1 .tb-nav-header-logo-tagline{font-size:8px;}
-.tb-nav-header--storefront-v1 .tb-sfv1-search-wrap{display:none;}
 .tb-nav-header--storefront-v1 .tb-sfv1-account{display:inline-flex!important;align-items:center;justify-content:center;width:41px!important;min-width:41px!important;height:40px!important;padding:0!important;border-radius:10px!important;}
 .tb-nav-header--storefront-v1 .tb-sfv1-account-label,.tb-nav-header--storefront-v1 .tb-sfv1-account-chev{display:none;}
 .tb-nav-header--storefront-v1 .tb-sfv1-account-icon .tb-icon-svg{width:20px;height:20px;}
-.tb-nav-header--storefront-v1 .tb-sfv1-brand{flex:1 1 auto;min-width:0;max-width:calc(100% - 170px);}
+.tb-nav-header--storefront-v1 .tb-sfv1-brand{flex:1 1 auto;min-width:0;max-width:calc(100% - 215px);}
 .tb-nav-header--storefront-v1 .tb-nav-header-actions.tb-sfv1-actions{gap:6px;margin-inline-start:auto;}
 .tb-nav-header--storefront-v1 .tb-sfv1-icon-action{width:41px!important;min-width:41px!important;height:40px!important;padding:0!important;border-radius:10px!important;}
 .tb-nav-header--storefront-v1 .tb-nav-header-wishlist .tb-wishlist-icon{width:22px;height:22px;}
@@ -3364,13 +3363,16 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   font-size: 12px;
 }
 .tb-nav-header--storefront-v1 .tb-sfv1-topbar-social {
-  position: absolute;
-  inset-inline-end: 0;
-  top: 50%;
-  transform: translateY(-50%);
-  display: flex;
+  display: inline-flex;
   align-items: center;
   gap: 8px;
+  flex: 0 0 auto;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-social--start {
+  margin-inline-end: auto;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-social--end {
+  margin-inline-start: auto;
 }
 .tb-nav-header--storefront-v1 .tb-sfv1-topbar-social .tb-nav-header-social {
   display: inline-flex;
@@ -3726,13 +3728,100 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
     gap: 12px;
     min-height: 82px;
   }
-  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap {
+  .tb-nav-header--storefront-v1 .tb-sfv1-brand {
     flex: 1 1 auto;
     min-width: 0;
   }
-  .tb-nav-header--storefront-v1 .tb-nav-header-actions.tb-sfv1-actions {
-    margin-inline-start: auto;
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open) {
     flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open) .tb-sfv1-search {
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--tb-hdr-icon-border, #e4eaf1);
+    border-radius: 12px;
+    background: var(--tb-hdr-icon-bg, #f7f9fb);
+    justify-content: center;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open) .tb-sfv1-search-input {
+    display: none;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open) .tb-sfv1-search-submit {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    border-radius: inherit;
+    background: transparent;
+    color: var(--tb-hdr-icon-color, #273d59);
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open) .tb-sfv1-search-submit .tb-icon-svg {
+    width: 20px;
+    height: 20px;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap.is-mobile-search-open {
+    position: fixed;
+    top: 76px;
+    inset-inline: 12px;
+    width: auto;
+    height: auto;
+    z-index: 260;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap.is-mobile-search-open .tb-sfv1-search {
+    width: 100%;
+    height: 52px;
+    border-radius: 16px;
+    background: #ffffff;
+    border: 2px solid #0867db;
+    box-shadow: 0 14px 36px rgba(13, 42, 76, 0.18);
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap.is-mobile-search-open .tb-sfv1-search-input {
+    display: block;
+    padding: 0 16px;
+    font-size: 13px;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap.is-mobile-search-open .tb-sfv1-search-submit {
+    width: 46px;
+    height: 46px;
+    border-radius: 12px;
+    background: #0867db;
+    color: #ffffff;
+    margin-inline-end: 2px;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-account {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+    justify-content: center;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-account-label,
+  .tb-nav-header--storefront-v1 .tb-sfv1-account-chev {
+    display: none;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-icon-action {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    border-radius: 12px !important;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-cart {
+    min-width: 44px !important;
+    height: 44px !important;
+    padding: 0 8px !important;
+    border-radius: 12px !important;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-cart-text {
+    display: none !important;
+  }
+  .tb-nav-header--storefront-v1 .tb-nav-header-actions.tb-sfv1-actions {
+    margin-inline-start: 0;
+    flex: 0 0 auto;
+    gap: 6px;
   }
   .tb-nav-header--storefront-v1 .tb-nav-header-root:not(.tb-nav-header-root--inline) .tb-sfv1-nav {
     display: none !important;
@@ -4020,5 +4109,27 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   .tb-nav-header .tb-nav-header-cart.is-cart-active,
   .tb-nav-header .tb-nav-header-cart.is-cart-active::after {
     animation: none !important;
+  }
+}
+@media (max-width: 767.98px) {
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open),
+  .tb-nav-header--storefront-v1 .tb-sfv1-search-wrap:not(.is-mobile-search-open) .tb-sfv1-search {
+    width: 41px;
+    min-width: 41px;
+    height: 40px;
+    border-radius: 10px;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-account,
+  .tb-nav-header--storefront-v1 .tb-sfv1-icon-action {
+    width: 41px !important;
+    min-width: 41px !important;
+    height: 40px !important;
+    border-radius: 10px !important;
+  }
+  .tb-nav-header--storefront-v1 .tb-sfv1-cart {
+    min-width: 41px !important;
+    height: 40px !important;
+    padding: 0 6px !important;
+    border-radius: 10px !important;
   }
 }
