@@ -6332,12 +6332,21 @@ class BlockRenderer
         }
         $style .= 'color:' . $color . ';';
 
+        $socialLinks = is_array($props['social_links'] ?? null) ? $props['social_links'] : [];
+        $socialStyle = ($props['social_style'] ?? '') === 'brand';
+        $showSocialTopbar = $this->flag($props['show_social_topbar'] ?? ($props['topbar_show_social'] ?? false));
+        $topbarSocialHtml = ($showSocialTopbar && $socialLinks !== [])
+            ? '<div class="tb-sfv1-topbar-social"' . $this->inspectorSectionAttrs('social', 'social_links', 'social_icon_size', 'show_social_topbar') . '>'
+                . $this->socialIconsHtml($socialLinks, 'sfv1-topbar', 'topbar', $socialStyle, 'tb-nav-header-social tb-nav-header-social--topbar', true)
+                . '</div>'
+            : '';
+
         $close = $this->flag($props['storefront_topbar_close'] ?? true)
             ? '<button type="button" class="tb-sfv1-topbar-close" aria-label="بستن نوار اطلاع‌رسانی">×</button>'
             : '';
 
         return '<div class="tb-sfv1-topbar"' . $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'topbar_bg', 'topbar_hide_mobile') . ' style="' . $style . '">'
-            . '<div class="tb-sfv1-topbar-inner"><div class="tb-sfv1-topbar-msgs">' . $messages . '</div>' . $close . '</div>'
+            . '<div class="tb-sfv1-topbar-inner"><div class="tb-sfv1-topbar-msgs">' . $messages . '</div>' . $topbarSocialHtml . $close . '</div>'
             . '</div>';
     }
 
@@ -6353,7 +6362,14 @@ class BlockRenderer
         $tagline = trim($this->stringify($props['logo_tagline'] ?? ''));
         $logoUrl = $this->linkHref($props['logo_url'] ?? ($props['home_url'] ?? '/'), '/');
 
-        $mark = '<span class="tb-sfv1-brand-mark" aria-hidden="true">'
+        $logoAnim = $this->escapeAttr(trim($this->stringify($props['logo_animation'] ?? 'none')));
+        $logoAnimClass = ($logoAnim !== '' && $logoAnim !== 'none') ? ' tb-logo-anim--' . $logoAnim : '';
+        $logoAnimDurRaw = trim($this->stringify($props['logo_animation_duration'] ?? ''));
+        $logoAnimStyle = ($logoAnimClass !== '' && $logoAnimDurRaw !== '')
+            ? ' style="--tb-hdr-logo-anim-dur:' . $this->escapeAttr($logoAnimDurRaw) . ';"'
+            : '';
+
+        $mark = '<span class="tb-sfv1-brand-mark' . $logoAnimClass . '"' . $logoAnimStyle . ' aria-hidden="true">'
             . '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" focusable="false">'
             . '<path d="M8 20 32 7l24 13v25L32 58 8 45Z" fill="#1267d8"/>'
             . '<path d="m8 20 24 13 24-13M32 33v25" fill="none" stroke="white" stroke-width="3"/>'
@@ -6362,7 +6378,7 @@ class BlockRenderer
 
         $logoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
         if ($logoImage !== '') {
-            $mark = '<img class="tb-sfv1-brand-img" src="' . $logoImage . '" alt="' . $this->escapeAttr($mainText !== '' ? $logoText : 'لوگو') . '" decoding="async">';
+            $mark = '<img class="tb-sfv1-brand-img' . $logoAnimClass . '"' . $logoAnimStyle . ' src="' . $logoImage . '" alt="' . $this->escapeAttr($mainText !== '' ? $logoText : 'لوگو') . '" decoding="async">';
         }
 
         $brandText = '<span class="tb-sfv1-brand-text">'
@@ -6377,6 +6393,16 @@ class BlockRenderer
         $search = $this->storefrontSearchHtml($props, $rootId);
 
         $actions = '';
+        $socialLinks = is_array($props['social_links'] ?? null) ? $props['social_links'] : [];
+        $socialStyle = ($props['social_style'] ?? '') === 'brand';
+        $showSocialMain = $this->flag($props['show_social_main'] ?? ($props['header_show_social'] ?? false));
+        if ($showSocialMain && $socialLinks !== []) {
+            $socialClasses = 'tb-nav-header-social' . ($this->flag($props['social_show_mobile'] ?? false) ? ' tb-nav-header-social--mobile' : '');
+            $actions .= '<div class="tb-nav-header-social-wrap"'
+                . $this->inspectorSectionAttrs('social', 'social_links', 'social_icon_size', 'show_social_main', 'header_social_display') . '>'
+                . $this->socialIconsHtml($socialLinks, $rootId . '-quick', 'quick-access', $socialStyle, $socialClasses, true)
+                . '</div>';
+        }
         if ($this->flag($props['show_account'] ?? false)) {
             $accountUrl = $this->linkHref($this->context['account_url'] ?? '/account', '/account');
             $accountLabel = trim($this->stringify($props['storefront_account_label'] ?? '')) ?: 'حساب کاربری';
@@ -6530,13 +6556,20 @@ class BlockRenderer
         }
 
         $dailyHtml = '';
-        $dailyText = trim($this->stringify($props['cta_text'] ?? ''));
+        $dailyText = trim($this->stringify($props['cta_text'] ?? $props['cta_label'] ?? $props['ctaText'] ?? ''));
         if ($dailyText !== '') {
-            $dailyUrl = $this->linkHref($props['cta_url'] ?? '', '#');
-            $dailyIcon = trim($this->stringify($props['storefront_daily_icon'] ?? ''));
-            $dailyHtml = '<a href="' . $dailyUrl . '" class="tb-sfv1-daily"' . $this->deadLinkMark($dailyUrl)
+            $dailyUrl = $this->linkHref($props['cta_url'] ?? $props['ctaUrl'] ?? '', '#');
+            $dailyIcon = trim($this->stringify($props['cta_icon'] ?? ($props['storefront_daily_icon'] ?? '')));
+            $rawCtaGlowColor = trim($this->stringify($props['cta_glow_color'] ?? ''));
+            $ctaGlow = $this->flag($props['cta_glow_enabled'] ?? false) || $rawCtaGlowColor !== '';
+            $ctaGlowColor = $this->escapeAttr($this->cssColor($rawCtaGlowColor, 'var(--tb-primary, #0870ed)'));
+            $ctaGlowClass = $ctaGlow ? ' tb-cta--glow tb-nav-header-glow' : '';
+            $ctaGlowStyle = $ctaGlow ? ' style="--tb-nav-header-glow:' . $ctaGlowColor . ';--cta-glow-color:' . $ctaGlowColor . '"' : '';
+            $ctaOutlineClass = ($props['cta_style'] ?? 'primary') === 'outline' ? ' tb-nav-header-cta--outline' : '';
+            $ctaIconHtml = $dailyIcon !== '' ? '<span class="tb-sfv1-daily-icon" aria-hidden="true">' . $this->iconHtml($dailyIcon) . '</span>' : '';
+            $dailyHtml = '<a href="' . $dailyUrl . '" class="tb-sfv1-daily tb-nav-header-cta' . $ctaOutlineClass . $ctaGlowClass . '"' . $ctaGlowStyle . $this->deadLinkMark($dailyUrl)
                 . $this->inspectorSectionAttrs('cta', 'cta_text', 'cta_style', 'sticky') . '>'
-                . ($dailyIcon !== '' ? '<span class="tb-sfv1-daily-icon" aria-hidden="true">' . $this->iconHtml($dailyIcon) . '</span>' : '')
+                . $ctaIconHtml
                 . '<span>' . $this->escape($dailyText) . '</span>'
                 . '<span class="tb-sfv1-daily-arrow" aria-hidden="true">‹</span></a>';
         }
