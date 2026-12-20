@@ -5091,8 +5091,13 @@ class BlockRenderer
         $isModern = $skin === 'modern';
         $isCurved = $skin === 'curved';
         $this->curvedInspectorSections = $isCurved;
-        $rawCartEffect = trim($this->stringify($props['cart_active_effect'] ?? 'pulse'));
-        $this->currentCartActiveEffect = in_array($rawCartEffect, ['none', 'pulse', 'blink_glow', 'shimmer', 'heartbeat'], true) ? $rawCartEffect : 'pulse';
+        $rawCartEffect = trim($this->stringify($props['cart_active_effect'] ?? 'shake'));
+        if ($rawCartEffect === 'blink_glow') {
+            $rawCartEffect = 'glow';
+        } elseif ($rawCartEffect === 'shimmer') {
+            $rawCartEffect = 'pulse';
+        }
+        $this->currentCartActiveEffect = in_array($rawCartEffect, ['none', 'shake', 'swing', 'bounce', 'pulse', 'heartbeat', 'glow'], true) ? $rawCartEffect : 'shake';
         // ADR-091: the header's neutral data model (top bar, social sides,
         // search mode, curved circle) is resolved once through the canonical
         // resolver so every skin renders the same persisted settings.
