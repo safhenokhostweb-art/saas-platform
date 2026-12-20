@@ -65,6 +65,11 @@ final class SharedHeaderSchema
             'topbar_pattern_opacity' => ['type' => 'range', 'unit' => '%', 'label' => 'شدت نقش اسلیمی', 'default' => 12, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true, 'topbar_pattern' => 'geometric']],
             'topbar_height'      => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع نوار بالایی (۰ = خودکار)', 'default' => 0, 'min' => 0, 'max' => 200, 'step' => 1, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_align'       => ['type' => 'select', 'ui' => 'segmented', 'label' => 'چینش محتوای نوار بالایی', 'options' => ['center' => 'وسط', 'start' => 'راست', 'end' => 'چپ', 'between' => 'دو طرف'], 'default' => 'center', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_padding_start' => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله از راست نوار بالایی', 'default' => 0, 'min' => 0, 'max' => 200, 'step' => 2, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_padding_end'   => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله از چپ نوار بالایی', 'default' => 0, 'min' => 0, 'max' => 200, 'step' => 2, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_items_gap'     => ['type' => 'range', 'unit' => 'px', 'label' => 'فاصله بین اجزای نوار بالایی', 'default' => 16, 'min' => 0, 'max' => 64, 'step' => 2, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_msgs_offset'   => ['type' => 'range', 'unit' => 'px', 'label' => 'جابجایی افقی متن نوار بالا (چپ/راست)', 'default' => 0, 'min' => -200, 'max' => 200, 'step' => 2, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_social_offset' => ['type' => 'range', 'unit' => 'px', 'label' => 'جابجایی افقی آیکون‌های نوار بالا (چپ/راست)', 'default' => 0, 'min' => -200, 'max' => 200, 'step' => 2, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_links'       => ['type' => 'repeater', 'label' => 'لینک‌های سفارشی نوار بالایی', 'item_label' => 'لینک', 'fields' => ['label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''], 'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'], 'icon' => ['type' => 'icon', 'label' => 'آیکون (اختیاری)', 'default' => '']], 'default' => [], 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             // Scoped skin tokens: kept after the full top-bar group so the
             // Style tab never fragments the «نوار بالایی» section.
@@ -688,6 +693,11 @@ final class SharedHeaderSchema
             'show_cart' => false,
             'show_account' => false,
             'topbar_align' => 'center',
+            'topbar_padding_start' => 0,
+            'topbar_padding_end' => 0,
+            'topbar_items_gap' => 16,
+            'topbar_msgs_offset' => 0,
+            'topbar_social_offset' => 0,
             'topbar_social_align' => 'inline',
             'wishlist_bg_color' => '',
             'wishlist_icon_color' => '',

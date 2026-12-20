@@ -183,6 +183,7 @@ class Adr082InspectorControlsTest extends TestCase
             'logo_tagline_color',
             'topbar_bg', 'topbar_color', 'topbar_accent_color', 'topbar_gradient_start', 'topbar_gradient_end',
             'topbar_pattern', 'topbar_pattern_opacity', 'topbar_height', 'topbar_align',
+            'topbar_padding_start', 'topbar_padding_end', 'topbar_items_gap', 'topbar_msgs_offset', 'topbar_social_offset',
             // Scoped «اسلیمی» tokens, kept after the whole top-bar group so the
             // Style tab never fragments its «نوار بالایی» section.
             'salimi_lapis_color', 'salimi_navy_color', 'salimi_turquoise_color',

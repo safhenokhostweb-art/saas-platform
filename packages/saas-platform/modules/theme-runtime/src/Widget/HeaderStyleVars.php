@@ -73,6 +73,11 @@ final class HeaderStyleVars
         'cart-active-color' => ['color', 'inherit'],
         'icon-bg-hover' => ['color', 'color-mix(in srgb,currentColor 9%,transparent)'],
         'phone-h' => ['length', '2.5rem'],
+        'topbar-pad-start' => ['length', '0px'],
+        'topbar-pad-end' => ['length', '0px'],
+        'topbar-gap' => ['length', '16px'],
+        'topbar-msgs-x' => ['length', '0px'],
+        'topbar-social-x' => ['length', '0px'],
         'phone-pad-inline' => ['length', '.35rem'],
         'phone-weight' => ['weight', '700'],
         'social-icon-h' => ['length', '1.2rem'],
@@ -297,6 +302,11 @@ final class HeaderStyleVars
     private const FIELDS = [
         'min_height' => ['min-h', 'min-h-m'],
         'content_max_width' => ['max-w', null],
+        'topbar_padding_start' => ['topbar-pad-start', null],
+        'topbar_padding_end' => ['topbar-pad-end', null],
+        'topbar_items_gap' => ['topbar-gap', null],
+        'topbar_msgs_offset' => ['topbar-msgs-x', null],
+        'topbar_social_offset' => ['topbar-social-x', null],
         'header_radius' => ['radius', null],
         'items_gap' => ['gap', 'gap-m'],
         'menu_gap' => ['menu-gap', 'drawer-gap'],
@@ -410,7 +420,7 @@ final class HeaderStyleVars
     private const PADDING_SIDES = ['block-start' => 'bs', 'block-end' => 'be', 'inline-start' => 'is', 'inline-end' => 'ie'];
     private const TYPOGRAPHY = ['size' => 'menu-size', 'weight' => 'menu-weight', 'lineHeight' => 'menu-lh', 'letterSpacing' => 'menu-ls', 'fontToken' => 'menu-font'];
     private const FONT_TOKENS = ['body' => 'var(--tb-font-body, inherit)', 'heading' => 'var(--tb-font-heading, var(--tb-font-body, inherit))'];
-    private const SIGNED_LENGTHS = ['menu-ls'];
+    private const SIGNED_LENGTHS = ['menu-ls', 'topbar-msgs-x', 'topbar-social-x'];
     private const TABLET_QUERY = '@media(max-width:1023.98px)';
     private const MOBILE_QUERY = '@media(max-width:767.98px)';
 
