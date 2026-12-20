@@ -5632,6 +5632,12 @@ class BlockRenderer
         if (!empty($props['asset_version'])) {
             $headerAttrs .= ' data-asset-version="' . $this->escapeAttr((string) $props['asset_version']) . '"';
         }
+        if ($this->flag($props['show_cart'] ?? false) && $this->currentCartActiveEffect !== 'none') {
+            $headerAttrs .= ' data-tb-icon-motion="' . $this->escapeAttr($this->currentCartActiveEffect) . '"';
+            if ($this->isEditorRendering()) {
+                $headerAttrs .= ' data-tb-icon-motion-preview="1"';
+            }
+        }
 
         $scripts = $this->siteHeaderAssets();
 
@@ -7343,9 +7349,8 @@ class BlockRenderer
         $count = $cart['count'];
         $badge = '<span class="tb-cart-badge" data-tb-cart-count' . ($count > 0 ? '' : ' hidden') . '>' . $this->displayNumber($count) . '</span>';
         $activeClass = $count > 0 ? ' is-cart-active' : '';
-        $effectAttr = ' data-tb-cart-effect="' . $this->escapeAttr($this->currentCartActiveEffect) . '"';
 
-        return '<a href="' . $this->escapeAttr($cart['page']) . "\" class=\"{$class} tb-cart-trigger{$activeClass}\"{$extraAttrs}{$effectAttr} data-tb-cart-open"
+        return '<a href="' . $this->escapeAttr($cart['page']) . "\" class=\"{$class} tb-cart-trigger{$activeClass}\"{$extraAttrs} data-tb-cart-open"
             . ' data-tb-cart="' . $this->escapeAttr(json_encode(array_diff_key($cart, ['count' => 1]), JSON_UNESCAPED_SLASHES)) . '"'
             . ' aria-haspopup="dialog" aria-label="سبد خرید">' . $inner . $badge . '</a>'
             . $this->cartAssets();

@@ -4074,34 +4074,48 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   border-color: var(--tb-hdr-cart-active-border, var(--tb-primary, #0867db));
   color: var(--tb-hdr-cart-active-color, inherit);
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active > .tb-icon-svg {
+.tb-nav-header .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   display: inline-flex;
   transform-origin: center;
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="shake"] .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="shake"] > .tb-icon-svg {
+.tb-nav-header[data-tb-icon-motion="shake"] .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="shake"] .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="shake"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="shake"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   animation: tbCartIconShake 2.2s ease-in-out infinite;
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="swing"] .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="swing"] > .tb-icon-svg {
+.tb-nav-header[data-tb-icon-motion="swing"] .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="swing"] .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="swing"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="swing"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   transform-origin: top center;
   animation: tbCartIconSwing 2.2s ease-in-out infinite;
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="bounce"] .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="bounce"] > .tb-icon-svg {
+.tb-nav-header[data-tb-icon-motion="bounce"] .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="bounce"] .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="bounce"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="bounce"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   animation: tbCartIconBounce 1.8s ease-in-out infinite;
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="pulse"] .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="pulse"] > .tb-icon-svg {
+.tb-nav-header[data-tb-icon-motion="pulse"] .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="pulse"] .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="pulse"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="pulse"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   animation: tbCartIconPulse 1.8s ease-in-out infinite;
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="heartbeat"] .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="heartbeat"] > .tb-icon-svg {
+.tb-nav-header[data-tb-icon-motion="heartbeat"] .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="heartbeat"] .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="heartbeat"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="heartbeat"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   animation: tbCartIconHeartbeat 1.8s ease-in-out infinite;
 }
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="glow"] .tb-sfv1-cart-symbol,
-.tb-nav-header .tb-nav-header-cart.is-cart-active[data-tb-cart-effect="glow"] > .tb-icon-svg {
+.tb-nav-header[data-tb-icon-motion="glow"] .tb-nav-header-cart.is-cart-active .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="glow"] .tb-nav-header-cart.is-cart-active > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="glow"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart .tb-sfv1-cart-symbol > .tb-icon-svg,
+.tb-nav-header[data-tb-icon-motion="glow"][data-tb-icon-motion-preview="1"] .tb-nav-header-cart > .tb-icon-svg {
   animation: tbCartIconGlow 1.5s ease-in-out infinite;
 }
 @keyframes tbCartIconShake {
