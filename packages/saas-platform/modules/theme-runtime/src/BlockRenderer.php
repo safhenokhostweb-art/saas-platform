@@ -6168,10 +6168,16 @@ class BlockRenderer
         );
         $rows = $this->resolveStorefrontRows($props);
 
+        $topbarAlign = (string) ($props['topbar_align'] ?? 'center');
+        if (!in_array($topbarAlign, ['center', 'start', 'end', 'between'], true)) {
+            $topbarAlign = 'center';
+        }
+        $topbarInnerClass = 'tb-sfv1-topbar-inner tb-sfv1-topbar-inner--align-' . $topbarAlign
+            . ($topbarData['close'] !== '' ? ' tb-sfv1-topbar-inner--has-close' : '');
         $topbarHtml = $this->renderStorefrontSlotSequence($rows['row1'], $allSlots);
         $topbar = $topbarHtml !== ''
             ? '<div class="tb-sfv1-topbar"' . $topbarData['attrs'] . ' style="' . $topbarData['style'] . '">'
-                . '<div class="tb-sfv1-topbar-inner">' . $topbarHtml . $topbarData['close'] . '</div></div>'
+                . '<div class="' . $topbarInnerClass . '">' . $topbarHtml . $topbarData['close'] . '</div></div>'
             : '';
 
         $mainInner = $this->renderStorefrontSlotSequence($rows['row2'], $allSlots);
@@ -6395,7 +6401,7 @@ class BlockRenderer
         $socialStyle = ($props['social_style'] ?? '') === 'brand';
         $showSocialTopbar = $this->flag($props['show_social_topbar'] ?? ($props['topbar_show_social'] ?? false));
         $topbarSocialAlign = (string) ($props['topbar_social_align'] ?? 'inline');
-        if (!in_array($topbarSocialAlign, ['inline', 'start', 'end'], true)) {
+        if (!in_array($topbarSocialAlign, ['inline', 'start', 'center', 'end'], true)) {
             $topbarSocialAlign = 'inline';
         }
         $topbarSocialHtml = ($showSocialTopbar && $socialLinks !== [])

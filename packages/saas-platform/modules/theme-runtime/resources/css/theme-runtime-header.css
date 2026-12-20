@@ -3371,8 +3371,26 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 .tb-nav-header--storefront-v1 .tb-sfv1-topbar-social--start {
   margin-inline-end: auto;
 }
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-social--center {
+  margin-inline: auto;
+}
 .tb-nav-header--storefront-v1 .tb-sfv1-topbar-social--end {
   margin-inline-start: auto;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-inner--align-center {
+  justify-content: center;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-inner--align-start {
+  justify-content: flex-start;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-inner--align-end {
+  justify-content: flex-end;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-inner--align-between {
+  justify-content: space-between;
+}
+.tb-nav-header--storefront-v1 .tb-sfv1-topbar-inner--has-close {
+  padding-inline-start: 34px;
 }
 .tb-nav-header--storefront-v1 .tb-sfv1-topbar-social .tb-nav-header-social {
   display: inline-flex;

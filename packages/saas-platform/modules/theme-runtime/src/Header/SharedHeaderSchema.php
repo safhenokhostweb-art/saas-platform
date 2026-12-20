@@ -64,6 +64,7 @@ final class SharedHeaderSchema
             'topbar_pattern'    => ['type' => 'select', 'label' => 'نقش اسلیمی نوار بالا', 'options' => ['none' => 'بدون نقش', 'geometric' => 'نقش هندسی اسلیمی'], 'default' => 'none', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_pattern_opacity' => ['type' => 'range', 'unit' => '%', 'label' => 'شدت نقش اسلیمی', 'default' => 12, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true, 'topbar_pattern' => 'geometric']],
             'topbar_height'      => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع نوار بالایی (۰ = خودکار)', 'default' => 0, 'min' => 0, 'max' => 200, 'step' => 1, 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_align'       => ['type' => 'select', 'ui' => 'segmented', 'label' => 'چینش محتوای نوار بالایی', 'options' => ['center' => 'وسط', 'start' => 'راست', 'end' => 'چپ', 'between' => 'دو طرف'], 'default' => 'center', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_links'       => ['type' => 'repeater', 'label' => 'لینک‌های سفارشی نوار بالایی', 'item_label' => 'لینک', 'fields' => ['label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''], 'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'], 'icon' => ['type' => 'icon', 'label' => 'آیکون (اختیاری)', 'default' => '']], 'default' => [], 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             // Scoped skin tokens: kept after the full top-bar group so the
             // Style tab never fragments the «نوار بالایی» section.
@@ -294,7 +295,7 @@ final class SharedHeaderSchema
             'topbar_social_links'=> ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در نوار بالا (قدیمی)', 'default' => true, 'group' => 'شبکه‌های اجتماعی', 'hidden' => true],
             'show_social_topbar' => ['type' => 'boolean', 'label' => 'نمایش آیکن شبکه‌های اجتماعی در نوار بالایی (Top Bar)', 'default' => true, 'group' => 'شبکه‌های اجتماعی'],
             'show_social_main'   => ['type' => 'boolean', 'label' => 'نمایش آیکن شبکه‌های اجتماعی در هدر اصلی', 'default' => false, 'group' => 'شبکه‌های اجتماعی'],
-            'topbar_social_align' => ['type' => 'select', 'ui' => 'segmented', 'label' => 'جایگاه شبکه‌های اجتماعی نوار بالا', 'options' => ['inline' => 'وسط (کنار متن)', 'start' => 'راست', 'end' => 'چپ'], 'default' => 'inline', 'group' => 'شبکه‌های اجتماعی', 'condition' => ['show_social_topbar' => true]],
+            'topbar_social_align' => ['type' => 'select', 'ui' => 'segmented', 'label' => 'جایگاه شبکه‌های اجتماعی نوار بالا', 'options' => ['inline' => 'کنار متن', 'start' => 'راست', 'center' => 'وسط', 'end' => 'چپ'], 'default' => 'inline', 'group' => 'شبکه‌های اجتماعی', 'condition' => ['show_social_topbar' => true]],
             'show_social_in_main_header' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در هدر اصلی (قدیمی)', 'default' => false, 'group' => 'شبکه‌های اجتماعی', 'hidden' => true],
             'header_social_display' => [
                 'type' => 'select',
@@ -686,6 +687,7 @@ final class SharedHeaderSchema
             'show_search' => false,
             'show_cart' => false,
             'show_account' => false,
+            'topbar_align' => 'center',
             'topbar_social_align' => 'inline',
             'wishlist_bg_color' => '',
             'wishlist_icon_color' => '',
