@@ -317,7 +317,8 @@ class SanobarNetHeaderPresetTest extends TestCase
             'search_scope' => 'all',
             'drawer_show_search' => true,
         ], '', 'hdr-search-icon');
-        $this->assertStringContainsString('data-tb-search-open', $iconHtml);
+        $this->assertStringContainsString('tb-sfv1-search', $iconHtml);
+        $this->assertStringContainsString('tb-sfv1-search-input', $iconHtml);
         $this->assertStringContainsString('action="/search"', $iconHtml);
     }
 }

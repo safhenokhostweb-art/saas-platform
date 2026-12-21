@@ -748,9 +748,9 @@
       var target = event.target;
       if (!target || !target.closest) return;
       var submitBtn = name === 'click' && target.closest('.tb-sfv1-search-submit');
-      if (submitBtn) {
+        if (submitBtn) {
         var submitWrap = submitBtn.closest('.tb-sfv1-search-wrap');
-        if (submitWrap && window.innerWidth <= 1023.98 && !submitWrap.classList.contains('is-mobile-search-open')) {
+        if (submitWrap && (window.innerWidth <= 1023.98 || submitWrap.classList.contains('tb-sfv1-search-wrap--icon')) && !submitWrap.classList.contains('is-mobile-search-open')) {
           event.preventDefault();
           submitWrap.classList.add('is-mobile-search-open');
           sfv1OpenPanel(submitWrap);

@@ -180,7 +180,7 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertSame([
             'logo_height', 'logo_height_tablet', 'logo_height_mobile',
             'logo_badge_bg', 'logo_badge_color', 'logo_badge_radius', 'logo_badge_size',
-            'logo_tagline_color',
+            'logo_tagline_color', 'logo_animation', 'logo_animation_duration',
             'topbar_bg', 'topbar_color', 'topbar_accent_color', 'topbar_gradient_start', 'topbar_gradient_end',
             'topbar_pattern', 'topbar_pattern_opacity', 'topbar_height', 'topbar_align',
             'topbar_padding_start', 'topbar_padding_end', 'topbar_items_gap', 'topbar_msgs_offset', 'topbar_social_offset',
@@ -195,7 +195,7 @@ class Adr082InspectorControlsTest extends TestCase
             'cta_hover_text_color', 'cta_border_color', 'cta_border_width', 'cta_radius',
             'cta_padding_x', 'cta_padding_y',
             'cta_margin_top', 'cta_margin_bottom', 'cta_margin_start', 'cta_margin_end',
-            'cta_transition_duration', 'cta_transition_easing',
+            'cta_transition_duration', 'cta_transition_easing', 'cta_glow_enabled', 'cta_glow_color',
             'cta2_style', 'cta2_bg_color', 'cta2_text_color', 'cta2_border_color', 'cta2_hover_bg_color',
             // Mobile Bottom Bar (style panel)
             'mobile_bottom_bar_position', 'mobile_bottom_bar_bg', 'mobile_bottom_bar_text_color', 'mobile_bottom_bar_active_color',
@@ -217,7 +217,7 @@ class Adr082InspectorControlsTest extends TestCase
             'account_logged_in_bg', 'account_logged_in_color',
             'account_logged_out_bg', 'account_logged_out_color',
             'cart_active_effect', 'cart_active_bg', 'cart_active_border_color', 'cart_active_color',
-            'cta_glow_enabled', 'cta_glow_color', 'phone_glow_enabled', 'phone_glow_color',
+            'header_icons_animation', 'phone_glow_enabled', 'phone_glow_color',
             'phone_color', 'phone_hover_color', 'phone_transition_duration', 'phone_transition_easing',
             // Mobile drawer dimensions and appearance.
             'mobile_drawer_width', 'mobile_drawer_height', 'drawer_width', 'drawer_bg', 'drawer_text', 'drawer_divider_color', 'drawer_overlay_color', 'burger_color', 'burger_size',

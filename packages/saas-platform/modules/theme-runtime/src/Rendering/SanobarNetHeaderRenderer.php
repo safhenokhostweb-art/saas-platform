@@ -189,39 +189,39 @@ final class SanobarNetHeaderRenderer
             $out['--sn-topbar-bg'] = "linear-gradient(100deg, {$start}, {$end})";
         }
 
-        if (isset($props['logo_height']) && is_numeric($props['logo_height'])) {
-            $h = max(20, min(120, (int) $props['logo_height']));
+        if (($n = self::numVal($props['logo_height'] ?? null)) !== null) {
+            $h = max(20, min(120, (int) round($n)));
             $out['--sn-logo-h'] = $h . 'px';
         }
-        if (isset($props['logo_height_tablet']) && is_numeric($props['logo_height_tablet'])) {
-            $ht = max(16, min(110, (int) $props['logo_height_tablet']));
+        if (($n = self::numVal($props['logo_height_tablet'] ?? null)) !== null) {
+            $ht = max(16, min(110, (int) round($n)));
             $out['--sn-logo-h-tablet'] = $ht . 'px';
         }
-        if (isset($props['logo_height_mobile']) && is_numeric($props['logo_height_mobile'])) {
-            $hm = max(16, min(96, (int) $props['logo_height_mobile']));
+        if (($n = self::numVal($props['logo_height_mobile'] ?? null)) !== null) {
+            $hm = max(16, min(96, (int) round($n)));
             $out['--sn-logo-h-mobile'] = $hm . 'px';
         }
         $logoAnimDurRaw = trim((string) ($props['logo_animation_duration'] ?? '5'));
         $logoAnimDur = is_numeric($logoAnimDurRaw) ? max(1, min(20, (float) $logoAnimDurRaw)) . 's' : ($logoAnimDurRaw !== '' ? $logoAnimDurRaw : '5s');
         $out['--tb-hdr-logo-anim-dur'] = $logoAnimDur;
-        $blur = $props['sanobar_blur'] ?? $props['backdrop_blur'] ?? null;
-        if (is_numeric($blur)) {
-            $out['--sn-blur'] = ((int) $blur) . 'px';
+        $blur = self::numVal($props['sanobar_blur'] ?? $props['backdrop_blur'] ?? null);
+        if ($blur !== null) {
+            $out['--sn-blur'] = ((int) round($blur)) . 'px';
         }
-        if (isset($props['content_max_width']) && is_numeric($props['content_max_width']) && (int) $props['content_max_width'] > 0) {
-            $out['--sn-container'] = ((int) $props['content_max_width']) . 'px';
+        if (($n = self::numVal($props['content_max_width'] ?? null)) !== null && (int) round($n) > 0) {
+            $out['--sn-container'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['min_height']) && is_numeric($props['min_height']) && (int) $props['min_height'] > 0) {
-            $out['--sn-header-min-h'] = ((int) $props['min_height']) . 'px';
+        if (($n = self::numVal($props['min_height'] ?? null)) !== null && (int) round($n) > 0) {
+            $out['--sn-header-min-h'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['header_radius']) && is_numeric($props['header_radius'])) {
-            $out['--sn-header-radius'] = ((int) $props['header_radius']) . 'px';
+        if (($n = self::numVal($props['header_radius'] ?? null)) !== null) {
+            $out['--sn-header-radius'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['topbar_height']) && is_numeric($props['topbar_height']) && (int) $props['topbar_height'] > 0) {
-            $out['--sn-topbar-height'] = ((int) $props['topbar_height']) . 'px';
+        if (($n = self::numVal($props['topbar_height'] ?? null)) !== null && (int) round($n) > 0) {
+            $out['--sn-topbar-height'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['menu_gap']) && is_numeric($props['menu_gap'])) {
-            $out['--sn-menu-gap'] = ((int) $props['menu_gap']) . 'px';
+        if (($n = self::numVal($props['menu_gap'] ?? null)) !== null) {
+            $out['--sn-menu-gap'] = ((int) round($n)) . 'px';
         }
         foreach ([
             'topbar_items_gap' => '--sn-topbar-gap',
@@ -230,40 +230,40 @@ final class SanobarNetHeaderRenderer
             'topbar_msgs_offset' => '--sn-topbar-msgs-offset',
             'topbar_social_offset' => '--sn-topbar-social-offset',
         ] as $prop => $token) {
-            if (isset($props[$prop]) && is_numeric($props[$prop])) {
-                $out[$token] = ((int) $props[$prop]) . 'px';
+            if (($n = self::numVal($props[$prop] ?? null)) !== null) {
+                $out[$token] = ((int) round($n)) . 'px';
             }
         }
-        if (isset($props['menu_item_radius']) && is_numeric($props['menu_item_radius'])) {
-            $out['--sn-menu-radius'] = ((int) $props['menu_item_radius']) . 'px';
+        if (($n = self::numVal($props['menu_item_radius'] ?? null)) !== null) {
+            $out['--sn-menu-radius'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['cta_border_width']) && is_numeric($props['cta_border_width'])) {
-            $out['--sn-cta-border-w'] = ((int) $props['cta_border_width']) . 'px';
+        if (($n = self::numVal($props['cta_border_width'] ?? null)) !== null) {
+            $out['--sn-cta-border-w'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['cta_radius']) && is_numeric($props['cta_radius'])) {
-            $out['--sn-cta-radius'] = ((int) $props['cta_radius']) . 'px';
+        if (($n = self::numVal($props['cta_radius'] ?? null)) !== null) {
+            $out['--sn-cta-radius'] = ((int) round($n)) . 'px';
         }
         foreach (['cta_padding_x' => '--sn-cta-pad-x', 'cta_padding_y' => '--sn-cta-pad-y',
             'cta_margin_top' => '--sn-cta-mt', 'cta_margin_bottom' => '--sn-cta-mb',
             'cta_margin_start' => '--sn-cta-ms', 'cta_margin_end' => '--sn-cta-me'] as $prop => $token) {
-            if (isset($props[$prop]) && is_numeric($props[$prop])) {
-                $out[$token] = ((int) $props[$prop]) . 'px';
+            if (($n = self::numVal($props[$prop] ?? null)) !== null) {
+                $out[$token] = ((int) round($n)) . 'px';
             }
         }
-        if (isset($props['cta_font_size']) && is_numeric($props['cta_font_size'])) {
-            $out['--sn-cta-size'] = ((int) $props['cta_font_size']) . 'px';
+        if (($n = self::numVal($props['cta_font_size'] ?? null)) !== null) {
+            $out['--sn-cta-size'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['action_icon_radius']) && is_numeric($props['action_icon_radius'])) {
-            $out['--sn-action-radius'] = ((int) $props['action_icon_radius']) . 'px';
+        if (($n = self::numVal($props['action_icon_radius'] ?? null)) !== null) {
+            $out['--sn-action-radius'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['social_icon_size']) && is_numeric($props['social_icon_size'])) {
-            $out['--sn-social-size'] = ((int) $props['social_icon_size']) . 'px';
+        if (($n = self::numVal($props['social_icon_size'] ?? null)) !== null) {
+            $out['--sn-social-size'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['burger_size']) && is_numeric($props['burger_size'])) {
-            $out['--sn-burger-size'] = ((int) $props['burger_size']) . 'px';
+        if (($n = self::numVal($props['burger_size'] ?? null)) !== null) {
+            $out['--sn-burger-size'] = ((int) round($n)) . 'px';
         }
-        if (isset($props['drawer_width']) && is_numeric($props['drawer_width'])) {
-            $out['--sn-drawer-w'] = ((int) $props['drawer_width']) . 'px';
+        if (($n = self::numVal($props['drawer_width'] ?? null)) !== null) {
+            $out['--sn-drawer-w'] = ((int) round($n)) . 'px';
         }
 
         // Fonts: brand/body stacks are separate variables so a text edit can
@@ -322,6 +322,21 @@ final class SanobarNetHeaderRenderer
             'system' => 'Tahoma,sans-serif',
             default => $fallback,
         };
+    }
+
+    private static function numVal(mixed $value): ?float
+    {
+        if (is_numeric($value)) {
+            return (float) $value;
+        }
+        if (is_array($value) && isset($value['size']) && is_numeric($value['size'])) {
+            return (float) $value['size'];
+        }
+        if (is_string($value) && preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*(?:px|rem|em|%)?\s*$/i', $value, $m)) {
+            return (float) $m[1];
+        }
+
+        return null;
     }
 
     private static function durationMs(mixed $value): int
@@ -770,11 +785,12 @@ final class SanobarNetHeaderRenderer
         return $h . '</section>';
     }
 
-    private static function megaFooter(array $link): string
+    /** @return array{trust: array<int, mixed>, cta: string, cta_url: string} */
+    private static function resolveMegaFooter(array $link): array
     {
         $trust = $link['mega_footer_items'] ?? $link['trust_items'] ?? [];
-        $cta   = trim((string) ($link['mega_footer_cta_text'] ?? ($link['mega_footer_cta_label'] ?? '')));
-        $ctaUrl = (string) ($link['mega_footer_cta_url'] ?? '#');
+        $cta   = trim((string) ($link['mega_footer_cta_text'] ?? ($link['mega_footer_cta_label'] ?? ($link['mega_footer_demo_label'] ?? ''))));
+        $ctaUrl = (string) ($link['mega_footer_cta_url'] ?? ($link['mega_footer_demo_url'] ?? '#'));
 
         // Reference fallback: a mega menu should still render its footer bar when
         // legacy/sparse props omitted footer fields.
@@ -786,7 +802,21 @@ final class SanobarNetHeaderRenderer
             $ctaUrl = (string) ($fallback['mega_footer_cta_url'] ?? '#');
         }
 
-        if ((! is_array($trust) || $trust === []) && $cta === '') {
+        return [
+            'trust' => is_array($trust) ? $trust : [],
+            'cta' => $cta,
+            'cta_url' => $ctaUrl,
+        ];
+    }
+
+    private static function megaFooter(array $link): string
+    {
+        $resolved = self::resolveMegaFooter($link);
+        $trust = $resolved['trust'];
+        $cta = $resolved['cta'];
+        $ctaUrl = $resolved['cta_url'];
+
+        if ($trust === [] && $cta === '') {
             return '';
         }
 
@@ -866,48 +896,59 @@ final class SanobarNetHeaderRenderer
         $ctx = self::searchContext($props);
         $placeholder = trim((string) ($props['search_placeholder'] ?? '')) ?: 'جستجو...';
         $formId = self::formId('search');
-        $input = '<input id="' . self::attr($formId . '-input') . '" type="search" name="' . self::attr($ctx['param']) . '"'
-            . ' placeholder="' . self::attr($placeholder) . '" autocomplete="off" enterkeyhint="search">'
-            . $ctx['hidden'];
+        $inputId = $formId . '-input';
 
-        if ($variant === 'drawer') {
-            return '<form class="sn-drawer__search" role="search"' . $ctx['attrs']
-                . self::inspectorField('drawer_show_search')
-                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-                . $input
-                . '<button type="submit" aria-label="جستجو"'
-                . self::inspectorField('drawer_show_search')
-                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-                . self::icon('search', 'sn-icon') . '</button></form>';
+        $suggestTitle = trim((string) ($props['storefront_search_suggestions_title'] ?? ''));
+        $suggestItems = is_array($props['storefront_search_suggestions'] ?? null) ? $props['storefront_search_suggestions'] : [];
+        $suggestHtml = '';
+        foreach ($suggestItems as $suggestion) {
+            if (! is_array($suggestion)) {
+                continue;
+            }
+            $label = trim((string) ($suggestion['label'] ?? ''));
+            if ($label === '') {
+                continue;
+            }
+            $url = trim((string) ($suggestion['url'] ?? ''));
+            $suggestHtml .= $url !== ''
+                ? '<a class="tb-sfv1-suggest-item" href="' . self::attr(self::url($url)) . '">' . self::text($label) . '</a>'
+                : '<button type="button" class="tb-sfv1-suggest-item" data-tb-search-fill="' . self::attr($label) . '">' . self::text($label) . '</button>';
         }
+
+        $suggestEndpoint = (string) (is_array(self::$context['site_endpoints'] ?? null) ? (self::$context['site_endpoints']['suggest'] ?? '') : '');
+        $hasLiveSuggest = $suggestEndpoint !== '' && \SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer::isValidUrl($suggestEndpoint);
+        $panelId = $formId . '-suggest';
+        $panel = '';
+        if ($suggestTitle !== '' || $suggestHtml !== '' || $hasLiveSuggest) {
+            $panel = '<div id="' . self::attr($panelId) . '" class="tb-sfv1-suggest" data-tb-sfv1-panel hidden>'
+                . '<div class="tb-sfv1-suggest-static" data-tb-sfv1-static>'
+                . ($suggestTitle !== '' ? '<strong class="tb-sfv1-suggest-title">' . self::text($suggestTitle) . '</strong>' : '')
+                . $suggestHtml
+                . '</div>'
+                . '<div class="tb-sfv1-suggest-live" data-tb-sfv1-live hidden></div>'
+                . '<p class="tb-sfv1-suggest-status" data-tb-sfv1-status role="status" aria-live="polite" hidden></p>'
+                . '<a class="tb-sfv1-suggest-all" data-tb-sfv1-all href="#" hidden></a>'
+                . '</div>';
+        }
+
+        $inspectorAttrs = $variant === 'drawer'
+            ? self::inspectorField('drawer_show_search') . self::inspector('search', 'action_icon_bg', 'search_scope')
+            : self::inspector('search', 'action_icon_bg', 'search_scope');
 
         $mode = ($props['search_mode'] ?? 'icon') === 'input' ? 'input' : 'icon';
-        if ($mode === 'input') {
-            return '<form id="' . self::attr($formId) . '" class="sn-search sn-search--inline" role="search"' . $ctx['attrs']
-                . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-                . $input . '</form>';
-        }
+        $wrapClass = 'tb-sfv1-search-wrap' . ($variant !== 'drawer' && $mode === 'icon' ? ' tb-sfv1-search-wrap--icon' : '');
+        $formClass = $variant === 'drawer' ? 'tb-sfv1-search sn-drawer__search' : 'tb-sfv1-search';
 
-        // Icon mode: with host routes the button opens the shared search
-        // dialog (data-tb-search-open, site-forms.js); without them it
-        // toggles the local popover form below (delegated sn script).
-        $toggleAttrs = $ctx['routes'] !== []
-            ? ' aria-haspopup="dialog" data-tb-search-open="' . self::attr($formId) . '"'
-            : ' aria-expanded="false" aria-controls="' . self::attr($formId) . '" data-sn-search-open';
-
-        return '<span class="sn-search__wrap"' . self::inspectorField('show_search')
-            . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-            . '<button class="sn-iconbtn" type="button" aria-label="جستجو"' . $toggleAttrs
-            . self::inspectorField('show_search')
-            . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-            . self::icon('search', 'sn-icon') . '</button>'
-            . '<form id="' . self::attr($formId) . '" class="sn-search__form" role="search" hidden' . $ctx['attrs'] . '>'
-            . $input
-            . '<button type="submit" aria-label="جستجو"'
-            . self::inspectorField('show_search')
-            . self::inspector('search', 'action_icon_bg', 'search_scope') . '>'
-            . self::icon('search', 'sn-icon') . '</button></form>'
-            . '</span>';
+        return '<div class="' . $wrapClass . '"' . $inspectorAttrs . '>'
+            . '<form id="' . self::attr($formId) . '" class="' . $formClass . '" role="search"' . $ctx['attrs'] . '>'
+            . '<input id="' . self::attr($inputId) . '" type="search" name="' . self::attr($ctx['param']) . '" class="tb-sfv1-search-input"'
+            . ' placeholder="' . self::attr($placeholder) . '" autocomplete="off" enterkeyhint="search"'
+            . ($panel !== '' ? ' aria-controls="' . self::attr($panelId) . '" aria-expanded="false"' : '') . '>'
+            . $ctx['hidden']
+            . '<button type="submit" class="tb-sfv1-search-submit" aria-label="جستجو">' . self::icon('search', 'sn-icon') . '</button>'
+            . '</form>'
+            . $panel
+            . '</div>';
     }
 
     private static function cartHtml(array $props): string
@@ -1072,9 +1113,14 @@ final class SanobarNetHeaderRenderer
         if (self::flag($props, 'drawer_show_logo', true)) {
             $name = (string) ($props['logo_text'] ?? ($props['brand_name'] ?? 'صنوبر نت'));
             $drawerTagline = trim((string) ($props['drawer_tagline'] ?? ($props['logo_tagline'] ?? 'مدیریت یکپارچه کسب‌وکار')));
-            $h .= '<a class="sn-brand" href="' . self::attr(self::url((string) ($props['logo_url'] ?? '/'))) . '">'
-                . '<span class="sn-brand__mark" aria-hidden="true">' . self::brandMark() . '</span>'
-                . '<span class="sn-brand__name"><strong>' . self::text($name) . '</strong>'
+            $drawerLogo = self::mediaSrc($props['mobile_logo'] ?? ($props['logo_mobile_image'] ?? ($props['logo_image'] ?? ($props['logo_url_image'] ?? ''))));
+            $h .= '<a class="sn-brand" href="' . self::attr(self::url((string) ($props['logo_url'] ?? '/'))) . '">';
+            if ($drawerLogo !== '') {
+                $h .= '<span class="sn-brand__mark sn-brand__mark--img"><img src="' . self::attr($drawerLogo) . '" alt="' . self::attr($name) . '" loading="lazy" decoding="async"></span>';
+            } else {
+                $h .= '<span class="sn-brand__mark" aria-hidden="true">' . self::brandMark() . '</span>';
+            }
+            $h .= '<span class="sn-brand__name"><strong>' . self::text($name) . '</strong>'
                 . ($drawerTagline !== '' ? '<small>' . self::text($drawerTagline) . '</small>' : '')
                 . '</span></a>';
         }
@@ -1083,6 +1129,8 @@ final class SanobarNetHeaderRenderer
             . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>'
             . self::icon('close', 'sn-icon') . '</button>';
         $h .= '</div>';
+
+        $h .= '<div class="sn-drawer__body">';
 
         if (! empty($props['show_search']) && self::flag($props, 'drawer_show_search', true)) {
             $h .= self::searchFormHtml($props, 'drawer');
@@ -1112,9 +1160,25 @@ final class SanobarNetHeaderRenderer
                 . self::text($label) . self::icon('chevron', 'sn-icon sn-chevron') . '</button>';
             $h .= '<div class="sn-acc__panel"><div class="sn-acc__inner">';
 
+            $megaTitle = trim((string) ($link['mega_title'] ?? ''));
+            $megaSub   = trim((string) ($link['mega_subtitle'] ?? ''));
+            if ($megaTitle !== '' || $megaSub !== '') {
+                $h .= '<div class="sn-acc__heading"><div class="sn-acc__heading-copy">';
+                if ($megaTitle !== '') {
+                    $h .= '<strong>' . self::text($megaTitle) . '</strong>';
+                }
+                if ($megaSub !== '') {
+                    $h .= '<small>' . self::text($megaSub) . '</small>';
+                }
+                $h .= '</div></div></div>';
+            }
+
             foreach ($columns as $col) {
+                $colTitle = (string) ($col['title'] ?? '');
+                $colSub   = trim((string) ($col['subtitle'] ?? ($col['description'] ?? '')));
                 $h .= '<section class="sn-acc__group"><h3>'
-                    . self::text((string) ($col['title'] ?? '')) . '</h3>';
+                    . self::text($colTitle) . '</h3>'
+                    . ($colSub !== '' ? '<p class="sn-acc__col-sub">' . self::text($colSub) . '</p>' : '');
 
                 $rawItems = is_array($col['items'] ?? ($col['links'] ?? null)) ? ($col['items'] ?? $col['links']) : [];
                 $cards = is_array($col['cards'] ?? ($col['plans'] ?? null)) ? ($col['cards'] ?? $col['plans']) : [];
@@ -1181,7 +1245,50 @@ final class SanobarNetHeaderRenderer
                 $h .= '</section>';
             }
 
-            $h .= self::megaFooter($link);
+            $promos = is_array($link['mega_promo_cards'] ?? null) ? $link['mega_promo_cards'] : [];
+            if ($promos !== []) {
+                $h .= '<div class="sn-acc__promos">';
+                foreach ($promos as $promo) {
+                    if (! is_array($promo)) {
+                        continue;
+                    }
+                    $h .= '<a class="sn-acc__promo" href="' . self::attr(self::url((string) ($promo['url'] ?? '#'))) . '">'
+                        . '<span>';
+                    if (trim((string) ($promo['eyebrow'] ?? '')) !== '') {
+                        $h .= '<small>' . self::text((string) $promo['eyebrow']) . '</small>';
+                    }
+                    $h .= '<strong>' . self::text((string) ($promo['title'] ?? '')) . '</strong></span>'
+                        . self::icon((string) ($promo['icon'] ?? 'arrow-left'), 'sn-icon') . '</a>';
+                }
+                $h .= '</div>';
+            }
+
+            $resolvedMegaFooter = self::resolveMegaFooter($link);
+            $trust = $resolvedMegaFooter['trust'];
+            $fCtaLabel = $resolvedMegaFooter['cta'];
+            $fCtaUrl = $resolvedMegaFooter['cta_url'];
+            if ($trust !== [] || $fCtaLabel !== '') {
+                $h .= '<div class="sn-acc__footer">';
+                if ($trust !== []) {
+                    $h .= '<div class="sn-acc__trust">';
+                    foreach ($trust as $item) {
+                        $tLabel = is_array($item) ? (string) ($item['label'] ?? ($item['text'] ?? '')) : (string) $item;
+                        $tUrl   = is_array($item) ? trim((string) ($item['url'] ?? '')) : '';
+                        $tIcon  = is_array($item) ? trim((string) ($item['icon'] ?? 'check')) : 'check';
+                        $inner  = self::icon($tIcon, 'sn-icon') . '<span>' . self::text($tLabel) . '</span>';
+                        $h .= $tUrl !== ''
+                            ? '<a class="sn-acc__trust-item" href="' . self::attr(self::url($tUrl)) . '">' . $inner . '</a>'
+                            : '<span class="sn-acc__trust-item">' . $inner . '</span>';
+                    }
+                    $h .= '</div>';
+                }
+                if ($fCtaLabel !== '') {
+                    $h .= '<a class="sn-btn sn-btn--primary" style="width:100%;justify-content:center;margin:0" href="' . self::attr(self::url($fCtaUrl)) . '">'
+                        . self::text($fCtaLabel) . '</a>';
+                }
+                $h .= '</div>';
+            }
+
             $h .= '</div></div></div>';
         }
 
@@ -1192,31 +1299,39 @@ final class SanobarNetHeaderRenderer
             $h .= '<div class="sn-drawer__social">' . $drawerSocial . '</div>';
         }
 
+        $h .= '</div>';
+
         if (self::flag($props, 'drawer_show_ctas', true)) {
-            $h .= '<div class="sn-drawer__actions">';
             $cta = trim((string) ($props['cta_text'] ?? ($props['cta_label'] ?? '')));
             if ($cta === '' && self::flag($props, 'show_register_btn', false)) {
                 $cta = 'ثبت‌نام';
-            }
-            if ($cta !== '') {
-                $h .= '<a class="sn-btn sn-btn--primary" href="'
-                    . self::attr(self::url((string) ($props['cta_url'] ?? ($props['ctaUrl'] ?? '#')))) . '"'
-                    . self::inspectorField('cta_text')
-                    . self::inspector('cta', 'cta_style', 'sticky') . '>'
-                    . self::text($cta) . '</a>';
             }
             $cta2 = trim((string) ($props['cta2_text'] ?? ''));
             if ($cta2 === '' && self::flag($props, 'show_login_btn', false)) {
                 $cta2 = 'ورود';
             }
+            $actionText = trim((string) ($props['drawer_action_text'] ?? ''));
+            $btnCount = ($cta !== '' ? 1 : 0) + ($cta2 !== '' ? 1 : 0) + ($actionText !== '' ? 1 : 0);
+            $h .= '<div class="sn-drawer__actions' . ($btnCount <= 1 ? ' sn-drawer__actions--single' : '') . '">';
+            if ($cta !== '') {
+                $ctaIcon = trim((string) ($props['cta_icon'] ?? ''));
+                $ctaGlow = self::flag($props, 'cta_glow_enabled', false) || trim((string) ($props['cta_glow_color'] ?? '')) !== '';
+                $h .= '<a class="sn-btn sn-btn--primary' . ($ctaGlow ? ' sn-btn--glow' : '') . '" href="'
+                    . self::attr(self::url((string) ($props['cta_url'] ?? ($props['ctaUrl'] ?? '#')))) . '"'
+                    . self::inspectorField('cta_text')
+                    . self::inspector('cta', 'cta_style', 'sticky') . '>'
+                    . ($ctaIcon !== '' ? self::icon($ctaIcon, 'sn-icon') : '')
+                    . self::text($cta) . '</a>';
+            }
             if ($cta2 !== '') {
+                $cta2Icon = trim((string) ($props['cta2_icon'] ?? ''));
                 $h .= '<a class="sn-btn sn-btn--outline" href="'
                     . self::attr(self::url((string) ($props['cta2_url'] ?? '#'))) . '"'
                     . self::inspectorField('cta2_text')
                     . self::inspector('login', 'cta2_style', 'sticky') . '>'
+                    . ($cta2Icon !== '' ? self::icon($cta2Icon, 'sn-icon') : '')
                     . self::text($cta2) . '</a>';
             }
-            $actionText = trim((string) ($props['drawer_action_text'] ?? ''));
             if ($actionText !== '') {
                 $actionClass = (($props['drawer_action_style'] ?? 'primary') === 'outline')
                     ? 'sn-btn sn-btn--outline' : 'sn-btn sn-btn--primary';
@@ -1363,9 +1478,18 @@ final class SanobarNetHeaderRenderer
         if ($css === '') {
             return '';
         }
+        $fontCss = '';
+        foreach ([ThemeRuntimeServiceProvider::lalezarFontFacesPath(), ThemeRuntimeServiceProvider::fontFacesPath()] as $fontPath) {
+            if (is_file($fontPath)) {
+                $content = (string) @file_get_contents($fontPath);
+                if ($content !== '') {
+                    $fontCss .= $content . "\n";
+                }
+            }
+        }
         self::$styleEmitted = true;
 
-        return '<style data-sn-header-css="1">' . $css . '</style>';
+        return '<style data-sn-header-css="1">' . $fontCss . $css . '</style>';
     }
 
     private static function sprite(): string

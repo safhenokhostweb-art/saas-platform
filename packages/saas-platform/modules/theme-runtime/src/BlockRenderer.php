@@ -5106,6 +5106,9 @@ class BlockRenderer
             if ($showCart || $hasSearchRoute) {
                 $rendered .= $this->siteFormsAssets();
             }
+            if (! empty($props['show_search'])) {
+                $rendered .= $this->siteHeaderAssets();
+            }
             if ($showCart) {
                 $rendered .= $this->cartAssets();
             }

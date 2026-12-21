@@ -45,8 +45,8 @@ final class SharedHeaderSchema
             'logo_text_accent'   => ['type' => 'string', 'label' => 'بخش رنگی نام برند', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_tagline'       => ['type' => 'string', 'label' => 'شعار زیر نام برند', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_tagline_color' => ['type' => 'color', 'label' => 'رنگ شعار زیر نام برند', 'default' => '', 'panel' => 'style', 'group' => 'لوگو و برند'],
-            'logo_animation'     => ['type' => 'select', 'label' => 'انیمیشن لوگو / آیکون برند', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'group' => 'لوگو و برند'],
-            'logo_animation_duration' => ['type' => 'number', 'label' => 'مدت چرخه انیمیشن (ثانیه)', 'default' => 5, 'min' => 1, 'max' => 20, 'step' => 1, 'group' => 'لوگو و برند', 'condition' => ['logo_animation!' => 'none']],
+            'logo_animation'     => ['type' => 'select', 'label' => 'انیمیشن لوگو / آیکون برند', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'panel' => 'style', 'group' => 'لوگو و برند'],
+            'logo_animation_duration' => ['type' => 'number', 'label' => 'مدت چرخه انیمیشن (ثانیه)', 'default' => 5, 'min' => 1, 'max' => 20, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند', 'condition' => ['logo_animation!' => 'none']],
 
             // ─── Top Bar ─────────────────────────────────────────────────────────────
             'topbar_enable'      => ['type' => 'boolean', 'label' => 'فعال‌سازی نوار بالایی (Top Bar)', 'default' => false, 'group' => 'نوار بالایی (Top Bar)'],
@@ -263,6 +263,8 @@ final class SharedHeaderSchema
             // Changing it must never move any other element.
             'cta_transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن دکمه CTA (میلی‌ثانیه)', 'default' => 250, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['header_skin' => 'header-sanobar-net', 'cta_text!' => '']],
             'cta_transition_easing'   => ['type' => 'select', 'label' => 'نوع حرکت دکمه CTA', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['header_skin' => 'header-sanobar-net', 'cta_text!' => '']],
+            'cta_glow_enabled'        => ['type' => 'boolean', 'label' => 'افکت نورانی / رنگ ترانزیشن CTA', 'default' => false, 'panel' => 'style', 'group' => 'دکمه CTA'],
+            'cta_glow_color'          => ['type' => 'color', 'label' => 'رنگ افکت نورانی / ترانزیشن CTA', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_glow_enabled' => true]],
 
             'cta2_text'          => ['type' => 'string', 'label' => 'متن دکمه ثانویه (مانند ورود)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها'],
             'secondary_label'    => ['type' => 'string', 'label' => 'متن لینک ثانویه', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'hidden' => true],
@@ -318,7 +320,6 @@ final class SharedHeaderSchema
                 'condition' => ['social_links!' => ''],
             ],
             'social_show_mobile' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در موبایل', 'default' => false, 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['social_links!' => '']],
-            'header_icons_animation' => ['type' => 'select', 'label' => 'انیمیشن آیکون‌های اکشن هدر', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'group' => 'دسترسی سریع و اکشن‌ها'],
 
             // ADR-091: two independent social visibility keys (Top Bar vs Main
             // Header). The legacy keys remain as hidden, read-only fallbacks so
@@ -522,8 +523,7 @@ final class SharedHeaderSchema
             'cart_active_bg'           => ['type' => 'color', 'label' => 'پس‌زمینه سبد خرید (دارای کالا)', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'cart_active_border_color' => ['type' => 'color', 'label' => 'رنگ قاب سبد خرید (دارای کالا)', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'cart_active_color'        => ['type' => 'color', 'label' => 'رنگ آیکون و متن سبد (دارای کالا)', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
-            'cta_glow_enabled'    => ['type' => 'boolean', 'label' => 'افکت نورانی دکمه CTA', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
-            'cta_glow_color'      => ['type' => 'color', 'label' => 'رنگ افکت نورانی CTA', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['cta_glow_enabled' => true]],
+            'header_icons_animation'   => ['type' => 'select', 'label' => 'انیمیشن آیکون‌های اکشن هدر', 'options' => ['none' => 'بدون انیمیشن', 'rotate_pop' => 'چرخش و جهش (Rotate & Pop 360°)', 'pulse' => 'پالس (Pulse)', 'float' => 'شناور (Float)', 'bounce' => 'پرش (Bounce)', 'spin' => 'چرخش مداوم (Spin)'], 'default' => 'none', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'phone_glow_enabled'  => ['type' => 'boolean', 'label' => 'افکت نورانی شماره تلفن', 'default' => false, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'phone_glow_color'    => ['type' => 'color', 'label' => 'رنگ افکت نورانی تلفن', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['phone_glow_enabled' => true]],
             // Sanobar Net only: the phone number's own surface + transition,
