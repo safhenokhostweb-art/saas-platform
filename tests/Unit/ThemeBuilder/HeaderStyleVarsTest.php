@@ -139,25 +139,19 @@ class HeaderStyleVarsTest extends TestCase
         $this->assertStringNotContainsString('@media', $html);
 
         $header = (string) file_get_contents(ThemeRuntimeServiceProvider::cssHeaderPath());
-        $sanobar = (string) file_get_contents(ThemeRuntimeServiceProvider::cssSanobarHeaderPath());
         $blocks = $this->app['view']->make('theme-runtime::css.blocks')->render();
         $blocksSource = trim((string) file_get_contents(ThemeRuntimeServiceProvider::cssBlocksPath()));
         $header = trim($header);
-        $sanobar = trim($sanobar);
         $blocks = trim($blocks);
         $this->assertStringStartsWith($blocksSource, $blocks);
         $blocksPos = strpos($blocks, $blocksSource);
         $headerPos = strpos($blocks, $header);
-        $sanobarPos = strpos($blocks, $sanobar);
         $this->assertNotFalse($blocksPos, 'the block sheet is the first ruleset');
         $this->assertNotFalse($headerPos, 'the header sheet follows the block sheet');
-        $this->assertNotFalse($sanobarPos, 'the sanobar sheet follows the header sheet');
         $this->assertGreaterThan($blocksPos, $headerPos);
-        $this->assertGreaterThan($headerPos, $sanobarPos);
-        $this->assertStringEndsWith($sanobar, $blocks, 'the full sheet ends with the sanobar header rules');
+        $this->assertStringEndsWith($header, $blocks, 'the full sheet ends with the base header rules (sanobar sheet is emitted only for entitled sites)');
         $headerView = trim($this->app['view']->make('theme-runtime::css.header')->render());
-        $this->assertStringStartsWith($header, $headerView);
-        $this->assertStringEndsWith($sanobar, $headerView);
+        $this->assertSame($header, $headerView);
 
         // The rules kept their selectors (specificity) — spot checks of the moved block.
         $this->assertStringContainsString('.tb-nav-header-root .tb-nav-header-inner{display:flex;align-items:center;justify-content:space-between;direction:rtl;', $header);

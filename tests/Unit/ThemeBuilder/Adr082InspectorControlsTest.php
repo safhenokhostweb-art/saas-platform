@@ -178,7 +178,7 @@ class Adr082InspectorControlsTest extends TestCase
             $byPanel[$field['panel']][] = $key;
         }
         $this->assertSame([
-            'logo_height', 'logo_height_mobile',
+            'logo_height', 'logo_height_tablet', 'logo_height_mobile',
             'logo_badge_bg', 'logo_badge_color', 'logo_badge_radius', 'logo_badge_size',
             'logo_tagline_color',
             'topbar_bg', 'topbar_color', 'topbar_accent_color', 'topbar_gradient_start', 'topbar_gradient_end',
@@ -188,7 +188,7 @@ class Adr082InspectorControlsTest extends TestCase
             // Style tab never fragments its «نوار بالایی» section.
             'salimi_lapis_color', 'salimi_navy_color', 'salimi_turquoise_color',
             'salimi_teal_dark_color', 'salimi_gold_color',
-            'cta_style', 'cta_bg_color', 'cta_color_start', 'cta_color_end', 'cta_text_color', 'cta_hover_bg_color',
+            'cta_style', 'cta_font_size', 'cta_bg_color', 'cta_color_start', 'cta_color_end', 'cta_text_color', 'cta_hover_bg_color',
             // ADR-091: the CTA's full visual surface — border, radius, padding
             // and margins are real Inspector controls, never frozen into
             // custom_css, so a converted header stays editable.

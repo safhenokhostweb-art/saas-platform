@@ -28,6 +28,7 @@ final class SharedHeaderSchema
             'mobile_logo'        => ['type' => 'image', 'label' => 'لوگوی اختصاصی موبایل', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_alt'           => ['type' => 'string', 'label' => 'متن جایگزین لوگو', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_height'        => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در دسکتاپ', 'default' => 40, 'min' => 20, 'max' => 120, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
+            'logo_height_tablet' => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در تبلت', 'default' => 36, 'min' => 16, 'max' => 110, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'logo_height_mobile' => ['type' => 'range', 'unit' => 'px', 'label' => 'ارتفاع لوگو در موبایل', 'default' => 32, 'min' => 16, 'max' => 96, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'logo_text'          => ['type' => 'string', 'label' => 'متن / نام برند', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_svg'           => ['type' => 'textarea', 'label' => 'کد SVG لوگو (اختیاری)', 'default' => '', 'group' => 'لوگو و برند'],
@@ -37,6 +38,8 @@ final class SharedHeaderSchema
             'logo_badge_size'    => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه بج لوگو', 'default' => 32, 'min' => 16, 'max' => 80, 'step' => 1, 'panel' => 'style', 'group' => 'لوگو و برند'],
             'brand_name'         => ['type' => 'string', 'label' => 'نام برند (جایگزین متن لوگو)', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_url'           => ['type' => 'link', 'label' => 'لینک لوگو', 'default' => '/', 'group' => 'لوگو و برند'],
+            'logo_url_image'     => ['type' => 'image', 'label' => 'تصویر لوگو دسکتاپ (جایگزین)', 'default' => '', 'group' => 'لوگو و برند', 'hidden' => true],
+            'logo_mobile_image'  => ['type' => 'image', 'label' => 'تصویر لوگو موبایل (جایگزین)', 'default' => '', 'group' => 'لوگو و برند', 'hidden' => true],
             'logo_badge_symbol'  => ['type' => 'string', 'label' => 'نشان متنی / نماد برند (مانند ◆)', 'default' => '◆', 'group' => 'لوگو و برند'],
             'logo_icon'          => ['type' => 'icon', 'label' => 'آیکون کنار نام برند (اختیاری)', 'default' => '', 'group' => 'لوگو و برند'],
             'logo_text_accent'   => ['type' => 'string', 'label' => 'بخش رنگی نام برند', 'default' => '', 'group' => 'لوگو و برند'],
@@ -53,6 +56,7 @@ final class SharedHeaderSchema
             'topbar_end_text'    => ['type' => 'string', 'label' => 'متن سمت چپ نوار بالایی (اختیاری)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_badge'       => ['type' => 'string', 'label' => 'برچسب کوتاه نوار بالایی (Badge)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_end_url'     => ['type' => 'link', 'label' => 'لینک متن سمت چپ نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_url'         => ['type' => 'link', 'label' => 'لینک نوار بالایی (جایگزین)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'hidden' => true, 'condition' => ['topbar_enable' => true]],
             'topbar_phone'       => ['type' => 'string', 'label' => 'شماره تماس نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_email'       => ['type' => 'string', 'label' => 'آدرس ایمیل نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_address'     => ['type' => 'string', 'label' => 'آدرس یا موقعیت مکانی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
@@ -143,6 +147,9 @@ final class SharedHeaderSchema
                     'label' => ['type' => 'string', 'label' => 'متن لینک', 'default' => ''],
                     'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'],
                     'icon' => ['type' => 'icon', 'label' => 'آیکون کنار عنوان (اختیاری)', 'default' => ''],
+                    'has_mega' => ['type' => 'boolean', 'label' => 'نمایش به صورت مگامنو', 'default' => false],
+                    'mega_title' => ['type' => 'string', 'label' => 'عنوان مگامنو (اختیاری)', 'default' => ''],
+                    'mega_subtitle' => ['type' => 'string', 'label' => 'زیرعنوان مگامنو (اختیاری)', 'default' => ''],
                     'mega_columns' => [
                         'type' => 'repeater',
                         'label' => 'ستون‌های Mega Menu (اختیاری)',
@@ -150,11 +157,28 @@ final class SharedHeaderSchema
                         'fields' => [
                             'title' => ['type' => 'string', 'label' => 'عنوان ستون', 'default' => ''],
                             'subtitle' => ['type' => 'string', 'label' => 'زیرعنوان ستون (اختیاری)', 'default' => ''],
+                            'description' => ['type' => 'string', 'label' => 'توضیح ستون (اختیاری)', 'default' => ''],
                             'icon' => ['type' => 'icon', 'label' => 'آیکون کنار عنوان ستون (اختیاری)', 'default' => ''],
                             'image' => ['type' => 'image', 'label' => 'تصویر پایین ستون (اختیاری)', 'default' => ''],
                             'icon_svg' => ['type' => 'textarea', 'label' => 'SVG آیکون عنوان ستون (اختیاری)', 'default' => ''],
                             'show_all_label' => ['type' => 'string', 'label' => 'متن لینک «مشاهده همه» (اختیاری)', 'default' => ''],
                             'show_all_url' => ['type' => 'link', 'label' => 'لینک «مشاهده همه» (اختیاری)', 'default' => ''],
+                            'footer_text' => ['type' => 'string', 'label' => 'متن لینک پایینی ستون (اختیاری)', 'default' => ''],
+                            'footer_url' => ['type' => 'link', 'label' => 'لینک پایینی ستون (اختیاری)', 'default' => ''],
+                            'cards' => [
+                                'type' => 'repeater',
+                                'label' => 'کارت‌های پلن/ویژه ستون (اختیاری)',
+                                'item_label' => 'کارت',
+                                'fields' => [
+                                    'title' => ['type' => 'string', 'label' => 'عنوان', 'default' => ''],
+                                    'description' => ['type' => 'string', 'label' => 'توضیح', 'default' => ''],
+                                    'price' => ['type' => 'string', 'label' => 'قیمت/برچسب', 'default' => ''],
+                                    'url' => ['type' => 'link', 'label' => 'لینک', 'default' => '#'],
+                                    'badge' => ['type' => 'string', 'label' => 'نشان', 'default' => ''],
+                                    'featured' => ['type' => 'boolean', 'label' => 'ویژه', 'default' => false],
+                                ],
+                                'default' => [],
+                            ],
                             'items' => [
                                 'type' => 'repeater',
                                 'label' => 'آیتم‌های این ستون',
@@ -195,8 +219,9 @@ final class SharedHeaderSchema
                     'mega_footer_demo_label' => ['type' => 'string', 'label' => 'عنوان لینک دمو', 'default' => ''],
                     'mega_footer_demo_url' => ['type' => 'link', 'label' => 'لینک دمو', 'default' => ''],
                     'mega_footer_cta_label' => ['type' => 'string', 'label' => 'عنوان CTA پایین مگامنو', 'default' => ''],
+                    'mega_footer_cta_text' => ['type' => 'string', 'label' => 'متن CTA پایین مگامنو (جایگزین)', 'default' => ''],
                     'mega_footer_cta_url' => ['type' => 'link', 'label' => 'لینک CTA پایین مگامنو', 'default' => ''],
-                    'mega_footer_items' => ['type' => 'repeater', 'label' => 'موارد اعتماد در فوتر مگامنو', 'item_label' => 'مورد اعتماد', 'fields' => ['label' => ['type' => 'string', 'label' => 'متن', 'default' => ''], 'icon' => ['type' => 'icon', 'label' => 'نماد کوتاه', 'default' => 'sparkles']], 'default' => []],
+                    'mega_footer_items' => ['type' => 'repeater', 'label' => 'موارد اعتماد در فوتر مگامنو', 'item_label' => 'مورد اعتماد', 'fields' => ['label' => ['type' => 'string', 'label' => 'متن', 'default' => ''], 'url' => ['type' => 'link', 'label' => 'لینک (اختیاری)', 'default' => ''], 'icon' => ['type' => 'icon', 'label' => 'نماد کوتاه', 'default' => 'sparkles']], 'default' => []],
                     'mega_show_desktop' => ['type' => 'boolean', 'label' => 'نمایش Mega Menu در دسکتاپ', 'default' => true],
                     'mega_mobile_behavior' => ['type' => 'select', 'label' => 'رفتار در موبایل', 'options' => ['accordion' => 'آکاردئونی', 'flat' => 'فهرست تخت', 'hidden' => 'مخفی در موبایل'], 'default' => 'accordion'],
                 ],
@@ -212,6 +237,7 @@ final class SharedHeaderSchema
             'cta_url'            => ['type' => 'link', 'label' => 'لینک دکمه اصلی', 'default' => '/contact', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_icon'           => ['type' => 'icon', 'label' => 'آیکون دکمه اصلی (اختیاری)', 'default' => '', 'group' => 'دسترسی سریع و اکشن‌ها', 'condition' => ['cta_text!' => '']],
             'cta_style'          => ['type' => 'select', 'ui' => 'segmented', 'label' => 'ظاهر دکمه اصلی', 'options' => ['primary' => 'توپر', 'outline' => 'خطی', 'gradient' => 'گرادیانی'], 'default' => 'primary', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_font_size'      => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه فونت دکمه اصلی', 'default' => '', 'min' => 10, 'max' => 28, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
             // ADR-091: the CTA's full visual surface lives in one Style-tab
             // group and is driven only by --tb-hdr-cta-* variables (see
             // HeaderStyleVars::FIELDS), so a header converted from code keeps
@@ -322,6 +348,7 @@ final class SharedHeaderSchema
             'drawer_show_search' => ['type' => 'boolean', 'label' => 'نمایش جستجو در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_show_social' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_show_ctas'   => ['type' => 'boolean', 'label' => 'نمایش دکمه‌های اقدام در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
+            'drawer_tagline'     => ['type' => 'string', 'label' => 'شعار/توضیح زیر برند در منوی موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_action_text' => ['type' => 'string', 'label' => 'متن دکمه اختصاصی موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_action_url'  => ['type' => 'link', 'label' => 'آدرس دکمه اختصاصی موبایل', 'default' => '#', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_action_icon' => ['type' => 'icon', 'label' => 'آیکون دکمه اختصاصی موبایل', 'default' => '', 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
@@ -858,18 +885,21 @@ final class SharedHeaderSchema
                 'bg_color' => '#FFFDF8',
                 'text_color' => '#10213F',
                 'topbar_enable' => true,
-                'topbar_bg' => '#10213F',
-                'topbar_color' => '#FFFDF8',
+                'topbar_bg' => '',
+                'topbar_color' => '#ffffff',
                 'topbar_badge' => 'پیشنهاد ویژه',
-                'topbar_text' => 'پیشنهاد ویژه: دو ماه استفاده رایگان با خرید اشتراک سالانه',
+                'topbar_text' => 'دو ماه استفاده رایگان با خرید اشتراک سالانه',
                 'topbar_end_text' => 'مشاهده شرایط ←',
                 'topbar_end_url' => '/pricing',
-                'topbar_links' => [
-                    ['label' => 'مشاهده شرایط', 'url' => '/pricing', 'icon' => ''],
-                ],
+                'topbar_links' => [],
+                'topbar_gradient_start' => '#0c1931',
+                'topbar_gradient_end' => '#166a74',
                 'logo_text' => 'صنوبر نت',
                 'logo_tagline' => 'نرم‌افزار مدیریت کسب‌وکار',
                 'logo_tagline_color' => '#166a74',
+                'logo_height' => 52,
+                'logo_height_tablet' => 48,
+                'logo_height_mobile' => 45,
                 'menu_source' => 'custom_links',
                 'menu_align' => 'center',
                 'nav_links' => self::sanobarNavLinks(),
@@ -1196,52 +1226,64 @@ final class SharedHeaderSchema
                         'icon' => 'box',
                         'description' => 'ابزارهای یکپارچه برای مدیریت روزانه',
                         'items' => [
-                            ['label' => 'مدیریت مشتریان', 'url' => '/products/crm', 'icon' => 'users', 'description' => 'پیگیری سرنخ، فرصت و قرارداد', 'badge' => 'محبوب'],
-                            ['label' => 'حسابداری و مالی', 'url' => '/products/accounting', 'icon' => 'calculator', 'description' => 'دفاتر، اسناد و صورت‌های مالی', 'badge' => ''],
-                            ['label' => 'فروش و فاکتور', 'url' => '/products/sales', 'icon' => 'receipt', 'description' => 'پیش‌فاکتور، فاکتور و وصول', 'badge' => ''],
-                            ['label' => 'انبار و موجودی', 'url' => '/products/inventory', 'icon' => 'archive-box', 'description' => 'کاردکس، شمارش و انتقال', 'badge' => ''],
+                            ['label' => 'مدیریت مشتریان', 'url' => '/products/crm', 'icon' => 'users', 'description' => 'سرنخ، فروش، پیگیری و پشتیبانی', 'badge' => ''],
+                            ['label' => 'حسابداری و فاکتور', 'url' => '/products/accounting', 'icon' => 'invoice', 'description' => 'فاکتور رسمی، مالیات و گزارش مالی', 'badge' => 'جدید'],
+                            ['label' => 'انبار و موجودی', 'url' => '/products/inventory', 'icon' => 'box', 'description' => 'کنترل کالا، بارکد و چند انباره', 'badge' => ''],
+                            ['label' => 'منابع انسانی', 'url' => '/products/hr', 'icon' => 'calendar', 'description' => 'حضور، مرخصی، شیفت و حقوق', 'badge' => ''],
+                            ['label' => 'اتوماسیون فرایند', 'url' => '/products/automation', 'icon' => 'bolt', 'description' => 'گردش کار و تأیید خودکار درخواست‌ها', 'badge' => ''],
                         ],
                     ],
                     [
-                        'title' => 'راهکارهای صنعتی',
-                        'icon' => 'building-office',
-                        'description' => 'بسته‌های آماده بر اساس نوع کسب‌وکار',
+                        'title' => 'راهکارها',
+                        'icon' => 'chart',
+                        'description' => 'متناسب با مدل و اندازه کسب‌وکار',
                         'items' => [
-                            ['label' => 'تولیدی و صنعتی', 'url' => '/solutions/manufacturing', 'icon' => 'cog', 'description' => 'BOM، سفارش کار و بهای تمام‌شده', 'badge' => ''],
-                            ['label' => 'خرده‌فروشی', 'url' => '/solutions/retail', 'icon' => 'shopping-bag', 'description' => 'صندوق فروش و باشگاه مشتریان', 'badge' => ''],
-                            ['label' => 'پخش و توزیع', 'url' => '/solutions/distribution', 'icon' => 'truck', 'description' => 'ویزیتور، مسیر فروش و تسویه', 'badge' => 'جدید'],
-                            ['label' => 'شرکت‌های خدماتی', 'url' => '/solutions/services', 'icon' => 'briefcase', 'description' => 'قرارداد، پروژه و صورت‌وضعیت', 'badge' => ''],
+                            ['label' => 'فروشگاه و خرده‌فروشی', 'url' => '/solutions/retail', 'icon' => 'shop', 'description' => 'صندوق، مشتریان و فروش آنلاین', 'badge' => ''],
+                            ['label' => 'شرکت‌های خدماتی', 'url' => '/solutions/services', 'icon' => 'service', 'description' => 'قرارداد، پروژه و خدمات دوره‌ای', 'badge' => ''],
+                            ['label' => 'تولیدی و صنعتی', 'url' => '/solutions/manufacturing', 'icon' => 'factory', 'description' => 'مواد اولیه، تولید و بهای تمام‌شده', 'badge' => ''],
+                            ['label' => 'مطب و کلینیک', 'url' => '/solutions/clinic', 'icon' => 'clinic', 'description' => 'نوبت، پرونده و پیامک یادآوری', 'badge' => ''],
+                            ['label' => 'استارتاپ و آژانس', 'url' => '/solutions/startups', 'icon' => 'chart', 'description' => 'پروژه، تایم‌شیت و صورتحساب', 'badge' => ''],
                         ],
                     ],
                     [
-                        'title' => 'عملیات و منابع انسانی',
-                        'icon' => 'identification',
-                        'description' => 'از حضور و غیاب تا گزارش مدیریتی',
-                        'items' => [
-                            ['label' => 'حضور و غیاب', 'url' => '/products/attendance', 'icon' => 'clock', 'description' => 'شیفت، مرخصی و ماموریت', 'badge' => ''],
-                            ['label' => 'حقوق و دستمزد', 'url' => '/products/payroll', 'icon' => 'banknotes', 'description' => 'فیش حقوقی و لیست بیمه', 'badge' => ''],
-                            ['label' => 'مدیریت وظایف', 'url' => '/products/tasks', 'icon' => 'clipboard-check', 'description' => 'کارتابل، وظیفه و یادآور', 'badge' => ''],
-                            ['label' => 'گزارش‌های مدیریتی', 'url' => '/products/reports', 'icon' => 'chart-bar', 'description' => 'داشبورد زنده و خروجی اکسل', 'badge' => ''],
+                        'title' => 'قیمت‌گذاری',
+                        'icon' => 'star',
+                        'description' => 'شفاف، منعطف و بدون هزینه پنهان',
+                        'items' => [],
+                        'cards' => [
+                            ['title' => 'پلن پایه', 'price' => 'رایگان', 'description' => '۳ کاربر و امکانات اصلی فروش', 'url' => '/pricing#starter', 'badge' => 'رایگان'],
+                            ['title' => 'پلن حرفه‌ای', 'price' => 'محبوب‌ترین', 'description' => '۱۵ کاربر و همه ماژول‌های اصلی', 'url' => '/pricing#professional', 'badge' => 'محبوب‌ترین', 'featured' => true],
+                            ['title' => 'پلن سازمانی', 'price' => 'اختصاصی', 'description' => 'کاربر نامحدود، SLA و استقرار ویژه', 'url' => '/pricing#enterprise', 'badge' => 'اختصاصی'],
                         ],
+                        'footer_text' => 'مقایسه کامل پلن‌ها',
+                        'footer_url' => '/pricing',
                     ],
                     [
-                        'title' => 'منابع و پشتیبانی',
-                        'icon' => 'lifebuoy',
-                        'description' => 'آموزش، مستندات و تیم پشتیبانی',
+                        'title' => 'منابع',
+                        'icon' => 'book',
+                        'description' => 'آموزش، پشتیبانی و توسعه نرم‌افزار',
                         'items' => [
-                            ['label' => 'راهنمای شروع', 'url' => '/docs', 'icon' => 'book-open', 'description' => 'راه‌اندازی در کمتر از یک روز', 'badge' => ''],
-                            ['label' => 'آموزش ویدیویی', 'url' => '/academy', 'icon' => 'play-circle', 'description' => 'دوره‌های کوتاه کاربردی', 'badge' => ''],
-                            ['label' => 'مجله صنوبر', 'url' => '/blog', 'icon' => 'newspaper', 'description' => 'تجربه‌های مدیریت کسب‌وکار', 'badge' => ''],
-                            ['label' => 'پشتیبانی', 'url' => '/support', 'icon' => 'chat-bubble-left-right', 'description' => 'پاسخ‌گویی در ساعات کاری', 'badge' => ''],
+                            ['label' => 'مرکز راهنما', 'url' => '/help', 'icon' => 'book', 'description' => 'آموزش قدم‌به‌قدم امکانات', 'badge' => ''],
+                            ['label' => 'مجله کسب‌وکار', 'url' => '/blog', 'icon' => 'article', 'description' => 'فروش، مدیریت، مالیات و رشد', 'badge' => ''],
+                            ['label' => 'وبینارها', 'url' => '/webinars', 'icon' => 'video', 'description' => 'جلسات آموزشی با متخصصان', 'badge' => ''],
+                            ['label' => 'API توسعه‌دهندگان', 'url' => '/developers', 'icon' => 'code', 'description' => 'مستندات، وب‌هوک و یکپارچه‌سازی', 'badge' => ''],
+                            ['label' => 'داستان مشتریان', 'url' => '/customers', 'icon' => 'star', 'description' => 'تجربه کسب‌وکارهای ایرانی', 'badge' => ''],
                         ],
                     ],
                 ],
+                'mega_footer_items' => [
+                    ['label' => 'پشتیبانی فارسی', 'url' => '/support', 'icon' => 'headset'],
+                    ['label' => 'میزبانی داخل ایران', 'url' => '/hosting', 'icon' => 'server'],
+                    ['label' => 'پشتیبان‌گیری روزانه', 'url' => '/security', 'icon' => 'shield'],
+                ],
+                'mega_footer_cta_text' => 'درخواست دموی اختصاصی',
+                'mega_footer_cta_url' => '/demo',
             ],
-            ['label' => 'امکانات', 'url' => '/features', 'icon' => 'sparkles', 'has_mega' => false, 'mega_columns' => []],
-            ['label' => 'مشتریان', 'url' => '/customers', 'icon' => 'user-group', 'has_mega' => false, 'mega_columns' => []],
-            ['label' => 'قیمت‌گذاری', 'url' => '/pricing', 'icon' => 'tag', 'has_mega' => false, 'mega_columns' => []],
-            ['label' => 'مجله', 'url' => '/blog', 'icon' => 'book-open', 'has_mega' => false, 'mega_columns' => []],
-            ['label' => 'تماس با ما', 'url' => '/contact', 'icon' => 'phone', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'امکانات', 'url' => '/features', 'icon' => '', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'مشتریان', 'url' => '/customers', 'icon' => '', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'قیمت‌گذاری', 'url' => '/pricing', 'icon' => '', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'مجله', 'url' => '/blog', 'icon' => '', 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'تماس با ما', 'url' => '/contact', 'icon' => '', 'has_mega' => false, 'mega_columns' => []],
         ];
     }
 
@@ -1378,12 +1420,11 @@ final class SharedHeaderSchema
                 }
             }
 
-            // Preserve _preset_slug and header_skin if present
-            if (isset($props['_preset_slug'])) {
-                $normalizedProps['_preset_slug'] = $props['_preset_slug'];
-            }
-            if (isset($props['header_skin'])) {
-                $normalizedProps['header_skin'] = $props['header_skin'];
+            // Preserve identity/skin metadata used by preset flows and live rendering.
+            foreach (['_preset_slug', 'header_skin', 'asset_version'] as $metaKey) {
+                if (isset($props[$metaKey]) && $props[$metaKey] !== '') {
+                    $normalizedProps[$metaKey] = $props[$metaKey];
+                }
             }
 
             // Ensure header_skin is set
@@ -1424,6 +1465,31 @@ final class SharedHeaderSchema
                 'url'   => (string) ($link['url'] ?? '#'),
                 'icon'  => (string) ($link['icon'] ?? ''),
             ];
+            foreach (['has_mega', 'mega_show_desktop'] as $boolKey) {
+                if (array_key_exists($boolKey, $link)) {
+                    $item[$boolKey] = (bool) $link[$boolKey];
+                }
+            }
+            foreach ([
+                'mega_title',
+                'mega_subtitle',
+                'mega_footer_text',
+                'mega_footer_demo_label',
+                'mega_footer_demo_url',
+                'mega_footer_cta_label',
+                'mega_footer_cta_text',
+                'mega_footer_cta_url',
+                'mega_banner_image',
+                'mega_banner_url',
+                'mega_banner_text',
+                'mega_feature_subtitle',
+                'mega_banner_cta',
+                'mega_mobile_behavior',
+            ] as $stringKey) {
+                if (isset($link[$stringKey]) && is_scalar($link[$stringKey])) {
+                    $item[$stringKey] = (string) $link[$stringKey];
+                }
+            }
             // Preserve mega menu structure if present
             if (isset($link['mega_columns']) && is_array($link['mega_columns'])) {
                 $item['mega_columns'] = self::normalizeMegaColumns($link['mega_columns']);
@@ -1437,6 +1503,7 @@ final class SharedHeaderSchema
                             $footerItems[] = [
                                 'label' => $fLabel,
                                 'icon'  => (string) ($fItem['icon'] ?? '✦'),
+                                'url'   => (string) ($fItem['url'] ?? ''),
                             ];
                         }
                     } elseif (is_scalar($fItem) && trim((string) $fItem) !== '') {
@@ -1445,34 +1512,8 @@ final class SharedHeaderSchema
                 }
                 $item['mega_footer_items'] = $footerItems;
             }
-            foreach (['mega_footer_text', 'mega_footer_demo_label', 'mega_footer_demo_url', 'mega_footer_cta_label', 'mega_footer_cta_url'] as $footerKey) {
-                if (isset($link[$footerKey])) {
-                    $item[$footerKey] = (string) $link[$footerKey];
-                }
-            }
-            if (isset($link['mega_banner_image'])) {
-                $item['mega_banner_image'] = (string) $link['mega_banner_image'];
-            }
-            if (isset($link['mega_banner_url'])) {
-                $item['mega_banner_url'] = (string) $link['mega_banner_url'];
-            }
-            if (isset($link['mega_banner_text'])) {
-                $item['mega_banner_text'] = (string) $link['mega_banner_text'];
-            }
-            if (isset($link['mega_feature_subtitle'])) {
-                $item['mega_feature_subtitle'] = (string) $link['mega_feature_subtitle'];
-            }
-            if (isset($link['mega_banner_cta'])) {
-                $item['mega_banner_cta'] = (string) $link['mega_banner_cta'];
-            }
             if (isset($link['mega_promo_cards']) && is_array($link['mega_promo_cards'])) {
                 $item['mega_promo_cards'] = $link['mega_promo_cards'];
-            }
-            if (isset($link['mega_show_desktop'])) {
-                $item['mega_show_desktop'] = (bool) $link['mega_show_desktop'];
-            }
-            if (isset($link['mega_mobile_behavior'])) {
-                $item['mega_mobile_behavior'] = (string) $link['mega_mobile_behavior'];
             }
             $normalized[] = $item;
         }
@@ -1495,12 +1536,35 @@ final class SharedHeaderSchema
             $col = [
                 'title'    => (string) ($column['title'] ?? ''),
                 'subtitle' => is_scalar($column['subtitle'] ?? null) ? mb_substr(trim((string) $column['subtitle']), 0, 120) : '',
+                'description' => is_scalar($column['description'] ?? null) ? mb_substr(trim((string) $column['description']), 0, 220) : '',
                 'icon'     => (string) ($column['icon'] ?? ''),
+                'icon_svg' => (string) ($column['icon_svg'] ?? ''),
                 'image'    => (string) ($column['image'] ?? ''),
                 'show_all_label' => (string) ($column['show_all_label'] ?? ''),
                 'show_all_url'   => (string) ($column['show_all_url'] ?? ''),
+                'footer_text'    => (string) ($column['footer_text'] ?? ''),
+                'footer_url'     => (string) ($column['footer_url'] ?? ''),
                 'items'    => [],
             ];
+            foreach (['cards', 'plans'] as $cardsKey) {
+                if (isset($column[$cardsKey]) && is_array($column[$cardsKey])) {
+                    $cards = [];
+                    foreach ($column[$cardsKey] as $card) {
+                        if (! is_array($card)) {
+                            continue;
+                        }
+                        $cards[] = [
+                            'title' => (string) ($card['title'] ?? ''),
+                            'description' => is_scalar($card['description'] ?? null) ? mb_substr(trim((string) $card['description']), 0, 220) : '',
+                            'price' => (string) ($card['price'] ?? ($card['badge'] ?? '')),
+                            'url' => (string) ($card['url'] ?? '#'),
+                            'badge' => (string) ($card['badge'] ?? ''),
+                            'featured' => (bool) ($card['featured'] ?? false),
+                        ];
+                    }
+                    $col[$cardsKey] = $cards;
+                }
+            }
             if (isset($column['items']) && is_array($column['items'])) {
                 foreach ($column['items'] as $item) {
                     if (!is_array($item)) {

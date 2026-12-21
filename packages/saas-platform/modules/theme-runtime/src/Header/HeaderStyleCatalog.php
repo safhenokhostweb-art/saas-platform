@@ -133,19 +133,17 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'deprecated' => false,
                 'extra_prefixes' => ['curved_'],
             ],
-            // Sanobar Net is a complete, free header skin (not a style pack):
-            // it has its own renderer/markup and its own visual defaults, and
-            // it must stay selectable for every site without a grant.
-            // Grant stays `null` on purpose: the free skin must never become
-            // a back door around the glass/curved/modern grants of the base
-            // header, and those entries keep their own `grant` untouched.
+            // Sanobar Net is a complete header skin (not a style pack):
+            // it has its own renderer/markup and its own visual defaults.
+            // It is gated behind the `header:header-sanobar-net` grant; only
+            // entitled sites can select or render it.
             'header-sanobar-net' => [
                 'key' => 'header-sanobar-net',
                 'asset_slug' => 'header-sanobar-net',
                 'title' => 'هدر صنوبر نت',
                 'kind' => self::KIND_SKIN,
                 'render_skin' => 'sanobar_net',
-                'grant' => null,
+                'grant' => 'header:header-sanobar-net',
                 'preset_slug' => 'header-sanobar-net',
                 'scope' => self::SCOPE_GENERAL,
                 'selectable' => true,
@@ -161,22 +159,79 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'extra_keys' => [
                     'use_mega_shell',
                     'topbar_enable',
+                    'topbar_hide_mobile',
+                    'topbar_align',
+                    'topbar_items_gap',
+                    'topbar_padding_start',
+                    'topbar_padding_end',
+                    'topbar_msgs_offset',
+                    'topbar_social_offset',
+                    'topbar_height',
+                    'topbar_gradient_start',
+                    'topbar_gradient_end',
+                    'topbar_accent_color',
                     'show_search',
                     'show_cart',
+                    'cart_active_effect',
+                    'show_wishlist',
+                    'wishlist_url',
+                    'wishlist_bg_color',
                     'show_account',
                     'show_login_btn',
+                    'show_register_btn',
+                    'show_dark_toggle',
+                    'show_social_topbar',
+                    'show_social_main',
+                    'social_icon_size',
+                    'social_style',
+                    'logo_height',
+                    'logo_height_tablet',
+                    'logo_height_mobile',
+                    'logo_animation',
+                    'logo_animation_duration',
+                    'header_icons_animation',
+                    'transition_duration',
+                    'transition_easing',
                     'search_mode',
                     'search_scope',
                     'sticky',
                     'sticky_offset',
                     'drawer_style',
                     'drawer_side',
+                    'drawer_bg',
+                    'drawer_text',
+                    'drawer_width',
+                    'drawer_show_logo',
+                    'drawer_show_search',
+                    'drawer_show_social',
+                    'drawer_show_ctas',
                     'burger_breakpoint',
+                    'burger_color',
+                    'burger_size',
+                    'action_icon_bg',
+                    'action_icon_border',
+                    'action_icon_color',
+                    'action_icon_radius',
+                    'phone_color',
+                    'phone_hover_color',
+                    'phone_glow_color',
+                    'phone_glow_enabled',
+                    'phone_transition_duration',
+                    'phone_transition_easing',
                     'pointer',
+                    'menu_gap',
                     'menu_item_radius',
                     'menu_bg_hover',
+                    'menu_typography',
+                    'content_max_width',
+                    'min_height',
+                    'header_radius',
                     'logo_tagline_color',
                     'sanobar_blur',
+                    'sanobar_brand_font',
+                    'sanobar_body_font',
+                    'sanobar_transition_duration',
+                    'sanobar_transition_easing',
                 ],
             ],
             // Storefront V1 is a complete, free Persian e-commerce header skin:
@@ -388,9 +443,9 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
     /**
      * How a style application should treat the style's own defaults:
      * `overwrite` adopts the complete look, `fill` only fills gaps.
-     * Style packs overwrite their slice; skins fill — except a complete
-     * free skin such as Sanobar Net, which opts into `overwrite` via its
-     * catalog entry. Gated skins keep the historical `fill` semantics.
+     * Style packs overwrite their slice; skins default to `fill` unless a
+     * catalog entry explicitly opts into `overwrite`. Gated skins keep the
+     * historical `fill` semantics.
      */
     public static function applyMode(string $key): string
     {
@@ -437,8 +492,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
      *
      * Only `KIND_SKIN` entries carry a renderer-level grant; style packs and
      * templates are governed by their own preset grants. An entry with a
-     * null/empty grant is a free skin and is never listed here, which is why
-     * `header-sanobar-net` is selectable on every site.
+     * null/empty grant is a free skin and is never listed here.
      *
      * @return array<string, string>
      */

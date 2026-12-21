@@ -2400,6 +2400,7 @@ class CanvasAssetAdminController extends Controller
             'editor_mode' => false,
             'preview_mode' => true,
             'canvas_preview' => true,
+            'site_entitlements' => \SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements::platformDesigner(),
         ]);
 
         return $renderer->renderBlocks($blocks);

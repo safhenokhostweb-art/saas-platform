@@ -5074,19 +5074,44 @@ class BlockRenderer
     {
         $siteEntitlements = $this->siteAssetEntitlements();
         $props = HeaderSkinPolicy::sanitizeProps($props, $siteEntitlements);
+        $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
 
-        // Sanobar Net owns its markup and must be resolved after skin policy
-        // has normalized the stored spelling, with the editor flag forwarded
-        // so it emits the canonical Inspector targets.
-        if (SanobarNetHeaderRenderer::supports($props)) {
-            return SanobarNetHeaderRenderer::render(
+        // Sanobar Net owns its markup and must only run when HeaderSkinPolicy
+        // confirms the site holds `header:header-sanobar-net` entitlement.
+        // Emit the shared cart drawer script whenever cart is enabled with
+        // valid host endpoints so the mini-cart drawer opens/closes identically
+        // to the base nav_header.
+        if ($skin === 'header-sanobar-net') {
+            $siteEndpoints = $this->siteEndpoints();
+            $rendered = SanobarNetHeaderRenderer::render(
                 $props,
-                array_merge($this->context ?? [], ['block_id' => $id]),
+                array_merge($this->context ?? [], [
+                    'block_id' => $id,
+                    'media_resolver' => is_callable($this->context['media_resolver'] ?? null)
+                        ? $this->context['media_resolver']
+                        : fn (mixed $value): string => $this->mediaSrc($value),
+                    'dark_toggle_html' => ! empty($props['show_dark_toggle'])
+                        ? $this->renderDarkModeToggle($id, 'desktop')
+                        : '',
+                    'site_endpoints' => $siteEndpoints,
+                ]),
                 $this->isEditorRendering()
             );
-        }
 
-        $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
+            $cartEndpoints = $this->cartEndpoints();
+            $showCart = ! empty($props['show_cart']) && $cartEndpoints !== null;
+            $searchRoutes = is_array($siteEndpoints['search'] ?? null) ? $siteEndpoints['search'] : [];
+            $searchAll = is_array($searchRoutes['all'] ?? null) ? $searchRoutes['all'] : [];
+            $hasSearchRoute = ! empty($props['show_search']) && trim((string) ($searchAll['action'] ?? '')) !== '';
+            if ($showCart || $hasSearchRoute) {
+                $rendered .= $this->siteFormsAssets();
+            }
+            if ($showCart) {
+                $rendered .= $this->cartAssets();
+            }
+
+            return $rendered;
+        }
         $isGlass = $skin === 'glass_nimbus';
         $isModern = $skin === 'modern';
         $isCurved = $skin === 'curved';

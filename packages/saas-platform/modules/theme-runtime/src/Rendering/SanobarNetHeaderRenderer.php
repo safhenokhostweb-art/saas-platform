@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace SaaSPlatform\ThemeRuntime\Rendering;
 
+use SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider;
 use SaaSPlatform\ThemeRuntime\Support\IconLibrary;
 use SaaSPlatform\ThemeRuntime\Support\SocialNetworks;
 
@@ -12,6 +13,8 @@ final class SanobarNetHeaderRenderer
     public const SLUG = 'header-sanobar-net';
 
     private static bool $spriteEmitted = false;
+
+    private static bool $styleEmitted = false;
 
     /** Editor rendering gets the canonical Inspector target contract. */
     private static bool $editor = false;
@@ -35,6 +38,7 @@ final class SanobarNetHeaderRenderer
     public static function resetDocumentState(): void
     {
         self::$spriteEmitted = false;
+        self::$styleEmitted = false;
         self::$formSeq = 0;
     }
 
@@ -69,7 +73,11 @@ final class SanobarNetHeaderRenderer
             $style .= $name . ':' . self::attr((string) $value) . ';';
         }
 
-        $html  = '<div class="sn-root" data-tb-preset="' . self::attr(self::SLUG) . '"'
+        $iconsAnim = preg_replace('/[^a-zA-Z0-9_-]+/', '', trim((string) ($props['header_icons_animation'] ?? 'none'))) ?: 'none';
+        $iconsAnimClass = ($iconsAnim !== '' && $iconsAnim !== 'none') ? ' tb-hdr-icons-anim--' . $iconsAnim : '';
+
+        $html  = self::stylesheet();
+        $html .= '<div class="sn-root' . $iconsAnimClass . '" data-tb-preset="' . self::attr(self::SLUG) . '"'
                . ' data-inspector-group="header" style="' . $style . '"'
                . self::inspector('header', 'header_skin', 'sticky') . '>';
         $html .= self::sprite();
@@ -134,6 +142,7 @@ final class SanobarNetHeaderRenderer
         $map = [
             'topbar_bg'          => '--sn-topbar-bg',
             'topbar_color'       => '--sn-topbar-color',
+            'topbar_accent_color' => '--sn-topbar-accent',
             'bg_color'           => '--sn-header-bg',
             'text_color'         => '--sn-ink',
             'menu_color'         => '--sn-menu',
@@ -143,6 +152,7 @@ final class SanobarNetHeaderRenderer
             'logo_tagline_color' => '--sn-tagline',
             'cta_color_start'    => '--sn-cta-start',
             'cta_color_end'      => '--sn-cta-end',
+            'cta_glow_color'     => '--sn-cta-glow',
             // The CTA's own surface (independent from every other element).
             'cta_bg_color'       => '--sn-cta-bg',
             'cta_text_color'     => '--sn-cta-text',
@@ -157,6 +167,7 @@ final class SanobarNetHeaderRenderer
             'action_icon_bg'     => '--sn-action-bg',
             'action_icon_border' => '--sn-action-border',
             'action_icon_color'  => '--sn-action-color',
+            'wishlist_bg_color'  => '--sn-wishlist-bg',
             'burger_color'       => '--sn-burger-color',
             'drawer_bg'          => '--sn-drawer-bg',
             'drawer_text'        => '--sn-drawer-text',
@@ -168,9 +179,60 @@ final class SanobarNetHeaderRenderer
             }
         }
 
+        // Compose topbar gradient when gradient stops are authored and no flat
+        // topbar_bg override forces a solid color (or when gradient is explicit).
+        $tgStart = trim((string) ($props['topbar_gradient_start'] ?? ''));
+        $tgEnd = trim((string) ($props['topbar_gradient_end'] ?? ''));
+        if (($tgStart !== '' || $tgEnd !== '') && empty($props['topbar_bg'])) {
+            $start = $tgStart !== '' ? $tgStart : '#0c1931';
+            $end = $tgEnd !== '' ? $tgEnd : '#166a74';
+            $out['--sn-topbar-bg'] = "linear-gradient(100deg, {$start}, {$end})";
+        }
+
+        if (isset($props['logo_height']) && is_numeric($props['logo_height'])) {
+            $h = max(20, min(120, (int) $props['logo_height']));
+            $out['--sn-logo-h'] = $h . 'px';
+        }
+        if (isset($props['logo_height_tablet']) && is_numeric($props['logo_height_tablet'])) {
+            $ht = max(16, min(110, (int) $props['logo_height_tablet']));
+            $out['--sn-logo-h-tablet'] = $ht . 'px';
+        }
+        if (isset($props['logo_height_mobile']) && is_numeric($props['logo_height_mobile'])) {
+            $hm = max(16, min(96, (int) $props['logo_height_mobile']));
+            $out['--sn-logo-h-mobile'] = $hm . 'px';
+        }
+        $logoAnimDurRaw = trim((string) ($props['logo_animation_duration'] ?? '5'));
+        $logoAnimDur = is_numeric($logoAnimDurRaw) ? max(1, min(20, (float) $logoAnimDurRaw)) . 's' : ($logoAnimDurRaw !== '' ? $logoAnimDurRaw : '5s');
+        $out['--tb-hdr-logo-anim-dur'] = $logoAnimDur;
         $blur = $props['sanobar_blur'] ?? $props['backdrop_blur'] ?? null;
         if (is_numeric($blur)) {
             $out['--sn-blur'] = ((int) $blur) . 'px';
+        }
+        if (isset($props['content_max_width']) && is_numeric($props['content_max_width']) && (int) $props['content_max_width'] > 0) {
+            $out['--sn-container'] = ((int) $props['content_max_width']) . 'px';
+        }
+        if (isset($props['min_height']) && is_numeric($props['min_height']) && (int) $props['min_height'] > 0) {
+            $out['--sn-header-min-h'] = ((int) $props['min_height']) . 'px';
+        }
+        if (isset($props['header_radius']) && is_numeric($props['header_radius'])) {
+            $out['--sn-header-radius'] = ((int) $props['header_radius']) . 'px';
+        }
+        if (isset($props['topbar_height']) && is_numeric($props['topbar_height']) && (int) $props['topbar_height'] > 0) {
+            $out['--sn-topbar-height'] = ((int) $props['topbar_height']) . 'px';
+        }
+        if (isset($props['menu_gap']) && is_numeric($props['menu_gap'])) {
+            $out['--sn-menu-gap'] = ((int) $props['menu_gap']) . 'px';
+        }
+        foreach ([
+            'topbar_items_gap' => '--sn-topbar-gap',
+            'topbar_padding_start' => '--sn-topbar-pad-start',
+            'topbar_padding_end' => '--sn-topbar-pad-end',
+            'topbar_msgs_offset' => '--sn-topbar-msgs-offset',
+            'topbar_social_offset' => '--sn-topbar-social-offset',
+        ] as $prop => $token) {
+            if (isset($props[$prop]) && is_numeric($props[$prop])) {
+                $out[$token] = ((int) $props[$prop]) . 'px';
+            }
         }
         if (isset($props['menu_item_radius']) && is_numeric($props['menu_item_radius'])) {
             $out['--sn-menu-radius'] = ((int) $props['menu_item_radius']) . 'px';
@@ -310,11 +372,15 @@ final class SanobarNetHeaderRenderer
         $cta   = trim((string) ($props['topbar_end_text'] ?? ''));
         $url   = trim((string) ($props['topbar_end_url'] ?? ($props['topbar_url'] ?? '/pricing')));
         $hideMobile = self::flag($props, 'topbar_hide_mobile', false) ? ' sn-topbar--hide-mobile' : '';
+        $topbarAlign = (string) ($props['topbar_align'] ?? 'center');
+        if (!in_array($topbarAlign, ['center', 'start', 'end', 'between'], true)) {
+            $topbarAlign = 'center';
+        }
 
         $h  = '<div class="sn-topbar' . $hideMobile . '"'
             . self::inspectorField('topbar_text')
             . self::inspector('topbar', 'topbar_bg', 'topbar_hide_mobile')
-            . '><div class="sn-topbar__inner">';
+            . '><div class="sn-topbar__inner sn-topbar__inner--align-' . $topbarAlign . '">';
         if ($badge !== '') {
             $h .= '<span class="sn-topbar__badge"' . self::inspectorField('topbar_badge') . '>'
                 . self::text($badge) . '</span>';
@@ -478,22 +544,63 @@ final class SanobarNetHeaderRenderer
         return $h;
     }
 
+    private static function mediaSrc(mixed $value): string
+    {
+        if (isset(self::$context['media_resolver']) && is_callable(self::$context['media_resolver'])) {
+            $resolved = (string) (self::$context['media_resolver'])($value);
+            if ($resolved !== '') {
+                return $resolved;
+            }
+        }
+        if (is_string($value)) {
+            $trimmed = trim($value);
+
+            return preg_match('/^\s*(javascript|data|vbscript):/i', $trimmed) === 1 ? '' : $trimmed;
+        }
+        if (is_array($value)) {
+            foreach (['url', 'src', 'path', 'original_url'] as $k) {
+                if (! empty($value[$k]) && is_string($value[$k])) {
+                    $trimmed = trim($value[$k]);
+                    if (preg_match('/^\s*(javascript|data|vbscript):/i', $trimmed) !== 1) {
+                        return $trimmed;
+                    }
+                }
+            }
+        }
+
+        return '';
+    }
+
     private static function brand(array $props): string
     {
-        $name    = (string) ($props['logo_text'] ?? ($props['brand_name'] ?? ''));
-        $tagline = (string) ($props['logo_tagline'] ?? '');
-        $logo    = trim((string) ($props['logo_image'] ?? ($props['logo_url_image'] ?? '')));
-        $href    = self::url((string) ($props['logo_url'] ?? '/'));
+        $name        = (string) ($props['logo_text'] ?? ($props['brand_name'] ?? ''));
+        $tagline     = (string) ($props['logo_tagline'] ?? '');
+        $desktopLogo = self::mediaSrc($props['logo_image'] ?? ($props['logo_url_image'] ?? ''));
+        $mobileLogo  = self::mediaSrc($props['mobile_logo'] ?? ($props['logo_mobile_image'] ?? ''));
+        $logoAlt     = trim((string) ($props['logo_alt'] ?? '')) ?: $name;
+        $href        = self::url((string) ($props['logo_url'] ?? '/'));
+
+        $logoAnim = preg_replace('/[^a-zA-Z0-9_-]+/', '', trim((string) ($props['logo_animation'] ?? 'none'))) ?: 'none';
+        $logoAnimClass = ($logoAnim !== '' && $logoAnim !== 'none') ? ' tb-logo-anim--' . $logoAnim : '';
 
         $h  = '<a class="sn-brand" href="' . self::attr($href) . '"'
             . self::inspectorField('logo_text')
             . self::inspector('logo', 'logo_height', 'sticky') . '>';
 
-        if ($logo !== '') {
-            $h .= '<span class="sn-brand__mark"><img src="' . self::attr($logo) . '" alt="'
-                . self::attr($name) . '" loading="eager" decoding="async"></span>';
+        $hasMobileSpecific = $mobileLogo !== '';
+        $desktopClass = 'sn-brand__mark' . ($hasMobileSpecific ? ' sn-brand__mark--desktop' : '') . ($desktopLogo !== '' ? ' sn-brand__mark--img' : '') . $logoAnimClass;
+
+        if ($desktopLogo !== '') {
+            $h .= '<span class="' . self::attr($desktopClass) . '"><img src="' . self::attr($desktopLogo) . '" alt="'
+                . self::attr($logoAlt) . '" loading="eager" decoding="async"></span>';
         } else {
-            $h .= '<span class="sn-brand__mark" aria-hidden="true">' . self::brandMark() . '</span>';
+            $h .= '<span class="' . self::attr($desktopClass) . '" aria-hidden="true">' . self::brandMark() . '</span>';
+        }
+
+        if ($hasMobileSpecific) {
+            $mobileClass = 'sn-brand__mark sn-brand__mark--mobile sn-brand__mark--img' . $logoAnimClass;
+            $h .= '<span class="' . self::attr($mobileClass) . '"><img src="' . self::attr($mobileLogo) . '" alt="'
+                . self::attr($logoAlt) . '" loading="eager" decoding="async"></span>';
         }
 
         $h .= '<span class="sn-brand__name"><strong>' . self::text($name) . '</strong>';
@@ -562,7 +669,9 @@ final class SanobarNetHeaderRenderer
                 . '<span>' . self::text($sub) . '</span></span></div>';
         }
 
-        $h .= '<div class="sn-mega__grid" style="--sn-mega-cols:' . count($columns) . '">';
+        $colCount = count($columns);
+        $gridClass = 'sn-mega__grid' . ($colCount === 4 ? ' sn-mega__grid--4' : '');
+        $h .= '<div class="' . $gridClass . '" style="--sn-mega-cols:' . $colCount . '">';
         foreach ($columns as $col) {
             $h .= self::megaColumn($col);
         }
@@ -585,8 +694,30 @@ final class SanobarNetHeaderRenderer
             $h .= '<p class="sn-col__desc">' . self::text($desc) . '</p>';
         }
 
-        $cards = $col['cards'] ?? $col['plans'] ?? [];
-        if (is_array($cards) && $cards !== []) {
+        $rawItems = is_array($col['items'] ?? ($col['links'] ?? null)) ? ($col['items'] ?? $col['links']) : [];
+        $cards = is_array($col['cards'] ?? ($col['plans'] ?? null)) ? ($col['cards'] ?? $col['plans']) : [];
+        $plainItems = [];
+        foreach ($rawItems as $rawItem) {
+            if (!is_array($rawItem)) {
+                continue;
+            }
+            $isPlan = (($rawItem['item_type'] ?? '') === 'plan') || trim((string) ($rawItem['plan_price'] ?? '')) !== '';
+            if ($isPlan) {
+                if (($col['cards'] ?? ($col['plans'] ?? null)) === null) {
+                    $cards[] = [
+                        'title' => $rawItem['label'] ?? ($rawItem['title'] ?? ''),
+                        'price' => $rawItem['plan_price'] ?? ($rawItem['badge'] ?? ''),
+                        'description' => $rawItem['description'] ?? ($rawItem['plan_meta'] ?? ''),
+                        'url' => $rawItem['url'] ?? '#',
+                        'featured' => !empty($rawItem['plan_hot']) || !empty($rawItem['featured']),
+                    ];
+                }
+                continue;
+            }
+            $plainItems[] = $rawItem;
+        }
+
+        if ($cards !== []) {
             $h .= '<div class="sn-prices">';
             foreach ($cards as $card) {
                 $featured = empty($card['featured']) ? '' : ' sn-price--featured';
@@ -600,10 +731,9 @@ final class SanobarNetHeaderRenderer
             $h .= '</div>';
         }
 
-        $items = $col['items'] ?? $col['links'] ?? [];
-        if (is_array($items) && $items !== []) {
+        if ($plainItems !== []) {
             $h .= '<div class="sn-links">';
-            foreach ($items as $item) {
+            foreach ($plainItems as $item) {
                 $badge = trim((string) ($item['badge'] ?? ''));
                 $desc2 = (string) ($item['description'] ?? ($item['desc'] ?? ''));
 
@@ -627,10 +757,11 @@ final class SanobarNetHeaderRenderer
             $h .= '</div>';
         }
 
-        $more = (string) ($col['footer_text'] ?? '');
+        $more = trim((string) ($col['footer_text'] ?? ($col['show_all_label'] ?? '')));
+        $moreUrl = (string) ($col['footer_url'] ?? ($col['show_all_url'] ?? '#'));
         if ($more !== '') {
             $h .= '<a class="sn-col__more" href="'
-                . self::attr(self::url((string) ($col['footer_url'] ?? '#'))) . '"'
+                . self::attr(self::url($moreUrl)) . '"'
                 . self::inspectorField('nav_links')
                 . self::inspector('menu', 'menu_typography', 'burger_breakpoint') . '>'
                 . self::icon('arrow', 'sn-icon') . self::text($more) . '</a>';
@@ -642,7 +773,18 @@ final class SanobarNetHeaderRenderer
     private static function megaFooter(array $link): string
     {
         $trust = $link['mega_footer_items'] ?? $link['trust_items'] ?? [];
-        $cta   = (string) ($link['mega_footer_cta_text'] ?? '');
+        $cta   = trim((string) ($link['mega_footer_cta_text'] ?? ($link['mega_footer_cta_label'] ?? '')));
+        $ctaUrl = (string) ($link['mega_footer_cta_url'] ?? '#');
+
+        // Reference fallback: a mega menu should still render its footer bar when
+        // legacy/sparse props omitted footer fields.
+        if ((! is_array($trust) || $trust === []) && $cta === '') {
+            $defaults = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::sanobarNavLinks();
+            $fallback = is_array($defaults[0] ?? null) ? $defaults[0] : [];
+            $trust = $fallback['mega_footer_items'] ?? [];
+            $cta = trim((string) ($fallback['mega_footer_cta_text'] ?? ($fallback['mega_footer_cta_label'] ?? '')));
+            $ctaUrl = (string) ($fallback['mega_footer_cta_url'] ?? '#');
+        }
 
         if ((! is_array($trust) || $trust === []) && $cta === '') {
             return '';
@@ -659,7 +801,7 @@ final class SanobarNetHeaderRenderer
         }
         if ($cta !== '') {
             $h .= '<a class="sn-btn sn-btn--orange sn-mega__action" href="'
-                . self::attr(self::url((string) ($link['mega_footer_cta_url'] ?? '#'))) . '"'
+                . self::attr(self::url($ctaUrl)) . '"'
                 . self::inspectorField('mega_footer_cta_text')
                 . self::inspector('cta', 'cta_style', 'sticky') . '>'
                 . self::text($cta) . self::icon('arrow', 'sn-icon') . '</a>';
@@ -704,9 +846,13 @@ final class SanobarNetHeaderRenderer
             $scope = isset($routes['all']) ? 'all' : (string) array_key_first($routes);
         }
         $primary = $routes[$scope];
+        $suggest = (string) (is_array(self::$context['site_endpoints'] ?? null) ? (self::$context['site_endpoints']['suggest'] ?? '') : '');
         $attrs = ' method="get" action="' . self::attr($primary['action']) . '"'
             . ' data-tb-search="' . self::attr((string) json_encode($routes, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) . '"'
             . ' data-tb-scope="' . self::attr($scope) . '"';
+        if ($suggest !== '' && \SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer::isValidUrl($suggest)) {
+            $attrs .= ' data-tb-suggest="' . self::attr($suggest) . '"';
+        }
         $hidden = '';
         foreach ($primary['params'] as $k => $v) {
             $hidden .= '<input type="hidden" name="' . self::attr($k) . '" value="' . self::attr($v) . '">';
@@ -778,6 +924,12 @@ final class SanobarNetHeaderRenderer
                 }
                 $urls[$key] = $url;
             }
+            if ($valid) {
+                $update = is_string($cart['update'] ?? null) ? trim($cart['update']) : '';
+                if ($update !== '' && preg_match('/^\s*(javascript|data|vbscript):/i', $update) !== 1) {
+                    $urls['update'] = $update;
+                }
+            }
         }
         $icon = self::icon('cart', 'sn-icon');
         if (! $valid) {
@@ -786,10 +938,13 @@ final class SanobarNetHeaderRenderer
                 . self::inspector('cart', 'action_icon_bg', 'sticky') . '>' . $icon . '</button>';
         }
         $count = max(0, (int) ($cart['count'] ?? 0));
-        $badge = '<span class="sn-cart-badge" data-tb-cart-count' . ($count > 0 ? '' : ' hidden') . '>' . $count . '</span>';
+        $activeClass = $count > 0 ? ' is-cart-active' : '';
+        $effect = trim((string) ($props['cart_active_effect'] ?? 'shake'));
+        $badge = '<span class="sn-cart-badge tb-cart-badge" data-tb-cart-count' . ($count > 0 ? '' : ' hidden') . '>' . $count . '</span>';
 
-        return '<button class="sn-iconbtn sn-cart-trigger tb-cart-trigger" type="button" aria-expanded="false" aria-haspopup="dialog" aria-label="سبد خرید"'
+        return '<button class="sn-iconbtn sn-cart-trigger tb-cart-trigger' . $activeClass . '" type="button" aria-expanded="false" aria-haspopup="dialog" aria-label="سبد خرید"'
             . ' data-tb-cart-open'
+            . ' data-tb-cart-effect="' . self::attr($effect) . '"'
             . ' data-tb-cart="' . self::attr((string) json_encode($urls, JSON_UNESCAPED_SLASHES)) . '"'
             . self::inspectorField('show_cart')
             . self::inspector('cart', 'action_icon_bg', 'sticky') . '>'
@@ -822,12 +977,37 @@ final class SanobarNetHeaderRenderer
         if (! empty($props['show_cart'])) {
             $h .= self::cartHtml($props);
         }
+        if (! empty($props['show_wishlist'])) {
+            $rawWishUrl = trim((string) ($props['wishlist_url'] ?? ''));
+            if ($rawWishUrl === '' || $rawWishUrl === '/wishlist') {
+                $rawWishUrl = '/shop/wishlist';
+            }
+            $wishUrl = self::url($rawWishUrl);
+            $wishCount = (int) (self::$context['site_endpoints']['wishlist']['count'] ?? 0);
+            $h .= '<a class="sn-iconbtn tb-nav-header-wishlist" href="' . self::attr($wishUrl) . '" aria-label="علاقه‌مندی‌ها"'
+                . self::inspectorField('show_wishlist')
+                . self::inspector('wishlist', 'wishlist_bg_color', 'sticky') . '>'
+                . self::icon('heart', 'sn-icon')
+                . ($wishCount > 0 ? '<span class="sn-badge" data-tb-wishlist-count>' . $wishCount . '</span>' : '')
+                . '</a>';
+        }
         if (! empty($props['show_account'])) {
             $accountUrl = self::url((string) (self::$context['account_url'] ?? '/account'));
             $h .= '<a class="sn-iconbtn" href="' . self::attr($accountUrl) . '" aria-label="حساب کاربری"'
                 . self::inspectorField('show_account')
                 . self::inspector('account', 'action_icon_bg', 'sticky') . '>'
                 . self::icon('users', 'sn-icon') . '</a>';
+        }
+        if (! empty($props['show_dark_toggle'])) {
+            $darkHtml = self::$context['dark_toggle_html'] ?? '';
+            if (is_string($darkHtml) && $darkHtml !== '') {
+                $h .= str_replace('class="tb-theme-toggle tb-nav-header-icon-link"', 'class="sn-iconbtn tb-theme-toggle tb-nav-header-icon-link"', $darkHtml);
+            } else {
+                $h .= '<button type="button" class="sn-iconbtn tb-theme-toggle" aria-label="تغییر به حالت شب"'
+                    . self::inspectorField('show_dark_toggle')
+                    . self::inspector('dark_toggle', 'action_icon_bg', 'sticky') . '>'
+                    . self::icon('moon', 'sn-icon') . '</button>';
+            }
         }
 
         $cta2 = trim((string) ($props['cta2_text'] ?? ''));
@@ -850,7 +1030,8 @@ final class SanobarNetHeaderRenderer
         }
         if ($cta !== '') {
             $ctaIcon = trim((string) ($props['cta_icon'] ?? ''));
-            $h .= '<a class="sn-btn sn-btn--primary" href="'
+            $ctaGlow = self::flag($props, 'cta_glow_enabled', false) || trim((string) ($props['cta_glow_color'] ?? '')) !== '';
+            $h .= '<a class="sn-btn sn-btn--primary' . ($ctaGlow ? ' sn-btn--glow' : '') . '" href="'
                 . self::attr(self::url((string) ($props['cta_url'] ?? ($props['ctaUrl'] ?? '#')))) . '"'
                 . self::inspectorField('cta_text')
                 . self::inspector('cta', 'cta_style', 'sticky') . '>'
@@ -875,8 +1056,12 @@ final class SanobarNetHeaderRenderer
             return '';
         }
         $links = self::links($props);
+        $side = strtolower(trim((string) ($props['drawer_side'] ?? 'start')));
+        if (! in_array($side, ['start', 'end', 'left', 'right'], true)) {
+            $side = 'start';
+        }
 
-        $h  = '<aside class="sn-drawer" id="' . self::attr(self::$drawerId) . '" aria-hidden="true" aria-label="منوی موبایل">';
+        $h  = '<aside class="sn-drawer sn-drawer--' . self::attr($side) . '" id="' . self::attr(self::$drawerId) . '" aria-hidden="true" aria-label="منوی موبایل">';
         $h .= '<button class="sn-drawer__backdrop" type="button" aria-label="بستن منو" data-sn-drawer-close'
             . self::inspectorField('drawer_style')
             . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '></button>';
@@ -885,9 +1070,13 @@ final class SanobarNetHeaderRenderer
             . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>';
         $h .= '<div class="sn-drawer__header">';
         if (self::flag($props, 'drawer_show_logo', true)) {
-            $h .= '<span class="sn-brand"><span class="sn-brand__mark" aria-hidden="true">'
-                . self::brandMark() . '</span><span class="sn-brand__name"><strong>'
-                . self::text((string) ($props['logo_text'] ?? '')) . '</strong></span></span>';
+            $name = (string) ($props['logo_text'] ?? ($props['brand_name'] ?? 'صنوبر نت'));
+            $drawerTagline = trim((string) ($props['drawer_tagline'] ?? ($props['logo_tagline'] ?? 'مدیریت یکپارچه کسب‌وکار')));
+            $h .= '<a class="sn-brand" href="' . self::attr(self::url((string) ($props['logo_url'] ?? '/'))) . '">'
+                . '<span class="sn-brand__mark" aria-hidden="true">' . self::brandMark() . '</span>'
+                . '<span class="sn-brand__name"><strong>' . self::text($name) . '</strong>'
+                . ($drawerTagline !== '' ? '<small>' . self::text($drawerTagline) . '</small>' : '')
+                . '</span></a>';
         }
         $h .= '<button class="sn-drawer__close" type="button" aria-label="بستن منو" data-sn-drawer-close'
             . self::inspectorField('drawer_style')
@@ -926,20 +1115,73 @@ final class SanobarNetHeaderRenderer
             foreach ($columns as $col) {
                 $h .= '<section class="sn-acc__group"><h3>'
                     . self::text((string) ($col['title'] ?? '')) . '</h3>';
-                $items = $col['items'] ?? $col['links'] ?? [];
-                if (is_array($items)) {
-                    foreach ($items as $item) {
+
+                $rawItems = is_array($col['items'] ?? ($col['links'] ?? null)) ? ($col['items'] ?? $col['links']) : [];
+                $cards = is_array($col['cards'] ?? ($col['plans'] ?? null)) ? ($col['cards'] ?? $col['plans']) : [];
+                $plainItems = [];
+                foreach ($rawItems as $rawItem) {
+                    if (! is_array($rawItem)) {
+                        continue;
+                    }
+                    $isPlan = (($rawItem['item_type'] ?? '') === 'plan') || trim((string) ($rawItem['plan_price'] ?? '')) !== '';
+                    if ($isPlan) {
+                        if (($col['cards'] ?? ($col['plans'] ?? null)) === null) {
+                            $cards[] = [
+                                'title' => $rawItem['label'] ?? ($rawItem['title'] ?? ''),
+                                'price' => $rawItem['plan_price'] ?? ($rawItem['badge'] ?? ''),
+                                'description' => $rawItem['description'] ?? ($rawItem['plan_meta'] ?? ''),
+                                'url' => $rawItem['url'] ?? '#',
+                                'featured' => ! empty($rawItem['plan_hot']) || ! empty($rawItem['featured']),
+                            ];
+                        }
+                        continue;
+                    }
+                    $plainItems[] = $rawItem;
+                }
+
+                if ($cards !== []) {
+                    $h .= '<div class="sn-acc__prices">';
+                    foreach ($cards as $card) {
+                        $featured = empty($card['featured']) ? '' : ' sn-price--featured';
+                        $h .= '<a class="sn-price' . $featured . '" href="'
+                            . self::attr(self::url((string) ($card['url'] ?? '#'))) . '">'
+                            . '<span class="sn-price__top"><strong>'
+                            . self::text((string) ($card['title'] ?? '')) . '</strong>'
+                            . '<em>' . self::text((string) ($card['price'] ?? ($card['badge'] ?? ''))) . '</em>'
+                            . '</span><small>' . self::text((string) ($card['description'] ?? ($card['desc'] ?? ''))) . '</small></a>';
+                    }
+                    $h .= '</div>';
+                }
+
+                if ($plainItems !== []) {
+                    foreach ($plainItems as $item) {
+                        $badge = trim((string) ($item['badge'] ?? ''));
+                        $desc2 = trim((string) ($item['description'] ?? ($item['desc'] ?? '')));
                         $h .= '<a class="sn-acc__link" href="'
                             . self::attr(self::url((string) ($item['url'] ?? '#'))) . '"'
                             . self::inspectorField('nav_links')
                             . self::inspector('mobile', 'burger_color', 'burger_breakpoint') . '>'
                             . self::icon((string) ($item['icon'] ?? 'box'), 'sn-icon')
-                            . self::text((string) ($item['label'] ?? ($item['title'] ?? ''))) . '</a>';
+                            . '<span class="sn-acc__copy"><strong>'
+                            . self::text((string) ($item['label'] ?? ($item['title'] ?? '')))
+                            . ($badge !== '' ? ' <em class="sn-pill">' . self::text($badge) . '</em>' : '')
+                            . '</strong>'
+                            . ($desc2 !== '' ? '<small>' . self::text($desc2) . '</small>' : '')
+                            . '</span></a>';
                     }
                 }
+
+                $more = trim((string) ($col['footer_text'] ?? ($col['show_all_label'] ?? '')));
+                $moreUrl = (string) ($col['footer_url'] ?? ($col['show_all_url'] ?? '#'));
+                if ($more !== '') {
+                    $h .= '<a class="sn-col__more" href="' . self::attr(self::url($moreUrl)) . '">'
+                        . self::icon('arrow', 'sn-icon') . self::text($more) . '</a>';
+                }
+
                 $h .= '</section>';
             }
 
+            $h .= self::megaFooter($link);
             $h .= '</div></div></div>';
         }
 
@@ -1067,7 +1309,7 @@ final class SanobarNetHeaderRenderer
         'users'    => '<circle cx="9" cy="8" r="3"/><path d="M3 20a6 6 0 0 1 12 0M16 5.5a3 3 0 0 1 0 5.8M21 20a5.5 5.5 0 0 0-5-5.4"/>',
         'invoice'  => '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Z"/><path d="M9 8h6M9 12h6M9 16h3"/>',
         'box'      => '<path d="m3 8 9-5 9 5-9 5-9-5Z"/><path d="M3 8v8l9 5 9-5V8M12 13v8"/>',
-        'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18"/>',
+        'calendar' => '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4M17 3v4M3 10h18M8 14h2M14 14h2M8 17h2"/>',
         'bolt'     => '<path d="m13 2-9 12h7l-1 8 10-13h-7V2Z"/>',
         'shop'     => '<path d="m4 4-2 6h20l-2-6H4Z"/><path d="M3 10v2a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0v-2M5 15v6h14v-6"/>',
         'service'  => '<path d="M14.5 6.5a4 4 0 0 0-5 5L3 18l3 3 6.5-6.5a4 4 0 0 0 5-5l-2.3 2.3-3-3 2.3-2.3Z"/>',
@@ -1089,25 +1331,41 @@ final class SanobarNetHeaderRenderer
 
     private static function icon(string $name, string $class = 'sn-icon'): string
     {
-        // The package catalog is the one icon authority (legacy/fa/heroicon
-        // spellings included). The local sprite is only the fallback for
-        // Sanobar-specific marks the catalog does not carry, so a stored
-        // old key can never silently degrade to a wrong `check` glyph.
+        $key = strtolower(trim($name));
+        $key = preg_replace('/^(fas|far|fab|fa|heroicon(-[a-z]+)?)\s+fa-|^fa-|^i-/', '', $key) ?? $key;
+        $key = self::ICON_ALIASES[$key] ?? $key;
+
+        // Prefer Sanobar's exact reference sprite icons first so every built-in
+        // mega-menu, action and mobile-drawer icon matches the reference HTML
+        // verbatim; fall back to IconLibrary for any custom icon chosen in
+        // the base header inspector.
+        if (isset(self::SPRITE_SYMBOLS[$key])) {
+            return '<svg class="' . self::attr($class) . '" aria-hidden="true" focusable="false">'
+                 . '<use href="#sn-i-' . self::attr($key) . '"></use></svg>';
+        }
+
         $catalog = IconLibrary::svg($name, null, $class);
         if ($catalog !== '') {
             return $catalog;
         }
 
-        $key = strtolower(trim($name));
-        $key = preg_replace('/^(fas|far|fab|fa|heroicon(-[a-z]+)?)\s+fa-|^fa-|^i-/', '', $key) ?? $key;
-        $key = self::ICON_ALIASES[$key] ?? $key;
-
-        if (! isset(self::SPRITE_SYMBOLS[$key])) {
-            $key = 'check';
-        }
-
         return '<svg class="' . self::attr($class) . '" aria-hidden="true" focusable="false">'
-             . '<use href="#sn-i-' . self::attr($key) . '"></use></svg>';
+             . '<use href="#sn-i-check"></use></svg>';
+    }
+
+    private static function stylesheet(): string
+    {
+        if (self::$styleEmitted && ! self::$editor) {
+            return '';
+        }
+        $path = ThemeRuntimeServiceProvider::cssSanobarHeaderPath();
+        $css = is_file($path) ? (string) @file_get_contents($path) : '';
+        if ($css === '') {
+            return '';
+        }
+        self::$styleEmitted = true;
+
+        return '<style data-sn-header-css="1">' . $css . '</style>';
     }
 
     private static function sprite(): string
@@ -1129,11 +1387,22 @@ final class SanobarNetHeaderRenderer
     private static function brandMark(): string
     {
         return '<svg viewBox="0 0 64 64" fill="none" aria-hidden="true">'
-            . '<path d="M49 12C37 9 23 13 16 24c-8 12-3 27 9 33-5-6-6-14-2-21 5-10 16-14 26-10-4-6-4-10 0-14Z" fill="var(--navy-900,#10213F)"/>'
-            . '<path d="M47 18c-10-1-20 3-25 12-5 9-2 19 5 24-3-6-2-13 2-18 5-7 13-9 20-6-2-4-3-8-2-12Z" fill="var(--turquoise-500,#3F9AA2)"/>'
-            . '<circle cx="36" cy="36" r="8" fill="var(--cream,#FFFDF8)" stroke="var(--navy-900,#10213F)" stroke-width="3"/>'
-            . '<circle cx="36" cy="36" r="4" fill="var(--orange-500,#F2761A)"/>'
-            . '<path d="m42 31 9-7-4 11 8 4-12 1-3-9 2 0Z" fill="var(--orange-500,#F2761A)" stroke="var(--navy-900,#10213F)" stroke-width="2"/>'
+            . '<defs>'
+            . '<linearGradient id="snBrandTurquoise" x1="9" y1="8" x2="53" y2="56" gradientUnits="userSpaceOnUse">'
+            . '<stop stop-color="#65B3B2"/><stop offset="1" stop-color="#166A74"/>'
+            . '</linearGradient>'
+            . '<linearGradient id="snBrandOrange" x1="16" y1="16" x2="50" y2="51" gradientUnits="userSpaceOnUse">'
+            . '<stop stop-color="#F79B43"/><stop offset="1" stop-color="#E55F12"/>'
+            . '</linearGradient>'
+            . '</defs>'
+            . '<path d="M49 12C37 9 23 13 16 24c-8 12-3 27 9 33-5-6-6-14-2-21 5-10 16-14 26-10-4-6-4-10 0-14Z" fill="#10213F"/>'
+            . '<path d="M47 18c-10-1-20 3-25 12-5 9-2 19 5 24-3-6-2-13 2-18 5-7 13-9 20-6-2-4-3-8-2-12Z" fill="url(#snBrandTurquoise)"/>'
+            . '<path d="M36 18c8 3 13 10 13 18 0 10-8 18-18 18-9 0-16-6-18-14" stroke="#10213F" stroke-width="4" stroke-linecap="round"/>'
+            . '<path d="M21 27c-5 2-9 7-9 13 0 8 7 15 15 15" stroke="#3F9AA2" stroke-width="3" stroke-linecap="round"/>'
+            . '<circle cx="36" cy="36" r="8" fill="#FFFDF8" stroke="#10213F" stroke-width="3"/>'
+            . '<circle cx="36" cy="36" r="4" fill="url(#snBrandOrange)"/>'
+            . '<path d="m42 31 9-7-4 11 8 4-12 1-3-9 2 0Z" fill="url(#snBrandOrange)" stroke="#10213F" stroke-width="2" stroke-linejoin="round"/>'
+            . '<path d="M13 19c4-6 9-8 14-8-1 4-3 7-7 9" stroke="#F2761A" stroke-width="3" stroke-linecap="round"/>'
             . '</svg>';
     }
 
@@ -1167,78 +1436,62 @@ final class SanobarNetHeaderRenderer
         // instance without adding duplicate document listeners.
         return <<<'HTML'
 <script>(function(){"use strict";
-var initializedRoots=new WeakMap();
-function initRoot(root){
-  if(initializedRoots.has(root))return;
-  initializedRoots.set(root,true);
-  function all(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
-  function closest(el,s){return el&&el.closest?el.closest(s):null;}
-  function rootOf(el){return closest(el,".sn-root")||document;}
-  function setMega(item,open){if(!item)return;item.classList.toggle("is-open",open);
-  var t=item.querySelector("[data-sn-mega-trigger]");if(t)t.setAttribute("aria-expanded",String(open));}
-  function closeMegas(scope){all("[data-sn-mega-item].is-open",scope).forEach(function(i){setMega(i,false);});}
-  function drawerOf(el){var r=rootOf(el),id=null,b=closest(el,"[data-sn-drawer-open]");
-  if(b)id=b.getAttribute("aria-controls");
-  return (id&&document.getElementById(id))||r.querySelector(".sn-drawer");}
-  function setDrawer(el,open){var dr=drawerOf(el);if(!dr)return;
-  dr.classList.toggle("is-open",open);dr.setAttribute("aria-hidden",String(!open));
-  document.body.classList.toggle("sn-locked",open);
-  all("[data-sn-drawer-open]",rootOf(dr)).forEach(function(b){b.setAttribute("aria-expanded",String(open));});}
-  function closeSearches(scope){all("[data-sn-search-open][aria-expanded='true']",scope).forEach(function(b){
-  b.setAttribute("aria-expanded","false");var f=document.getElementById(b.getAttribute("aria-controls")||"");if(f)f.hidden=true;});}
-  var megaTimer=null;
-  document.addEventListener("click",function(e){
-  var t;
-  if((t=closest(e.target,"[data-sn-mega-trigger]"))){e.preventDefault();var item=t.closest("[data-sn-mega-item]");
-  if(item){var was=item.classList.contains("is-open");closeMegas(rootOf(item));setMega(item,!was);}return;}
-  if((t=closest(e.target,"[data-sn-drawer-open]"))){e.preventDefault();setDrawer(t,true);return;}
-  if((t=closest(e.target,"[data-sn-drawer-close]"))){e.preventDefault();setDrawer(t,false);return;}
-  if((t=closest(e.target,"[data-sn-acc-trigger]"))){e.preventDefault();var acc=t.closest("[data-sn-acc]");if(!acc)return;
-  var openIt=!acc.classList.contains("is-open");
-  all("[data-sn-acc].is-open",rootOf(acc)).forEach(function(i){i.classList.remove("is-open");
-  var it=i.querySelector("[data-sn-acc-trigger]");if(it)it.setAttribute("aria-expanded","false");});
-  acc.classList.toggle("is-open",openIt);t.setAttribute("aria-expanded",String(openIt));return;}
-  if((t=closest(e.target,"[data-sn-search-open]"))){e.preventDefault();
-  var form=document.getElementById(t.getAttribute("aria-controls")||"");if(!form)return;
-  var willOpen=form.hidden;closeSearches(rootOf(t));form.hidden=!willOpen;
-  t.setAttribute("aria-expanded",String(willOpen));
-  if(willOpen){var inp=form.querySelector("input[type='search']");if(inp)inp.focus();}return;}
-  // Close drawer when clicking mobile nav links inside the drawer
-  if(closest(e.target,".sn-mobile__link")||closest(e.target,".sn-acc__link")){
-    all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});
-  }
-  if(!closest(e.target,".sn-drawer")){all(".sn-drawer.is-open").forEach(function(dr){dr.classList.remove("is-open");dr.setAttribute("aria-hidden","true");});document.body.classList.remove("sn-locked");}
-  if(!closest(e.target,".sn-search__wrap"))closeSearches(document);
-  var mi=closest(e.target,"[data-sn-mega-item]");if(mi&&!closest(e.target,"[data-sn-mega-trigger]")){/* links inside an open mega keep working on the public site */}else if(!mi){closeMegas(document);}
-  });
-  document.addEventListener("mouseover",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(!item)return;
-  clearTimeout(megaTimer);var r=rootOf(item);
-  all("[data-sn-mega-item].is-open",r).forEach(function(i){if(i!==item)setMega(i,false);});setMega(item,true);});
-  document.addEventListener("mouseout",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(!item)return;
-  if(e.relatedTarget&&item.contains(e.relatedTarget))return;
-  clearTimeout(megaTimer);megaTimer=setTimeout(function(){setMega(item,false);},140);});
-  document.addEventListener("focusin",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(item)setMega(item,true);});
-  document.addEventListener("focusout",function(e){var item=closest(e.target,"[data-sn-mega-item]");
-  if(item&&!(e.relatedTarget&&item.contains(e.relatedTarget)))setMega(item,false);});
-  document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;
-  closeMegas(document);closeSearches(document);
-  all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});});
-  window.addEventListener("scroll",function(){all("[data-sn-header]").forEach(function(h){h.classList.toggle("is-scrolled",window.scrollY>8);});},{passive:true});
-  window.addEventListener("resize",function(){if(window.innerWidth>1160){all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});}});
+if(window.__snHeaderDelegatedBound)return;
+window.__snHeaderDelegatedBound=true;
+function all(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
+function closest(el,s){return el&&el.closest?el.closest(s):null;}
+function rootOf(el){return closest(el,".sn-root")||document;}
+function setMega(item,open){if(!item)return;item.classList.toggle("is-open",open);
+var t=item.querySelector("[data-sn-mega-trigger]");if(t)t.setAttribute("aria-expanded",String(open));}
+function closeMegas(scope){all("[data-sn-mega-item].is-open",scope).forEach(function(i){setMega(i,false);});}
+function drawerOf(el){var r=rootOf(el),id=null,b=closest(el,"[data-sn-drawer-open]");
+if(b)id=b.getAttribute("aria-controls");
+return (id&&document.getElementById(id))||r.querySelector(".sn-drawer");}
+function setDrawer(el,open){var dr=drawerOf(el);if(!dr)return;
+dr.classList.toggle("is-open",open);dr.setAttribute("aria-hidden",String(!open));
+document.body.classList.toggle("sn-locked",open);
+all("[data-sn-drawer-open]",rootOf(dr)).forEach(function(b){b.setAttribute("aria-expanded",String(open));});}
+function closeSearches(scope){all("[data-sn-search-open][aria-expanded='true']",scope).forEach(function(b){
+b.setAttribute("aria-expanded","false");var f=document.getElementById(b.getAttribute("aria-controls")||"");if(f)f.hidden=true;});}
+var megaTimer=null;
+document.addEventListener("click",function(e){
+var t;
+if((t=closest(e.target,"[data-sn-mega-trigger]"))){e.preventDefault();var item=t.closest("[data-sn-mega-item]");
+if(item){var was=item.classList.contains("is-open");closeMegas(rootOf(item));setMega(item,!was);}return;}
+if((t=closest(e.target,"[data-sn-drawer-open]"))){e.preventDefault();setDrawer(t,true);return;}
+if((t=closest(e.target,"[data-sn-drawer-close]"))){e.preventDefault();setDrawer(t,false);return;}
+if((t=closest(e.target,"[data-sn-acc-trigger]"))){e.preventDefault();var acc=t.closest("[data-sn-acc]");if(!acc)return;
+var openIt=!acc.classList.contains("is-open");
+all("[data-sn-acc].is-open",rootOf(acc)).forEach(function(i){i.classList.remove("is-open");
+var it=i.querySelector("[data-sn-acc-trigger]");if(it)it.setAttribute("aria-expanded","false");});
+acc.classList.toggle("is-open",openIt);t.setAttribute("aria-expanded",String(openIt));return;}
+if((t=closest(e.target,"[data-sn-search-open]"))){e.preventDefault();
+var form=document.getElementById(t.getAttribute("aria-controls")||"");if(!form)return;
+var willOpen=form.hidden;closeSearches(rootOf(t));form.hidden=!willOpen;
+t.setAttribute("aria-expanded",String(willOpen));
+if(willOpen){var inp=form.querySelector("input[type='search']");if(inp)inp.focus();}return;}
+if(closest(e.target,".sn-mobile__link")||closest(e.target,".sn-acc__link")){
+all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});
 }
-function initAll(){
-  document.querySelectorAll(".sn-root").forEach(function(root){
-    if(!initializedRoots.has(root))initRoot(root);
-  });
-}
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",initAll,{once:true});
-else initAll();
-document.addEventListener("theme:canvas-lifecycle",function(e){
-  var detail=e.detail||{},root=detail.root;
-  if(root&&typeof root.matches==="function"&&root.matches(".sn-root"))initRoot(root);
-  else if(root&&root.querySelectorAll)root.querySelectorAll(".sn-root").forEach(initRoot);
-  else initAll();
-});})();</script>
+if(!closest(e.target,".sn-drawer")&&!closest(e.target,"[data-sn-drawer-open]")){all(".sn-drawer.is-open").forEach(function(dr){dr.classList.remove("is-open");dr.setAttribute("aria-hidden","true");});document.body.classList.remove("sn-locked");}
+if(!closest(e.target,".sn-search__wrap"))closeSearches(document);
+var mi=closest(e.target,"[data-sn-mega-item]");if(mi&&!closest(e.target,"[data-sn-mega-trigger]")){/* links inside an open mega keep working on the public site */}else if(!mi){closeMegas(document);}
+});
+document.addEventListener("mouseover",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(!item)return;
+clearTimeout(megaTimer);var r=rootOf(item);
+all("[data-sn-mega-item].is-open",r).forEach(function(i){if(i!==item)setMega(i,false);});setMega(item,true);});
+document.addEventListener("mouseout",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(!item)return;
+if(e.relatedTarget&&item.contains(e.relatedTarget))return;
+clearTimeout(megaTimer);megaTimer=setTimeout(function(){setMega(item,false);},140);});
+document.addEventListener("focusin",function(e){var item=closest(e.target,"[data-sn-mega-item]");if(item)setMega(item,true);});
+document.addEventListener("focusout",function(e){var item=closest(e.target,"[data-sn-mega-item]");
+if(item&&!(e.relatedTarget&&item.contains(e.relatedTarget)))setMega(item,false);});
+document.addEventListener("keydown",function(e){if(e.key!=="Escape")return;
+closeMegas(document);closeSearches(document);
+all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});});
+window.addEventListener("scroll",function(){all("[data-sn-header]").forEach(function(h){h.classList.toggle("is-scrolled",window.scrollY>8);});},{passive:true});
+window.addEventListener("resize",function(){if(window.innerWidth>1160){all(".sn-drawer.is-open").forEach(function(dr){setDrawer(dr,false);});}});
+})();</script>
 HTML;
     }
 }

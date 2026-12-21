@@ -5,7 +5,8 @@
 
      ADR-082 step 2: the nav_header layout (../../css/theme-runtime-header.css)
      follows the block rules, the place in the cascade its former inline
-     <style> held, so both host partials ship it without a change. --}}
+     <style> held, so both host partials ship it without a change.
+     Note: sanobar-net-header.css is emitted exclusively by
+     SanobarNetHeaderRenderer for entitled sites (header:header-sanobar-net). --}}
 {!! file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssBlocksPath()) !!}
 {!! file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssHeaderPath()) !!}
-{!! file_get_contents(\SaaSPlatform\ThemeRuntime\Providers\ThemeRuntimeServiceProvider::cssSanobarHeaderPath()) !!}

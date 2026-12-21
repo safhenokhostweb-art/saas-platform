@@ -128,7 +128,8 @@ class DarkToggleRenderTest extends TestCase
         $this->assertArrayNotHasKey('light_mode_icon', $schema);
         $this->assertArrayNotHasKey('dark_mode_icon', $schema);
         $this->assertArrayNotHasKey('theme_mode', $schema);
-        $this->assertSame(['default', 'header-sanobar-net', 'storefront_v1'], array_keys($schema['header_skin']['options']));
+        $this->assertSame(['default', 'storefront_v1'], array_keys($schema['header_skin']['options']));
+        $this->assertNotContains('header-sanobar-net', array_keys($schema['header_skin']['options']));
         $this->assertNotContains('modern', array_keys($schema['header_skin']['options']));
         $this->assertNotContains('glass_nimbus', array_keys($schema['header_skin']['options']));
         $this->assertNotContains('curved', array_keys($schema['header_skin']['options']));

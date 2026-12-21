@@ -14,13 +14,15 @@ final class HeaderSkinPolicy
 
     public const CURVED_GRANT = 'header:header-curved';
 
+    public const SANOBAR_GRANT = 'header:header-sanobar-net';
+
     private const GLASS_SKINS = ['glass_nimbus', 'header_glass_nimbus'];
 
     private const MODERN_SKINS = ['modern', 'header_modern_v1'];
 
     private const CURVED_SKINS = ['curved', 'header_curved', 'header-curved'];
 
-    /** Free skin: no grant, but its stored spelling still has to resolve. */
+    /** Gated skin: stored spelling still has to resolve, but access requires the Sanobar grant. */
     private const SANOBAR_SKINS = [
         'header-sanobar-net',
         'header_sanobar_net',
@@ -95,12 +97,17 @@ final class HeaderSkinPolicy
 
     public static function hasGlassGrant(?SiteAssetEntitlements $site): bool
     {
-        return $site?->hasGrant(self::GLASS_GRANT) === true;
+        return $site?->platformDesigner === true || $site?->hasGrant(self::GLASS_GRANT) === true;
     }
 
     public static function hasCurvedGrant(?SiteAssetEntitlements $site): bool
     {
-        return $site?->hasGrant(self::CURVED_GRANT) === true;
+        return $site?->platformDesigner === true || $site?->hasGrant(self::CURVED_GRANT) === true;
+    }
+
+    public static function isSanobarAllowed(?SiteAssetEntitlements $site): bool
+    {
+        return $site?->platformDesigner === true || $site?->hasGrant(self::SANOBAR_GRANT) === true;
     }
 
     /**
@@ -150,24 +157,22 @@ final class HeaderSkinPolicy
     {
         $rawSkin = $props['header_skin'] ?? (($props['_preset_slug'] ?? null) === self::CURVED_PRESET ? 'curved' : 'default');
         $skin = is_scalar($rawSkin) ? trim((string) $rawSkin) : 'default';
-        // Sanobar Net is a free, always-available skin. Recognize every
-        // spelling so a saved header keeps its renderer instead of silently
-        // degrading to the default header after normalization.
+        // Sanobar Net is gated behind `header:header-sanobar-net`. Recognize
+        // every spelling so a saved header keeps its identity, but only
+        // resolve to the Sanobar renderer when the site is entitled.
         if (in_array($skin, self::SANOBAR_SKINS, true)) {
-            return 'header-sanobar-net';
+            return self::isSanobarAllowed($site) ? 'header-sanobar-net' : 'default';
         }
         if (in_array($skin, self::STOREFRONT_SKINS, true)) {
             return 'storefront_v1';
         }
         // Preset-authored Sanobar blocks carry `header_skin=default` plus
-        // `_preset_slug=header-sanobar-net`. The slug is an explicit
-        // Sanobar signal and the skin is free (catalog grant is null), so
-        // resolving it here can never bypass another skin's grant: a
-        // glass/curved slug still goes through its own grant check below.
+        // `_preset_slug=header-sanobar-net`. The slug is an explicit Sanobar
+        // signal; resolving it here requires the Sanobar grant.
         foreach (['_preset_slug', 'preset_slug'] as $slugKey) {
             $slug = $props[$slugKey] ?? '';
             if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::SANOBAR_SKINS, true)) {
-                return 'header-sanobar-net';
+                return self::isSanobarAllowed($site) ? 'header-sanobar-net' : 'default';
             }
             if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::STOREFRONT_SKINS, true)) {
                 return 'storefront_v1';
@@ -209,10 +214,24 @@ final class HeaderSkinPolicy
             }
         }
         // Skin-scoped isolation, mirroring glass/curved above: the Sanobar
-        // blur control only exists on the Sanobar skin, so a base/glass/
-        // curved header must never inherit a stray authored value.
+        // controls only exist on the Sanobar skin, so a base/glass/curved
+        // header (or an unentitled site downgraded to default) must never
+        // inherit stray authored values or keep a Sanobar preset slug that
+        // could re-trigger the Sanobar renderer.
         if ($effectiveSkin !== 'header-sanobar-net') {
-            unset($props['sanobar_blur']);
+            unset(
+                $props['sanobar_blur'],
+                $props['sanobar_brand_font'],
+                $props['sanobar_body_font'],
+                $props['sanobar_transition_duration'],
+                $props['sanobar_transition_easing']
+            );
+            foreach (['_preset_slug', 'preset_slug'] as $slugKey) {
+                $slugVal = $props[$slugKey] ?? '';
+                if (is_scalar($slugVal) && in_array(strtolower(trim((string) $slugVal)), self::SANOBAR_SKINS, true)) {
+                    unset($props[$slugKey]);
+                }
+            }
         }
 
         // Style packs are base-rendered, but their selected key must survive
@@ -231,7 +250,9 @@ final class HeaderSkinPolicy
         // Canonical Sanobar identity: any spelling (skin alias or preset
         // slug) settles on the one skin+slug pair, so the editor, the
         // SaaS preview and the customer render all agree on which header
-        // this is. The skin is free; no grant is consulted or bypassed.
+        // this is. The grant was already consulted in effectiveSkin(); an
+        // unentitled site has header_skin=default here, so this block does
+        // not fire for it.
         if ($props['header_skin'] === 'header-sanobar-net') {
             $props['_preset_slug'] = 'header-sanobar-net';
             unset($props['preset_slug']);
