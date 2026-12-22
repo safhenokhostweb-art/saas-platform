@@ -5291,6 +5291,9 @@ class BlockRenderer
                 $linkIcon = trim($this->stringify($link['icon'] ?? ''));
                 $linkIconHtml = $linkIcon !== '' ? '<span class="tb-nav-header-link-icon tb-header-icon-slot" aria-hidden="true">' . $this->iconHtml($linkIcon) . '</span>' : '';
                 $mega = $this->normalizeMegaMenuData($link);
+                if ($mega === null && !empty($link['mega_columns']) && is_array($link['mega_columns'])) {
+                    $mega = $this->normalizeMegaMenuData(array_merge($link, ['has_mega' => true]));
+                }
                 if ($mega !== null) {
                     $itemHtml = $this->renderMegaMenuItem($safeId, $url, $label, $mega, $linkIconHtml);
                     $menuHtml .= $itemHtml;

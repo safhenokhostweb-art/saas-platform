@@ -189,6 +189,18 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('/demo', (string) ($megaLink['mega_footer_cta_url'] ?? ''));
     }
 
+    public function test_salimi_mega_columns_alone_create_desktop_mega_trigger(): void
+    {
+        $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::salimiDefaults();
+        $props['nav_links'][0]['has_mega'] = false;
+
+        $html = $this->render($props, 'safhe-salimi-columns-only');
+
+        $this->assertStringContainsString('tb-mega-menu-trigger', $html);
+        $this->assertStringContainsString('tb-mega-menu-panel', $html);
+        $this->assertStringContainsString('محصولات و راهکارها', $html);
+    }
+
     public function test_salimi_legacy_props_render_factory_mega_in_base_renderer(): void
     {
         $props = [
