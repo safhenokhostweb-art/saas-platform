@@ -29,7 +29,8 @@
 .sn-root button{font:inherit}
 .sn-root svg{display:block}
 body.sn-locked{overflow:hidden}
-.sn-container{width:min(calc(100% - 28px),var(--sn-container));margin-inline:auto}
+.sn-container{width:min(calc(100% - 24px),var(--sn-container));margin-inline:auto}
+.sn-header>.sn-container{width:min(calc(100% - 24px),max(var(--sn-container),1440px))}
 .sn-icon{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .sn-topbar{position:relative;isolation:isolate;overflow:hidden;min-height:38px;
   color:var(--sn-topbar-color);background:var(--sn-topbar-bg);
@@ -293,10 +294,13 @@ body.sn-locked{overflow:hidden}
 .sn-drawer__actions{flex:0 0 auto;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:0;padding:12px 17px 16px;background:var(--sn-drawer-bg,#fff);border-top:1px solid var(--sn-border,rgba(16,33,63,.08));box-shadow:0 -6px 18px rgb(16 33 63 / 6%);position:relative;z-index:2}
 .sn-drawer__actions--single{grid-template-columns:1fr}
 .sn-drawer__actions .sn-btn{width:100%;min-height:44px;justify-content:center;text-align:center;margin:0;padding:10px 16px;font-size:14px;font-weight:700}
-@media (min-width:1161px) and (max-width:1279.98px){
+@media (min-width:1161px) and (max-width:1399.98px){
+  .sn-row{gap:10px}
   .sn-nav__icon{display:none}
   .sn-nav__link{padding:0 8px}
-  .sn-brand__name small{font-size:10px}
+  .sn-brand__mark--img,.sn-brand__mark--img img{max-width:140px}
+  .sn-iconbtn{width:36px;height:36px}
+  .sn-btn{min-height:36px;padding:5px 12px}
 }
 @media (max-width:1160px){
   .sn-nav{display:none}
