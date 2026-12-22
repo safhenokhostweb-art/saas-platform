@@ -1990,7 +1990,16 @@ class CanvasAssetAdminController extends Controller
                 if ($isSalimi) {
                     $blocks[0]['props'] = array_replace(SharedHeaderSchema::salimiDefaults(), $hdrProps);
                     $authoredNavLinks = $hdrProps['nav_links'] ?? null;
-                    if (! is_array($authoredNavLinks) || $authoredNavLinks === []) {
+                    $hasAuthoredMega = false;
+                    if (is_array($authoredNavLinks)) {
+                        foreach ($authoredNavLinks as $authoredLink) {
+                            if (is_array($authoredLink) && is_array($authoredLink['mega_columns'] ?? null) && $authoredLink['mega_columns'] !== []) {
+                                $hasAuthoredMega = true;
+                                break;
+                            }
+                        }
+                    }
+                    if (! is_array($authoredNavLinks) || $authoredNavLinks === [] || ! $hasAuthoredMega) {
                         $blocks[0]['props']['nav_links'] = SharedHeaderSchema::salimiNavLinks();
                     }
                     $blocks[0]['props']['header_skin'] = 'header-salimi-mega';
