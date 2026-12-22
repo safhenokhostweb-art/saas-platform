@@ -1170,7 +1170,7 @@ final class SanobarNetHeaderRenderer
                 if ($megaSub !== '') {
                     $h .= '<small>' . self::text($megaSub) . '</small>';
                 }
-                $h .= '</div></div></div>';
+                $h .= '</div></div>';
             }
 
             foreach ($columns as $col) {
