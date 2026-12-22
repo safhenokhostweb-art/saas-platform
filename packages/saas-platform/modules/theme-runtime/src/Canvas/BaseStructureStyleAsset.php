@@ -200,6 +200,20 @@ abstract class BaseStructureStyleAsset
     }
 
     /**
+     * Legacy grant aliases accepted for backward-compatible saved assets.
+     *
+     * @return list<string>
+     */
+    public static function legacyGrantsFor(string $key): array
+    {
+        $grants = static::styles()[$key]['legacy_grants'] ?? [];
+
+        return is_array($grants)
+            ? array_values(array_filter(array_map('strval', $grants), static fn (string $grant): bool => $grant !== ''))
+            : [];
+    }
+
+    /**
      * Get the scope for a style.
      */
     public static function scope(string $key): string
@@ -226,7 +240,16 @@ abstract class BaseStructureStyleAsset
         if ($entitlements === null) {
             return false;
         }
-        if (! $entitlements->hasGrant($grant)) {
+        $hasGrant = $entitlements->hasGrant($grant);
+        if (! $hasGrant) {
+            foreach (static::legacyGrantsFor($key) as $legacyGrant) {
+                if ($entitlements->hasGrant($legacyGrant)) {
+                    $hasGrant = true;
+                    break;
+                }
+            }
+        }
+        if (! $hasGrant) {
             return false;
         }
         $scope = $style['scope'] ?? static::SCOPE_GENERAL;

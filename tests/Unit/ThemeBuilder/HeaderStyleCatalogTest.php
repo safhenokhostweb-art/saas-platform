@@ -10,6 +10,19 @@ use Tests\TestCase;
 
 class HeaderStyleCatalogTest extends TestCase
 {
+    public function test_salimi_legacy_aliases_and_extra_keys_are_preserved_compatibly(): void
+    {
+        $this->assertSame('header-salimi-mega', HeaderStyleCatalog::normalizeStyleKey(['header_skin' => 'salimi_mega']));
+        $this->assertSame('header-salimi-mega', HeaderStyleCatalog::normalizeStyleKey(['header_skin' => 'header_salimi_mega']));
+
+        $this->assertFalse(HeaderStyleCatalog::isPatchKeyAllowed('sanobar_blur', 'header-salimi-mega'));
+        $this->assertFalse(HeaderStyleCatalog::isPatchKeyAllowed('sanobar_blur', 'header-salimi-mega'));
+        $this->assertTrue(HeaderStyleCatalog::isPatchKeyAllowed('mega_bg', 'header-salimi-mega'));
+
+        $legacyEntitlements = SiteAssetEntitlements::make(null, [], ['header:salimi_mega']);
+        $this->assertTrue(HeaderStyleCatalog::isAllowed('header-salimi-mega', $legacyEntitlements));
+    }
+
     public function test_public_options_stay_default_and_modern_without_grants(): void
     {
         $schema = SharedHeaderSchema::schema(SiteAssetEntitlements::none());

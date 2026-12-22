@@ -263,6 +263,12 @@ final class HeaderSkinPolicy
             $props['_preset_slug'] = 'header-storefront-v1';
             unset($props['preset_slug']);
         }
+        // Canonical Salimi identity: legacy header keys remain readable and
+        // renderable, but normalized blocks use the canonical preset slug.
+        if ($props['header_skin'] === 'header-salimi-mega') {
+            $props['_preset_slug'] = 'header-salimi-mega';
+            unset($props['preset_slug']);
+        }
 
         return $props;
     }

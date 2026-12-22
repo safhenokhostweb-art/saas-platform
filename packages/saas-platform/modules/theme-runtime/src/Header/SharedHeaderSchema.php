@@ -77,11 +77,11 @@ final class SharedHeaderSchema
             'topbar_links'       => ['type' => 'repeater', 'label' => 'لینک‌های سفارشی نوار بالایی', 'item_label' => 'لینک', 'fields' => ['label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''], 'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'], 'icon' => ['type' => 'icon', 'label' => 'آیکون (اختیاری)', 'default' => '']], 'default' => [], 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             // Scoped skin tokens: kept after the full top-bar group so the
             // Style tab never fragments the «نوار بالایی» section.
-            'salimi_lapis_color' => ['type' => 'color', 'label' => 'رنگ لاجوردی اسلیمی', 'default' => '#1F3A93', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => 'salimi_mega']],
-            'salimi_navy_color' => ['type' => 'color', 'label' => 'رنگ سرمه‌ای اسلیمی', 'default' => '#15286B', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => 'salimi_mega']],
-            'salimi_turquoise_color' => ['type' => 'color', 'label' => 'رنگ فیروزه‌ای اسلیمی', 'default' => '#13A89E', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => 'salimi_mega']],
-            'salimi_teal_dark_color' => ['type' => 'color', 'label' => 'رنگ فیروزه‌ای تیره اسلیمی', 'default' => '#0E7F78', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => 'salimi_mega']],
-            'salimi_gold_color' => ['type' => 'color', 'label' => 'رنگ طلایی اسلیمی', 'default' => '#C9A227', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => 'salimi_mega']],
+            'salimi_lapis_color' => ['type' => 'color', 'label' => 'رنگ لاجوردی اسلیمی', 'default' => '#1F3A93', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => ['header-salimi-mega', 'salimi_mega']]],
+            'salimi_navy_color' => ['type' => 'color', 'label' => 'رنگ سرمه‌ای اسلیمی', 'default' => '#15286B', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => ['header-salimi-mega', 'salimi_mega']]],
+            'salimi_turquoise_color' => ['type' => 'color', 'label' => 'رنگ فیروزه‌ای اسلیمی', 'default' => '#13A89E', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => ['header-salimi-mega', 'salimi_mega']]],
+            'salimi_teal_dark_color' => ['type' => 'color', 'label' => 'رنگ فیروزه‌ای تیره اسلیمی', 'default' => '#0E7F78', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => ['header-salimi-mega', 'salimi_mega']]],
+            'salimi_gold_color' => ['type' => 'color', 'label' => 'رنگ طلایی اسلیمی', 'default' => '#C9A227', 'panel' => 'style', 'group' => 'رنگ‌های اسلیمی', 'condition' => ['header_skin' => ['header-salimi-mega', 'salimi_mega']]],
 
             // ─── Navigation & Menu Source (3-way) ────────────────────────────────────
             'menu_align'         => ['type' => 'select', 'ui' => 'segmented', 'label' => 'چیدمان منو', 'options' => ['start' => 'راست (کنار لوگو)', 'center' => 'وسط', 'end' => 'چپ (کنار اکشن‌ها)'], 'default' => 'end', 'group' => 'ناوبری و منو'],

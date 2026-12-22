@@ -330,6 +330,93 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
                 'extra_prefixes' => ['mega_', 'logo_', 'action_', 'focus_', 'sticky_', 'scrolled_', 'menu_', 'topbar_', 'cta_'],
                 'extra_keys' => ['custom_class', 'variant'],
             ],
+            'header-salimi-mega' => [
+                'key' => 'header-salimi-mega',
+                'asset_slug' => 'header-salimi-mega',
+                'title' => 'هدر سلیمی مگامنیو',
+                'kind' => self::KIND_SKIN,
+                'render_skin' => 'default',
+                'grant' => 'header:header-salimi-mega',
+                'legacy_grants' => ['header:salimi_mega', 'header:header_salimi_mega'],
+                'preset_slug' => 'header-salimi-mega',
+                'scope' => self::SCOPE_GENERAL,
+                'selectable' => true,
+                'deprecated' => false,
+                'apply_mode' => 'overwrite',
+                'extra_prefixes' => ['mega_', 'logo_', 'topbar_', 'cta_'],
+                'extra_keys' => [
+                    'use_mega_shell',
+                    'topbar_enable',
+                    'topbar_hide_mobile',
+                    'topbar_align',
+                    'topbar_items_gap',
+                    'topbar_padding_start',
+                    'topbar_padding_end',
+                    'topbar_msgs_offset',
+                    'topbar_social_offset',
+                    'topbar_height',
+                    'topbar_gradient_start',
+                    'topbar_gradient_end',
+                    'topbar_accent_color',
+                    'show_search',
+                    'show_cart',
+                    'cart_active_effect',
+                    'show_wishlist',
+                    'wishlist_url',
+                    'wishlist_bg_color',
+                    'show_account',
+                    'show_login_btn',
+                    'show_register_btn',
+                    'show_dark_toggle',
+                    'show_social_topbar',
+                    'show_social_main',
+                    'social_icon_size',
+                    'social_style',
+                    'logo_height',
+                    'logo_height_tablet',
+                    'logo_height_mobile',
+                    'logo_animation',
+                    'logo_animation_duration',
+                    'header_icons_animation',
+                    'transition_duration',
+                    'transition_easing',
+                    'search_mode',
+                    'search_scope',
+                    'sticky',
+                    'sticky_offset',
+                    'drawer_style',
+                    'drawer_side',
+                    'drawer_bg',
+                    'drawer_text',
+                    'drawer_width',
+                    'drawer_show_logo',
+                    'drawer_show_search',
+                    'drawer_show_social',
+                    'drawer_show_ctas',
+                    'burger_breakpoint',
+                    'burger_color',
+                    'burger_size',
+                    'action_icon_bg',
+                    'action_icon_border',
+                    'action_icon_color',
+                    'action_icon_radius',
+                    'phone_color',
+                    'phone_hover_color',
+                    'phone_glow_color',
+                    'phone_glow_enabled',
+                    'phone_transition_duration',
+                    'phone_transition_easing',
+                    'pointer',
+                    'menu_gap',
+                    'menu_item_radius',
+                    'menu_bg_hover',
+                    'menu_typography',
+                    'content_max_width',
+                    'min_height',
+                    'header_radius',
+                    'logo_tagline_color',
+                ],
+            ],
             'header-promo-two-tier' => [
                 'key' => 'header-promo-two-tier',
                 'asset_slug' => 'header-promo-two-tier',
@@ -386,6 +473,26 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
      * Normalize a stored style key (including legacy skin aliases) without
      * requiring a site grant. The caller decides whether it may be applied.
      */
+    public static function isPatchKeyAllowed(string $key, string $styleKey): bool
+    {
+        if ($styleKey === 'header-salimi-mega') {
+            if (str_starts_with($key, 'sn_')) {
+                return false;
+            }
+            if (in_array($key, [
+                'sanobar_blur',
+                'sanobar_brand_font',
+                'sanobar_body_font',
+                'sanobar_transition_duration',
+                'sanobar_transition_easing',
+            ], true)) {
+                return false;
+            }
+        }
+
+        return parent::isPatchKeyAllowed($key, $styleKey);
+    }
+
     public static function normalizeStyleKey(array $props): string
     {
         $raw = $props['header_skin'] ?? '';
@@ -410,6 +517,11 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             'storefront-v1' => 'storefront_v1',
             'header-storefront-v1' => 'storefront_v1',
             'header_storefront_v1' => 'storefront_v1',
+            // Salimi Mega was authored under several spellings. They all
+            // resolve to the single catalog entry.
+            'salimi_mega' => 'header-salimi-mega',
+            'salimi-mega' => 'header-salimi-mega',
+            'header_salimi_mega' => 'header-salimi-mega',
         ];
         $resolved = $aliases[$raw] ?? $raw;
         // A specific skin always wins. `default` (or empty) is not specific:
