@@ -5563,7 +5563,9 @@ class BlockRenderer
             ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '"' . $this->inspectorSectionAttrs('mobile', 'drawer_show_logo', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('menu') . '</button>'
             : '';
 
-        $resolvedLayout = \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve($props);
+        $resolvedLayout = class_exists('SaaSPlatform\\ThemeRuntime\\Header\\HeaderLayoutResolver')
+            ? \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve($props)
+            : ['rows' => ['main' => ['logo', 'menu', 'search', 'cta', 'cta2', 'burger']], 'row_meta' => [['id' => 'main', 'title' => 'ردیف اصلی هدر', 'hint' => 'Main', 'items' => ['logo', 'menu', 'search', 'cta', 'cta2', 'burger']]], 'displaced' => [], 'flat_order' => ['logo', 'menu', 'search', 'cta', 'cta2', 'burger'], 'is_custom_row2' => false, 'skin_key' => 'default'];
         $defaultOrder = ['logo', 'menu', 'search', 'social', 'phone', 'cta2', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
         $candidateOrder = $resolvedLayout['rows']['main'] ?? $resolvedLayout['flat_order'];
         $headerOrder = array_values(array_unique(array_filter(
@@ -6774,10 +6776,19 @@ class BlockRenderer
      */
     private function resolveStorefrontRows(array $props): array
     {
-        $resolved = \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve(
-            $props,
-            \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::definitions()['storefront_v1']
-        );
+        $resolved = class_exists('SaaSPlatform\\ThemeRuntime\\Header\\HeaderLayoutResolver')
+            ? \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve(
+                $props,
+                \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::definitions()['storefront_v1']
+            )
+            : [
+                'rows' => [
+                    'row1' => ['topbar_msgs', 'topbar_social'],
+                    'row2' => ['logo', 'search', 'cart'],
+                    'row3' => ['category', 'menu', 'cta', 'cta2'],
+                ],
+                'is_custom_row2' => false,
+            ];
 
         return [
             'row1' => $resolved['rows']['row1'] ?? [],

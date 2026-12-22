@@ -1984,6 +1984,19 @@ class CanvasAssetAdminController extends Controller
 
             if ($kind === 'header' && ! empty($blocks[0]['props']) && is_array($blocks[0]['props'])) {
                 $hdrProps = $blocks[0]['props'];
+                $rawSkin = strtolower(trim((string) ($hdrProps['_preset_slug'] ?? $hdrProps['preset_slug'] ?? $hdrProps['header_skin'] ?? '')));
+                $isSalimi = in_array($rawSkin, ['header-salimi-mega', 'salimi_mega', 'salimi-mega', 'header_salimi_mega', 'salimi'], true);
+
+                if ($isSalimi) {
+                    $blocks[0]['props'] = array_replace(SharedHeaderSchema::salimiDefaults(), $hdrProps);
+                    $authoredNavLinks = $hdrProps['nav_links'] ?? null;
+                    if (! is_array($authoredNavLinks) || $authoredNavLinks === []) {
+                        $blocks[0]['props']['nav_links'] = SharedHeaderSchema::salimiNavLinks();
+                    }
+                    $blocks[0]['props']['header_skin'] = 'header-salimi-mega';
+                    $blocks[0]['props']['_preset_slug'] = 'header-salimi-mega';
+                }
+
                 if (! empty($hdrProps['mobile_bottom_bar_enable']) && empty($hdrProps['mobile_bottom_bar_items'])) {
                     $blocks[0]['props']['mobile_bottom_bar_items'] = SharedHeaderSchema::defaultMobileBottomBarItems();
                 }
