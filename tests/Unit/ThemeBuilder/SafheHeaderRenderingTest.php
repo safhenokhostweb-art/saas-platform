@@ -167,6 +167,47 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('tb-mega-menu-footer-cta', $html);
     }
 
+    public function test_salimi_factory_defaults_include_complete_mega_navigation(): void
+    {
+        $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::fullDefaultProps('header-salimi-mega');
+
+        $this->assertSame('header-salimi-mega', $props['_preset_slug'] ?? null);
+        $this->assertSame('#1F3A93', $props['salimi_lapis_color'] ?? null);
+        $this->assertSame('#C9A227', $props['salimi_gold_color'] ?? null);
+
+        $megaLink = null;
+        foreach ($props['nav_links'] ?? [] as $link) {
+            if (($link['has_mega'] ?? false) === true) {
+                $megaLink = $link;
+                break;
+            }
+        }
+
+        $this->assertNotNull($megaLink);
+        $this->assertCount(4, $megaLink['mega_columns'] ?? []);
+        $this->assertNotEmpty($megaLink['mega_footer_items'] ?? []);
+        $this->assertStringContainsString('/demo', (string) ($megaLink['mega_footer_cta_url'] ?? ''));
+    }
+
+    public function test_salimi_legacy_props_render_factory_mega_in_base_renderer(): void
+    {
+        $props = [
+            '_preset_slug' => 'header-salimi-mega',
+            'header_skin' => 'salimi_mega',
+            'logo_text' => 'نگارین تست',
+        ];
+
+        $html = $this->render($props, 'safhe-salimi-base-mega');
+
+        $this->assertStringContainsString('tb-nav-header--salimi-mega', $html);
+        $this->assertStringContainsString('محصولات و راهکارها', $html);
+        $this->assertStringContainsString('tb-mega-menu-panel', $html);
+        $this->assertStringContainsString('tb-mega-menu-cols', $html);
+        $this->assertStringContainsString('محصولات', $html);
+        $this->assertStringContainsString('قیمت‌گذاری', $html);
+        $this->assertStringContainsString('tb-mega-menu-footer', $html);
+    }
+
     public function test_salimi_snapshot_survives_shared_header_schema_normalization(): void
     {
         $snapshot = require base_path('database/data/salimi_mega_header_snapshot.php');

@@ -867,6 +867,10 @@ final class SharedHeaderSchema
             ]);
         }
 
+        if (in_array($skin, ['header-salimi-mega', 'salimi_mega', 'salimi-mega', 'header_salimi_mega', 'salimi'], true)) {
+            return array_merge($base, self::salimiDefaults());
+        }
+
         if (in_array($skin, ['header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar'], true)) {            // The unified Sanobar Net header on the canonical base
             // (`nav_header` + `header_skin=header-sanobar-net`): concrete
             // palette, complete factory content (brand, topbar, mega-menu
@@ -980,6 +984,7 @@ final class SharedHeaderSchema
             'header_glass_nimbus', 'glass_nimbus' => 'glass_nimbus',
             'header_modern_v1', 'modern' => 'modern',
             'header_curved', 'curved', 'header-curved' => 'curved',
+            'header-salimi-mega', 'salimi_mega', 'salimi-mega', 'header_salimi_mega', 'salimi' => 'header-salimi-mega',
             'header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar' => 'header-sanobar-net',
             'storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1' => 'storefront_v1',
             default => 'default',
@@ -995,6 +1000,9 @@ final class SharedHeaderSchema
             // (or another skin's scoped controls) from the full schema sweep.
             $conditionSkin = $field['condition']['header_skin'] ?? null;
             if (is_string($conditionSkin) && $conditionSkin !== '' && $resolvedSkin !== $conditionSkin) {
+                continue;
+            }
+            if (is_array($conditionSkin) && $conditionSkin !== [] && ! in_array($resolvedSkin, $conditionSkin, true)) {
                 continue;
             }
             if (!empty($field['required_grant'])) {
@@ -1080,6 +1088,144 @@ final class SharedHeaderSchema
             'burger_breakpoint' => 'mobile',
             'drawer_style' => 'side',
             'drawer_side' => 'start',
+        ];
+    }
+
+    /**
+     * Complete factory content for the canonical Salimi Mega header.
+     *
+     * This is the single source used by new/legacy blocks, the Canvas preset,
+     * and the base nav_header renderer. Authored existing content is protected
+     * by HeaderStyleCatalog's overwrite/apply rules.
+     */
+    public static function salimiDefaults(): array
+    {
+        return [
+            '_preset_slug' => 'header-salimi-mega',
+            'header_skin' => 'header-salimi-mega',
+            'bg_color' => '#FFFFFF',
+            'text_color' => '#1B2437',
+            'salimi_lapis_color' => '#1F3A93',
+            'salimi_navy_color' => '#15286B',
+            'salimi_turquoise_color' => '#13A89E',
+            'salimi_teal_dark_color' => '#0E7F78',
+            'salimi_gold_color' => '#C9A227',
+            'topbar_enable' => true,
+            'topbar_pattern' => 'geometric',
+            'topbar_pattern_opacity' => 14,
+            'topbar_badge' => 'ویژه',
+            'topbar_text' => 'تا پایان آذر: ۲ ماه رایگان روی تمام پلن‌های سالانه + استقرار رایگان برای تیم‌های بالای ۲۰ نفر',
+            'topbar_highlight' => '۲ ماه رایگان',
+            'topbar_end_text' => 'مشاهده دمو',
+            'topbar_end_url' => '/demo',
+            'topbar_gradient_start' => '#15286B',
+            'topbar_gradient_end' => '#0E7F78',
+            'topbar_accent_color' => '#C9A227',
+            'logo_text' => 'نگارین',
+            'logo_tagline' => 'سامانه مدیریت کسب‌وکار',
+            'logo_url' => '/',
+            'menu_source' => 'custom_links',
+            'menu_align' => 'start',
+            'nav_links' => self::salimiNavLinks(),
+            'show_search' => true,
+            'search_mode' => 'icon',
+            'search_placeholder' => 'جستجو...',
+            'show_cart' => true,
+            'show_account' => true,
+            'show_login_btn' => true,
+            'cta_text' => 'شروع کنید',
+            'cta_url' => '/signup',
+            'cta_style' => 'gradient',
+            'cta2_text' => 'ورود',
+            'cta2_url' => '/login',
+            'cta2_style' => 'outline',
+            'pointer' => 'pill',
+            'menu_item_radius' => 10,
+            'mega_layout' => 'card',
+            'mega_icon_style' => 'boxed',
+            'sticky' => true,
+            'sticky_offset' => 0,
+            'drawer_style' => 'side',
+            'drawer_side' => 'start',
+            'drawer_show_logo' => true,
+            'burger_breakpoint' => 'tablet',
+        ];
+    }
+
+    public static function salimiNavLinks(): array
+    {
+        return [
+            [
+                'label' => 'محصولات و راهکارها',
+                'url' => '#',
+                'icon' => 'squares-2x2',
+                'has_mega' => true,
+                'mega_show_desktop' => true,
+                'mega_mobile_behavior' => 'accordion',
+                'mega_columns' => [
+                    [
+                        'title' => 'محصولات',
+                        'subtitle' => 'ابزارهای اصلی سامانه',
+                        'icon' => 'box',
+                        'icon_svg' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2c3 5 5 5 10 10-5 5-7 5-10 10C9 17 7 17 2 12 7 7 9 7 12 2z"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>',
+                        'items' => [
+                            ['label' => 'مدیریت مشتریان (CRM)', 'url' => '/products/crm', 'description' => 'پیگیری سرنخ، فروش و پشتیبانی در یک‌جا', 'icon' => 'users', 'badge' => ''],
+                            ['label' => 'فاکتور و حسابداری', 'url' => '/products/invoice', 'description' => 'صدور فاکتور رسمی، سامانه مودیان و گزارش مالی', 'icon' => 'invoice', 'badge' => 'جدید'],
+                            ['label' => 'انبار و موجودی', 'url' => '/products/inventory', 'description' => 'چند انباره، بارکد، هشدار کسری کالا', 'icon' => 'box', 'badge' => ''],
+                            ['label' => 'حضور و غیاب و حقوق', 'url' => '/products/hr', 'description' => 'شیفت‌بندی، مرخصی، فیش حقوقی خودکار', 'icon' => 'calendar', 'badge' => ''],
+                            ['label' => 'اتوماسیون فرایند', 'url' => '/products/automation', 'description' => 'گردش کار بدون کدنویسی، یادآوری و تأییدیه', 'icon' => 'bolt', 'badge' => ''],
+                        ],
+                    ],
+                    [
+                        'title' => 'راهکارها',
+                        'subtitle' => 'بر اساس نوع کسب‌وکار شما',
+                        'icon' => 'briefcase',
+                        'icon_svg' => '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 2c3 5 5 5 10 10-5 5-7 5-10 10C9 17 7 17 2 12 7 7 9 7 12 2z"/><circle cx="12" cy="12" r="2.5" fill="currentColor" stroke="none"/></svg>',
+                        'items' => [
+                            ['label' => 'فروشگاه‌ها و خرده‌فروشی', 'url' => '/solutions/retail', 'description' => 'صندوق، باشگاه مشتریان، اتصال به سایت', 'icon' => 'shop', 'badge' => ''],
+                            ['label' => 'شرکت‌های خدماتی', 'url' => '/solutions/services', 'description' => 'قرارداد، تیکت پشتیبانی، قراردادهای دوره‌ای', 'icon' => 'service', 'badge' => ''],
+                            ['label' => 'تولیدی و صنعتی', 'url' => '/solutions/manufacturing', 'description' => 'سفارش تولید، BOM، بهای تمام‌شده', 'icon' => 'factory', 'badge' => ''],
+                            ['label' => 'مطب و کلینیک', 'url' => '/solutions/clinic', 'description' => 'نوبت‌دهی آنلاین، پرونده بیمار، پیامک یادآوری', 'icon' => 'clinic', 'badge' => ''],
+                            ['label' => 'آژانس‌ها و استارتاپ‌ها', 'url' => '/solutions/agency', 'description' => 'مدیریت پروژه، تایم‌شیت، صورت‌حساب مشتری', 'icon' => 'chart', 'badge' => ''],
+                        ],
+                    ],
+                    [
+                        'title' => 'قیمت‌گذاری',
+                        'subtitle' => 'شفاف، ماهانه یا سالانه، بدون هزینه پنهان',
+                        'icon' => 'tag',
+                        'items' => [
+                            ['item_type' => 'plan', 'label' => 'پایه', 'url' => '/pricing#starter', 'plan_meta' => 'تا ۳ کاربر • ۱ ماژول', 'plan_price' => 'رایگان', 'plan_hot' => false],
+                            ['item_type' => 'plan', 'label' => 'حرفه‌ای', 'url' => '/pricing#pro', 'plan_meta' => 'تا ۱۵ کاربر • همه ماژول‌ها', 'plan_price' => '۸۹۰ هزار تومان/ماه', 'plan_hot' => true, 'badge' => 'محبوب', 'badge_variant' => 'accent'],
+                            ['item_type' => 'plan', 'label' => 'سازمانی', 'url' => '/pricing#business', 'plan_meta' => 'کاربر نامحدود • SLA اختصاصی', 'plan_price' => 'تماس بگیرید', 'plan_hot' => false],
+                        ],
+                    ],
+                    [
+                        'title' => 'منابع',
+                        'subtitle' => 'یادگیری، پشتیبانی و توسعه',
+                        'icon' => 'book',
+                        'items' => [
+                            ['label' => 'مرکز راهنما', 'url' => '/docs', 'description' => 'آموزش قدم‌به‌قدم و ویدیوهای کوتاه', 'icon' => 'book', 'badge' => ''],
+                            ['label' => 'وبلاگ', 'url' => '/blog', 'description' => 'مقالات مدیریت، فروش و مالیات', 'icon' => 'article', 'badge' => ''],
+                            ['label' => 'وبینارها و رویدادها', 'url' => '/webinars', 'description' => 'جلسات زنده با کارشناسان هر هفته', 'icon' => 'video', 'badge' => ''],
+                            ['label' => 'API و توسعه‌دهندگان', 'url' => '/developers', 'description' => 'مستندات REST، وب‌هوک و SDK', 'icon' => 'code', 'badge' => ''],
+                        ],
+                    ],
+                ],
+                'mega_footer_items' => [
+                    ['label' => 'پشتیبانی فارسی', 'url' => '/support', 'icon' => 'headset'],
+                    ['label' => 'میزبانی داخل ایران', 'url' => '/hosting', 'icon' => 'server'],
+                    ['label' => 'پشتیبان‌گیری روزانه', 'url' => '/security', 'icon' => 'shield'],
+                ],
+                'mega_footer_demo_label' => 'مشاهده دمو',
+                'mega_footer_demo_url' => '/demo',
+                'mega_footer_cta_label' => 'درخواست دموی اختصاصی',
+                'mega_footer_cta_url' => '/demo',
+            ],
+            ['label' => 'امکانات', 'url' => '/features', 'icon' => '', 'has_mega' => false],
+            ['label' => 'مقالات', 'url' => '/blog', 'icon' => '', 'has_mega' => false],
+            ['label' => 'قیمت‌گذاری', 'url' => '/pricing', 'icon' => '', 'has_mega' => false],
+            ['label' => 'مشتریان', 'url' => '/customers', 'icon' => '', 'has_mega' => false],
+            ['label' => 'تماس با ما', 'url' => '/contact', 'icon' => '', 'has_mega' => false],
         ];
     }
 

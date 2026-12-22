@@ -5076,6 +5076,23 @@ class BlockRenderer
         $props = HeaderSkinPolicy::sanitizeProps($props, $siteEntitlements);
         $skin = HeaderSkinPolicy::effectiveSkin($props, $siteEntitlements);
 
+        // Canonical Salimi data backfill: preserve every authored field, fill
+        // only missing factory content (brand/topbar/navigation/mega/footer)
+        // so older saved blocks and newly applied skins render identically.
+        $rawSkinKey = strtolower(trim($this->stringify($props['_preset_slug'] ?? $props['preset_slug'] ?? $props['header_skin'] ?? '')));
+        $isSalimiProps = in_array($rawSkinKey, ['header-salimi-mega', 'salimi_mega', 'salimi-mega', 'header_salimi_mega', 'salimi'], true)
+            || $skin === 'header-salimi-mega';
+        if ($isSalimiProps) {
+            $authoredProps = $props;
+            $props = array_replace(SharedHeaderSchema::salimiDefaults(), $props);
+            $authoredNavLinks = $authoredProps['nav_links'] ?? null;
+            if (! is_array($authoredNavLinks) || $authoredNavLinks === []) {
+                $props['nav_links'] = SharedHeaderSchema::salimiNavLinks();
+            }
+            $props['_preset_slug'] = 'header-salimi-mega';
+            $props['header_skin'] = 'header-salimi-mega';
+        }
+
         // Sanobar Net owns its markup and must only run when HeaderSkinPolicy
         // confirms the site holds `header:header-sanobar-net` entitlement.
         // Emit the shared cart drawer script whenever cart is enabled with
@@ -5543,22 +5560,11 @@ class BlockRenderer
             ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '"' . $this->inspectorSectionAttrs('mobile', 'drawer_show_logo', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('menu') . '</button>'
             : '';
 
-        $headerOrderRaw = $props['header_order'] ?? null;
-        $headerOrder = [];
-        if (is_string($headerOrderRaw)) {
-            $decoded = json_decode($headerOrderRaw, true);
-            $headerOrder = is_array($decoded) ? $decoded : [];
-        } elseif (is_array($headerOrderRaw)) {
-            $headerOrder = $headerOrderRaw;
-        }
-        $defaultOrder = ['logo', 'menu', 'search', 'social', 'phone', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
-        // The stored order positions elements; it never hides one. Unknown
-        // keys are dropped, and every known element the stored order omits
-        // (an empty value, or a template saved before the element existed)
-        // follows in default order, matching the Canvas drag list. Whether an
-        // element renders at all stays with its own show_* / content props.
+        $resolvedLayout = \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve($props);
+        $defaultOrder = ['logo', 'menu', 'search', 'social', 'phone', 'cta2', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
+        $candidateOrder = $resolvedLayout['rows']['main'] ?? $resolvedLayout['flat_order'];
         $headerOrder = array_values(array_unique(array_filter(
-            array_map(fn($k) => is_scalar($k) ? (string) $k : '', $headerOrder),
+            array_map(fn($k) => is_scalar($k) ? (string) $k : '', $candidateOrder),
             fn($k) => in_array($k, $defaultOrder, true),
         )));
         $headerOrder = array_merge($headerOrder, array_values(array_diff($defaultOrder, $headerOrder)));
@@ -5569,7 +5575,8 @@ class BlockRenderer
             'search' => $searchHtml,
             'social' => $socialHtml,
             'phone' => $phoneHtml,
-            'cta' => $cta2Html . $ctaHtml,
+            'cta2' => $cta2Html,
+            'cta' => $ctaHtml,
             'cart' => $cartHtml,
             'wishlist' => $wishlistHtml,
             'account' => $accountHtml,
@@ -5577,7 +5584,7 @@ class BlockRenderer
             'burger' => $burger,
         ];
 
-        $actionKeys = ['search', 'social', 'phone', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
+        $actionKeys = ['search', 'social', 'phone', 'cta2', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
         $orderedInner = '';
         $actionsInner = '';
         foreach ($headerOrder as $key) {
@@ -6764,75 +6771,16 @@ class BlockRenderer
      */
     private function resolveStorefrontRows(array $props): array
     {
-        $defaultRows = [
-            'row1' => ['topbar_msgs', 'topbar_social'],
-            'row2' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'],
-            'row3' => ['category', 'menu', 'cta2', 'cta'],
-        ];
-        $defaultRowOf = [];
-        foreach ($defaultRows as $rowId => $keys) {
-            foreach ($keys as $key) {
-                $defaultRowOf[$key] = $rowId;
-            }
-        }
-
-        $rawRows = $props['header_rows'] ?? null;
-        if (is_string($rawRows)) {
-            $decoded = json_decode($rawRows, true);
-            $rawRows = is_array($decoded) ? $decoded : null;
-        }
-
-        $rows = ['row1' => [], 'row2' => [], 'row3' => []];
-        $seen = [];
-
-        if (is_array($rawRows) && (isset($rawRows['row1']) || isset($rawRows['row2']) || isset($rawRows['row3']))) {
-            foreach (['row1', 'row2', 'row3'] as $rowId) {
-                $list = is_array($rawRows[$rowId] ?? null) ? $rawRows[$rowId] : [];
-                foreach ($list as $rawKey) {
-                    if (!is_string($rawKey) || $rawKey === '' || isset($seen[$rawKey])) {
-                        continue;
-                    }
-                    $rows[$rowId][] = $rawKey;
-                    $seen[$rawKey] = true;
-                }
-            }
-        } else {
-            $order = $props['header_order'] ?? null;
-            if (is_string($order)) {
-                $decodedOrder = json_decode($order, true);
-                $order = is_array($decodedOrder) ? $decodedOrder : [];
-            }
-            if (is_array($order)) {
-                foreach ($order as $rawKey) {
-                    if (!is_string($rawKey) || $rawKey === '' || isset($seen[$rawKey])) {
-                        continue;
-                    }
-                    $targetRow = $defaultRowOf[$rawKey] ?? 'row2';
-                    $rows[$targetRow][] = $rawKey;
-                    $seen[$rawKey] = true;
-                }
-            }
-        }
-
-        foreach ($defaultRows as $rowId => $keys) {
-            foreach ($keys as $key) {
-                if (!isset($seen[$key])) {
-                    $rows[$rowId][] = $key;
-                    $seen[$key] = true;
-                }
-            }
-        }
-
-        $row2Standard = ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'];
-        $isCustomRow2 = array_diff($rows['row2'], $row2Standard) !== []
-            || !in_array('logo', $rows['row2'], true)
-            || !in_array('search', $rows['row2'], true);
+        $resolved = \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve(
+            $props,
+            \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::definitions()['storefront_v1']
+        );
 
         return [
-            'row1' => $rows['row1'],
-            'row2' => $rows['row2'],
-            'row3' => $rows['row3'],
-            'isCustomRow2' => $isCustomRow2,
+            'row1' => $resolved['rows']['row1'] ?? [],
+            'row2' => $resolved['rows']['row2'] ?? [],
+            'row3' => $resolved['rows']['row3'] ?? [],
+            'isCustomRow2' => $resolved['is_custom_row2'],
         ];
     }
 
