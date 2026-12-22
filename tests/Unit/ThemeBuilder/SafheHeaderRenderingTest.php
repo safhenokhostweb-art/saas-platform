@@ -167,6 +167,19 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('tb-mega-menu-footer-cta', $html);
     }
 
+    public function test_salimi_css_matches_reference_desktop_tablet_and_mobile_contract(): void
+    {
+        $css = file_get_contents(dirname(__DIR__, 3) . '/packages/saas-platform/modules/theme-runtime/resources/css/theme-runtime-header.css');
+
+        $this->assertIsString($css);
+        $this->assertStringContainsString('repeat(4,minmax(0,1fr))', $css);
+        $this->assertStringContainsString('width:min(1240px,calc(100vw - 40px))', $css);
+        $this->assertStringContainsString('repeat(2,minmax(0,1fr))', $css);
+        $this->assertStringContainsString('width:min(360px,88vw)', $css);
+        $this->assertStringContainsString('grid-template-rows:none', $css);
+        $this->assertStringContainsString('inset-block:0', $css);
+    }
+
     public function test_salimi_factory_defaults_include_complete_mega_navigation(): void
     {
         $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::fullDefaultProps('header-salimi-mega');
