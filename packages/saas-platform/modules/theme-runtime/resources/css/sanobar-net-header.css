@@ -300,26 +300,40 @@ body.sn-locked{overflow:hidden}
   .sn-topbar--hide-mobile{display:none}
 }
 @media (max-width:767.98px){
-  .sn-container{width:min(calc(100% - 20px),var(--sn-container))}
+  .sn-container{width:min(calc(100% - 18px),var(--sn-container))}
   .sn-topbar__inner{gap:6px;font-size:10.5px;flex-wrap:wrap}
   .sn-topbar__link{display:none}
-  .sn-row{min-height:64px;gap:8px}
-  .sn-brand__mark{width:42px;height:42px}
+  .sn-row{min-height:60px;gap:6px;min-width:0;max-width:100%}
+  .sn-brand{flex:1 1 auto;min-width:0;gap:7px}
+  .sn-brand__mark{width:clamp(32px,8.5vw,40px);height:clamp(32px,8.5vw,40px);flex:0 0 auto}
   .sn-brand__name{min-width:0;overflow:hidden}
-  .sn-brand__name strong{font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .sn-brand__name strong{font-size:clamp(14px,4.2vw,18px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
   .sn-brand__name small{display:none}
-  .sn-actions{gap:5px}
-  .sn-iconbtn,.sn-burger{width:38px;height:38px}
-  .sn-actions>.sn-btn--primary{min-height:38px;padding:6px 10px;font-size:11px;white-space:nowrap}
+  .sn-actions{flex:0 0 auto;gap:clamp(3px,1vw,6px);flex-wrap:nowrap;min-width:0}
+  .sn-iconbtn,.sn-burger{width:clamp(32px,8.5vw,38px);height:clamp(32px,8.5vw,38px);flex:0 0 auto;border-radius:10px}
+  .sn-iconbtn .sn-icon,.sn-burger .sn-icon{width:clamp(16px,4.2vw,19px);height:clamp(16px,4.2vw,19px)}
+  .sn-actions>.sn-btn--primary{min-height:36px;padding:6px 10px;font-size:11px;white-space:nowrap}
   .sn-mega__grid{grid-template-columns:1fr}
   .sn-col{border-inline-start:0;border-bottom:1px dashed #cadbda}
   .sn-drawer__actions{grid-template-columns:1fr}
 }
 @media (max-width:480px){
+  .sn-container{width:min(calc(100% - 14px),var(--sn-container))}
   .sn-topbar__badge{display:none}
-  .sn-brand__name{min-width:0}
-  .sn-brand__name strong{font-size:17px}
+  .sn-row{min-height:56px;gap:5px}
+  .sn-brand{gap:6px}
+  .sn-brand__mark{width:32px;height:32px}
+  .sn-brand__name strong{font-size:14.5px}
+  .sn-actions{gap:4px}
+  .sn-iconbtn,.sn-burger{width:33px;height:33px;border-radius:9px}
   .sn-actions>.sn-btn--primary{display:none}
+}
+@media (max-width:420px){
+  .sn-brand__mark{width:30px;height:30px}
+  .sn-brand__name strong{font-size:14px}
+  .sn-actions{gap:3px}
+  .sn-iconbtn,.sn-burger{width:30px;height:30px;border-radius:8px}
+  .sn-iconbtn .sn-icon,.sn-burger .sn-icon{width:15px;height:15px}
 }
 @media (prefers-reduced-motion:reduce){
   .sn-root *,.sn-root *::before,.sn-root *::after{
