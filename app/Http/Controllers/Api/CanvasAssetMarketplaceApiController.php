@@ -399,11 +399,11 @@ class CanvasAssetMarketplaceApiController extends Controller
             'summary_fa'   => $l->summary_fa,
             'changes'      => $l->changes,
             'fingerprint'  => $l->fingerprint,
-            'occurred_at'  => $l->occurred_at?->format('Y-m-d H:i'),
+            'occurred_at'  => $l->occurred_at?->format('Y-m-d H:i:s'),
             'occurred_at_jalali' => $l->occurred_at
                 ? Verta::instance($l->occurred_at)->format('Y/m/d H:i')
                 : null,
-            '_sort_ts'     => $l->occurred_at?->getTimestamp() ?? 0,
+            '_sort_ts'     => sprintf('%012d-%012d', $l->occurred_at?->getTimestamp() ?? 0, $l->id ?? 0),
         ]);
 
         if ($items->count() < $limit && empty($data['since_id'])) {
@@ -421,6 +421,8 @@ class CanvasAssetMarketplaceApiController extends Controller
                 ->limit($limit)
                 ->get();
 
+            $assetTitles = $this->resolveAssetTitlesForVersions($versions);
+
             $fallbackItems = collect();
             foreach ($versions as $v) {
                 $verKey = $v->asset_kind . '|' . $v->asset_slug . '|' . $v->version;
@@ -431,10 +433,15 @@ class CanvasAssetMarketplaceApiController extends Controller
                 }
 
                 $occurredAt = $v->published_at ?? $v->created_at;
-                $title = trim((string) (data_get($v->snapshot_summary, 'name') ?: $v->asset_slug));
+                $title = trim((string) (
+                    data_get($v->snapshot_summary, 'name')
+                    ?: data_get($v->snapshot_summary, 'title')
+                    ?: ($assetTitles[$v->asset_kind . '|' . $v->asset_slug] ?? '')
+                    ?: $v->asset_slug
+                ));
                 $changelog = trim((string) ($v->changelog ?? ''));
                 $summaryFa = $changelog !== ''
-                    ? $changelog
+                    ? (str_starts_with($changelog, $title) ? $changelog : "{$title}: {$changelog}")
                     : "انتشار نسخه {$v->version} از {$title}";
 
                 $fallbackItems->push([
@@ -448,11 +455,11 @@ class CanvasAssetMarketplaceApiController extends Controller
                     'summary_fa'   => $summaryFa,
                     'changes'      => null,
                     'fingerprint'  => $fingerprint,
-                    'occurred_at'  => $occurredAt?->format('Y-m-d H:i'),
+                    'occurred_at'  => $occurredAt?->format('Y-m-d H:i:s'),
                     'occurred_at_jalali' => $occurredAt
                         ? Verta::instance($occurredAt)->format('Y/m/d H:i')
                         : null,
-                    '_sort_ts'     => $occurredAt?->getTimestamp() ?? 0,
+                    '_sort_ts'     => sprintf('%012d-%012d', $occurredAt?->getTimestamp() ?? 0, $v->id ?? 0),
                 ]);
             }
 
@@ -478,6 +485,52 @@ class CanvasAssetMarketplaceApiController extends Controller
                 'domain' => $site->domain,
             ],
         ]);
+    }
+
+    /**
+     * Resolves display titles keyed by `asset_kind|asset_slug` for fallback
+     * `CanvasAssetVersion` entries whose `snapshot_summary` has no name.
+     *
+     * @return array<string, string>
+     */
+    protected function resolveAssetTitlesForVersions(\Illuminate\Support\Collection $versions): array
+    {
+        if ($versions->isEmpty()) {
+            return [];
+        }
+
+        $modelMap = [
+            AssetRef::KIND_HEADER      => [CanvasHeaderPreset::class, 'title'],
+            AssetRef::KIND_FOOTER      => [CanvasFooterPreset::class, 'title'],
+            AssetRef::KIND_SECTION     => [CanvasSectionPreset::class, 'title'],
+            AssetRef::KIND_BUTTON_PACK => [CanvasButtonPack::class, 'title'],
+            AssetRef::KIND_ICON_PACK   => [CanvasIconPack::class, 'title'],
+        ];
+
+        if (class_exists(MotionGraphic::class)) {
+            $modelMap[AssetRef::KIND_MOTION] = [MotionGraphic::class, 'name'];
+        }
+
+        $titles = [];
+        foreach ($versions->groupBy('asset_kind') as $kind => $group) {
+            if (!isset($modelMap[$kind])) {
+                continue;
+            }
+
+            [$modelClass, $column] = $modelMap[$kind];
+            $slugs = $group->pluck('asset_slug')->filter()->unique()->values()->all();
+            if ($slugs === []) {
+                continue;
+            }
+
+            foreach ($modelClass::query()->whereIn('slug', $slugs)->pluck($column, 'slug') as $slug => $title) {
+                if (is_string($title) && trim($title) !== '') {
+                    $titles[$kind . '|' . $slug] = trim($title);
+                }
+            }
+        }
+
+        return $titles;
     }
 
     /**

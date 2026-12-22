@@ -322,7 +322,17 @@ class CanvasAssetChangeLogTest extends TestCase
             'published_at' => now()->subMinutes(2),
         ]);
 
-        // Version with explicit changelog.
+        // Version with explicit changelog and matching preset title.
+        \App\Models\CanvasFooterPreset::create([
+            'title' => 'فوتر مدرن',
+            'slug' => 'modern-footer',
+            'category_label' => 'فوتر',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.2.0',
+            'is_active' => true,
+        ]);
+
         CanvasAssetVersion::create([
             'asset_kind' => AssetRef::KIND_FOOTER,
             'asset_slug' => 'modern-footer',
@@ -348,9 +358,10 @@ class CanvasAssetChangeLogTest extends TestCase
         $this->assertCount(3, $changes);
 
         $this->assertSame('تغییر ثبت‌شده در لاگ', $changes[0]['summary_fa']);
-        $this->assertSame('بهبود چیدمان ستون‌های فوتر', $changes[1]['summary_fa']);
+        $this->assertSame('فوتر مدرن: بهبود چیدمان ستون‌های فوتر', $changes[1]['summary_fa']);
         $this->assertSame(sha1('version|footer|modern-footer|1.2.0'), $changes[1]['fingerprint']);
         $this->assertSame('پنل مدیریت ساس', $changes[1]['source_label']);
+        $this->assertMatchesRegularExpression('/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/', (string) $changes[1]['occurred_at']);
         $this->assertMatchesRegularExpression('/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/', (string) $changes[1]['occurred_at_jalali']);
 
         $this->assertSame('انتشار نسخه 2.0.0 از هیرو حرفه‌ای', $changes[2]['summary_fa']);
@@ -363,5 +374,43 @@ class CanvasAssetChangeLogTest extends TestCase
         $sinceHighResponse = $this->withToken($key)->getJson('/api/canvas-marketplace/changes?domain=' . $domain . '&since_id=999999');
         $sinceHighResponse->assertOk();
         $this->assertCount(0, $sinceHighResponse->json('changes'));
+    }
+
+    public function test_change_feed_preserves_subminute_chronological_order_with_seconds_precision(): void
+    {
+        CanvasAssetVersion::query()->delete();
+        [$site, $key, $domain] = $this->licensedSite('subminute-order.test');
+        $base = now()->startOfMinute()->addSeconds(10);
+
+        CanvasAssetChangeLog::create([
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_slug' => 'sanobar-header',
+            'version_from' => '1.3.7',
+            'version_to' => '1.3.8',
+            'source' => CanvasAssetChangeLog::SOURCE_SAAS_ADMIN,
+            'summary_fa' => 'تغییر ۱.۳.۸',
+            'fingerprint' => sha1('submin-138'),
+            'occurred_at' => $base,
+        ]);
+
+        CanvasAssetChangeLog::create([
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_slug' => 'sanobar-header',
+            'version_from' => '1.3.8',
+            'version_to' => '1.3.9',
+            'source' => CanvasAssetChangeLog::SOURCE_SAAS_ADMIN,
+            'summary_fa' => 'تغییر ۱.۳.۹',
+            'fingerprint' => sha1('submin-139'),
+            'occurred_at' => $base->copy()->addSeconds(25),
+        ]);
+
+        $response = $this->withToken($key)->getJson('/api/canvas-marketplace/changes?domain=' . $domain);
+        $response->assertOk()->assertJsonPath('success', true);
+
+        $changes = $response->json('changes');
+        $this->assertSame('1.3.9', $changes[0]['version_to']);
+        $this->assertSame('1.3.8', $changes[1]['version_to']);
+        $this->assertSame($base->copy()->addSeconds(25)->format('Y-m-d H:i:s'), $changes[0]['occurred_at']);
+        $this->assertSame($base->format('Y-m-d H:i:s'), $changes[1]['occurred_at']);
     }
 }
