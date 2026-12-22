@@ -4761,6 +4761,45 @@ class BlockRenderer
         return $cards;
     }
 
+    /**
+     * Salimi mobile drawer: simple accordions (titles + links only), no mega panel/footer/icons.
+     */
+    private function renderSalimiDrawerAccordions(string $parentId, array $mega): string
+    {
+        $html = '';
+        $cols = is_array($mega['columns'] ?? null) ? $mega['columns'] : [];
+        $pricingMap = [
+            '/pricing#starter' => 'پلن پایه (رایگان)',
+            '/pricing#pro' => 'پلن حرفه‌ای',
+            '/pricing#business' => 'پلن سازمانی',
+            '/pricing/compare' => 'مقایسه کامل پلن‌ها',
+        ];
+        foreach ($cols as $i => $col) {
+            if (!is_array($col)) continue;
+            $title = trim((string) ($col['title'] ?? ''));
+            if ($title === '') continue;
+            $links = '';
+            foreach ((array) ($col['links'] ?? $col['items'] ?? []) as $l) {
+                if (!is_array($l)) continue;
+                $u = $this->linkHref($l['url'] ?? '#', '#');
+                $rawLabel = trim((string) ($l['label'] ?? ''));
+                if ($rawLabel === '') continue;
+                $lLabel = $pricingMap[$u] ?? $rawLabel;
+                $links .= '<a href="' . $u . '" class="tb-nav-header-drawer-acc-link">' . $this->escape($lLabel) . '</a>';
+            }
+            if ($links === '') continue;
+            $accId = 'tb-salimi-acc-' . preg_replace('/[^A-Za-z0-9_-]/', '-', $parentId) . '-' . ($i + 1);
+            $html .= '<div class="tb-nav-header-drawer-acc tb-nav-header-drawer-only">'
+                . '<button type="button" class="tb-nav-header-drawer-acc-toggle" aria-expanded="false" aria-controls="' . $this->escapeAttr($accId) . '">'
+                . '<span>' . $this->escape($title) . '</span>'
+                . '<span class="tb-nav-header-drawer-acc-chev" aria-hidden="true">' . $this->iconHtml('chevron-down') . '</span>'
+                . '</button>'
+                . '<div class="tb-nav-header-drawer-acc-body" id="' . $this->escapeAttr($accId) . '">' . $links . '</div>'
+                . '</div>';
+        }
+        return $html;
+    }
+
     private function renderMegaMenuItem(string $parentId, string $url, string $label, array $mega, string $iconHtml = ''): string
     {
         static $counter = 0;
@@ -4777,7 +4816,10 @@ class BlockRenderer
                 if ($lLabel === '') {
                     continue;
                 }
-                $lIcon = $this->iconHtml(is_array($l) ? ($l['icon'] ?? '') : '');
+                $lIconSvg = is_array($l) ? trim((string) ($l['icon_svg'] ?? '')) : '';
+                $lIcon = $lIconSvg !== ''
+                    ? $this->isolateAndSanitizeSvg($lIconSvg, $parentId . '-item', null)
+                    : $this->iconHtml(is_array($l) ? ($l['icon'] ?? '') : '');
                 $lImage = trim((string) (is_array($l) ? ($l['image'] ?? '') : ''));
                 $mediaHtml = '';
                 if ($lImage !== '') {
@@ -4868,6 +4910,7 @@ class BlockRenderer
         $ctaLabel = trim((string) ($mega['footer_cta_label'] ?? ''));
         $ctaUrl = $this->linkHref($mega['footer_cta_url'] ?? '', '');
         $footerItemsHtml = '';
+        $footerScalarCount = 0;
         $footerItems = is_array($mega['footer_items'] ?? null) ? $mega['footer_items'] : [];
         foreach ($footerItems as $fItem) {
             if (is_array($fItem)) {
@@ -4877,14 +4920,23 @@ class BlockRenderer
                     $footerItemsHtml .= '<span class="tb-mega-menu-footer-item">' . ($fIcon !== '' ? '<span aria-hidden="true">' . $this->iconHtml($fIcon) . '</span> ' : '') . $this->escape($fLabel) . '</span>';
                 }
             } elseif (is_scalar($fItem) && trim((string) $fItem) !== '') {
+                if ($footerScalarCount > 0) {
+                    $footerItemsHtml .= '<span class="tb-mega-menu-footer-sep" aria-hidden="true"></span>';
+                }
                 $footerItemsHtml .= '<span class="tb-mega-menu-footer-item"><span aria-hidden="true">✦</span> ' . $this->escape(trim((string) $fItem)) . '</span>';
+                $footerScalarCount++;
             }
         }
         if ($footerText !== '' || $footerItemsHtml !== '' || ($demoLabel !== '' && $demoUrl !== '') || ($ctaLabel !== '' && $ctaUrl !== '')) {
+            $demoArrow = preg_match('/[←→]/u', $demoLabel) === 1 ? '' : ' ' . $this->iconHtml('arrow-left');
+            $footerSepDemo = ($footerScalarCount > 0 && $demoLabel !== '' && $demoUrl !== '')
+                ? '<span class="tb-mega-menu-footer-sep" aria-hidden="true"></span>'
+                : '';
             $footerHtml = '<div class="tb-mega-menu-footer">'
                 . ($footerText !== '' ? '<span class="tb-mega-menu-footer-text">' . $this->escape($footerText) . '</span>' : '')
                 . ($footerItemsHtml !== '' ? '<div class="tb-mega-menu-footer-items">' . $footerItemsHtml . '</div>' : '')
-                . (($demoLabel !== '' && $demoUrl !== '') ? '<a class="tb-mega-menu-footer-demo" href="' . $demoUrl . '">' . $this->escape($demoLabel) . ' ' . $this->iconHtml('arrow-left') . '</a>' : '')
+                . $footerSepDemo
+                . (($demoLabel !== '' && $demoUrl !== '') ? '<a class="tb-mega-menu-footer-demo" href="' . $demoUrl . '">' . $this->escape($demoLabel) . $demoArrow . '</a>' : '')
                 . (($ctaLabel !== '' && $ctaUrl !== '') ? '<a class="tb-mega-menu-footer-cta" href="' . $ctaUrl . '">' . $this->escape($ctaLabel) . '</a>' : '')
                 . '</div>';
         }
@@ -5084,7 +5136,23 @@ class BlockRenderer
             || $skin === 'header-salimi-mega';
         if ($isSalimiProps) {
             $authoredProps = $props;
-            $props = array_replace(SharedHeaderSchema::salimiDefaults(), $props);
+            $defaults = SharedHeaderSchema::salimiDefaults();
+            $props = array_replace($defaults, $props);
+            // Fill missing reference fields for legacy payloads without stomping authored values.
+            foreach (['logo_svg', 'topbar_badge', 'topbar_text', 'topbar_highlight', 'topbar_end_text', 'topbar_end_url', 'cta2_icon', 'drawer_cta_text', 'drawer_cta_url', 'drawer_cta2_text', 'drawer_cta2_url'] as $k) {
+                $av = $authoredProps[$k] ?? null;
+                $isEmpty = !is_scalar($av) || trim((string) $av) === '';
+                if ($isEmpty && isset($defaults[$k])) {
+                    $props[$k] = $defaults[$k];
+                }
+            }
+            // Preserve authored CTA labels/urls when present; otherwise use reference defaults.
+            foreach (['cta_text', 'cta_url', 'cta2_text', 'cta2_url'] as $k) {
+                $av = $authoredProps[$k] ?? null;
+                if (!is_scalar($av) || trim((string) $av) === '') {
+                    $props[$k] = $defaults[$k];
+                }
+            }
             $authoredNavLinks = $authoredProps['nav_links'] ?? null;
             $hasAuthoredMega = false;
             if (is_array($authoredNavLinks)) {
@@ -5097,6 +5165,54 @@ class BlockRenderer
             }
             if (! is_array($authoredNavLinks) || $authoredNavLinks === [] || ! $hasAuthoredMega) {
                 $props['nav_links'] = SharedHeaderSchema::salimiNavLinks();
+            } else {
+                // Backfill missing mega/footer/item details for authored Salimi payloads.
+                $defaultMega = SharedHeaderSchema::salimiNavLinks()[0] ?? [];
+                foreach ($props['nav_links'] as $idx => $link) {
+                    if (!is_array($link)) continue;
+                    $megaCols = $link['mega_columns'] ?? null;
+                    if (!is_array($megaCols) || $megaCols === []) continue;
+                    foreach (['mega_footer_items','mega_footer_demo_label','mega_footer_demo_url','mega_footer_cta_label','mega_footer_cta_url'] as $fk) {
+                        $av = $authoredProps['nav_links'][$idx][$fk] ?? null;
+                        $empty = $av === null || $av === '' || $av === [];
+                        if ($empty && isset($defaultMega[$fk])) $props['nav_links'][$idx][$fk] = $defaultMega[$fk];
+                    }
+                    // Backfill item icon_svg/description from defaults by label+url match.
+                    $defaultCols = is_array($defaultMega['mega_columns'] ?? null) ? $defaultMega['mega_columns'] : [];
+                    foreach ($megaCols as $cIdx => $col) {
+                        if (!is_array($col)) continue;
+                        $items = is_array($col['items'] ?? null) ? $col['items'] : [];
+                        foreach ($items as $iIdx => $item) {
+                            if (!is_array($item)) continue;
+                            $label = trim($this->stringify($item['label'] ?? ''));
+                            $url = trim($this->stringify(is_array($item['url'] ?? null) ? ($item['url']['href'] ?? $item['url']['url'] ?? $item['url']['value'] ?? '') : ($item['url'] ?? '')));
+                            foreach ($defaultCols as $dCol) {
+                                foreach ((array)($dCol['items'] ?? []) as $dItem) {
+                                    if (!is_array($dItem)) continue;
+                                    $dLabel = trim($this->stringify($dItem['label'] ?? ''));
+                                    $dUrl = trim($this->stringify($dItem['url'] ?? ''));
+                                    if ($dLabel === $label && ($dUrl === $url || $url === '' || $dUrl === '')) {
+                                        foreach (['icon_svg','description','plan_meta','plan_price','plan_hot','item_type','badge','badge_variant'] as $ik) {
+                                            $iv = $item[$ik] ?? null;
+                                            $iEmpty = $iv === null || $iv === '' || ($ik === 'plan_hot' && !array_key_exists('plan_hot', $item));
+                                            if ($iEmpty && array_key_exists($ik, $dItem)) $props['nav_links'][$idx]['mega_columns'][$cIdx]['items'][$iIdx][$ik] = $dItem[$ik];
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        // Backfill column icon_svg/subtitle
+                        $colTitle = trim($this->stringify($col['title'] ?? ''));
+                        foreach ($defaultCols as $dCol) {
+                            if (trim($this->stringify($dCol['title'] ?? '')) === $colTitle) {
+                                $colIconSvg = $col['icon_svg'] ?? '';
+                                if ((!is_string($colIconSvg) || trim($colIconSvg) === '') && !empty($dCol['icon_svg'])) $props['nav_links'][$idx]['mega_columns'][$cIdx]['icon_svg'] = $dCol['icon_svg'];
+                                $colSubtitle = $col['subtitle'] ?? '';
+                                if ((!is_string($colSubtitle) || trim($colSubtitle) === '') && !empty($dCol['subtitle'])) $props['nav_links'][$idx]['mega_columns'][$cIdx]['subtitle'] = $dCol['subtitle'];
+                            }
+                        }
+                    }
+                }
             }
             $props['_preset_slug'] = 'header-salimi-mega';
             $props['header_skin'] = 'header-salimi-mega';
@@ -5305,6 +5421,9 @@ class BlockRenderer
                 }
                 if ($mega !== null) {
                     $itemHtml = $this->renderMegaMenuItem($safeId, $url, $label, $mega, $linkIconHtml);
+                    if ($isSalimiProps) {
+                        $itemHtml = '<div class="tb-salimi-desktop-mega">' . $itemHtml . '</div>' . $this->renderSalimiDrawerAccordions($safeId, $mega);
+                    }
                     $menuHtml .= $itemHtml;
                     $menuItemHtmls[] = $itemHtml;
                     $hasMegaMenu = true;
@@ -5534,9 +5653,23 @@ class BlockRenderer
         }
 
         $drawerShowCtas = $drawerEnabled && $this->flag($props['drawer_show_ctas'] ?? false);
-        $hasDrawerButtons = $drawerEnabled && ($cta2Html !== '' || $ctaPlainHtml !== '' || $drawerExtraAction !== '');
+        $drawerCta1Text = $this->escape(mb_substr(trim($this->stringify($props['drawer_cta_text'] ?? '')), 0, 60));
+        $drawerCta1Url = $this->linkHref($props['drawer_cta_url'] ?? '', '');
+        $drawerCta2Text = $this->escape(mb_substr(trim($this->stringify($props['drawer_cta2_text'] ?? '')), 0, 60));
+        $drawerCta2Url = $this->linkHref($props['drawer_cta2_url'] ?? '', '');
+        $drawerCta1Html = '';
+        $drawerCta2Html = '';
+        if ($drawerCta1Text !== '' && $drawerCta1Url !== '') {
+            $drawerCta1Html = '<a href="' . $drawerCta1Url . '" class="tb-btn tb-btn-primary tb-nav-header-cta tb-nav-header-drawer-cta"' . $this->deadLinkMark($drawerCta1Url) . ' data-tb-inspector-target="mobile">' . $drawerCta1Text . '</a>';
+        }
+        if ($drawerCta2Text !== '' && $drawerCta2Url !== '') {
+            $drawerCta2Html = '<a href="' . $drawerCta2Url . '" class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta tb-nav-header-cta--second tb-nav-header-drawer-cta"' . $this->deadLinkMark($drawerCta2Url) . ' data-tb-inspector-target="mobile">' . $drawerCta2Text . '</a>';
+        }
+        $useDrawerCustomCtas = $drawerShowCtas && ($drawerCta1Html !== '' || $drawerCta2Html !== '');
+        $drawerBtnGroup = $useDrawerCustomCtas ? ($drawerCta2Html . $drawerCta1Html) : ($cta2Html . $ctaPlainHtml);
+        $hasDrawerButtons = $drawerEnabled && ($drawerBtnGroup !== '' || $drawerExtraAction !== '');
         $drawerCtas = $hasDrawerButtons
-            ? '<div class="tb-nav-header-drawer-ctas tb-nav-header-drawer-only" data-tb-inspector-target="mobile">' . ($drawerExtraAction !== '' ? $drawerExtraAction . '<div class="tb-nav-header-drawer-btns" style="display:flex;gap:0.5rem;width:100%;">' . $cta2Html . $ctaPlainHtml . '</div>' : $cta2Html . $ctaPlainHtml) . '</div>'
+            ? '<div class="tb-nav-header-drawer-ctas tb-nav-header-drawer-only" data-tb-inspector-target="mobile">' . ($drawerExtraAction !== '' ? $drawerExtraAction . '<div class="tb-nav-header-drawer-btns" style="display:flex;gap:0.5rem;width:100%;">' . $drawerBtnGroup . '</div>' : $drawerBtnGroup) . '</div>'
             : '';
 
         $showDrawerSocial = $this->flag($props['drawer_show_social'] ?? ($props['social_show_mobile'] ?? false))

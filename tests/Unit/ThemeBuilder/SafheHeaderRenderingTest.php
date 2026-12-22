@@ -190,6 +190,12 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertSame('header-salimi-mega', $props['_preset_slug'] ?? null);
         $this->assertSame('#1F3A93', $props['salimi_lapis_color'] ?? null);
         $this->assertSame('#C9A227', $props['salimi_gold_color'] ?? null);
+        $this->assertSame('شروع رایگان', $props['cta_text'] ?? null);
+        $this->assertSame('/signup', $props['cta_url'] ?? null);
+        $this->assertSame('ورود', $props['cta2_text'] ?? null);
+        $this->assertSame('log-in', $props['cta2_icon'] ?? null);
+        $this->assertSame('شروع رایگان ۱۴ روزه', $props['drawer_cta_text'] ?? null);
+        $this->assertSame('ورود به حساب', $props['drawer_cta2_text'] ?? null);
 
         $megaLink = null;
         foreach ($props['nav_links'] ?? [] as $link) {
@@ -201,8 +207,11 @@ class SafheHeaderRenderingTest extends TestCase
 
         $this->assertNotNull($megaLink);
         $this->assertCount(4, $megaLink['mega_columns'] ?? []);
+        $this->assertCount(5, $megaLink['mega_columns'][3]['items'] ?? []);
         $this->assertNotEmpty($megaLink['mega_footer_items'] ?? []);
-        $this->assertStringContainsString('/demo', (string) ($megaLink['mega_footer_cta_url'] ?? ''));
+        $this->assertStringContainsString('/signup', (string) ($megaLink['mega_footer_cta_url'] ?? ''));
+        $this->assertStringContainsString('/demo', (string) ($megaLink['mega_footer_demo_url'] ?? ''));
+        $this->assertStringContainsString('←', (string) ($megaLink['mega_footer_demo_label'] ?? ''));
     }
 
     public function test_salimi_mega_columns_alone_create_desktop_mega_trigger(): void

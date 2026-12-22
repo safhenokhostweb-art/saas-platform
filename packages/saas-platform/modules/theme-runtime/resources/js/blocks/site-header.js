@@ -463,6 +463,24 @@
   }
 
   document.addEventListener('click', (e) => {
+    const acc = e.target.closest && e.target.closest('.tb-nav-header-drawer-acc-toggle');
+    if (acc) {
+      e.preventDefault();
+      const wrap = acc.closest('.tb-nav-header-drawer-acc');
+      const panel = wrap && wrap.closest('.tb-nav-header-menu-panel');
+      const wasOpen = acc.getAttribute('aria-expanded') === 'true';
+      if (panel) {
+        panel.querySelectorAll('.tb-nav-header-drawer-acc-toggle[aria-expanded="true"]').forEach((b) => {
+          b.setAttribute('aria-expanded', 'false');
+          b.closest('.tb-nav-header-drawer-acc')?.classList.remove('is-open');
+        });
+      }
+      if (!wasOpen) {
+        acc.setAttribute('aria-expanded', 'true');
+        wrap && wrap.classList.add('is-open');
+      }
+      return;
+    }
     const trigger = e.target.closest && e.target.closest('.tb-mega-menu-trigger');
     if (trigger) {
       const href = (trigger.getAttribute('href') || '').trim();
@@ -528,16 +546,41 @@
     }
   });
   // Hover on desktop is CSS; keep aria-expanded truthful and close any click-pinned sibling.
+  const hoverTimers = new WeakMap();
+  function clearHoverTimer(item) {
+    const t = hoverTimers.get(item);
+    if (t) { root.clearTimeout(t); hoverTimers.delete(item); }
+  }
+  function scheduleHoverClose(item) {
+    clearHoverTimer(item);
+    hoverTimers.set(item, root.setTimeout(() => {
+      hoverTimers.delete(item);
+      if (!item.matches(':hover') && !item.contains(document.activeElement)) setOpen(item, false);
+    }, 160));
+  }
   document.addEventListener('mouseover', (e) => {
     const item = e.target.closest && e.target.closest('.tb-mega-menu-item');
     if (item && !touchMenus()) {
+      const salimi = !!(item.closest && item.closest('.tb-nav-header--salimi-mega'));
       closeAll(item);
-      item.querySelector('.tb-mega-menu-trigger')?.setAttribute('aria-expanded', 'true');
+      clearHoverTimer(item);
+      if (salimi) {
+        item.classList.remove('tb-mega-suppress');
+        setOpen(item, true);
+      } else {
+        item.querySelector('.tb-mega-menu-trigger')?.setAttribute('aria-expanded', 'true');
+      }
     }
   });
   document.addEventListener('mouseout', (e) => {
     const item = e.target.closest && e.target.closest('.tb-mega-menu-item');
-    if (item && !item.contains(e.relatedTarget) && !touchMenus() && !item.classList.contains('tb-mega-open')) {
+    if (!item || item.contains(e.relatedTarget) || touchMenus()) return;
+    const salimi = !!(item.closest && item.closest('.tb-nav-header--salimi-mega'));
+    if (salimi) {
+      scheduleHoverClose(item);
+      return;
+    }
+    if (!item.classList.contains('tb-mega-open')) {
       item.querySelector('.tb-mega-menu-trigger')?.setAttribute('aria-expanded', 'false');
     }
   });
