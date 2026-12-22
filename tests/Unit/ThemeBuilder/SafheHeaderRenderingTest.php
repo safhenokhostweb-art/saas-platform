@@ -178,6 +178,9 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('width:min(360px,88vw)', $css);
         $this->assertStringContainsString('grid-template-rows:none', $css);
         $this->assertStringContainsString('inset-block:0', $css);
+        // Root cause: radius adds overflow:clip and clips absolute mega panel.
+        $this->assertStringContainsString('.tb-nav-header.tb-nav-header--salimi-mega[data-tb-hdr-set~="radius"]{overflow:visible!important', $css);
+        $this->assertStringContainsString('.tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-root', $css);
     }
 
     public function test_salimi_factory_defaults_include_complete_mega_navigation(): void
