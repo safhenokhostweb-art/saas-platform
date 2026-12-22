@@ -918,7 +918,6 @@ class SiteResourceAgentService
             'user_id'      => $userId,
             'agent_id'     => $agent->exists ? $agent->id : null,
             'categories'   => $allowedCatKeys,
-            'paths_map'    => $pathsMapForToken,
             'iat'          => $issuedAt,
             'exp'          => $expiresAt,
         ];
