@@ -5,6 +5,7 @@ namespace Tests\Feature\Admin;
 use App\Models\CanvasAssetChangeLog;
 use App\Models\CanvasAssetVersion;
 use App\Models\CanvasHeaderPreset;
+use App\Models\CanvasSectionPreset;
 use App\Models\Customer;
 use App\Models\Role;
 use App\Models\Site;
@@ -14,6 +15,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use SaaSPlatform\CoreUtils\Contracts\Services\ActivityLoggerInterface;
 use SaaSPlatform\ThemeRuntime\Access\AssetRef;
+use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
 use Tests\TestCase;
 
 /**
@@ -205,5 +207,161 @@ class CanvasAssetChangeLogTest extends TestCase
         $response->assertOk();
         $this->assertCount(1, $response->json('changes'));
         $this->assertSame('one', $response->json('changes.0.asset_slug'));
+    }
+
+    public function test_save_live_asset_records_change_log_and_explicit_changelog_note(): void
+    {
+        $admin = $this->admin();
+        $preset = CanvasHeaderPreset::create([
+            'title' => 'هدر استودیو',
+            'slug' => 'studio-header',
+            'category_label' => 'ناوبری',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+            'blocks' => [
+                [
+                    'id' => 'hdr-1',
+                    'type' => 'nav_header',
+                    'props' => array_merge(SharedHeaderSchema::defaultProps('default'), [
+                        'logo_text' => 'قدیمی',
+                    ]),
+                ],
+            ],
+        ]);
+
+        $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [
+            'kind' => 'header',
+            'id' => $preset->id,
+            'title' => 'هدر استودیو',
+            'blocks' => [
+                [
+                    'id' => 'hdr-1',
+                    'type' => 'nav_header',
+                    'props' => array_merge(SharedHeaderSchema::defaultProps('default'), [
+                        'logo_text' => 'جدید',
+                    ]),
+                ],
+            ],
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('version', '1.0.1');
+
+        $firstLog = CanvasAssetChangeLog::query()->latest('id')->first();
+        $this->assertNotNull($firstLog);
+        $this->assertSame(AssetRef::KIND_HEADER, $firstLog->asset_kind);
+        $this->assertSame('studio-header', $firstLog->asset_slug);
+        $this->assertSame('1.0.0', $firstLog->version_from);
+        $this->assertSame('1.0.1', $firstLog->version_to);
+        $this->assertSame(CanvasAssetChangeLog::SOURCE_SAAS_ADMIN, $firstLog->source);
+        $this->assertNotEmpty($firstLog->changes);
+
+        // Saving identical blocks with an explicit changelog note still records a version-note entry.
+        $sectionPreset = CanvasSectionPreset::create([
+            'title' => 'سکشن استودیو',
+            'slug' => 'studio-section',
+            'category_label' => 'سکشن',
+            'access_type' => 'free',
+            'price' => 0,
+            'current_version' => '1.0.0',
+            'is_active' => true,
+            'blocks' => [
+                ['id' => 'sec-1', 'type' => 'heading', 'props' => ['text' => 'تیتر ثابت']],
+            ],
+        ]);
+
+        // Normalize once without changelog, then save identical normalized blocks with explicit changelog.
+        $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [
+            'kind' => 'section',
+            'id' => $sectionPreset->id,
+            'title' => 'سکشن استودیو',
+            'blocks' => $sectionPreset->blocks,
+        ])->assertOk();
+
+        $beforeCount = CanvasAssetChangeLog::query()->count();
+
+        $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [
+            'kind' => 'section',
+            'id' => $sectionPreset->id,
+            'title' => 'سکشن استودیو',
+            'blocks' => $sectionPreset->fresh()->blocks,
+            'changelog' => 'یادداشت انتشار دستی',
+        ])->assertOk()->assertJsonPath('ok', true)->assertJsonPath('version', '1.0.2');
+
+        $this->assertSame($beforeCount + 1, CanvasAssetChangeLog::query()->count());
+        $secondLog = CanvasAssetChangeLog::query()->latest('id')->first();
+        $this->assertNotNull($secondLog);
+        $this->assertSame(AssetRef::KIND_SECTION, $secondLog->asset_kind);
+        $this->assertSame('studio-section', $secondLog->asset_slug);
+        $this->assertSame('1.0.1', $secondLog->version_from);
+        $this->assertSame('1.0.2', $secondLog->version_to);
+        $this->assertStringContainsString('یادداشت انتشار دستی', $secondLog->summary_fa);
+    }
+
+    public function test_change_feed_falls_back_to_canvas_asset_versions_when_change_logs_are_sparse(): void
+    {
+        CanvasAssetVersion::query()->delete();
+        [$site, $key, $domain] = $this->licensedSite('version-fallback.test');
+
+        CanvasAssetChangeLog::create([
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_slug' => 'logged-header',
+            'version_from' => '1.0.0',
+            'version_to' => '1.0.1',
+            'source' => CanvasAssetChangeLog::SOURCE_SAAS_ADMIN,
+            'summary_fa' => 'تغییر ثبت‌شده در لاگ',
+            'fingerprint' => sha1('logged-header-1.0.1'),
+            'occurred_at' => now()->subMinutes(1),
+        ]);
+
+        // Matching version for logged-header 1.0.1 must NOT be duplicated.
+        CanvasAssetVersion::create([
+            'asset_kind' => AssetRef::KIND_HEADER,
+            'asset_slug' => 'logged-header',
+            'version' => '1.0.1',
+            'changelog' => 'توضیح نسخه که نباید تکراری شود',
+            'published_at' => now()->subMinutes(2),
+        ]);
+
+        // Version with explicit changelog.
+        CanvasAssetVersion::create([
+            'asset_kind' => AssetRef::KIND_FOOTER,
+            'asset_slug' => 'modern-footer',
+            'version' => '1.2.0',
+            'changelog' => 'بهبود چیدمان ستون‌های فوتر',
+            'published_at' => now()->subMinutes(3),
+        ]);
+
+        // Version without changelog -> synthesized summary.
+        CanvasAssetVersion::create([
+            'asset_kind' => AssetRef::KIND_SECTION,
+            'asset_slug' => 'hero-pro',
+            'version' => '2.0.0',
+            'changelog' => '',
+            'snapshot_summary' => ['name' => 'هیرو حرفه‌ای'],
+            'published_at' => now()->subMinutes(4),
+        ]);
+
+        $response = $this->withToken($key)->getJson('/api/canvas-marketplace/changes?domain=' . $domain);
+        $response->assertOk()->assertJsonPath('success', true);
+
+        $changes = collect($response->json('changes'));
+        $this->assertCount(3, $changes);
+
+        $this->assertSame('تغییر ثبت‌شده در لاگ', $changes[0]['summary_fa']);
+        $this->assertSame('بهبود چیدمان ستون‌های فوتر', $changes[1]['summary_fa']);
+        $this->assertSame(sha1('version|footer|modern-footer|1.2.0'), $changes[1]['fingerprint']);
+        $this->assertSame('پنل مدیریت ساس', $changes[1]['source_label']);
+        $this->assertMatchesRegularExpression('/^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}$/', (string) $changes[1]['occurred_at_jalali']);
+
+        $this->assertSame('انتشار نسخه 2.0.0 از هیرو حرفه‌ای', $changes[2]['summary_fa']);
+
+        // When since_id is set, version fallback is skipped.
+        $sinceResponse = $this->withToken($key)->getJson('/api/canvas-marketplace/changes?domain=' . $domain . '&since_id=0');
+        $sinceResponse->assertOk();
+        $this->assertCount(3, $sinceResponse->json('changes'));
+
+        $sinceHighResponse = $this->withToken($key)->getJson('/api/canvas-marketplace/changes?domain=' . $domain . '&since_id=999999');
+        $sinceHighResponse->assertOk();
+        $this->assertCount(0, $sinceHighResponse->json('changes'));
     }
 }

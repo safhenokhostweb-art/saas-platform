@@ -2194,6 +2194,8 @@ class CanvasAssetAdminController extends Controller
                 }
 
                 $nextVersion = $this->nextStudioVersion((string) ($preset->current_version ?: '1.0.0'), $data['version'] ?? null);
+                $before = $this->canvasChanges->snapshot($preset, $assetKind);
+                $prevVersion = (string) ($preset->current_version ?: '1.0.0');
 
                 DB::transaction(function () use ($preset, $normalized, $nextVersion, $data, $assetKind, $kind): void {
                     $attributes = [
@@ -2227,6 +2229,43 @@ class CanvasAssetAdminController extends Controller
                         'published_at' => now(),
                     ]);
                 });
+
+                $freshPreset = $preset->fresh();
+                $changeLog = $this->canvasChanges->recordSnapshots(
+                    $assetKind,
+                    (string) $preset->slug,
+                    (string) $freshPreset->title,
+                    $before,
+                    $this->canvasChanges->snapshot($freshPreset, $assetKind),
+                    CanvasAssetChangeLog::SOURCE_SAAS_ADMIN,
+                    Auth::id(),
+                    $prevVersion,
+                    $nextVersion,
+                );
+
+                $explicitChangelog = trim((string) ($data['changelog'] ?? ''));
+                if (! $changeLog && $explicitChangelog !== '') {
+                    $occurredAt = now();
+                    CanvasAssetChangeLog::create([
+                        'asset_kind'   => $assetKind,
+                        'asset_slug'   => (string) $preset->slug,
+                        'version_from' => $prevVersion,
+                        'version_to'   => $nextVersion,
+                        'source'       => CanvasAssetChangeLog::SOURCE_SAAS_ADMIN,
+                        'actor_id'     => Auth::id(),
+                        'changes'      => [],
+                        'summary_fa'   => $freshPreset->title . ': ' . $explicitChangelog,
+                        'fingerprint'  => sha1(implode('|', [
+                            $assetKind,
+                            (string) $preset->slug,
+                            CanvasAssetChangeLog::SOURCE_SAAS_ADMIN,
+                            $nextVersion,
+                            $occurredAt->format('Y-m-d H:i:s.u'),
+                            $explicitChangelog,
+                        ])),
+                        'occurred_at'  => $occurredAt,
+                    ]);
+                }
             } else {
                 $title = trim((string) ($data['title'] ?? ''));
                 if ($title === '' || $title === 'دارایی جدید (ذخیره‌نشده)') {
