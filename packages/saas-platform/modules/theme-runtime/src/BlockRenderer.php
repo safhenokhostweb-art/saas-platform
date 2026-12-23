@@ -4792,7 +4792,13 @@ class BlockRenderer
                         . ($price !== '' ? '<b>' . $this->escape($price) . '</b>' : '')
                         . '</a>';
                 } else {
+                    $linkIconSvg = trim((string) ($link['icon_svg'] ?? ''));
+                    $linkIconHtml = $linkIconSvg !== ''
+                        ? $this->isolateAndSanitizeSvg($linkIconSvg, $parentId . '-drawer-item', null)
+                        : $this->iconHtml((string) ($link['icon'] ?? ''));
+                    $drawerIconBox = $linkIconHtml !== '' ? '<span class="tb-nav-header-drawer-link-icon" aria-hidden="true">' . $linkIconHtml . '</span>' : '';
                     $links .= '<a href="' . $url . '" class="tb-nav-header-drawer-acc-link">'
+                        . $drawerIconBox
                         . '<span class="tb-nav-header-drawer-link-main"><strong>' . $this->escape($label) . '</strong>'
                         . ($description !== '' ? '<small>' . $this->escape($description) . '</small>' : '') . '</span>'
                         . ($badge !== '' ? '<span class="tb-mega-badge">' . $this->escape($badge) . '</span>' : '')
@@ -4813,7 +4819,9 @@ class BlockRenderer
         if ($footerItems !== []) {
             $footerHtml = '';
             foreach ($footerItems as $footerItem) {
-                $footerHtml .= '<span>' . $this->escape(is_array($footerItem) ? ($footerItem['label'] ?? '') : (string) $footerItem) . '</span>';
+                $footerLabel = is_array($footerItem) ? ($footerItem['label'] ?? '') : (string) $footerItem;
+                if (trim((string) $footerLabel) === '') continue;
+                $footerHtml .= '<span class="tb-nav-header-drawer-footer-item"><span class="tb-nav-header-drawer-footer-star" aria-hidden="true">✦</span><span>' . $this->escape($footerLabel) . '</span></span>';
             }
             $html .= '<div class="tb-nav-header-drawer-footer tb-nav-header-drawer-only">' . $footerHtml
                 . (($mega['footer_demo_url'] ?? '') !== '' ? '<a href="' . $this->linkHref($mega['footer_demo_url'], '#') . '">' . $this->escape($mega['footer_demo_label'] ?? '') . '</a>' : '')
