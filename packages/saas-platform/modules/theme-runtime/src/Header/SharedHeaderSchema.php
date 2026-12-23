@@ -104,6 +104,8 @@ final class SharedHeaderSchema
                 'fields' => [
                     'label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''],
                     'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'],
+                    'bg_color' => ['type' => 'color', 'label' => 'رنگ پس‌زمینه اختصاصی (اختیاری)', 'default' => ''],
+                    'text_color' => ['type' => 'color', 'label' => 'رنگ متن اختصاصی (اختیاری)', 'default' => ''],
                 ],
                 'default' => [],
                 'group' => 'ناوبری و منو',
@@ -147,6 +149,8 @@ final class SharedHeaderSchema
                     'label' => ['type' => 'string', 'label' => 'متن لینک', 'default' => ''],
                     'url' => ['type' => 'link', 'label' => 'آدرس لینک', 'default' => '#'],
                     'icon' => ['type' => 'icon', 'label' => 'آیکون کنار عنوان (اختیاری)', 'default' => ''],
+                    'bg_color' => ['type' => 'color', 'label' => 'رنگ پس‌زمینه اختصاصی لینک (اختیاری)', 'default' => ''],
+                    'text_color' => ['type' => 'color', 'label' => 'رنگ متن اختصاصی لینک (اختیاری)', 'default' => ''],
                     'has_mega' => ['type' => 'boolean', 'label' => 'نمایش به صورت مگامنو', 'default' => false],
                     'mega_title' => ['type' => 'string', 'label' => 'عنوان مگامنو (اختیاری)', 'default' => ''],
                     'mega_subtitle' => ['type' => 'string', 'label' => 'زیرعنوان مگامنو (اختیاری)', 'default' => ''],
@@ -195,6 +199,8 @@ final class SharedHeaderSchema
                                     'plan_meta' => ['type' => 'string', 'label' => 'جزئیات پلن', 'default' => ''],
                                     'plan_price' => ['type' => 'string', 'label' => 'قیمت / برچسب پلن', 'default' => ''],
                                     'plan_hot' => ['type' => 'boolean', 'label' => 'پلن محبوب', 'default' => false],
+                                    'bg_color' => ['type' => 'color', 'label' => 'رنگ پس‌زمینه اختصاصی (اختیاری)', 'default' => ''],
+                                    'text_color' => ['type' => 'color', 'label' => 'رنگ متن اختصاصی (اختیاری)', 'default' => ''],
                                 ],
                             ],
                         ],
@@ -377,6 +383,8 @@ final class SharedHeaderSchema
                     'custom_icon' => ['type' => 'image', 'label' => 'آیکون سفارشی (آپلود)', 'default' => ''],
                     'icon_active' => ['type' => 'icon', 'label' => 'آیکون حالت فعال (اختیاری)', 'default' => ''],
                     'custom_icon_active' => ['type' => 'image', 'label' => 'آیکون فعال سفارشی (آپلود)', 'default' => ''],
+                    'icon_color' => ['type' => 'color', 'label' => 'رنگ آیکون و متن (حالت عادی / قبل از انتخاب)', 'default' => ''],
+                    'icon_active_color' => ['type' => 'color', 'label' => 'رنگ آیکون و متن (حالت فعال / پس از انتخاب)', 'default' => ''],
                     'badge' => ['type' => 'string', 'label' => 'نشان (Badge) کنار آیتم', 'default' => ''],
                     'badge_variant' => ['type' => 'select', 'label' => 'رنگ نشان', 'options' => ['primary' => 'رنگ اصلی', 'accent' => 'رنگ تأکیدی', 'success' => 'سبز', 'warning' => 'هشدار', 'neutral' => 'خنثی'], 'default' => 'primary'],
                 ],
@@ -1637,6 +1645,8 @@ final class SharedHeaderSchema
                 }
             }
             foreach ([
+                'bg_color',
+                'text_color',
                 'mega_title',
                 'mega_subtitle',
                 'mega_footer_text',
@@ -1745,6 +1755,8 @@ final class SharedHeaderSchema
                         'image'         => (string) ($item['image'] ?? ''),
                         'badge'         => (string) ($item['badge'] ?? ''),
                         'badge_variant' => (string) ($item['badge_variant'] ?? 'primary'),
+                        'bg_color'      => (string) ($item['bg_color'] ?? ''),
+                        'text_color'    => (string) ($item['text_color'] ?? ''),
                     ];
                     if (isset($item['item_type'])) {
                         $normalizedItem['item_type'] = (string) $item['item_type'];

@@ -294,12 +294,49 @@
       }, { signal: cleanupController.signal });
       if (panel) {
         var here = location.pathname.replace(/\/+$/, '') || '/';
-        panel.querySelectorAll(':scope>a,.tb-nav-header-link,.nav-link').forEach(function (a) {
-          if (a.hasAttribute('aria-current')) return;
-          try {
-            var u = new URL(a.getAttribute('href') || '', location.href);
-            if (u.origin === location.origin && (u.pathname.replace(/\/+$/, '') || '/') === here) a.setAttribute('aria-current', 'page');
-          } catch (e) {}
+        var navLinkSelector = ':scope>a,.tb-nav-header-link,.nav-link,.tb-mega-menu-link,.tb-nav-header-drawer-acc-link';
+        var allNavLinks = Array.prototype.slice.call(panel.querySelectorAll(navLinkSelector));
+        var clearNavActive = function () {
+          allNavLinks.forEach(function (el) {
+            el.classList.remove('is-active');
+            el.removeAttribute('aria-current');
+          });
+        };
+        var markNavActive = function (a) {
+          a.classList.add('is-active');
+          a.setAttribute('aria-current', 'page');
+          var megaParent = a.closest('.tb-mega-menu-item');
+          if (megaParent) {
+            var trigger = megaParent.querySelector(':scope > .tb-mega-menu-trigger');
+            if (trigger) trigger.classList.add('is-active');
+          }
+        };
+        var syncNavActive = function () {
+          var currentPath = location.pathname.replace(/\/+$/, '') || '/';
+          var matched = [];
+          allNavLinks.forEach(function (a) {
+            var rawHref = (a.getAttribute('href') || '').trim();
+            if (!rawHref || rawHref === '#' || rawHref.indexOf('#') === 0 || rawHref.toLowerCase().indexOf('java' + 'script:') === 0) return;
+            try {
+              var u = new URL(rawHref, location.href);
+              if (u.origin === location.origin && (u.pathname.replace(/\/+$/, '') || '/') === currentPath) {
+                matched.push(a);
+              }
+            } catch (e) {}
+          });
+          if (matched.length > 0) {
+            clearNavActive();
+            matched.forEach(markNavActive);
+          }
+        };
+        syncNavActive();
+        allNavLinks.forEach(function (a) {
+          a.addEventListener('click', function () {
+            var rawHref = (a.getAttribute('href') || '').trim();
+            if (!rawHref || rawHref === '#') return;
+            clearNavActive();
+            markNavActive(a);
+          }, { signal: cleanupController ? cleanupController.signal : undefined });
         });
       }
       var bp = host.getAttribute('data-tb-burger') || (host.classList.contains('tb-nav-header--salimi-mega') ? 'tablet' : null);
@@ -340,31 +377,60 @@
     if (!items.length) return;
 
     // Set active state based on current URL on init and on navigation
-    function updateActiveState() {
-      const here = location.pathname.replace(/\/+$/, '') || '/';
-      const hasMatch = Array.from(items).some((item) => {
-        try {
-          const u = new URL(item.getAttribute('href') || '', location.href);
-          return u.origin === location.origin && (u.pathname.replace(/\/+$/, '') || '/') === here;
-        } catch (e) {
-          return false;
+    function itemMatchesPath(item, here) {
+      const rawHref = (item.getAttribute('href') || '').trim();
+      if (!rawHref || rawHref === '#' || rawHref.toLowerCase().indexOf('java' + 'script:') === 0) return false;
+      try {
+        const u = new URL(rawHref, location.href);
+        if (u.origin !== location.origin) return false;
+        const itemPath = u.pathname.replace(/\/+$/, '') || '/';
+        if (itemPath === here) return true;
+        if (itemPath !== '/' && (here.indexOf(itemPath + '/') === 0)) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    function setActiveMbbItem(activeItem) {
+      items.forEach((item) => {
+        if (item === activeItem) {
+          item.setAttribute('aria-current', 'page');
+          item.classList.add('tb-mbb-item--active');
+        } else {
+          item.removeAttribute('aria-current');
+          item.classList.remove('tb-mbb-item--active');
         }
       });
-      if (!hasMatch && root !== root.parent) return;
+    }
+
+    function updateActiveState() {
+      const here = location.pathname.replace(/\/+$/, '') || '/';
+      let bestMatch = null;
+      let bestLen = -1;
       items.forEach((item) => {
-        try {
-          const u = new URL(item.getAttribute('href') || '', location.href);
-          if (u.origin === location.origin && (u.pathname.replace(/\/+$/, '') || '/') === here) {
-            item.setAttribute('aria-current', 'page');
-            item.classList.add('tb-mbb-item--active');
-          } else {
-            item.removeAttribute('aria-current');
-            item.classList.remove('tb-mbb-item--active');
-          }
-        } catch (e) {}
+        if (itemMatchesPath(item, here)) {
+          try {
+            const u = new URL(item.getAttribute('href') || '', location.href);
+            const itemPath = u.pathname.replace(/\/+$/, '') || '/';
+            if (itemPath.length > bestLen) {
+              bestLen = itemPath.length;
+              bestMatch = item;
+            }
+          } catch (e) {}
+        }
       });
+      if (bestMatch) {
+        setActiveMbbItem(bestMatch);
+      } else if (root === root.parent) {
+        setActiveMbbItem(null);
+      }
     }
     updateActiveState();
+
+    items.forEach((item) => {
+      item.addEventListener('click', () => {
+        setActiveMbbItem(item);
+      });
+    });
 
     // Listen for SPA navigation events if the host emits them
     document.addEventListener('tb:route-changed', updateActiveState);

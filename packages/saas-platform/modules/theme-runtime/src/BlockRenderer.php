@@ -4761,6 +4761,54 @@ class BlockRenderer
         return $cards;
     }
 
+    private function isNavUrlActive(string $url): bool
+    {
+        $url = trim($url);
+        if ($url === '' || $url === '#' || str_starts_with($url, '#') || str_starts_with($url, 'javascript:') || str_starts_with($url, 'tel:') || str_starts_with($url, 'mailto:')) {
+            return false;
+        }
+        $currentUrl = trim($this->stringify($this->context['current_url'] ?? ''));
+        if ($currentUrl === '' && function_exists('request')) {
+            try {
+                $currentUrl = (string) request()->getPathInfo();
+            } catch (\Throwable) {
+                $currentUrl = '';
+            }
+        }
+        if ($currentUrl === '') {
+            return false;
+        }
+        $currPath = '/' . ltrim((string) (parse_url($currentUrl, PHP_URL_PATH) ?: '/'), '/');
+        $currPath = $currPath === '/' ? '/' : rtrim($currPath, '/');
+        $linkPath = '/' . ltrim((string) (parse_url($url, PHP_URL_PATH) ?: '/'), '/');
+        $linkPath = $linkPath === '/' ? '/' : rtrim($linkPath, '/');
+        return $currPath === $linkPath;
+    }
+
+    /**
+     * @param array<string, mixed> $link
+     * @return array{class: string, style: string}
+     */
+    private function navLinkCustomStyleAttrs(array $link): array
+    {
+        $bg = $this->escapeAttr($this->cssColor($link['bg_color'] ?? null, ''));
+        $fg = $this->escapeAttr($this->cssColor($link['text_color'] ?? null, ''));
+        if ($bg === '' && $fg === '') {
+            return ['class' => '', 'style' => ''];
+        }
+        $style = '';
+        if ($bg !== '') {
+            $style .= '--tb-link-custom-bg:' . $bg . ';';
+        }
+        if ($fg !== '') {
+            $style .= '--tb-link-custom-color:' . $fg . ';';
+        }
+        return [
+            'class' => ' tb-nav-link--custom-bg',
+            'style' => ' style="' . $style . '"',
+        ];
+    }
+
     /**
      * Complete Salimi drawer: every mega column, item detail, plan, footer and CTA.
      * It is rendered once inside the shared drawer and has no desktop panel copy.
@@ -4779,6 +4827,10 @@ class BlockRenderer
                 $label = trim((string) ($link['label'] ?? ''));
                 if ($label === '') continue;
                 $url = $this->linkHref($link['url'] ?? '#', '#');
+                $isActive = !empty($link['is_active']) || $this->isNavUrlActive($url);
+                $activeClass = $isActive ? ' is-active' : '';
+                $ariaCurrent = $isActive ? ' aria-current="page"' : '';
+                $customStyle = $this->navLinkCustomStyleAttrs($link);
                 $description = trim((string) ($link['description'] ?? ''));
                 $badge = trim((string) ($link['badge'] ?? ''));
                 $itemType = (string) ($link['item_type'] ?? 'link');
@@ -4786,7 +4838,7 @@ class BlockRenderer
                     $meta = trim((string) ($link['plan_meta'] ?? ''));
                     $price = trim((string) ($link['plan_price'] ?? ''));
                     $hot = !empty($link['plan_hot']) ? ' tb-nav-header-drawer-plan--hot' : '';
-                    $links .= '<a href="' . $url . '" class="tb-nav-header-drawer-acc-link tb-nav-header-drawer-plan' . $hot . '">'
+                    $links .= '<a href="' . $url . '" class="tb-nav-header-drawer-acc-link tb-nav-header-drawer-plan' . $hot . $activeClass . $customStyle['class'] . '"' . $ariaCurrent . $customStyle['style'] . '>'
                         . '<span class="tb-nav-header-drawer-plan-main"><strong>' . $this->escape($label) . '</strong>'
                         . ($meta !== '' ? '<small>' . $this->escape($meta) . '</small>' : '') . '</span>'
                         . ($price !== '' ? '<b>' . $this->escape($price) . '</b>' : '')
@@ -4797,7 +4849,7 @@ class BlockRenderer
                         ? $this->isolateAndSanitizeSvg($linkIconSvg, $parentId . '-drawer-item', null)
                         : $this->iconHtml((string) ($link['icon'] ?? ''));
                     $drawerIconBox = $linkIconHtml !== '' ? '<span class="tb-nav-header-drawer-link-icon" aria-hidden="true">' . $linkIconHtml . '</span>' : '';
-                    $links .= '<a href="' . $url . '" class="tb-nav-header-drawer-acc-link">'
+                    $links .= '<a href="' . $url . '" class="tb-nav-header-drawer-acc-link' . $activeClass . $customStyle['class'] . '"' . $ariaCurrent . $customStyle['style'] . '>'
                         . $drawerIconBox
                         . '<span class="tb-nav-header-drawer-link-main"><strong>' . $this->escape($label) . '</strong>'
                         . ($description !== '' ? '<small>' . $this->escape($description) . '</small>' : '') . '</span>'
@@ -4836,6 +4888,7 @@ class BlockRenderer
         static $counter = 0;
         $itemId = "tb-mega-{$parentId}-" . (++$counter);
 
+        $hasActiveChild = false;
         $columnsHtml = '';
         foreach ((array) ($mega['columns'] ?? []) as $col) {
             $colTitle = $this->escape(is_array($col) ? ($col['title'] ?? '') : '');
@@ -4847,6 +4900,13 @@ class BlockRenderer
                 if ($lLabel === '') {
                     continue;
                 }
+                $lActive = (is_array($l) && !empty($l['is_active'])) || $this->isNavUrlActive($lUrl);
+                if ($lActive) {
+                    $hasActiveChild = true;
+                }
+                $lActiveClass = $lActive ? ' is-active' : '';
+                $lAriaCurrent = $lActive ? ' aria-current="page"' : '';
+                $lCustomStyle = is_array($l) ? $this->navLinkCustomStyleAttrs($l) : ['class' => '', 'style' => ''];
                 $lIconSvg = is_array($l) ? trim((string) ($l['icon_svg'] ?? '')) : '';
                 $lIcon = $lIconSvg !== ''
                     ? $this->isolateAndSanitizeSvg($lIconSvg, $parentId . '-item', null)
@@ -4864,8 +4924,8 @@ class BlockRenderer
                     $planMeta = is_array($l) ? trim((string) ($l['plan_meta'] ?? '')) : '';
                     $planPrice = is_array($l) ? trim((string) ($l['plan_price'] ?? '')) : '';
                     $planHot = is_array($l) && !empty($l['plan_hot']);
-                    $planClasses = 'tb-mega-menu-link tb-mega-menu-plan' . ($planHot ? ' tb-mega-menu-plan--hot' : '');
-                    $linksHtml .= "<a href=\"{$lUrl}\" class=\"{$planClasses}\">"
+                    $planClasses = 'tb-mega-menu-link tb-mega-menu-plan' . ($planHot ? ' tb-mega-menu-plan--hot' : '') . $lActiveClass . $lCustomStyle['class'];
+                    $linksHtml .= "<a href=\"{$lUrl}\" class=\"{$planClasses}\"{$lAriaCurrent}{$lCustomStyle['style']}>"
                         . '<span class="tb-mega-menu-plan-body">'
                         . '<span class="tb-mega-menu-plan-title">' . $lLabel . ($lBadge !== '' ? '<span class="tb-mega-badge tb-mega-badge--' . (in_array($l['badge_variant'] ?? '', self::MEGA_BADGE_VARIANTS, true) ? $l['badge_variant'] : 'primary') . '">' . $this->escape($lBadge) . '</span>' : '') . '</span>'
                         . ($planMeta !== '' ? '<small class="tb-mega-menu-plan-meta">' . $this->escape($planMeta) . '</small>' : '')
@@ -4884,7 +4944,7 @@ class BlockRenderer
                 if ($description !== '') {
                     $textHtml .= '<small class="tb-mega-menu-link-description">' . $this->escape($description) . '</small>';
                 }
-                $linksHtml .= "<a href=\"{$lUrl}\" class=\"tb-mega-menu-link\">{$mediaHtml}<span class=\"tb-mega-menu-link-body\">{$textHtml}</span></a>";
+                $linksHtml .= "<a href=\"{$lUrl}\" class=\"tb-mega-menu-link{$lActiveClass}{$lCustomStyle['class']}\"{$lAriaCurrent}{$lCustomStyle['style']}>{$mediaHtml}<span class=\"tb-mega-menu-link-body\">{$textHtml}</span></a>";
             }
             if ($colTitle === '' && $linksHtml === '') {
                 continue;
@@ -4981,8 +5041,12 @@ class BlockRenderer
         // Toggling (touch, keyboard, Esc, outside click) is delegated in
         // blocks/site-header.js, so a cloned copy (the host's mobile menu)
         // works too — no per-item inline script.
+        $triggerDirectActive = $this->isNavUrlActive($url);
+        $triggerActiveClass = ($triggerDirectActive || $hasActiveChild) ? ' is-active' : '';
+        $triggerAriaCurrent = $triggerDirectActive ? ' aria-current="page"' : '';
+        $triggerCustomStyle = $this->navLinkCustomStyleAttrs($mega);
         return "<div class=\"{$itemClasses}\" id=\"{$itemId}\">
-            <a href=\"{$url}\" class=\"tb-nav-header-link tb-mega-menu-trigger\" aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"{$itemId}-panel\">{$iconHtml}{$label}<span class=\"tb-mega-menu-caret\" aria-hidden=\"true\">" . $this->iconHtml('chevron-down') . "</span></a>
+            <a href=\"{$url}\" class=\"tb-nav-header-link tb-mega-menu-trigger{$triggerActiveClass}{$triggerCustomStyle['class']}\"{$triggerAriaCurrent}{$triggerCustomStyle['style']} aria-haspopup=\"true\" aria-expanded=\"false\" aria-controls=\"{$itemId}-panel\">{$iconHtml}{$label}<span class=\"tb-mega-menu-caret\" aria-hidden=\"true\">" . $this->iconHtml('chevron-down') . "</span></a>
             <div class=\"tb-mega-menu-panel\" id=\"{$itemId}-panel\">
                 {$panelBody}
                 {$bannerHtml}
@@ -5041,16 +5105,30 @@ class BlockRenderer
             $topbarStart .= '<span class="tb-topbar-item">' . $this->iconHtml('map-pin') . '<span>' . $this->escape($topbarAddress) . '</span></span>';
         }
         $topbarText = trim($this->stringify($topbar['text'] ?? ''));
-        if ($topbarText !== '') {
-            $badge = trim($this->stringify($topbar['badge'] ?? ''));
-            $badgeHtml = $badge !== '' ? '<span class="tb-topbar-badge">' . $this->escape($badge) . '</span>' : '';
+        $badge = trim($this->stringify($topbar['badge'] ?? ''));
+        $badgeHtml = $badge !== '' ? '<span class="tb-topbar-badge">' . $this->escape($badge) . '</span>' : '';
+        if (empty($topbar['hide_msgs']) && ($topbarText !== '' || $badgeHtml !== '')) {
             $highlight = trim($this->stringify($topbar['highlight'] ?? ''));
             $textHtml = $this->escape($topbarText);
-            if ($highlight !== '' && str_contains($topbarText, $highlight)) {
-                $parts = explode($highlight, $topbarText, 2);
-                $textHtml = $this->escape($parts[0]) . '<b>' . $this->escape($highlight) . '</b>' . $this->escape($parts[1]);
+            if ($highlight !== '' && $topbarText !== '') {
+                if (str_contains($topbarText, $highlight)) {
+                    $parts = explode($highlight, $topbarText, 2);
+                    $textHtml = $this->escape($parts[0]) . '<b>' . $this->escape($highlight) . '</b>' . $this->escape($parts[1]);
+                } else {
+                    $toLatinDigits = static fn (string $s): string => strtr($s, ['۰'=>'0','۱'=>'1','۲'=>'2','۳'=>'3','۴'=>'4','۵'=>'5','۶'=>'6','۷'=>'7','۸'=>'8','۹'=>'9','٠'=>'0','١'=>'1','٢'=>'2','٣'=>'3','٤'=>'4','٥'=>'5','٦'=>'6','٧'=>'7','٨'=>'8','٩'=>'9']);
+                    $normText = $toLatinDigits($topbarText);
+                    $normHigh = $toLatinDigits($highlight);
+                    $pos = mb_stripos($normText, $normHigh);
+                    if ($pos !== false) {
+                        $len = mb_strlen($normHigh);
+                        $before = mb_substr($topbarText, 0, $pos);
+                        $match = mb_substr($topbarText, $pos, $len);
+                        $after = mb_substr($topbarText, $pos + $len);
+                        $textHtml = $this->escape($before) . '<b>' . $this->escape($match) . '</b>' . $this->escape($after);
+                    }
+                }
             }
-            $topbarStart .= '<span class="tb-topbar-item tb-topbar-text">' . $badgeHtml . '<span>' . $textHtml . '</span></span>';
+            $topbarStart .= '<span class="tb-topbar-item tb-topbar-text">' . $badgeHtml . ($textHtml !== '' ? '<span>' . $textHtml . '</span>' : '') . '</span>';
         }
 
         $topbarEnd = '';
@@ -5454,16 +5532,22 @@ class BlockRenderer
                     $mega = $this->normalizeMegaMenuData(array_merge($link, ['has_mega' => true]));
                 }
                 if ($mega !== null) {
+                    if (!isset($mega['bg_color']) && isset($link['bg_color'])) {
+                        $mega['bg_color'] = $link['bg_color'];
+                    }
+                    if (!isset($mega['text_color']) && isset($link['text_color'])) {
+                        $mega['text_color'] = $link['text_color'];
+                    }
                     $itemHtml = $this->renderMegaMenuItem($safeId, $url, $label, $mega, $linkIconHtml);
                     $menuHtml .= $itemHtml;
                     $menuItemHtmls[] = $itemHtml;
                     $hasMegaMenu = true;
                 } else {
-                    $currentUrl = trim($this->stringify($this->context['current_url'] ?? ''));
-                    $isCurrentPage = !empty($link['is_active']) || ($currentUrl !== '' && rtrim($url, '/') === rtrim($currentUrl, '/'));
+                    $isCurrentPage = !empty($link['is_active']) || $this->isNavUrlActive($url);
                     $ariaCurrent = $isCurrentPage ? ' aria-current="page"' : '';
                     $activeClass = $isCurrentPage ? ' is-active' : '';
-                    $itemHtml = '<a href="' . $url . '" class="tb-nav-header-link' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . '>' . $linkIconHtml . '<span>' . $label . '</span></a>';
+                    $customStyle = $this->navLinkCustomStyleAttrs($link);
+                    $itemHtml = '<a href="' . $url . '" class="tb-nav-header-link' . $activeClass . $customStyle['class'] . '"' . $ariaCurrent . $customStyle['style'] . $this->deadLinkMark($url) . '>' . $linkIconHtml . '<span>' . $label . '</span></a>';
                     $menuHtml .= $itemHtml;
                     $menuItemHtmls[] = $itemHtml;
                 }
@@ -5765,6 +5849,25 @@ class BlockRenderer
         )));
         $headerOrder = array_merge($headerOrder, array_values(array_diff($defaultOrder, $headerOrder)));
 
+        $topbarRowItems = is_array($headerRows['topbar'] ?? null) ? $headerRows['topbar'] : ['topbar_msgs', 'topbar_social'];
+        $topbarMsgsInTopbar = in_array('topbar_msgs', $topbarRowItems, true);
+        $topbarSocialInTopbar = in_array('topbar_social', $topbarRowItems, true);
+
+        $inlineTopbarMsgsHtml = '';
+        if (!$topbarMsgsInTopbar) {
+            $tbInlineText = trim($this->stringify($props['topbar_text'] ?? ''));
+            $tbInlineBadge = trim($this->stringify($props['topbar_badge'] ?? ''));
+            if ($tbInlineText !== '' || $tbInlineBadge !== '') {
+                $inlineTopbarMsgsHtml = '<span class="tb-topbar-item tb-topbar-text">'
+                    . ($tbInlineBadge !== '' ? '<span class="tb-topbar-badge">' . $this->escape($tbInlineBadge) . '</span>' : '')
+                    . ($tbInlineText !== '' ? '<span>' . $this->escape($tbInlineText) . '</span>' : '')
+                    . '</span>';
+            }
+        }
+        $inlineTopbarSocialHtml = (!$topbarSocialInTopbar && $showSocialTopbarResolved && !empty($socialLinks))
+            ? $this->socialIconsHtml($socialLinks, 'topbar-inline-social', 'topbar', false, 'tb-topbar-social', true)
+            : '';
+
         $sectionHtml = [
             'logo' => $desktopLogo . $mobileLogo,
             'menu' => $menuHtml,
@@ -5778,6 +5881,8 @@ class BlockRenderer
             'account' => $accountHtml,
             'dark_toggle' => $darkToggleHtml,
             'burger' => $burger,
+            'topbar_msgs' => $inlineTopbarMsgsHtml,
+            'topbar_social' => $inlineTopbarSocialHtml,
         ];
 
         $actionKeys = ['search', 'social', 'phone', 'cta2', 'cta', 'wishlist', 'cart', 'account', 'dark_toggle', 'burger'];
@@ -6008,13 +6113,21 @@ class BlockRenderer
                 'end_text' => $props['topbar_end_text'] ?? '',
                 'height' => $props['topbar_height'] ?? 0,
                 'links' => is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [],
-                'social_links_enabled' => $showSocialTopbarResolved,
+                'social_links_enabled' => $showSocialTopbarResolved && ($topbarSocialInTopbar ?? true),
+                'hide_msgs' => !($topbarMsgsInTopbar ?? true),
             ], $socialLinks);
 
         $animStyleVar = $logoAnimClass !== '' ? ';--tb-hdr-logo-anim-dur:' . $logoAnimDur : '';
+        $ctaTransDur = isset($props['cta_transition_duration']) && is_numeric($props['cta_transition_duration'])
+            ? max(0, min(2000, (int) $props['cta_transition_duration']))
+            : 250;
+        $rawCtaEase = trim($this->stringify($props['cta_transition_easing'] ?? 'ease-in-out'));
+        $ctaTransEase = in_array($rawCtaEase, ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear'], true)
+            ? $rawCtaEase
+            : (preg_match('/^cubic-bezier\([^;{}]+\)$/', $rawCtaEase) ? $rawCtaEase : 'ease-in-out');
         // Keep the logo dimensions on the header root so the initial canvas
         // document and every incremental render consume the same values.
-        $colorVars = ';--tb-logo-h:' . $logoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px;';
+        $colorVars = ';--tb-logo-h:' . $logoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px;--tb-cta-trans-dur:' . $ctaTransDur . 'ms;--tb-cta-trans-ease:' . $this->escapeAttr($ctaTransEase) . ';';
 
         $socialIconSize = isset($props['social_icon_size']) && is_numeric($props['social_icon_size'])
             ? (int)$props['social_icon_size'] . 'px'
@@ -7476,14 +7589,22 @@ class BlockRenderer
             }
 
             // Check if this item is active (current page)
-            $isActive = false;
-            if ($currentUrl !== '' && $url !== '#') {
-                $normalizedCurrent = rtrim($currentUrl, '/');
-                $normalizedUrl = rtrim($url, '/');
-                $isActive = $normalizedCurrent === $normalizedUrl;
-            } elseif ($this->isEditorRendering() && $index === 0) {
+            $isActive = $this->isNavUrlActive($url);
+            if (!$isActive && $this->isEditorRendering() && $index === 0) {
                 $isActive = true;
             }
+
+            // Per-item inactive and active colors
+            $itemColor = $this->escapeAttr($this->cssColor($item['icon_color'] ?? null, ''));
+            $itemActiveColor = $this->escapeAttr($this->cssColor($item['icon_active_color'] ?? null, ''));
+            $itemStyleParts = [];
+            if ($itemColor !== '') {
+                $itemStyleParts[] = '--tb-mbb-item-color:' . $itemColor;
+            }
+            if ($itemActiveColor !== '') {
+                $itemStyleParts[] = '--tb-mbb-item-active-color:' . $itemActiveColor;
+            }
+            $itemStyleAttr = $itemStyleParts !== [] ? ' style="' . implode(';', $itemStyleParts) . '"' : '';
 
             // Icon handling
             $iconName = trim($this->stringify($item['icon'] ?? ''));
@@ -7519,7 +7640,7 @@ class BlockRenderer
             $activeClass = $isActive ? ' tb-mbb-item--active' : '';
             $ariaCurrent = $isActive ? ' aria-current="page"' : '';
 
-            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '" data-tb-logical-group="mobile_bottom_bar_items" data-tb-logical-index="' . $index . '" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
+            $itemsHtml .= '<a href="' . $this->escapeAttr($url) . '" class="tb-mbb-item' . $activeClass . '"' . $ariaCurrent . $itemStyleAttr . $this->deadLinkMark($url) . ' data-tb-mbb-index="' . $index . '" data-tb-logical-group="mobile_bottom_bar_items" data-tb-logical-index="' . $index . '" data-tb-target-content="mobile_bottom_bar" data-tb-target-style="mobile_bottom_bar" data-tb-target-advanced="mobile_bottom_bar">'
                 . '<span class="tb-mbb-item-icon-wrap">' . $iconHtml . $iconActiveHtml . '</span>'
                 . '<span class="tb-mbb-item-label">' . $label . '</span>'
                 . $badgeHtml
