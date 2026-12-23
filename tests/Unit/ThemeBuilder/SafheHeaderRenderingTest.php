@@ -392,4 +392,34 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringNotContainsString('@import', $html);
         $this->assertStringNotContainsString('javascript:', $html);
     }
+
+    public function test_salimi_wishlist_badge_renders_count_when_positive_and_hides_when_zero(): void
+    {
+        $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::salimiDefaults();
+        $props['show_wishlist'] = true;
+
+        $rendererZero = (new \SaaSPlatform\ThemeRuntime\BlockRenderer())->setContext([
+            'site_endpoints' => ['wishlist' => ['count' => 0]],
+        ]);
+        $htmlZero = $rendererZero->renderBlock(['id' => 'salimi-wl-zero', 'type' => 'nav_header', 'props' => $props]);
+        $this->assertStringContainsString('tb-nav-header-wishlist', $htmlZero);
+        $this->assertStringContainsString('data-tb-wishlist-count hidden>', $htmlZero);
+
+        $rendererThree = (new \SaaSPlatform\ThemeRuntime\BlockRenderer())->setContext([
+            'site_endpoints' => ['wishlist' => ['count' => 3]],
+        ]);
+        $htmlThree = $rendererThree->renderBlock(['id' => 'salimi-wl-three', 'type' => 'nav_header', 'props' => $props]);
+        $this->assertStringContainsString('data-tb-wishlist-count>', $htmlThree);
+        $this->assertStringContainsString('tb-wishlist-badge', $htmlThree);
+    }
+
+    public function test_salimi_mobile_drawer_css_does_not_turn_root_into_fixed_sidebar(): void
+    {
+        $css = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/css/theme-runtime-header.css'));
+        $this->assertIsString($css);
+        $this->assertStringNotContainsString('.tb-nav-header--salimi-mega .tb-nav-header-root--drawer{position:fixed', $css);
+        $this->assertStringContainsString('.tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-root:not(.tb-nav-header-root--inline) .tb-nav-header-links{display:flex!important;position:fixed!important', $css);
+        $this->assertStringContainsString('.tb-nav-header.tb-nav-header--drawer-open', $css);
+        $this->assertStringContainsString('.tb-site-header.tb-site-header--drawer-open', $css);
+    }
 }

@@ -722,8 +722,8 @@ html.tb-search-open { overflow: hidden; }
     .tb-mega-menu-banner-img { height: 9rem; border-radius: 0.75rem; overflow: hidden; }
 }
 
-/* Cart badge + mini-cart drawer (blocks/cart.js). */
-.tb-cart-trigger { position: relative; }
+/* Cart & wishlist badge + mini-cart drawer (blocks/cart.js). */
+.tb-cart-trigger, .tb-nav-header-wishlist { position: relative; }
 .tb-cart-badge { position: absolute; top: -0.3rem; inset-inline-end: -0.3rem; min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 999px; background: var(--tb-error, #dc2626); color: #fff; font-size: 0.7rem; font-weight: 700; line-height: 1.15rem; text-align: center; box-shadow: 0 0 0 2px var(--tb-surface, #fff); }
 .tb-cart-badge[hidden] { display: none; }
 html.tb-cart-open { overflow: hidden; }

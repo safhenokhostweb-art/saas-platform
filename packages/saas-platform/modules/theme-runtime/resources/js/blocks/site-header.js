@@ -229,6 +229,9 @@
       function setMenu(open, restore) {
         if (!menu || !toggle) return;
         root.setAttribute('data-menu-open', open ? 'true' : 'false');
+        host.classList.toggle('tb-nav-header--drawer-open', open);
+        var siteBanner = host.closest && host.closest('.tb-site-header, .canvas-site-header');
+        if (siteBanner) siteBanner.classList.toggle('tb-site-header--drawer-open', open);
         toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
         if (overlay) overlay.hidden = !open;
         if (panel) {
