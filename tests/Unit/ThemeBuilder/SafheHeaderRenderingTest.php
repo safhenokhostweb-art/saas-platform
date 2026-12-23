@@ -422,4 +422,20 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('.tb-nav-header.tb-nav-header--drawer-open', $css);
         $this->assertStringContainsString('.tb-site-header.tb-site-header--drawer-open', $css);
     }
+
+    public function test_salimi_main_row_always_renders_desktop_and_mobile_logo_slots(): void
+    {
+        $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::salimiDefaults();
+        $props['logo_image'] = 'https://example.test/logo.webp';
+        $props['mobile_logo'] = 'https://example.test/mobile-logo.webp';
+        $props['header_rows'] = [
+            'row1' => ['topbar_msgs'],
+            'row2' => ['burger', 'menu', 'search', 'account', 'wishlist', 'cart', 'cta2', 'cta'],
+        ];
+
+        $html = $this->render($props, 'salimi-logo-always');
+
+        $this->assertStringContainsString('tb-nav-header-logo-slot--desktop', $html);
+        $this->assertStringContainsString('tb-nav-header-logo-slot--mobile', $html);
+    }
 }

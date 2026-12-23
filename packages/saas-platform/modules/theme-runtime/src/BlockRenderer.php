@@ -5811,6 +5811,15 @@ class BlockRenderer
         $topbarRowMarker = '<!--TB_SALIMI_TOPBAR_ROW-->';
         if ($useMultiRowLayout) {
             $displaced = is_array($resolvedLayout['displaced'] ?? null) ? $resolvedLayout['displaced'] : [];
+            $hasLogoInRenderedRows = false;
+            foreach ($rowMeta as $metaCheck) {
+                $rId = (string) ($metaCheck['id'] ?? '');
+                $rItems = is_array($metaCheck['items'] ?? null) ? $metaCheck['items'] : [];
+                if ($rId !== 'topbar' && in_array('logo', $rItems, true)) {
+                    $hasLogoInRenderedRows = true;
+                    break;
+                }
+            }
             $displacedAppended = false;
             foreach ($rowMeta as $meta) {
                 $rowId = (string) ($meta['id'] ?? '');
