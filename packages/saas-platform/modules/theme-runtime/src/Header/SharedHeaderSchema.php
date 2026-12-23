@@ -267,8 +267,8 @@ final class SharedHeaderSchema
             // Sanobar Net only: the CTA's own transition, independent of the
             // header-wide transition_duration/easing the base header shares.
             // Changing it must never move any other element.
-            'cta_transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن دکمه CTA (میلی‌ثانیه)', 'default' => 250, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['header_skin' => 'header-sanobar-net', 'cta_text!' => '']],
-            'cta_transition_easing'   => ['type' => 'select', 'label' => 'نوع حرکت دکمه CTA', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['header_skin' => 'header-sanobar-net', 'cta_text!' => '']],
+            'cta_transition_duration' => ['type' => 'number', 'label' => 'مدت ترانزیشن دکمه CTA (میلی‌ثانیه)', 'default' => 250, 'min' => 0, 'max' => 2000, 'step' => 10, 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
+            'cta_transition_easing'   => ['type' => 'select', 'label' => 'نوع حرکت دکمه CTA', 'options' => ['ease' => 'ease', 'ease-in' => 'ease-in', 'ease-out' => 'ease-out', 'ease-in-out' => 'ease-in-out', 'linear' => 'linear', 'cubic-bezier(.4,0,.2,1)' => 'cubic-bezier(0.4, 0, 0.2, 1) — Material', 'cubic-bezier(.16,1,.3,1)' => 'cubic-bezier(0.16, 1, 0.3, 1) — Expo'], 'default' => 'ease-in-out', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_text!' => '']],
             'cta_glow_enabled'        => ['type' => 'boolean', 'label' => 'افکت نورانی / رنگ ترانزیشن CTA', 'default' => false, 'panel' => 'style', 'group' => 'دکمه CTA'],
             'cta_glow_color'          => ['type' => 'color', 'label' => 'رنگ افکت نورانی / ترانزیشن CTA', 'default' => '', 'panel' => 'style', 'group' => 'دکمه CTA', 'condition' => ['cta_glow_enabled' => true]],
 
@@ -527,6 +527,7 @@ final class SharedHeaderSchema
             'action_icon_radius'  => ['type' => 'range', 'unit' => 'px', 'label' => 'گردی گوشه دکمه‌های آیکونی', 'default' => 8, 'min' => 0, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'wishlist_bg_color'   => ['type' => 'color', 'label' => 'پس‌زمینه کادر علاقه‌مندی‌ها', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'wishlist_icon_color' => ['type' => 'color', 'label' => 'رنگ آیکون علاقه‌مندی‌ها', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
+            'wishlist_icon_size'  => ['type' => 'range', 'unit' => 'px', 'label' => 'اندازه آیکون علاقه‌مندی‌ها', 'default' => 20, 'min' => 14, 'max' => 40, 'step' => 1, 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی', 'condition' => ['show_wishlist' => true]],
             'account_logged_in_bg'     => ['type' => 'color', 'label' => 'پس‌زمینه حساب کاربری (وارد شده)', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'account_logged_in_color'  => ['type' => 'color', 'label' => 'رنگ آیکون و متن حساب (وارد شده)', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],
             'account_logged_out_bg'    => ['type' => 'color', 'label' => 'پس‌زمینه حساب کاربری (خارج شده)', 'default' => '', 'panel' => 'style', 'group' => 'دکمه‌های اکشن و آیکونی'],

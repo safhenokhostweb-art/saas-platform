@@ -213,7 +213,7 @@ class Adr082InspectorControlsTest extends TestCase
             'pointer', 'menu_item_radius', 'menu_icon_size', 'menu_icon_color',
             // Actions and independent CTA/phone glow.
             'social_icon_size', 'action_icon_bg', 'action_icon_bg_hover', 'action_icon_border', 'action_icon_color', 'action_icon_radius',
-            'wishlist_bg_color', 'wishlist_icon_color',
+            'wishlist_bg_color', 'wishlist_icon_color', 'wishlist_icon_size',
             'account_logged_in_bg', 'account_logged_in_color',
             'account_logged_out_bg', 'account_logged_out_color',
             'cart_active_effect', 'cart_active_bg', 'cart_active_border_color', 'cart_active_color',

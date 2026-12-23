@@ -5256,10 +5256,18 @@ class BlockRenderer
                 }
             }
             // Preserve authored CTA labels/urls when present; otherwise use reference defaults.
-            foreach (['cta_text', 'cta_url', 'cta2_text', 'cta2_url'] as $k) {
+            foreach (['cta_text', 'cta_url'] as $k) {
                 $av = $authoredProps[$k] ?? null;
                 if (!is_scalar($av) || trim((string) $av) === '') {
                     $props[$k] = $defaults[$k];
+                }
+            }
+            if ($this->flag($authoredProps['show_login_btn'] ?? true)) {
+                foreach (['cta2_text', 'cta2_url'] as $k) {
+                    $av = $authoredProps[$k] ?? null;
+                    if (!is_scalar($av) || trim((string) $av) === '') {
+                        $props[$k] = $defaults[$k];
+                    }
                 }
             }
             $authoredNavLinks = $authoredProps['nav_links'] ?? null;
@@ -5703,11 +5711,12 @@ class BlockRenderer
 
         $ctaHtml = '';
         $ctaPlainHtml = '';
+        $showRegisterBtn = $this->flag($props['show_register_btn'] ?? false);
         $ctaText = $this->escape($props['cta_text'] ?? $props['cta_label'] ?? $props['ctaText'] ?? '');
-        if ($ctaText === '' && filter_var($props['show_register_btn'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        if ($ctaText === '' && $showRegisterBtn) {
             $ctaText = 'ثبت‌نام';
         }
-        $ctaUrl = $this->linkHref($props['cta_url'] ?? $props['ctaUrl'] ?? '', '#');
+        $ctaUrl = $this->linkHref($props['cta_url'] ?? $props['ctaUrl'] ?? '', $ctaText === 'ثبت‌نام' ? '/register' : '#');
         if ($ctaText !== '' && (!$isModern || $this->showsLink($ctaUrl))) {
             $rawCtaGlowColor = trim($this->stringify($props['cta_glow_color'] ?? ''));
             $ctaGlow = $this->flag($props['cta_glow_enabled'] ?? false) || $rawCtaGlowColor !== '';
@@ -5728,13 +5737,23 @@ class BlockRenderer
                 $ctaPlainHtml = '<a href="' . $ctaUrl . '" class="' . $ctaClass . '"' . $this->deadLinkMark($ctaUrl) . $ctaTargetAttrs . '>' . $ctaInner . '</a>';
             }
         }
+        if ($showRegisterBtn && $ctaText !== '' && $ctaText !== 'ثبت‌نام') {
+            $regUrl = $this->linkHref($this->context['register_url'] ?? '/register', '/register');
+            $regBtn = '<a href="' . $regUrl . '" class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta tb-nav-header-cta--register"' . $this->deadLinkMark($regUrl) . $this->inspectorSectionAttrs('cta', 'show_register_btn', 'sticky') . '>ثبت‌نام</a>';
+            $ctaHtml = $regBtn . $ctaHtml;
+            $ctaPlainHtml = $regBtn . $ctaPlainHtml;
+        }
         // ADR-084: the second button sits before the first one in the same slot.
         $cta2Html = '';
+        $hasShowLoginProp = array_key_exists('show_login_btn', $props);
+        $showLoginBtn = $this->flag($props['show_login_btn'] ?? false);
         $cta2Text = $this->escape(mb_substr(trim($this->stringify($props['cta2_text'] ?? $props['secondary_label'] ?? '')), 0, 40));
-        if ($cta2Text === '' && filter_var($props['show_login_btn'] ?? false, FILTER_VALIDATE_BOOLEAN)) {
+        if ($hasShowLoginProp && !$showLoginBtn && ($isSalimiProps || $cta2Text === '' || $cta2Text === 'ورود')) {
+            $cta2Text = '';
+        } elseif ($cta2Text === '' && $showLoginBtn) {
             $cta2Text = 'ورود';
         }
-        $cta2Url = $this->linkHref($props['cta2_url'] ?? $props['secondary_url'] ?? '', '#');
+        $cta2Url = $this->linkHref($props['cta2_url'] ?? $props['secondary_url'] ?? '', '/login');
         if ($cta2Text !== '' && (!$isModern || $this->showsLink($cta2Url))) {
             $cta2Class = 'tb-btn ' . (($props['cta2_style'] ?? 'outline') === 'primary' ? 'tb-btn-primary' : 'tb-nav-header-cta--outline') . ' tb-nav-header-cta tb-nav-header-cta--second' . ($isModern ? ' tb-header-modern__cta tb-header-modern__cta--second' : '');
             $cta2Html = '<a href="' . $cta2Url . '" class="' . $cta2Class . '"' . $this->deadLinkMark($cta2Url) . $this->inspectorTargetAttrs('login', 'cta2_style', 'sticky') . '>' . $this->headerButtonIcon($props['cta2_icon'] ?? '') . $cta2Text . '</a>';
@@ -6125,9 +6144,14 @@ class BlockRenderer
         $ctaTransEase = in_array($rawCtaEase, ['ease', 'ease-in', 'ease-out', 'ease-in-out', 'linear'], true)
             ? $rawCtaEase
             : (preg_match('/^cubic-bezier\([^;{}]+\)$/', $rawCtaEase) ? $rawCtaEase : 'ease-in-out');
+        $wishlistIconSizeRaw = $props['wishlist_icon_size'] ?? null;
+        $wishlistIconSizeNum = is_array($wishlistIconSizeRaw) ? ($wishlistIconSizeRaw['size'] ?? null) : $wishlistIconSizeRaw;
+        $wishlistIconSizeVar = is_numeric($wishlistIconSizeNum)
+            ? ';--tb-wishlist-icon-size:' . max(14, min(40, (int) round((float) $wishlistIconSizeNum))) . 'px'
+            : '';
         // Keep the logo dimensions on the header root so the initial canvas
         // document and every incremental render consume the same values.
-        $colorVars = ';--tb-logo-h:' . $logoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px;--tb-cta-trans-dur:' . $ctaTransDur . 'ms;--tb-cta-trans-ease:' . $this->escapeAttr($ctaTransEase) . ';';
+        $colorVars = ';--tb-logo-h:' . $logoHeight . 'px;--tb-logo-h-m:' . $mobileLogoHeight . 'px;--tb-cta-trans-dur:' . $ctaTransDur . 'ms;--tb-cta-trans-ease:' . $this->escapeAttr($ctaTransEase) . $wishlistIconSizeVar . ';';
 
         $socialIconSize = isset($props['social_icon_size']) && is_numeric($props['social_icon_size'])
             ? (int)$props['social_icon_size'] . 'px'
