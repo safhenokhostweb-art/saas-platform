@@ -299,13 +299,14 @@
           } catch (e) {}
         });
       }
-      var bp = host.getAttribute('data-tb-burger');
+      var bp = host.getAttribute('data-tb-burger') || (host.classList.contains('tb-nav-header--salimi-mega') ? 'tablet' : null);
       if (bp) {
         var wide = window.matchMedia('(min-width: 1024px)'), mid = window.matchMedia('(min-width: 768px)');
         var mode = function () {
-          var drawer = mid.matches && (bp === 'always' || (bp === 'tablet' && !wide.matches));
+          var tabletOrMobile = !wide.matches;
+          var drawer = tabletOrMobile && (bp === 'always' || bp === 'tablet' || bp === 'mobile');
           root.classList.toggle('tb-nav-header-root--drawer', drawer);
-          root.classList.toggle('tb-nav-header-root--inline', bp === 'never' && !mid.matches);
+          root.classList.toggle('tb-nav-header-root--inline', bp === 'never' && mid.matches);
           if (!drawer && mid.matches && root.getAttribute('data-menu-open') === 'true') setMenu(false, false);
         };
         mode();

@@ -1990,17 +1990,34 @@ class CanvasAssetAdminController extends Controller
                 if ($isSalimi) {
                     $blocks[0]['props'] = array_replace(SharedHeaderSchema::salimiDefaults(), $hdrProps);
                     $authoredNavLinks = $hdrProps['nav_links'] ?? null;
-                    $hasAuthoredMega = false;
-                    if (is_array($authoredNavLinks)) {
+                    $factoryLinks = SharedHeaderSchema::salimiNavLinks();
+                    $factoryMega = $factoryLinks[0] ?? [];
+                    if (!is_array($authoredNavLinks) || $authoredNavLinks === []) {
+                        $blocks[0]['props']['nav_links'] = $factoryLinks;
+                    } else {
+                        $megaCount = 0;
+                        $resultLinks = [];
                         foreach ($authoredNavLinks as $authoredLink) {
-                            if (is_array($authoredLink) && is_array($authoredLink['mega_columns'] ?? null) && $authoredLink['mega_columns'] !== []) {
-                                $hasAuthoredMega = true;
-                                break;
+                            if (!is_array($authoredLink)) continue;
+                            $megaCols = $authoredLink['mega_columns'] ?? null;
+                            $hasMega = !empty($authoredLink['has_mega']) || (is_array($megaCols) && $megaCols !== []);
+                            if ($hasMega) {
+                                $megaCopy = $factoryMega;
+                                foreach (['label','url','icon','_uid','_id'] as $scalarKey) {
+                                    if (array_key_exists($scalarKey, $authoredLink) && is_scalar($authoredLink[$scalarKey])) {
+                                        $megaCopy[$scalarKey] = $authoredLink[$scalarKey];
+                                    }
+                                }
+                                $resultLinks[] = $megaCopy;
+                                $megaCount++;
+                            } else {
+                                $resultLinks[] = $authoredLink;
                             }
                         }
-                    }
-                    if (! is_array($authoredNavLinks) || $authoredNavLinks === [] || ! $hasAuthoredMega) {
-                        $blocks[0]['props']['nav_links'] = SharedHeaderSchema::salimiNavLinks();
+                        if ($megaCount === 0) {
+                            $resultLinks = $factoryLinks;
+                        }
+                        $blocks[0]['props']['nav_links'] = $resultLinks;
                     }
                     $blocks[0]['props']['header_skin'] = 'header-salimi-mega';
                     $blocks[0]['props']['_preset_slug'] = 'header-salimi-mega';

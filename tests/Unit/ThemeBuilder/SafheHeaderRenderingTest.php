@@ -226,6 +226,43 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('محصولات و راهکارها', $html);
     }
 
+    public function test_salimi_legacy_props_replace_mega_and_render_complete_mobile_drawer(): void
+    {
+        $props = [
+            '_preset_slug' => 'header-salimi-mega',
+            'header_skin' => 'salimi_mega',
+            'logo_text' => 'نگارین تست',
+            'burger_breakpoint' => 'mobile',
+            'drawer_show_ctas' => true,
+            'drawer_cta_text' => 'شروع رایگان ۱۴ روزه',
+            'drawer_cta_url' => '/signup',
+            'drawer_cta2_text' => 'ورود به حساب',
+            'drawer_cta2_url' => '/login',
+            'nav_links' => [[
+                'label' => 'محصولات و راهکارها',
+                'url' => '#',
+                'mega_columns' => [['title' => 'قدیمی', 'items' => [['label' => 'قدیمی', 'url' => '/old']]]],
+            ], ['label' => 'مشتریان', 'url' => '/customers']],
+            'header_rows' => [
+                'topbar' => ['topbar_social', 'topbar_msgs'],
+                'main' => ['menu', 'logo', 'burger', 'cta', 'cta2'],
+            ],
+        ];
+
+        $html = $this->render($props, 'safhe-salimi-replacement');
+
+        $this->assertStringContainsString('ابزارهای اصلی سامانه', $html);
+        $this->assertStringContainsString('پایه', $html);
+        $this->assertStringContainsString('۱۴ روز رایگان شروع کنید', $html);
+        $this->assertStringContainsString('tb-nav-header-drawer-acc', $html);
+        $this->assertStringContainsString('tb-nav-header-drawer-footer', $html);
+        $this->assertStringContainsString('شروع رایگان ۱۴ روزه', $html);
+        $this->assertStringContainsString('ورود به حساب', $html);
+        $this->assertStringContainsString('data-tb-header-row="topbar"', $html);
+        $this->assertStringContainsString('data-tb-header-row="main"', $html);
+        $this->assertStringNotContainsString('قدیمی', $html);
+    }
+
     public function test_salimi_legacy_props_render_factory_mega_in_base_renderer(): void
     {
         $props = [
