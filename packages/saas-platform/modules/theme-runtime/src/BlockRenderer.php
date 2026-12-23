@@ -5165,14 +5165,49 @@ class BlockRenderer
             }
         }
 
-        if ($topbarStart === '' && $topbarEnd === '') {
+        if ($topbarStart === '' && $topbarEnd === '' && empty($topbar['custom_slots'])) {
+            return '';
+        }
+
+        $itemOrder = is_array($topbar['item_order'] ?? null) ? $topbar['item_order'] : null;
+        $customSlots = is_array($topbar['custom_slots'] ?? null) ? $topbar['custom_slots'] : [];
+        if ($itemOrder !== null && ($customSlots !== [] || $itemOrder !== ['topbar_msgs', 'topbar_social'])) {
+            $orderedInnerHtml = '';
+            $msgsRendered = false;
+            $socialRendered = false;
+            $msgsBlock = $topbarStart !== '' ? '<div class="tb-topbar-start">' . $topbarStart . '</div>' : '';
+            $socialBlock = $topbarEnd !== '' ? '<div class="tb-topbar-end">' . $topbarEnd . '</div>' : '';
+            foreach ($itemOrder as $slotKey) {
+                $slotKey = (string) $slotKey;
+                if ($slotKey === 'topbar_msgs' && !$msgsRendered) {
+                    $orderedInnerHtml .= $msgsBlock;
+                    $msgsRendered = true;
+                } elseif ($slotKey === 'topbar_social' && !$socialRendered) {
+                    $orderedInnerHtml .= $socialBlock;
+                    $socialRendered = true;
+                } elseif (isset($customSlots[$slotKey]) && $customSlots[$slotKey] !== '') {
+                    $orderedInnerHtml .= '<div class="tb-topbar-custom-items">' . $customSlots[$slotKey] . '</div>';
+                }
+            }
+            if (!$msgsRendered && $msgsBlock !== '') {
+                $orderedInnerHtml .= $msgsBlock;
+            }
+            if (!$socialRendered && $socialBlock !== '') {
+                $orderedInnerHtml .= $socialBlock;
+            }
+            $topbarBodyHtml = $orderedInnerHtml;
+        } else {
+            $topbarBodyHtml = ($topbarStart !== '' ? '<div class="tb-topbar-start">' . $topbarStart . '</div>' : '')
+                . ($topbarEnd !== '' ? '<div class="tb-topbar-end">' . $topbarEnd . '</div>' : '');
+        }
+
+        if ($topbarBodyHtml === '') {
             return '';
         }
 
         return '<div class="tb-nav-header-topbar' . $topbarHideMobile . $topbarPattern . '"' . $topbarStyleAttr . $this->inspectorTargetAttrs('topbar', 'topbar_bg', 'topbar_hide_mobile', 'topbar_badge', 'topbar_accent_color') . '>'
             . '<div class="tb-nav-header-topbar-inner">'
-            . ($topbarStart !== '' ? '<div class="tb-topbar-start">' . $topbarStart . '</div>' : '')
-            . ($topbarEnd !== '' ? '<div class="tb-topbar-end">' . $topbarEnd . '</div>' : '')
+            . $topbarBodyHtml
             . '</div></div>';
     }
 
@@ -5934,6 +5969,7 @@ class BlockRenderer
         $useMultiRowLayout = count($rowMeta) > 1 && $isSalimiMega;
         $topbarRowMarker = '<!--TB_SALIMI_TOPBAR_ROW-->';
         $topbarCustomItemsHtml = '';
+        $topbarCustomSlots = [];
         if ($useMultiRowLayout) {
             $displaced = is_array($resolvedLayout['displaced'] ?? null) ? $resolvedLayout['displaced'] : [];
             $hasLogoInRenderedRows = false;
@@ -5949,12 +5985,14 @@ class BlockRenderer
                 $rowId = (string) ($meta['id'] ?? '');
                 $items = is_array($meta['items'] ?? null) ? $meta['items'] : [];
                 if ($rowId === 'topbar') {
-                    $customTopbarItems = array_values(array_filter(
-                        $items,
-                        static fn ($k): bool => is_scalar($k) && ! in_array((string) $k, ['topbar_msgs', 'topbar_social'], true)
-                    ));
-                    if ($customTopbarItems !== []) {
-                        $topbarCustomItemsHtml = $renderOneHeaderInnerRow($customTopbarItems);
+                    foreach ($items as $tk) {
+                        $tkStr = is_scalar($tk) ? (string) $tk : '';
+                        if ($tkStr !== '' && !in_array($tkStr, ['topbar_msgs', 'topbar_social'], true)) {
+                            $slotRendered = $renderOneHeaderInnerRow([$tkStr]);
+                            if ($slotRendered !== '') {
+                                $topbarCustomSlots[$tkStr] = $slotRendered;
+                            }
+                        }
                     }
                     $orderedInner .= $topbarRowMarker;
                     continue;
@@ -6134,6 +6172,8 @@ class BlockRenderer
                 'links' => is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [],
                 'social_links_enabled' => $showSocialTopbarResolved && ($topbarSocialInTopbar ?? true),
                 'hide_msgs' => !($topbarMsgsInTopbar ?? true),
+                'item_order' => $topbarRowItems,
+                'custom_slots' => $topbarCustomSlots ?? [],
             ], $socialLinks);
 
         $animStyleVar = $logoAnimClass !== '' ? ';--tb-hdr-logo-anim-dur:' . $logoAnimDur : '';

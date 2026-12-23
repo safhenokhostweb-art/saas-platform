@@ -26,9 +26,11 @@
                 :min="CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).min"
                 :max="CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).max"
                 :step="CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).step"
-                :value="ctlRange(propKey).size"
-                @input.debounce.450ms="if ($event.target.value !== '' && Number($event.target.value) >= CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).min && Number($event.target.value) <= CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).max) ctlRangeSet(propKey, $event.target.value, ctlRange(propKey).unit)"
+                x-effect="if (document.activeElement !== $el) $el.value = ctlRange(propKey).size ?? ''"
+                @input.debounce.600ms="if (document.activeElement === $el && $el.value !== '' && Number($el.value) >= CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).min && Number($el.value) <= CanvasControls.rangeLimits(schemaDef, ctlRange(propKey).unit).max) ctlRangeSet(propKey, $el.value, ctlRange(propKey).unit)"
                 @change="ctlRangeSet(propKey, $event.target.value, ctlRange(propKey).unit)"
+                @blur="if ($el.value !== '') ctlRangeSet(propKey, $el.value, ctlRange(propKey).unit)"
+                @keydown.enter.prevent="ctlRangeSet(propKey, $el.value, ctlRange(propKey).unit); $el.blur();"
                 :aria-label="(schemaDef.label || propKey) + ' (عدد)'" :data-testid="'tbc-range-value-' + propKey">
             <template x-if="CanvasControls.rangeUnits(schemaDef).length > 1">
                 <select class="tbc-select tbc-unit" :value="ctlRange(propKey).unit"

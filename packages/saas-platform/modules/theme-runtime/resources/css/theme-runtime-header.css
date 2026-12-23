@@ -4357,7 +4357,18 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   min-height: var(--tb-sfv1-topbar-h, 42px);
 }
 
-/* ── Wishlist custom box colors ────────────────────────────────────────── */
+/* ── Wishlist & Cart default box matching Account icon box ─────────────── */
+.tb-nav-header .tb-nav-header-cart {
+  background: var(--tb-hdr-icon-bg, #f7f9fb);
+  color: var(--tb-hdr-icon-color, #273d59);
+  border: 1px solid var(--tb-hdr-icon-border, #e4eaf1);
+  width: var(--tb-hdr-icon-size, 2.5rem);
+  height: var(--tb-hdr-icon-size, 2.5rem);
+  padding: var(--tb-hdr-icon-pad, .45rem);
+  border-radius: var(--tb-hdr-icon-radius, .375rem);
+  align-items: center;
+  justify-content: center;
+}
 .tb-nav-header .tb-nav-header-wishlist,
 .tb-nav-header--storefront-v1 .tb-sfv1-icon-action.tb-nav-header-wishlist {
   background: var(--tb-hdr-wishlist-bg, var(--tb-hdr-icon-bg, #f7f9fb));
