@@ -438,4 +438,31 @@ class SafheHeaderRenderingTest extends TestCase
         $this->assertStringContainsString('tb-nav-header-logo-slot--desktop', $html);
         $this->assertStringContainsString('tb-nav-header-logo-slot--mobile', $html);
     }
+
+    public function test_salimi_topbar_renders_dragged_items_without_duplicating_logo_in_main(): void
+    {
+        $props = \SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::salimiDefaults();
+        $props['logo_image'] = 'https://example.test/logo.webp';
+        $props['show_dark_toggle'] = true;
+        $props['header_rows'] = [
+            'topbar' => ['topbar_msgs', 'logo', 'dark_toggle'],
+            'main' => ['burger', 'menu', 'cta2', 'cta'],
+        ];
+
+        $html = $this->render($props, 'salimi-topbar-drag');
+
+        $topbarPos = strpos($html, 'data-tb-header-row="topbar"');
+        $mainPos = strpos($html, 'data-tb-header-row="main"');
+        $this->assertNotFalse($topbarPos);
+        $this->assertNotFalse($mainPos);
+        $topbarSlice = substr($html, $topbarPos, $mainPos - $topbarPos);
+        $mainSlice = substr($html, $mainPos);
+
+        $this->assertStringContainsString('tb-topbar-custom-items', $topbarSlice);
+        $this->assertStringContainsString('tb-nav-header-logo-slot--desktop', $topbarSlice);
+        $this->assertStringContainsString('theme-toggle-desktop', $topbarSlice);
+        $this->assertStringNotContainsString('tb-nav-header-logo-slot--desktop', $mainSlice);
+        $this->assertTrue(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::isPatchKeyAllowed('header_rows', 'header-salimi-mega'));
+        $this->assertTrue(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::isPatchKeyAllowed('header_order', 'header-salimi-mega'));
+    }
 }

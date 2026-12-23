@@ -475,6 +475,9 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
      */
     public static function isPatchKeyAllowed(string $key, string $styleKey): bool
     {
+        if (in_array($key, ['header_rows', 'header_order'], true)) {
+            return true;
+        }
         if ($styleKey === 'header-salimi-mega') {
             if (str_starts_with($key, 'sn_')) {
                 return false;

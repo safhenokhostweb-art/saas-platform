@@ -5809,13 +5809,13 @@ class BlockRenderer
         $orderedInner = '';
         $useMultiRowLayout = count($rowMeta) > 1 && $isSalimiMega;
         $topbarRowMarker = '<!--TB_SALIMI_TOPBAR_ROW-->';
+        $topbarCustomItemsHtml = '';
         if ($useMultiRowLayout) {
             $displaced = is_array($resolvedLayout['displaced'] ?? null) ? $resolvedLayout['displaced'] : [];
             $hasLogoInRenderedRows = false;
             foreach ($rowMeta as $metaCheck) {
-                $rId = (string) ($metaCheck['id'] ?? '');
                 $rItems = is_array($metaCheck['items'] ?? null) ? $metaCheck['items'] : [];
-                if ($rId !== 'topbar' && in_array('logo', $rItems, true)) {
+                if (in_array('logo', $rItems, true)) {
                     $hasLogoInRenderedRows = true;
                     break;
                 }
@@ -5825,6 +5825,13 @@ class BlockRenderer
                 $rowId = (string) ($meta['id'] ?? '');
                 $items = is_array($meta['items'] ?? null) ? $meta['items'] : [];
                 if ($rowId === 'topbar') {
+                    $customTopbarItems = array_values(array_filter(
+                        $items,
+                        static fn ($k): bool => is_scalar($k) && ! in_array((string) $k, ['topbar_msgs', 'topbar_social'], true)
+                    ));
+                    if ($customTopbarItems !== []) {
+                        $topbarCustomItemsHtml = $renderOneHeaderInnerRow($customTopbarItems);
+                    }
                     $orderedInner .= $topbarRowMarker;
                     continue;
                 }
@@ -6185,8 +6192,19 @@ class BlockRenderer
         $useMultiRowLayout = $useMultiRowLayout ?? (count($rowMeta) > 1 && $isSalimiMega);
 
         if ($useMultiRowLayout) {
-            $topbarRowHtml = $topbarHtml !== ''
-                ? '<div class="tb-nav-header-row tb-nav-header-row--topbar" data-tb-header-row="topbar">' . $topbarHtml . '</div>'
+            $resolvedTopbarHtml = $topbarHtml;
+            if ($topbarCustomItemsHtml !== '') {
+                $customWrap = '<div class="tb-topbar-custom-items">' . $topbarCustomItemsHtml . '</div>';
+                if ($resolvedTopbarHtml !== '' && str_ends_with($resolvedTopbarHtml, '</div></div>')) {
+                    $resolvedTopbarHtml = substr($resolvedTopbarHtml, 0, -12) . $customWrap . '</div></div>';
+                } elseif ($resolvedTopbarHtml !== '') {
+                    $resolvedTopbarHtml .= $customWrap;
+                } else {
+                    $resolvedTopbarHtml = '<div class="tb-nav-header-topbar tb-nav-header-topbar--layout"><div class="tb-nav-header-topbar-inner">' . $customWrap . '</div></div>';
+                }
+            }
+            $topbarRowHtml = $resolvedTopbarHtml !== ''
+                ? '<div class="tb-nav-header-row tb-nav-header-row--topbar" data-tb-header-row="topbar">' . $resolvedTopbarHtml . '</div>'
                 : '';
             $orderedInner = str_replace($topbarRowMarker ?? '<!--TB_SALIMI_TOPBAR_ROW-->', $topbarRowHtml, $orderedInner);
             $headerBody = $orderedInner . $overlayHtml . $scrollProgressHtml;

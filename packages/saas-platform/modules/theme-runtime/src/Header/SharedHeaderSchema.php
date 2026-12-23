@@ -1160,6 +1160,11 @@ final class SharedHeaderSchema
             'drawer_style' => 'side',
             'drawer_side' => 'start',
             'burger_breakpoint' => 'tablet',
+            'header_order' => ['topbar_msgs', 'topbar_social', 'burger', 'logo', 'menu', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'cta2', 'cta'],
+            'header_rows' => [
+                'topbar' => ['topbar_msgs', 'topbar_social'],
+                'main' => ['burger', 'logo', 'menu', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'cta2', 'cta'],
+            ],
         ];
     }
 
