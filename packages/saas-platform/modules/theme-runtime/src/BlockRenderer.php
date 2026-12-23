@@ -5829,6 +5829,9 @@ class BlockRenderer
                     continue;
                 }
                 if (!$displacedAppended) {
+                    if (!$hasLogoInRenderedRows && !in_array('logo', $items, true)) {
+                        array_unshift($items, 'logo');
+                    }
                     foreach ($displaced as $dk) { if (is_scalar($dk) && !in_array((string)$dk, $items, true)) $items[] = (string)$dk; }
                     $displacedAppended = true;
                 }
