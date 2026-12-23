@@ -5440,7 +5440,15 @@ class BlockRenderer
                 $url = $this->linkHref($link['url'] ?? '#', '#');
                 // ADR-084: an optional icon before the item's label with bounding-box lock.
                 $linkIcon = trim($this->stringify($link['icon'] ?? ''));
-                $linkIconHtml = $linkIcon !== '' ? '<span class="tb-nav-header-link-icon tb-header-icon-slot" aria-hidden="true">' . $this->iconHtml($linkIcon) . '</span>' : '';
+                $resolvedLinkIcon = $linkIcon !== '' ? $this->iconHtml($linkIcon) : '';
+                if ($resolvedLinkIcon === '' && $isSalimiProps) {
+                    $resolvedLinkIcon = '<svg class="tb-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+                        . (str_contains($label, 'مشتری')
+                            ? '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'
+                            : '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/>')
+                        . '</svg>';
+                }
+                $linkIconHtml = $resolvedLinkIcon !== '' ? '<span class="tb-nav-header-link-icon tb-header-icon-slot" aria-hidden="true">' . $resolvedLinkIcon . '</span>' : '';
                 $mega = $this->normalizeMegaMenuData($link);
                 if ($mega === null && !empty($link['mega_columns']) && is_array($link['mega_columns'])) {
                     $mega = $this->normalizeMegaMenuData(array_merge($link, ['has_mega' => true]));
