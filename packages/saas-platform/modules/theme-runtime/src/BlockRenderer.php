@@ -5740,7 +5740,9 @@ class BlockRenderer
         // flat `header_order`, but never flatten N-row layouts into one inner row.
         $headerRows = is_array($resolvedLayout['rows'] ?? null) ? $resolvedLayout['rows'] : [];
         $rowMeta = is_array($resolvedLayout['row_meta'] ?? null) ? $resolvedLayout['row_meta'] : [];
-        $candidateOrder = $headerRows['main'] ?? $resolvedLayout['flat_order'];
+        $candidateOrder = $headerRows['main'] ?? (($rowMeta[0]['items'] ?? null) ?: ($resolvedLayout['flat_order'] ?? []));
+        $displacedForSingle = is_array($resolvedLayout['displaced'] ?? null) ? $resolvedLayout['displaced'] : [];
+        $candidateOrder = array_merge(is_array($candidateOrder) ? $candidateOrder : [], $displacedForSingle);
         $headerOrder = array_values(array_unique(array_filter(
             array_map(fn($k) => is_scalar($k) ? (string) $k : '', $candidateOrder),
             fn($k) => in_array($k, $defaultOrder, true),
@@ -5789,13 +5791,21 @@ class BlockRenderer
         };
 
         $orderedInner = '';
-        if (count($rowMeta) > 1) {
+        $useMultiRowLayout = count($rowMeta) > 1 && $isSalimiMega;
+        $topbarRowMarker = '<!--TB_SALIMI_TOPBAR_ROW-->';
+        if ($useMultiRowLayout) {
+            $displaced = is_array($resolvedLayout['displaced'] ?? null) ? $resolvedLayout['displaced'] : [];
+            $displacedAppended = false;
             foreach ($rowMeta as $meta) {
                 $rowId = (string) ($meta['id'] ?? '');
                 $items = is_array($meta['items'] ?? null) ? $meta['items'] : [];
-                if ($isSalimiMega && $rowId === 'topbar') {
-                    $orderedInner .= '<div class="tb-nav-header-inner--row tb-nav-header-inner--topbar" data-tb-header-row="topbar"></div>';
+                if ($rowId === 'topbar') {
+                    $orderedInner .= $topbarRowMarker;
                     continue;
+                }
+                if (!$displacedAppended) {
+                    foreach ($displaced as $dk) { if (is_scalar($dk) && !in_array((string)$dk, $items, true)) $items[] = (string)$dk; }
+                    $displacedAppended = true;
                 }
                 $rowInner = $renderOneHeaderInnerRow($items);
                 if ($rowInner !== '') {
@@ -6143,24 +6153,29 @@ class BlockRenderer
         }
 
         $headerAssetId = Header\HeaderStyleCatalog::uniqueIdFor($skin);
-        if ($isSalimiMega && str_contains($orderedInner, 'data-tb-header-row="topbar"')) {
-            $orderedInner = str_replace(
-                '<div class="tb-nav-header-inner--row tb-nav-header-inner--topbar" data-tb-header-row="topbar"></div>',
-                '<div class="tb-nav-header-inner--row tb-nav-header-inner--topbar" data-tb-header-row="topbar">' . $topbarHtml . '</div>',
-                $orderedInner
-            );
+        $overlayHtml = $hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="???? ???" tabindex="-1" hidden></button>' : '';
+        $useMultiRowLayout = $useMultiRowLayout ?? (count($rowMeta) > 1 && $isSalimiMega);
+
+        if ($useMultiRowLayout) {
+            $topbarRowHtml = $topbarHtml !== ''
+                ? '<div class="tb-nav-header-row tb-nav-header-row--topbar" data-tb-header-row="topbar">' . $topbarHtml . '</div>'
+                : '';
+            $orderedInner = str_replace($topbarRowMarker ?? '<!--TB_SALIMI_TOPBAR_ROW-->', $topbarRowHtml, $orderedInner);
+            $headerBody = $orderedInner . $overlayHtml . $scrollProgressHtml;
+        } else {
+            $headerBody = $topbarHtml
+                . '<div class="tb-nav-header-inner">'
+                . $orderedInner
+                . $overlayHtml
+                . '</div>' . $scrollProgressHtml;
         }
 
         return $headerStyle['style']
             . $customCssStyle
             . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header" data-tb-base-id="base:header" data-tb-asset-id="' . $this->escapeAttr($headerAssetId) . '"' . $headerAttrs . $motionInspectorAttrs . '>'
             . '<div class="' . $rootClass . '">'
-            . (count($rowMeta) > 1 ? '' : $topbarHtml)
-            . '<div class="tb-nav-header-inner">'
-            . $orderedInner
-            // The backdrop is pointer-only: the drawer's own close button is the keyboard path.
-            . ($hasMenu ? '<button type="button" class="tb-nav-header-overlay" aria-label="بستن منو" tabindex="-1" hidden></button>' : '')
-            . '</div>' . $scrollProgressHtml . '</div></div>'
+            . $headerBody
+            . '</div></div>'
             . $mobileBottomBarHtml
             . $searchAssets
             . $scripts;
