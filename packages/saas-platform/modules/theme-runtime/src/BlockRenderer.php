@@ -5774,7 +5774,7 @@ class BlockRenderer
         }
         if ($showRegisterBtn && $ctaText !== '' && $ctaText !== 'ثبت‌نام') {
             $regUrl = $this->linkHref($this->context['register_url'] ?? '/register', '/register');
-            $regBtn = '<a href="' . $regUrl . '" class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta tb-nav-header-cta--register"' . $this->deadLinkMark($regUrl) . $this->inspectorSectionAttrs('cta', 'show_register_btn', 'sticky') . '>ثبت‌نام</a>';
+            $regBtn = '<a href="' . $regUrl . '" class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta tb-nav-header-cta--register"' . $this->deadLinkMark($regUrl) . $this->inspectorSectionAttrs('cta', 'show_register_btn', 'cta_style', 'sticky') . '>ثبت‌نام</a>';
             $ctaHtml = $regBtn . $ctaHtml;
             $ctaPlainHtml = $regBtn . $ctaPlainHtml;
         }
