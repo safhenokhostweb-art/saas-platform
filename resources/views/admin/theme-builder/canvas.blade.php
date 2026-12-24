@@ -1295,59 +1295,143 @@ $categoryOrderedKeys = ['layout','content','dynamic','ecommerce','marketing','ut
                                      </div>
                                  </template>
 
-                                {{-- Header component order — visual Drag & Drop sortable list --}}
+                                {{-- Header N-row layout — dynamic Drag & Drop driven by HeaderLayoutResolver --}}
                                 <template x-if="schemaDef.type === 'array' && propKey === 'header_order'">
+                                    @php
+                                        $headerLayoutMeta = class_exists('SaaSPlatform\\ThemeRuntime\\Header\\HeaderLayoutResolver')
+                                            ? \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::editorPayload()
+                                            : [
+                                                'labels' => [],
+                                                'definitions' => [
+                                                    'default' => ['rows' => [['id' => 'main', 'title' => 'ردیف اصلی هدر', 'hint' => 'Main', 'default_items' => ['logo', 'menu', 'search', 'cta', 'cta2', 'burger']]], 'supported_elements' => ['logo', 'menu', 'search', 'cta', 'cta2', 'burger'], 'fallback_row' => 'main', 'legacy_map' => []],
+                                                    'header-salimi-mega' => ['rows' => [['id' => 'topbar', 'title' => 'نوار بالایی', 'hint' => 'Topbar', 'default_items' => ['topbar_msgs', 'topbar_social']], ['id' => 'main', 'title' => 'ردیف اصلی هدر', 'hint' => 'Main', 'default_items' => ['logo', 'menu', 'search', 'cta', 'cta2', 'burger']]], 'supported_elements' => ['topbar_msgs', 'topbar_social', 'logo', 'menu', 'search', 'cta', 'cta2', 'burger'], 'fallback_row' => 'main', 'legacy_map' => []],
+                                                ],
+                                            ];
+                                    @endphp
                                     <div x-data="{
-                                        order: JSON.parse(JSON.stringify(selectedBlock.props.header_order ?? [])),
-                                        available: ['logo','menu','search','social','phone','cta','cart','account','dark_toggle','burger'],
-                                        dragging: null,
-                                        labelFor: (k) => ({
-                                            'logo': 'لوگو',
-                                            'menu': 'منو',
-                                            'search': 'جستجو',
-                                            'social': 'شبکه‌های اجتماعی',
-                                            'phone': 'تلفن تماس',
-                                            'cta': 'دکمه اقدام (CTA)',
-                                            'cart': 'سبد خرید',
-                                            'account': 'حساب کاربری',
-                                            'dark_toggle': 'تاریک/روشن',
-                                            'burger': 'منوی همبرگری'
-                                        })[k] || k
-                                    }">
-                                        <label class="block text-xs font-semibold text-slate-600 mb-1.5" :for="'ctrl-' + propKey" x-text="schemaDef.label || propKey"></label>
-                                        <p class="text-[10px] text-slate-500 mb-3">اجزای هدر را با نگه‌داشتن و کشیدن جابه‌جا کنید.</p>
-                                        <div class="space-y-1.5">
-                                            <template x-for="(key, idx) in order" :key="key + '-' + idx">
-                                                <div
-                                                    draggable="true"
-                                                    @dragstart.prevent="dragging = key; $event.dataTransfer.setData('text/plain', key); $event.dataTransfer.effectAllowed = 'move';"
-                                                    @dragover.prevent="dragOverIdx = idx"
-                                                    @drop.prevent="
-                                                        const from = order.indexOf(dragging);
-                                                        const to = idx;
-                                                        if (from === to) return;
-                                                        order.splice(from, 1);
-                                                        order.splice(to, 0, dragging);
-                                                        updateProp(propKey, [...order]);
-                                                        dragging = null;
-                                                    "
-                                                    @dragend="dragging = null"
-                                                    :class="dragging === key ? 'opacity-50' : ''"
-                                                    class="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-indigo-50 hover:border-indigo-200 transition cursor-grab active:cursor-grabbing">
-                                                    <button type="button" class="flex-shrink-0 text-indigo-600 hover:text-indigo-800 font-mono font-bold text-[10px]">⠿</button>
-                                                    <span class="flex-1 text-xs text-slate-700" x-text="labelFor(key)"></span>
-                                                    <button type="button" @click="order.splice(idx, 1); updateProp(propKey, [...order]);" class="text-[10px] text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded p-1 transition" title="حذف از ترتیب">×</button>
+                                        layoutMeta: @js($headerLayoutMeta),
+                                        dragKey: null,
+                                        dragOverKey: null,
+                                        dragOverRow: null,
+                                        activeDef() {
+                                            const props = selectedBlock?.props || {};
+                                            const defs = this.layoutMeta.definitions || {};
+                                            const keys = [props._preset_slug, props.preset_slug, props.header_skin]
+                                                .map(v => String(v ?? '').trim().toLowerCase()).filter(Boolean);
+                                            for (const k of keys) { if (defs[k]) return defs[k]; }
+                                            return defs.default;
+                                        },
+                                        groups() {
+                                            const props = selectedBlock?.props || {};
+                                            const def = this.activeDef();
+                                            const rowDefs = Array.isArray(def?.rows) ? def.rows : [];
+                                            const validIds = rowDefs.map(r => r.id);
+                                            const supportedSet = new Set(def?.supported_elements || Object.keys(this.layoutMeta.labels || {}));
+                                            const fallbackRow = validIds.includes(def?.fallback_row) ? def.fallback_row : (validIds[0] || 'main');
+                                            const legacyMap = def?.legacy_map || {};
+                                            const labels = this.layoutMeta.labels || {};
+                                            const defaultRowOf = {};
+                                            for (const r of rowDefs) { for (const k of (r.default_items || [])) defaultRowOf[k] = r.id; }
+                                            const storedRows = (props.header_rows && typeof props.header_rows === 'object' && !Array.isArray(props.header_rows)) ? props.header_rows : null;
+                                            const rows = {};
+                                            for (const id of validIds) rows[id] = [];
+                                            const displaced = [];
+                                            const seen = new Set();
+                                            if (storedRows && Object.keys(storedRows).length > 0) {
+                                                for (const id of validIds) {
+                                                    for (const raw of (Array.isArray(storedRows[id]) ? storedRows[id] : [])) {
+                                                        const k = String(raw);
+                                                        if (!k || seen.has(k)) continue;
+                                                        seen.add(k);
+                                                        if (supportedSet.has(k)) rows[id].push({ key: k, label: labels[k] ?? k });
+                                                        else displaced.push({ key: k, label: labels[k] ?? k });
+                                                    }
+                                                }
+                                                for (const [rid, list] of Object.entries(storedRows)) {
+                                                    if (validIds.includes(rid) || !Array.isArray(list)) continue;
+                                                    const mapped = legacyMap[rid] || null;
+                                                    for (const raw of list) {
+                                                        const k = String(raw);
+                                                        if (!k || seen.has(k)) continue;
+                                                        seen.add(k);
+                                                        if (mapped && rows[mapped] && supportedSet.has(k)) rows[mapped].push({ key: k, label: labels[k] ?? k });
+                                                        else displaced.push({ key: k, label: labels[k] ?? k });
+                                                    }
+                                                }
+                                            } else {
+                                                for (const raw of (Array.isArray(props.header_order) ? props.header_order : [])) {
+                                                    const k = String(raw);
+                                                    if (!k || seen.has(k)) continue;
+                                                    seen.add(k);
+                                                    if (supportedSet.has(k)) rows[defaultRowOf[k] || fallbackRow].push({ key: k, label: labels[k] ?? k });
+                                                    else displaced.push({ key: k, label: labels[k] ?? k });
+                                                }
+                                            }
+                                            for (const r of rowDefs) {
+                                                for (const k of (r.default_items || [])) {
+                                                    if (!seen.has(k) && supportedSet.has(k)) {
+                                                        seen.add(k);
+                                                        rows[r.id].push({ key: k, label: labels[k] ?? k });
+                                                    }
+                                                }
+                                            }
+                                            const out = rowDefs.map(r => ({ id: r.id, title: r.title, hint: r.hint || '', items: rows[r.id] || [] }));
+                                            if (displaced.length > 0) out.push({ id: '__displaced', title: 'آیتم‌های منتقل‌شده از سطرهای قبلی', hint: 'Fallback', items: displaced });
+                                            return out;
+                                        },
+                                        move(fromKey, toRowId, toKey = null) {
+                                            const nextRows = {};
+                                            for (const g of this.groups()) {
+                                                if (g.id === '__displaced') continue;
+                                                nextRows[g.id] = g.items.map(i => i.key).filter(k => k !== fromKey);
+                                            }
+                                            if (toRowId !== '__displaced') {
+                                                if (!Array.isArray(nextRows[toRowId])) nextRows[toRowId] = [];
+                                                if (toKey && nextRows[toRowId].includes(toKey)) {
+                                                    nextRows[toRowId].splice(nextRows[toRowId].indexOf(toKey), 0, fromKey);
+                                                } else {
+                                                    nextRows[toRowId].push(fromKey);
+                                                }
+                                            }
+                                            const flat = [];
+                                            for (const list of Object.values(nextRows)) {
+                                                for (const k of list) { if (!flat.includes(k)) flat.push(k); }
+                                            }
+                                            updateProp('header_rows', nextRows);
+                                            updateProp('header_order', flat);
+                                        }
+                                    }" dir="rtl" class="space-y-2.5" data-testid="tb-header-order">
+                                        <label class="block text-xs font-semibold text-slate-600 mb-1" :for="'ctrl-' + propKey" x-text="schemaDef.label || propKey"></label>
+                                        <p class="text-[10px] text-slate-500 mb-2">برای تغییر ترتیب یا جابجایی بین سطرها، هر بخش را بکشید و در سطر دلخواه رها کنید.</p>
+                                        <template x-for="row in groups()" :key="row.id">
+                                            <div class="rounded-xl border p-2 transition"
+                                                :class="dragOverRow === row.id ? 'border-indigo-400 bg-indigo-50/40 ring-1 ring-indigo-200' : 'border-slate-200 bg-slate-50/70'"
+                                                @dragover.prevent="dragOverRow = row.id;"
+                                                @dragleave="if ($event.currentTarget === $event.target) dragOverRow = null;"
+                                                @drop.prevent="const from = dragKey ?? $event.dataTransfer.getData('text/plain'); dragKey = null; dragOverKey = null; dragOverRow = null; if (from) move(from, row.id, null);">
+                                                <div class="flex items-center justify-between gap-2 mb-1.5 px-1">
+                                                    <span class="text-[11px] font-bold text-slate-700" x-text="row.title"></span>
+                                                    <span class="text-[10px] text-slate-400" x-text="row.hint"></span>
                                                 </div>
-                                            </template>
-                                            <template x-for="key in available.filter(k => !order.includes(k))" :key="key">
-                                                <button type="button" @click="order.push(key); updateProp(propKey, [...order]);" class="flex items-center gap-2 px-3 py-2 rounded-lg border border-dashed border-slate-300 bg-slate-50 text-xs text-slate-500 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition">
-                                                    <span class="text-indigo-600 font-mono font-bold text-[10px]">+</span>
-                                                    <span x-text="labelFor(key)"></span>
-                                                </button>
-                                            </template>
-                                        </div>
-                                        <template x-if="order.length === 0">
-                                            <p class="text-[10px] text-slate-400 italic">هیچ חלקی انتخاب نشده است.</p>
+                                                <ul class="space-y-1.5 min-h-[32px]">
+                                                    <template x-if="row.items.length === 0">
+                                                        <li class="px-2.5 py-2 rounded-lg border border-dashed border-slate-300 text-[10px] text-slate-400 text-center">آیتم مورد نظر را به این سطر بکشید</li>
+                                                    </template>
+                                                    <template x-for="item in row.items" :key="item.key">
+                                                        <li draggable="true"
+                                                            class="flex items-center gap-2 px-2.5 py-1.5 rounded-lg border bg-white text-xs cursor-move select-none transition"
+                                                            :class="dragOverKey === item.key ? 'border-indigo-400 ring-1 ring-indigo-200 opacity-80' : 'border-slate-200'"
+                                                            @dragstart="dragKey = item.key; dragOverKey = item.key; $event.dataTransfer.effectAllowed = 'move'; $event.dataTransfer.setData('text/plain', item.key);"
+                                                            @dragover.prevent.stop="dragOverKey = item.key; dragOverRow = row.id;"
+                                                            @drop.prevent.stop="const from = dragKey ?? $event.dataTransfer.getData('text/plain'); const to = item.key; dragKey = null; dragOverKey = null; dragOverRow = null; if (!from || from === to) return; move(from, row.id, to);"
+                                                            @dragend="dragKey = null; dragOverKey = null; dragOverRow = null;">
+                                                            <span class="text-slate-300" aria-hidden="true">⠿</span>
+                                                            <span class="flex-1 text-slate-700" x-text="item.label"></span>
+                                                            <span class="font-mono text-[10px] text-slate-400" x-text="item.key"></span>
+                                                        </li>
+                                                    </template>
+                                                </ul>
+                                            </div>
                                         </template>
                                     </div>
                                 </template>

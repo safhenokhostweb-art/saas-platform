@@ -396,12 +396,13 @@ final class SanobarNetHeaderRenderer
             . self::inspectorField('topbar_text')
             . self::inspector('topbar', 'topbar_bg', 'topbar_hide_mobile')
             . '><div class="sn-topbar__inner sn-topbar__inner--align-' . $topbarAlign . '">';
+        $msgsHtml = '';
         if ($badge !== '') {
-            $h .= '<span class="sn-topbar__badge"' . self::inspectorField('topbar_badge') . '>'
+            $msgsHtml .= '<span class="sn-topbar__badge"' . self::inspectorField('topbar_badge') . '>'
                 . self::text($badge) . '</span>';
         }
         if ($text !== '') {
-            $h .= '<span>' . self::text($text) . '</span>';
+            $msgsHtml .= '<span>' . self::text($text) . '</span>';
         }
         foreach ((array) ($props['topbar_links'] ?? []) as $link) {
             if (! is_array($link)) {
@@ -411,13 +412,13 @@ final class SanobarNetHeaderRenderer
             if ($label === '') {
                 continue;
             }
-            $h .= '<a class="sn-topbar__link" href="' . self::attr(self::url((string) ($link['url'] ?? '#'))) . '"'
+            $msgsHtml .= '<a class="sn-topbar__link" href="' . self::attr(self::url((string) ($link['url'] ?? '#'))) . '"'
                 . self::inspectorField('topbar_links')
                 . self::inspector('topbar', 'topbar_bg', 'topbar_hide_mobile') . '>'
                 . self::text($label) . '</a>';
         }
         if ($cta !== '') {
-            $h .= '<a class="sn-topbar__link" href="' . self::attr(self::url($url)) . '"'
+            $msgsHtml .= '<a class="sn-topbar__link" href="' . self::attr(self::url($url)) . '"'
                 . self::inspectorField('topbar_end_text') . '>'
                 . self::text($cta) . '</a>';
         }
@@ -439,12 +440,21 @@ final class SanobarNetHeaderRenderer
                 . self::icon('map-pin', 'sn-icon') . '<span>' . self::text($address) . '</span></span>';
         }
         if ($contacts !== '') {
-            $h .= '<span class="sn-topbar__contacts">' . $contacts . '</span>';
+            $msgsHtml .= '<span class="sn-topbar__contacts">' . $contacts . '</span>';
         }
 
-        $h .= self::socialHtml($props, 'topbar');
+        $topbarSlots = [
+            'topbar_msgs' => $msgsHtml,
+            'topbar_social' => self::socialHtml($props, 'topbar'),
+        ];
+        $layout = \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve($props);
+        $topbarOrder = $layout['rows']['topbar'] ?? ['topbar_msgs', 'topbar_social'];
+        $orderedTopbar = '';
+        foreach ($topbarOrder as $slotKey) {
+            $orderedTopbar .= $topbarSlots[$slotKey] ?? '';
+        }
 
-        return $h . '</div></div>';
+        return $h . $orderedTopbar . '</div></div>';
     }
 
     /** Digits-only tel: href from an authored (possibly Persian) number. */
@@ -548,11 +558,23 @@ final class SanobarNetHeaderRenderer
     private static function header(array $props): string
     {
         $sticky = empty($props['sticky']) ? '' : ' sn-header--sticky';
+        $layout = \SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver::resolve($props);
+        $mainOrder = $layout['rows']['main'] ?? ['logo', 'menu', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'cta2', 'cta', 'burger'];
 
         $h  = '<header class="sn-header' . $sticky . '" data-sn-header>';
         $h .= '<div class="sn-container sn-row">';
-        $h .= self::brand($props);
-        $h .= self::nav($props);
+
+        // Preserve default order rendering verbatim (actions grouped inside .sn-actions),
+        // while honoring menu <-> logo ordering changes from the N-row layout resolver.
+        $logoIdx = array_search('logo', $mainOrder, true);
+        $menuIdx = array_search('menu', $mainOrder, true);
+        if ($logoIdx !== false && $menuIdx !== false && $menuIdx < $logoIdx) {
+            $h .= self::nav($props);
+            $h .= self::brand($props);
+        } else {
+            $h .= self::brand($props);
+            $h .= self::nav($props);
+        }
         $h .= self::actions($props);
         $h .= '</div></header>';
 

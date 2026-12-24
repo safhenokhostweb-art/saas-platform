@@ -6,7 +6,7 @@ return [
     'id' => 'hdr_salimi_mega_01',
     'type' => 'nav_header',
     'props' => [
-        'header_skin' => 'default',
+        'header_skin' => 'header-salimi-mega',
         '_preset_slug' => 'header-salimi-mega',
         'brand_name' => 'نگارین',
         'logo_text' => 'نگارین',
