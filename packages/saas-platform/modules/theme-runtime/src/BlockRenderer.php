@@ -4603,7 +4603,7 @@ class BlockRenderer
      * Corporate V1 header (پارس نوین) — free skin on the canonical nav_header base.
      * Uses HeaderLayoutResolver so header_rows/order/visibility stay base-compatible.
      */
-    private function renderCorporateV1NavHeaderBody(array $props, string $rootId, string $menuLabel): string
+    private function renderCorporateV1NavHeaderBody(array $props, string $rootId, string $menuLabel, array $resolvedHeader = []): string
     {
         $this->headerNeedsScript = true;
 
@@ -4617,11 +4617,23 @@ class BlockRenderer
             $navLinks = is_array($decodedLinks) ? $decodedLinks : [];
         }
         $navLinks = is_array($navLinks) ? array_values(array_filter($navLinks, 'is_array')) : [];
+        $menuSource = trim($this->stringify($props['menu_source'] ?? 'custom_links'));
+        $resolvedItems = $resolvedHeader['navigation']['items'] ?? [];
+        if ($menuSource !== 'custom_links' && is_array($resolvedItems) && $resolvedItems !== []) {
+            $navLinks = array_values(array_filter($resolvedItems, 'is_array'));
+        }
+        if ($navLinks === []) {
+            $navLinks = SharedHeaderSchema::corporateNavLinks();
+        }
         foreach ($navLinks as &$navLink) {
             $columns = $navLink['mega_columns'] ?? [];
             if (is_string($columns)) {
                 $decodedColumns = json_decode($columns, true);
                 $columns = is_array($decodedColumns) ? $decodedColumns : [];
+            }
+            if ($columns === [] && is_array($navLink['children'] ?? null) && $navLink['children'] !== []) {
+                $columns = [['title' => '', 'items' => $navLink['children']]];
+                $navLink['has_mega'] = true;
             }
             if (is_array($columns)) {
                 foreach ($columns as &$column) {
@@ -4642,7 +4654,13 @@ class BlockRenderer
 
         $phone = trim($this->stringify($props['topbar_phone'] ?? ''));
         $email = trim($this->stringify($props['topbar_email'] ?? ''));
+        $topbarPhone = $this->flag($props['topbar_show_phone'] ?? true) ? $phone : '';
+        $topbarEmail = $this->flag($props['topbar_show_email'] ?? true) ? $email : '';
         $hours = trim($this->stringify($props['topbar_text'] ?? ''));
+        $address = trim($this->stringify($props['topbar_address'] ?? ''));
+        $topbarLinks = is_array($props['topbar_links'] ?? null) ? $props['topbar_links'] : [];
+        $topbarEndText = trim($this->stringify($props['topbar_end_text'] ?? ''));
+        $topbarEndUrl = $this->linkHref($props['topbar_end_url'] ?? '#', '#');
         $loginLabel = trim($this->stringify($props['corporate_topbar_login_label'] ?? 'ورود مشتریان'));
         $loginUrl = $this->linkHref($props['corporate_topbar_login_url'] ?? '#', '#');
         $langActive = trim($this->stringify($props['corporate_lang_active'] ?? 'FA')) ?: 'FA';
@@ -4650,10 +4668,22 @@ class BlockRenderer
         $langActiveUrl = $this->linkHref($props['corporate_lang_active_url'] ?? '#', '#');
         $langAltUrl = $this->linkHref($props['corporate_lang_alt_url'] ?? '#', '#');
 
-        $logoText = trim($this->stringify($props['brand_name'] ?? $props['logo_text'] ?? 'پارس نوین'));
+        $logoText = trim($this->stringify($props['brand_name'] ?? ''));
+        if ($logoText === '') {
+            $logoText = trim($this->stringify($props['logo_text'] ?? 'پارس نوین'));
+        }
+        if (in_array($logoText, ['برند شما', 'نام برند', 'Your Brand', 'Brand Name'], true)) {
+            $logoText = 'پارس نوین';
+        }
         $logoTagline = trim($this->stringify($props['logo_tagline'] ?? 'راهکارهای یکپارچه سازمانی'));
         $logoAccent = trim($this->stringify($props['logo_text_accent'] ?? 'نوین'));
         $logoSymbol = trim($this->stringify($props['logo_badge_symbol'] ?? 'پ'));
+        $logoHeightRaw = $props['logo_height'] ?? 50;
+        $logoHeightMobileRaw = $props['logo_height_mobile'] ?? 44;
+        $logoHeight = max(20, min(120, is_numeric($logoHeightRaw) ? (int) $logoHeightRaw : 50));
+        $logoHeightMobile = max(16, min(96, is_numeric($logoHeightMobileRaw) ? (int) $logoHeightMobileRaw : 44));
+        $logoBadgeSizeRaw = $props['logo_badge_size'] ?? 50;
+        $logoBadgeSize = max(20, min(80, is_numeric($logoBadgeSizeRaw) ? (int) $logoBadgeSizeRaw : 50));
         if ($logoSymbol === '') {
             $logoSymbol = mb_substr($logoText !== '' ? $logoText : 'پ', 0, 1);
         }
@@ -4661,6 +4691,10 @@ class BlockRenderer
         $logoImg = trim($this->stringify($props['logo_image'] ?? $props['logo_url_image'] ?? ''));
 
         $searchEnabled = $this->flag($props['show_search'] ?? true);
+        $searchScope = trim($this->stringify($props['search_scope'] ?? 'all'));
+        if (!in_array($searchScope, ['all', 'products', 'posts'], true)) {
+            $searchScope = 'all';
+        }
         $searchPlaceholder = trim($this->stringify($props['search_placeholder'] ?? 'جستجو در خدمات، محصولات و مقالات...'));
         $searchTitle = trim($this->stringify($props['corporate_search_title'] ?? 'جستجو در سایت'));
         $ctaText = trim($this->stringify($props['cta_text'] ?? 'درخواست مشاوره رایگان'));
@@ -4690,36 +4724,6 @@ class BlockRenderer
 
         // Row 1: topbar
         $topbar = '';
-        if ($this->flag($props['topbar_enable'] ?? true)) {
-            $msgs = '';
-            if (in_array('topbar_msgs', $row1, true)) {
-                $metaParts = [];
-                if ($phone !== '') {
-                    $metaParts[] = '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml('phone') . '</span><a class="tb-corp-topbar-link" href="tel:' . $this->escapeAttr(preg_replace('/[^\d+]/', '', $phone) ?: $phone) . '" dir="ltr">' . $this->escape($phone) . '</a></span>';
-                }
-                if ($email !== '') {
-                    $metaParts[] = '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml('mail') . '</span><a class="tb-corp-topbar-link" href="mailto:' . $this->escapeAttr($email) . '" dir="ltr">' . $this->escape($email) . '</a></span>';
-                }
-                if ($hours !== '') {
-                    $metaParts[] = '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml('clock') . '</span><span class="tb-corp-topbar-text">' . $this->escape($hours) . '</span></span>';
-                }
-                $msgs = '<div class="tb-corp-topbar-meta" data-tb-header-element="topbar_msgs">' . implode('<span class="tb-corp-topbar-sep" aria-hidden="true"></span>', $metaParts) . '</div>';
-            }
-            $actions = '';
-            if (in_array('topbar_social', $row1, true) || in_array('topbar_msgs', $row1, true)) {
-                $actions .= '<div class="tb-corp-topbar-actions" data-tb-header-element="topbar_social">';
-                if ($loginLabel !== '') {
-                    $actions .= '<a class="tb-corp-topbar-link tb-corp-topbar-login" href="' . $loginUrl . '">' . $this->escape($loginLabel) . '</a>';
-                }
-                $actions .= '<span class="tb-corp-lang" aria-label="Language switch">'
-                    . '<a class="tb-corp-lang-link is-active" href="' . $langActiveUrl . '">' . $this->escape($langActive) . '</a>'
-                    . '<span class="tb-corp-lang-sep" aria-hidden="true">|</span>'
-                    . '<a class="tb-corp-lang-link" href="' . $langAltUrl . '">' . $this->escape($langAlt) . '</a>'
-                    . '</span>';
-                $actions .= '</div>';
-            }
-            $topbar = '<div class="tb-corp-topbar" data-tb-header-row="row1"><div class="tb-corp-topbar-inner">' . $msgs . $actions . '</div></div>';
-        }
 
         // Main row: brand, inline navigation, and the action controls.
         $logoTextHtml = $this->escape($logoText);
@@ -4727,69 +4731,97 @@ class BlockRenderer
             $parts = explode($logoAccent, $logoText, 2);
             $logoTextHtml = $this->escape($parts[0]) . '<em>' . $this->escape($logoAccent) . '</em>' . $this->escape($parts[1]);
         }
+        $brandImageSizeStyle = ' style="--tb-corp-logo-img-size:' . $logoHeight . 'px;--tb-corp-logo-img-size-mobile:' . $logoHeightMobile . 'px"';
+        $brandMarkSizeStyle = ' style="--tb-corp-logo-size:' . $logoBadgeSize . 'px"';
         $brandMark = $logoImg !== ''
-            ? '<img class="tb-corp-brand-img" src="' . $this->escapeUrl($logoImg, '') . '" alt="' . $this->escapeAttr($logoText) . '" loading="eager" decoding="async">'
-            : '<span class="tb-corp-brand-mark">' . $this->escape($logoSymbol) . '</span>';
-        $brand = '<a class="tb-corp-brand" href="' . $logoHref . '" data-tb-header-element="logo" aria-label="' . $this->escapeAttr($logoText) . '">'
+            ? '<img class="tb-corp-brand-img"' . $brandImageSizeStyle . ' src="' . $this->escapeUrl($logoImg, '') . '" alt="' . $this->escapeAttr($logoText) . '" loading="eager" decoding="async">'
+            : '<span class="tb-corp-brand-mark"' . $brandMarkSizeStyle . '>' . $this->escape($logoSymbol) . '</span>';
+        $brand = '<a class="tb-corp-brand" href="' . $logoHref . '" data-tb-header-element="logo" data-widget-slot="logo"' . $this->inspectorSectionAttrs('logo', 'logo_image', 'logo_text', 'logo_url', 'logo_height') . ' aria-label="' . $this->escapeAttr($logoText) . '">'
             . $brandMark
             . '<span class="tb-corp-brand-text">'
             . '<span class="tb-corp-brand-name">' . $logoTextHtml . '</span>'
             . ($logoTagline !== '' ? '<span class="tb-corp-brand-tagline">' . $this->escape($logoTagline) . '</span>' : '')
             . '</span></a>';
 
-        $searchBtn = '';
-        if ($searchEnabled && in_array('search', $row2, true)) {
-            $searchBtn = '<button type="button" class="tb-corp-search-trigger" data-tb-corp-search-open aria-expanded="false" aria-controls="' . $escRoot . '-search" aria-label="جستجو">'
-                . '<span class="tb-corp-search-trigger-ico" aria-hidden="true">' . $this->iconHtml('search') . '</span>'
-                . '</button>';
+        $slotHtml = ['logo' => $brand];
+        if ($searchEnabled) {
+            $slotHtml['search'] = '<button type="button" class="tb-corp-search-trigger" data-tb-corp-search-open aria-expanded="false" aria-controls="' . $escRoot . '-search" aria-label="جستجو"' . $this->inspectorSectionAttrs('search', 'show_search', 'action_icon_bg', 'search_scope') . '><span class="tb-corp-search-trigger-ico" aria-hidden="true">' . $this->iconHtml('search') . '</span></button>';
         }
-
-        $cta = '';
-        if ($showCta && in_array('cta', $row2, true)) {
-            $cta = '<a class="tb-corp-cta" href="' . $ctaUrl . '" data-tb-header-element="cta">' . $this->escape($ctaText) . '</a>';
+        if ($phone !== '') {
+            $slotHtml['phone'] = '<a class="tb-corp-action tb-corp-phone" href="tel:' . $this->escapeAttr($this->corporatePhoneNumber($phone)) . '" data-tb-header-element="phone"' . $this->inspectorSectionAttrs('phone', 'topbar_phone', 'action_icon_bg', 'sticky') . ' aria-label="' . $this->escapeAttr($phone) . '">' . $this->iconHtml('phone') . '<span class="tb-corp-phone-text" dir="ltr">' . $this->escape($phone) . '</span></a>';
         }
-        $cta2 = '';
-        $cta2Text = trim($this->stringify($props['cta2_text'] ?? ''));
-        if ($cta2Text !== '' && in_array('cta2', $row2, true)) {
-            $cta2 = '<a class="tb-corp-cta tb-corp-cta--secondary" href="' . $this->linkHref($props['cta2_url'] ?? '#', '#') . '" data-tb-header-element="cta2">' . $this->escape($cta2Text) . '</a>';
-        }
-
-        $burger = '';
-        if (in_array('burger', $row2, true)) {
-            $burger = '<button type="button" class="tb-corp-burger tb-nav-header-burger" data-tb-corp-drawer-open aria-expanded="false" aria-controls="' . $escRoot . '-drawer" aria-label="' . $this->escapeAttr($menuLabel) . '">'
-                . '<span></span><span></span><span></span></button>';
-        }
-
-        $actionsHtml = '';
-        if (in_array('account', $row2, true) && $this->flag($props['show_account'] ?? false)) {
+        if ($this->flag($props['show_account'] ?? false)) {
             $authUrl = $this->flag($props['is_logged_in'] ?? false) ? '/account' : '/auth';
-            $actionsHtml .= '<a class="tb-corp-action" href="' . $this->escapeAttr($authUrl) . '" data-tb-header-element="account" aria-label="حساب کاربری">' . $this->iconHtml('user') . '</a>';
+            $slotHtml['account'] = '<a class="tb-corp-action" href="' . $this->escapeAttr($authUrl) . '" data-tb-header-element="account"' . $this->inspectorSectionAttrs('account', 'show_account', 'action_icon_bg', 'sticky') . ' aria-label="حساب کاربری">' . $this->iconHtml('user') . '</a>';
         }
-        if (in_array('wishlist', $row2, true) && $this->flag($props['show_wishlist'] ?? false)) {
-            $actionsHtml .= '<a class="tb-corp-action" href="' . $this->linkHref($props['wishlist_url'] ?? '/wishlist', '/wishlist') . '" data-tb-header-element="wishlist" aria-label="علاقه‌مندی‌ها">' . $this->iconHtml('heart') . '</a>';
+        if ($this->flag($props['show_wishlist'] ?? false)) {
+            $slotHtml['wishlist'] = '<a class="tb-corp-action" href="' . $this->linkHref($props['wishlist_url'] ?? '/wishlist', '/wishlist') . '" data-tb-header-element="wishlist"' . $this->inspectorSectionAttrs('wishlist', 'show_wishlist', 'action_icon_bg', 'sticky') . ' aria-label="علاقه‌مندی‌ها">' . $this->iconHtml('heart') . '</a>';
         }
-        if (in_array('cart', $row2, true) && $this->flag($props['show_cart'] ?? false)) {
-            $actionsHtml .= $this->cartTriggerHtml('tb-corp-action tb-corp-cart', $this->iconHtml('cart'), ' data-tb-header-element="cart" aria-label="سبد خرید"');
+        if ($this->flag($props['show_cart'] ?? false)) {
+            $slotHtml['cart'] = $this->cartTriggerHtml('tb-corp-action tb-corp-cart', $this->iconHtml('cart'), ' data-tb-header-element="cart"' . $this->inspectorSectionAttrs('cart', 'show_cart', 'action_icon_bg', 'sticky') . ' aria-label="سبد خرید"');
         }
-        if (in_array('dark_toggle', $row2, true) && $this->flag($props['show_dark_toggle'] ?? false)) {
-            $actionsHtml .= $this->renderDarkModeToggle($safeId, 'corp');
+        if ($this->flag($props['show_dark_toggle'] ?? false)) {
+            $slotHtml['dark_toggle'] = $this->renderDarkModeToggle($safeId, 'corp');
         }
-
-        $phoneAction = '';
-        if (in_array('phone', $row2, true) && $phone !== '') {
-            $phoneAction = '<a class="tb-corp-action tb-corp-phone" href="tel:' . $this->escapeAttr(preg_replace('/[^\d+]/', '', $phone) ?: $phone) . '" data-tb-header-element="phone" aria-label="' . $this->escapeAttr($phone) . '">' . $this->iconHtml('phone') . '<span class="tb-corp-phone-text" dir="ltr">' . $this->escape($phone) . '</span></a>';
+        if ($ctaText !== '') {
+            $slotHtml['cta'] = '<a class="tb-corp-cta" href="' . $ctaUrl . '" data-tb-header-element="cta"' . $this->inspectorSectionAttrs('cta', 'cta_text', 'cta_url', 'cta_style') . '>' . $this->escape($ctaText) . '</a>';
         }
-        $mainLeft = '<div class="tb-corp-main-actions">'
-            . $searchBtn
-            . $phoneAction
-            . $actionsHtml
-            . $cta2
-            . $cta
-            . $burger
+        $cta2Text = trim($this->stringify($props['cta2_text'] ?? ''));
+        if ($cta2Text !== '') {
+            $slotHtml['cta2'] = '<a class="tb-corp-cta tb-corp-cta--secondary" href="' . $this->linkHref($props['cta2_url'] ?? '#', '#') . '" data-tb-header-element="cta2"' . $this->inspectorSectionAttrs('login', 'cta2_text', 'cta2_url', 'cta2_style') . '>' . $this->escape($cta2Text) . '</a>';
+        }
+        $slotHtml['burger'] = '<button type="button" class="tb-corp-burger tb-nav-header-burger" data-tb-corp-drawer-open aria-expanded="false" aria-controls="' . $escRoot . '-drawer" aria-label="' . $this->escapeAttr($menuLabel) . '"' . $this->inspectorSectionAttrs('mobile', 'burger_breakpoint', 'burger_color', 'drawer_width') . '><span></span><span></span><span></span></button>';
+        $topbarItems = array_filter([
+            $topbarPhone !== '' ? '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml('phone') . '</span><a class="tb-corp-topbar-link" href="tel:' . $this->escapeAttr($this->corporatePhoneNumber($topbarPhone)) . '" dir="ltr">' . $this->escape($topbarPhone) . '</a></span>' : '',
+            $topbarEmail !== '' ? '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml('mail') . '</span><a class="tb-corp-topbar-link" href="mailto:' . $this->escapeAttr($topbarEmail) . '" dir="ltr">' . $this->escape($topbarEmail) . '</a></span>' : '',
+            $hours !== '' ? '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml('clock') . '</span><span class="tb-corp-topbar-text">' . $this->escape($hours) . '</span></span>' : '',
+            $address !== '' ? '<span class="tb-corp-topbar-item"><span class="tb-corp-topbar-text">' . $this->escape($address) . '</span></span>' : '',
+            $topbarEndText !== '' ? '<a class="tb-corp-topbar-item tb-corp-topbar-link" href="' . $topbarEndUrl . '">' . $this->escape($topbarEndText) . '</a>' : '',
+        ]);
+        foreach ($topbarLinks as $topbarLink) {
+            if (!is_array($topbarLink)) continue;
+            $label = trim($this->stringify($topbarLink['label'] ?? ''));
+            if ($label === '') continue;
+            $url = $this->linkHref($topbarLink['url'] ?? '#', '#');
+            $icon = trim($this->stringify($topbarLink['icon'] ?? ''));
+            $topbarItems[] = '<a class="tb-corp-topbar-item tb-corp-topbar-link" href="' . $url . '">' . ($icon !== '' ? '<span class="tb-corp-topbar-ico" aria-hidden="true">' . $this->iconHtml($icon) . '</span>' : '') . $this->escape($label) . '</a>';
+        }
+        $slotHtml['topbar_msgs'] = '<div class="tb-corp-topbar-meta" data-tb-header-element="topbar_msgs"' . $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'topbar_text', 'topbar_phone', 'topbar_email') . '>' . implode('<span class="tb-corp-topbar-sep" aria-hidden="true"></span>', $topbarItems) . '</div>';
+        $slotHtml['topbar_social'] = '<div class="tb-corp-topbar-actions" data-tb-header-element="topbar_social"' . $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'show_social_topbar', 'corporate_topbar_login_label') . '>'
+            . ($loginLabel !== '' ? '<a class="tb-corp-topbar-link tb-corp-topbar-login" href="' . $loginUrl . '">' . $this->escape($loginLabel) . '</a>' : '')
+            . '<span class="tb-corp-lang" aria-label="Language switch"><a class="tb-corp-lang-link is-active" href="' . $langActiveUrl . '">' . $this->escape($langActive) . '</a><span class="tb-corp-lang-sep" aria-hidden="true">|</span><a class="tb-corp-lang-link" href="' . $langAltUrl . '">' . $this->escape($langAlt) . '</a></span>'
+            . ((!empty($resolvedHeader['actions']['show_social_topbar']) && !empty($resolvedHeader['actions']['social_links'])) ? $this->socialIconsHtml($resolvedHeader['actions']['social_links'], $safeId . '-corp-topbar', 'topbar') : '')
             . '</div>';
+        $socialLinks = is_array($resolvedHeader['actions']['social_links'] ?? null) ? $resolvedHeader['actions']['social_links'] : (is_array($props['social_links'] ?? null) ? $props['social_links'] : []);
+        if (!empty($resolvedHeader['actions']['show_social_main']) && $socialLinks !== []) {
+            $slotHtml['social'] = $this->socialIconsHtml($socialLinks, $safeId . '-corp-main', 'main');
+        }
 
-        $main = '';
-
+        $topbarContent = '';
+        foreach ($row1 as $topbarElement) {
+            if (isset($slotHtml[$topbarElement])) {
+                $topbarContent .= $slotHtml[$topbarElement];
+            }
+        }
+        if ($this->flag($props['topbar_enable'] ?? true)) {
+            $startColor = $this->cssColor($props['topbar_gradient_start'] ?? '#071a3d', '#071a3d');
+            $endColor = $this->cssColor($props['topbar_gradient_end'] ?? '#0d3470', '#0d3470');
+            $topbarColor = $this->cssColor($props['topbar_color'] ?? '#cfe0ff', '#cfe0ff');
+            $topbarHeightRaw = $props['topbar_height'] ?? 38;
+            $topbarHeight = max(0, min(200, is_numeric($topbarHeightRaw) ? (int) $topbarHeightRaw : 38));
+            $topbarAlign = match ($props['topbar_align'] ?? 'between') {
+                'center' => 'center', 'start' => 'flex-start', 'end' => 'flex-end', default => 'space-between',
+            };
+            $topbarItemsGapRaw = $props['topbar_items_gap'] ?? 22;
+            $topbarItemsGap = max(0, min(64, is_numeric($topbarItemsGapRaw) ? (int) $topbarItemsGapRaw : 22));
+            $topbarStyle = 'background:linear-gradient(90deg,' . $startColor . ',' . $endColor . ');color:' . $topbarColor . ';'
+                . '--tb-corp-topbar-align:' . $topbarAlign . ';--tb-corp-topbar-items-gap:' . $topbarItemsGap . 'px;'
+                . ($topbarHeight > 0 ? '--tb-corp-topbar-h:' . $topbarHeight . 'px;' : '');
+            $topbarMobileClass = $this->flag($props['topbar_hide_mobile'] ?? false) ? ' tb-corp-topbar--hide-mobile' : '';
+            $topbar = '<div class="tb-corp-topbar' . $topbarMobileClass . '" data-tb-header-row="row1"' . $this->inspectorSectionAttrs('topbar', 'topbar_enable', 'topbar_bg', 'topbar_color', 'topbar_hide_mobile') . ' style="' . $this->escapeAttr($topbarStyle) . '"><div class="tb-corp-topbar-inner">'
+                . $topbarContent
+                . '</div></div>';
+        }
         // Row 3: nav + mega
         $navItems = '';
         foreach ($navLinks as $index => $link) {
@@ -4797,7 +4829,7 @@ class BlockRenderer
             $label = trim($this->stringify($link['label'] ?? ''));
             if ($label === '') continue;
             $url = $this->linkHref($link['url'] ?? '#', '#');
-            $active = $this->flag($link['active'] ?? false) || $index === 0 && !array_filter($navLinks, fn($l) => is_array($l) && $this->flag($l['active'] ?? false));
+            $active = $this->flag($link['active'] ?? $link['is_active'] ?? false) || $index === 0 && !array_filter($navLinks, fn($l) => is_array($l) && $this->flag($l['active'] ?? $l['is_active'] ?? false));
             $activeClass = $active ? ' is-active' : '';
             $megaCols = is_array($link['mega_columns'] ?? null) ? $link['mega_columns'] : [];
             $hasMega = $this->flag($link['has_mega'] ?? false) && $megaCols !== [];
@@ -4815,37 +4847,60 @@ class BlockRenderer
                     . '</div>';
             }
         }
-        $menuInMain = in_array('menu', $row2, true);
-        $inlineNav = $menuInMain
-            ? '<nav class="tb-corp-nav-list tb-corp-nav-list--inline" data-tb-header-element="menu" aria-label="' . $this->escapeAttr($menuLabel) . '">' . $navItems . '</nav>'
+        $slotHtml['menu'] = '<nav class="tb-corp-nav-list" data-tb-header-element="menu" data-widget-slot="menu"' . $this->inspectorSectionAttrs('menu', 'nav_links', 'menu_source', 'menu_align', 'menu_gap') . ' aria-label="' . $this->escapeAttr($menuLabel) . '">' . $navItems . '</nav>';
+        $renderRowSlots = static function (array $elements, array $slots): string {
+            $html = '';
+            foreach ($elements as $element) {
+                if (isset($slots[$element])) $html .= $slots[$element];
+            }
+            return $html;
+        };
+        $row2Content = $renderRowSlots($row2, $slotHtml);
+        $main = '<div class="tb-corp-main" data-tb-header-row="row2"><div class="tb-corp-main-inner">' . $row2Content . '</div></div>';
+        $row3Content = $renderRowSlots($row3, $slotHtml);
+        $nav = $row3Content !== ''
+            ? '<div class="tb-corp-nav" data-tb-header-row="row3"><div class="tb-corp-nav-inner">' . $row3Content . '</div></div>'
             : '';
-        $nav = in_array('menu', $row3, true) && !$menuInMain
-            ? '<div class="tb-corp-nav" data-tb-header-row="row3"><div class="tb-corp-nav-inner"><nav class="tb-corp-nav-list" aria-label="' . $this->escapeAttr($menuLabel) . '">' . $navItems . '</nav></div></div>'
-            : '';
-        $main = '<div class="tb-corp-main" data-tb-header-row="row2"><div class="tb-corp-main-inner">' . $brand . $inlineNav . $mainLeft . '</div></div>';
-        if (!$menuInMain && !in_array('menu', $row3, true)) {
-            $main = str_replace($brand . $inlineNav . $mainLeft, $brand . $mainLeft, $main);
-        }
-
         // Search panel
         $searchPanel = '';
         if ($searchEnabled) {
-            $chipsBlock = $suggestChips !== '' ? '<div class="tb-corp-search-suggest"><span class="tb-corp-search-suggest-title">پیشنهادی:</span><div class="tb-corp-search-chips">' . $suggestChips . '</div></div>' : '';
+            [$searchAttrs, $hiddenSearchInputs, , $searchParam] = $this->searchForm($searchScope);
+            $chipsBlock = $suggestChips !== '' ? '<div class="tb-corp-search-suggest"><span class="tb-corp-search-suggest-title">پیشنهادها:</span><div class="tb-corp-search-chips">' . $suggestChips . '</div></div>' : '';
             $searchPanel = '<div class="tb-corp-search" id="' . $escRoot . '-search" aria-hidden="true">'
                 . '<div class="tb-corp-search-inner">'
                 . '<div class="tb-corp-search-head"><span class="tb-corp-search-title">' . $this->escape($searchTitle) . '</span><button type="button" class="tb-corp-search-close" data-tb-corp-search-close aria-label="بستن">×</button></div>'
-                . '<form class="tb-corp-search-form" action="/search" method="get" role="search">'
+                . '<form class="tb-corp-search-form"' . $searchAttrs . ' role="search">'
+                . $hiddenSearchInputs
                 . '<span class="tb-corp-search-ico" aria-hidden="true">' . $this->iconHtml('search') . '</span>'
-                . '<input class="tb-corp-search-input" type="search" name="q" placeholder="' . $this->escapeAttr($searchPlaceholder) . '" autocomplete="off">'
+                . '<input class="tb-corp-search-input" type="search" name="' . $this->escapeAttr($searchParam) . '" placeholder="' . $this->escapeAttr($searchPlaceholder) . '" autocomplete="off">'
                 . '<button class="tb-corp-search-submit" type="submit">جستجو</button>'
                 . '</form>'
                 . $chipsBlock
                 . '</div></div>';
         }
 
-        $drawer = $this->renderCorporateDrawer($props, $navLinks, $rootId, $menuLabel, $loginLabel, $loginUrl, $supportTitle, $supportPhone, $supportText);
+        $drawer = $this->renderCorporateDrawer($props, $navLinks, $rootId, $menuLabel, $loginLabel, $loginUrl, $supportTitle, $supportPhone, $supportText, $searchScope);
 
-        return $topbar . $main . $nav . $searchPanel . $drawer;
+        return $topbar . '<div class="tb-corp-sticky">' . $main . $nav . $searchPanel . '</div>' . $drawer;
+    }
+
+    private function corporatePhoneNumber(string $phone): string
+    {
+        $digits = strtr($phone, [
+            '۰' => '0', '۱' => '1', '۲' => '2', '۳' => '3', '۴' => '4',
+            '۵' => '5', '۶' => '6', '۷' => '7', '۸' => '8', '۹' => '9',
+            '٠' => '0', '١' => '1', '٢' => '2', '٣' => '3', '٤' => '4',
+            '٥' => '5', '٦' => '6', '٧' => '7', '٨' => '8', '٩' => '9',
+        ]);
+        $digits = preg_replace('/[^\d+]/', '', $digits) ?: '';
+        if (str_starts_with($digits, '0')) {
+            return '+98' . substr($digits, 1);
+        }
+        if (preg_match('/^98\d+$/', $digits) === 1) {
+            return '+' . $digits;
+        }
+
+        return $digits !== '' ? $digits : $phone;
     }
 
     private function renderCorporateMegaPanel(array $columns, string $idBase): string
@@ -4882,7 +4937,7 @@ class BlockRenderer
         return '<div class="tb-corp-mega" role="menu"><div class="tb-corp-mega-inner tb-corp-mega-inner--cols-' . max(1, min(4, $count)) . '">' . $cols . '</div></div>';
     }
 
-    private function renderCorporateDrawer(array $props, array $navLinks, string $rootId, string $menuLabel, string $loginLabel, string $loginUrl, string $supportTitle, string $supportPhone, string $supportText): string
+    private function renderCorporateDrawer(array $props, array $navLinks, string $rootId, string $menuLabel, string $loginLabel, string $loginUrl, string $supportTitle, string $supportPhone, string $supportText, string $searchScope = 'all'): string
     {
         $escRoot = $this->escapeAttr($rootId);
         $items = '';
@@ -4917,18 +4972,48 @@ class BlockRenderer
 
         $ctaText = trim($this->stringify($props['cta_text'] ?? ''));
         $ctaUrl = $this->linkHref($props['cta_url'] ?? '#', '#');
-        $cta = $ctaText !== '' ? '<a class="tb-corp-drawer-cta" href="' . $ctaUrl . '">' . $this->escape($ctaText) . '</a>' : '';
+        $cta = ($this->flag($props['drawer_show_ctas'] ?? true) && $ctaText !== '') ? '<a class="tb-corp-drawer-cta" href="' . $ctaUrl . '">' . $this->escape($ctaText) . '</a>' : '';
         $login = $loginLabel !== '' ? '<a class="tb-corp-drawer-login" href="' . $loginUrl . '">' . $this->escape($loginLabel) . '</a>' : '';
-        $phoneHref = $supportPhone !== '' ? 'tel:' . preg_replace('/[^\d+]/', '', $supportPhone) : '#';
+        $phoneHref = $supportPhone !== '' ? 'tel:' . $this->corporatePhoneNumber($supportPhone) : '#';
+        $drawerLogo = '';
+        if ($this->flag($props['drawer_show_logo'] ?? true)) {
+            $brandName = trim($this->stringify($props['brand_name'] ?? $props['logo_text'] ?? 'پارس نوین'));
+            $brandTagline = trim($this->stringify($props['logo_tagline'] ?? ''));
+            $brandMark = trim($this->stringify($props['logo_badge_symbol'] ?? 'پ')) ?: 'پ';
+            $drawerLogo = '<a class="tb-corp-drawer-brand" href="' . $this->linkHref($props['logo_url'] ?? '/', '/') . '"><span class="tb-corp-brand-mark">' . $this->escape($brandMark) . '</span><span class="tb-corp-brand-text"><span class="tb-corp-brand-name">' . $this->escape($brandName) . '</span>' . ($brandTagline !== '' ? '<span class="tb-corp-brand-tagline">' . $this->escape($brandTagline) . '</span>' : '') . '</span></a>';
+        }
+        $drawerSearch = '';
+        if ($this->flag($props['drawer_show_search'] ?? false) && $this->flag($props['show_search'] ?? true)) {
+            [$drawerSearchAttrs, $drawerSearchHiddenInputs, , $drawerSearchParam] = $this->searchForm($searchScope);
+            $drawerSearch = '<form class="tb-corp-drawer-search"' . $drawerSearchAttrs . '>' . $drawerSearchHiddenInputs
+                . '<input type="search" name="' . $this->escapeAttr($drawerSearchParam) . '" placeholder="' . $this->escapeAttr($props['search_placeholder'] ?? 'جستجو...') . '"><button type="submit" aria-label="جستجو">' . $this->iconHtml('search') . '</button></form>';
+        }
+        $drawerSocial = '';
+        $drawerSocialLinks = is_array($props['social_links'] ?? null) ? $props['social_links'] : [];
+        if ($this->flag($props['drawer_show_social'] ?? false) && $drawerSocialLinks !== []) {
+            $drawerSocial = $this->socialIconsHtml($drawerSocialLinks, $rootId . '-corp-drawer', 'drawer');
+        }
+        $side = in_array($props['drawer_side'] ?? 'start', ['end', 'left'], true) ? 'left' : 'right';
+        $width = $props['drawer_width'] ?? $props['mobile_drawer_width'] ?? 340;
+        $width = is_numeric($width) ? max(240, min(600, (int) $width)) : 340;
+        $drawerPanelStyle = '--tb-corp-drawer-width:' . $width . 'px;';
+        if (trim($this->stringify($props['drawer_bg'] ?? '')) !== '') {
+            $drawerPanelStyle .= '--tb-corp-drawer-bg:' . $this->cssColor($props['drawer_bg'], '#ffffff') . ';';
+        }
+        if (trim($this->stringify($props['drawer_text'] ?? '')) !== '') {
+            $drawerPanelStyle .= '--tb-corp-drawer-text:' . $this->cssColor($props['drawer_text'], '#16233f') . ';';
+        }
 
         return '<div class="tb-corp-drawer" id="' . $escRoot . '-drawer" aria-hidden="true">'
             . '<div class="tb-corp-drawer-overlay" data-tb-corp-drawer-close></div>'
-            . '<aside class="tb-corp-drawer-panel" role="dialog" aria-modal="true" aria-label="' . $this->escapeAttr($menuLabel) . '">'
-            . '<div class="tb-corp-drawer-head"><span class="tb-corp-drawer-title">' . $this->escape($menuLabel) . '</span><button type="button" class="tb-corp-drawer-close" data-tb-corp-drawer-close aria-label="بستن">×</button></div>'
+            . '<aside class="tb-corp-drawer-panel tb-corp-drawer-panel--' . $side . '" style="' . $this->escapeAttr($drawerPanelStyle) . '" role="dialog" aria-modal="true" aria-label="' . $this->escapeAttr($menuLabel) . '"' . $this->inspectorSectionAttrs('mobile', 'drawer_side', 'drawer_width', 'drawer_show_ctas', 'drawer_show_logo') . '>'
+            . '<div class="tb-corp-drawer-head">' . $drawerLogo . '<button type="button" class="tb-corp-drawer-close" data-tb-corp-drawer-close aria-label="بستن">×</button></div>'
+            . $drawerSearch
             . '<div class="tb-corp-drawer-body">' . $items . '</div>'
             . '<div class="tb-corp-drawer-foot">'
             . $cta
             . $login
+            . $drawerSocial
             . '<div class="tb-corp-drawer-support">'
             . '<div class="tb-corp-drawer-support-title">' . $this->escape($supportTitle) . '</div>'
             . ($supportPhone !== '' ? '<a class="tb-corp-drawer-support-phone" href="' . $this->escapeAttr($phoneHref) . '" dir="ltr">' . $this->escape($supportPhone) . '</a>' : '')
@@ -5097,6 +5182,19 @@ class BlockRenderer
         }
 
         return $cards;
+    }
+
+    private function burgerIconSvg(string $variant): string
+    {
+        return match ($variant) {
+            'staggered' => '<svg class="tb-icon-svg tb-burger-svg tb-burger-svg--staggered" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="6.5" x2="20" y2="6.5"/><line x1="4" y1="12" x2="15" y2="12"/><line x1="4" y1="17.5" x2="11" y2="17.5"/></svg>',
+            'minimal' => '<svg class="tb-icon-svg tb-burger-svg tb-burger-svg--minimal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4" y1="9" x2="20" y2="9"/><line x1="4" y1="15" x2="20" y2="15"/></svg>',
+            'dots_lines' => '<svg class="tb-icon-svg tb-burger-svg tb-burger-svg--dots-lines" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="5" cy="7" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="7" x2="20" y2="7"/><circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="12" x2="20" y2="12"/><circle cx="5" cy="17" r="1.2" fill="currentColor" stroke="none"/><line x1="9" y1="17" x2="20" y2="17"/></svg>',
+            'grid' => '<svg class="tb-icon-svg tb-burger-svg tb-burger-svg--grid" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="6" r="1.8"/><circle cx="12" cy="6" r="1.8"/><circle cx="18" cy="6" r="1.8"/><circle cx="6" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="18" cy="12" r="1.8"/><circle cx="6" cy="18" r="1.8"/><circle cx="12" cy="18" r="1.8"/><circle cx="18" cy="18" r="1.8"/></svg>',
+            'squares' => '<svg class="tb-icon-svg tb-burger-svg tb-burger-svg--squares" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.6"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.6"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.6"/></svg>',
+            'rounded_bars' => '<svg class="tb-icon-svg tb-burger-svg tb-burger-svg--rounded-bars" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="3.5" y="5" width="17" height="2.8" rx="1.4"/><rect x="3.5" y="10.6" width="17" height="2.8" rx="1.4"/><rect x="3.5" y="16.2" width="17" height="2.8" rx="1.4"/></svg>',
+            default => $this->iconHtml('menu'),
+        };
     }
 
     private function isNavUrlActive(string $url): bool
@@ -6225,7 +6323,7 @@ class BlockRenderer
         $drawerClasses = ($drawerSearch !== '' ? ' tb-nav-header--drawer-search' : '') . ($drawerCtas !== '' ? ' tb-nav-header--drawer-ctas' : '');
 
         $burger = $menuHtml !== ''
-            ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '"' . $this->inspectorSectionAttrs('mobile', 'drawer_show_logo', 'burger_color', 'burger_breakpoint') . '>' . $this->iconHtml('menu') . '</button>'
+            ? '<button type="button" class="tb-nav-header-toggle tb-nav-header-icon-link" aria-label="باز کردن منو" aria-expanded="false" aria-controls="' . $this->escapeAttr($menuPanelId) . '"' . $this->inspectorSectionAttrs('mobile', 'burger_icon', 'burger_color', 'burger_breakpoint') . '>' . $this->burgerIconSvg(trim($this->stringify($props['burger_icon'] ?? 'menu'))) . '</button>'
             : '';
 
         $resolvedLayout = class_exists('SaaSPlatform\\ThemeRuntime\\Header\\HeaderLayoutResolver')
@@ -6452,6 +6550,14 @@ class BlockRenderer
             $skinClass = ' tb-nav-header--storefront-v1';
         } elseif ($isCorporateV1) {
             $skinClass = ' tb-nav-header--corporate-v1';
+            $corporateMenuAlign = trim($this->stringify($props['menu_align'] ?? 'end'));
+            if (in_array($corporateMenuAlign, ['start', 'center', 'end'], true)) {
+                $skinClass .= ' tb-corp-menu-align-' . $corporateMenuAlign;
+            }
+            $corporateBurgerBreakpoint = trim($this->stringify($props['burger_breakpoint'] ?? 'mobile'));
+            if (in_array($corporateBurgerBreakpoint, ['tablet', 'always', 'never'], true)) {
+                $skinClass .= ' tb-corp-burger--' . $corporateBurgerBreakpoint;
+            }
         }
 
         $rootClass = 'tb-nav-header-root' . ($mobileLogo !== '' ? ' tb-nav-header-root--has-mobile-logo' : '');
@@ -6664,7 +6770,7 @@ class BlockRenderer
                 . $customCssStyle
                 . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header" data-tb-base-id="base:header" data-tb-asset-id="' . $this->escapeAttr($headerAssetId) . '"' . $headerAttrs . $motionInspectorAttrs . '>'
                 . '<div class="' . $rootClass . '">'
-                . $this->renderCorporateV1NavHeaderBody($props, $rootId, $menuLabel)
+                . $this->renderCorporateV1NavHeaderBody($props, $rootId, $menuLabel, $resolvedHeader)
                 . $scrollProgressHtml
                 . '</div></div>'
                 . $mobileBottomBarHtml

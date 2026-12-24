@@ -168,8 +168,9 @@
 .tb-nav-header:is([data-tb-hdr-set~="scrolled-bg"],[data-tb-hdr-set~="scrolled-text"]){transition:background-color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),box-shadow var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out);}
 .tb-nav-header :is(.tb-nav-header-cta,.tb-nav-header-icon-link,.tb-nav-header-toggle,.tb-nav-header-search-input,.tb-nav-header-menu-panel .tb-nav-header-link,.tb-nav-header-menu-panel .nav-link){transition:background-color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),border-color var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),box-shadow var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out),transform var(--tb-hdr-transition-dur, 300ms) var(--tb-hdr-transition-ease, ease-in-out);}
 @media(prefers-reduced-motion:reduce){.tb-nav-header,.tb-nav-header *{transition-duration:0ms!important;animation-duration:.001ms!important;animation-iteration-count:1!important;}}
-.tb-nav-header[data-tb-hdr-set~="burger-color"] .tb-nav-header-toggle{color:var(--tb-hdr-burger-color);}
-.tb-nav-header[data-tb-hdr-set~="burger-size"] .tb-nav-header-toggle .tb-icon-svg{width:var(--tb-hdr-burger-size);height:var(--tb-hdr-burger-size);}
+.tb-nav-header[data-tb-hdr-set~="burger-color"] .tb-nav-header-toggle{color:var(--tb-hdr-burger-color)!important;}
+.tb-nav-header[data-tb-hdr-set~="burger-size"] .tb-nav-header-toggle{width:auto;min-width:calc(var(--tb-hdr-burger-size, 22px) + 16px);min-height:calc(var(--tb-hdr-burger-size, 22px) + 16px);}
+.tb-nav-header[data-tb-hdr-set~="burger-size"] .tb-nav-header-toggle .tb-icon-svg{width:var(--tb-hdr-burger-size)!important;height:var(--tb-hdr-burger-size)!important;}
 
 /* Burger breakpoint. Below 768px the drawer is the default (above). The
    header script puts .tb-nav-header-root--drawer on the root from 768px up
@@ -3295,7 +3296,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-logo-slot{flex:0 1 auto!important;min-width:0!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-logo{gap:8px!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-logo-title{font-size:17px!important;max-width:190px!important}
-  .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-toggle{display:inline-flex!important;width:42px!important;height:42px!important;align-items:center!important;justify-content:center!important;background:#F4F7FB!important;border:1px solid #DCE4F0!important;border-radius:11px!important;color:var(--salimi-lapis)!important;flex-shrink:0!important}
+  .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-toggle{display:inline-flex!important;width:42px!important;height:42px!important;align-items:center!important;justify-content:center!important;background:#F4F7FB!important;border:1px solid #DCE4F0!important;border-radius:11px!important;color:var(--tb-hdr-burger-color, var(--salimi-lapis))!important;flex-shrink:0!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-actions{gap:6px!important;flex-shrink:0!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-actions .tb-nav-header-icon-link:not(.tb-nav-header-toggle){width:38px!important;height:38px!important;border-radius:10px!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-root--drawer .tb-mega-menu-panel{display:none!important;position:static!important;width:100%!important;max-width:none!important;opacity:0!important;visibility:hidden!important;transform:none!important;border-radius:10px!important;box-shadow:none!important;padding:0!important;margin-top:6px!important}
@@ -3314,7 +3315,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-actions{gap:5px!important;flex-shrink:0!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-actions .tb-nav-header-icon-link:not(.tb-nav-header-toggle){width:36px!important;height:36px!important;border-radius:10px!important;padding:6px!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-cta--second{display:none!important}
-  .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-toggle{display:inline-flex!important;width:40px!important;height:40px!important;align-items:center!important;justify-content:center!important;background:#F4F7FB!important;border:1px solid #DCE4F0!important;border-radius:11px!important;color:var(--salimi-lapis)!important;flex-shrink:0!important}
+  .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-toggle{display:inline-flex!important;width:40px!important;height:40px!important;align-items:center!important;justify-content:center!important;background:#F4F7FB!important;border:1px solid #DCE4F0!important;border-radius:11px!important;color:var(--tb-hdr-burger-color, var(--salimi-lapis))!important;flex-shrink:0!important}
   /* Mobile drawer is the .tb-nav-header-links panel (system convention), not the root */
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-root:not(.tb-nav-header-root--inline) .tb-nav-header-links{background:#fff!important;padding:18px!important;box-shadow:-12px 0 40px rgba(0,0,0,.20)!important}
   .tb-nav-header.tb-nav-header--salimi-mega .tb-nav-header-root:not(.tb-nav-header-root--inline) .tb-nav-header-menu-panel{width:100%!important;display:flex!important;flex-direction:column!important;gap:4px!important}

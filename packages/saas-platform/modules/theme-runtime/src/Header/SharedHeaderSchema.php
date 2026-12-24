@@ -58,7 +58,9 @@ final class SharedHeaderSchema
             'topbar_end_url'     => ['type' => 'link', 'label' => 'لینک متن سمت چپ نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_url'         => ['type' => 'link', 'label' => 'لینک نوار بالایی (جایگزین)', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'hidden' => true, 'condition' => ['topbar_enable' => true]],
             'topbar_phone'       => ['type' => 'string', 'label' => 'شماره تماس نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_show_phone'  => ['type' => 'boolean', 'label' => 'نمایش شماره تماس در نوار بالا', 'default' => true, 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_email'       => ['type' => 'string', 'label' => 'آدرس ایمیل نوار بالایی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
+            'topbar_show_email'  => ['type' => 'boolean', 'label' => 'نمایش ایمیل در نوار بالا', 'default' => true, 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_address'     => ['type' => 'string', 'label' => 'آدرس یا موقعیت مکانی', 'default' => '', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_bg'          => ['type' => 'color', 'label' => 'رنگ پس‌زمینه نوار بالایی', 'default' => '', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
             'topbar_color'       => ['type' => 'color', 'label' => 'رنگ متن نوار بالایی', 'default' => '', 'panel' => 'style', 'group' => 'نوار بالایی (Top Bar)', 'condition' => ['topbar_enable' => true]],
@@ -351,6 +353,22 @@ final class SharedHeaderSchema
             ],
 
             // ─── Mobile Menu Content & Actions (Content Tab) ─────────────────────────
+            'burger_icon'        => [
+                'type' => 'select',
+                'label' => 'شکل آیکون منوی همبرگری موبایل',
+                'options' => [
+                    'menu' => 'کلاسیک (۳ خط هم‌اندازه)',
+                    'staggered' => 'مدرن (۳ خط پلکانی / نامتقارن)',
+                    'minimal' => 'مینیمال (۲ خط موازی)',
+                    'dots_lines' => 'نقطه و خط (لیست فانتزی)',
+                    'grid' => 'شبکه‌ای ۹ نقطه‌ای (App Grid)',
+                    'squares' => 'مربعی ۴ خانه (بنتو)',
+                    'rounded_bars' => 'کپسولی ضخیم (Bold Pill)',
+                ],
+                'default' => 'menu',
+                'panel' => 'content',
+                'group' => 'محتوا و تنظیمات منوی موبایل',
+            ],
             'drawer_show_logo'   => ['type' => 'boolean', 'label' => 'نمایش لوگو در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_show_search' => ['type' => 'boolean', 'label' => 'نمایش جستجو در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
             'drawer_show_social' => ['type' => 'boolean', 'label' => 'نمایش شبکه‌های اجتماعی در منوی موبایل', 'default' => true, 'panel' => 'content', 'group' => 'محتوا و تنظیمات منوی موبایل'],
@@ -440,6 +458,31 @@ final class SharedHeaderSchema
             'storefront_cart_badge' => ['type' => 'string', 'label' => 'عدد نشان سبد خرید (نمایشی)', 'default' => '۲', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
             'storefront_category_label' => ['type' => 'string', 'label' => 'عنوان دکمه دسته‌بندی کالاها', 'default' => 'دسته‌بندی کالاها', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
             'storefront_daily_icon' => ['type' => 'icon', 'label' => 'آیکون دکمه پیشنهاد روز', 'default' => 'gift', 'panel' => 'content', 'group' => 'هدر فروشگاهی شماره 1', 'condition' => ['header_skin' => 'storefront_v1']],
+            // ── Corporate V1 Skin Scoped Content (Pars Novin) ─────────────────────
+            'corporate_topbar_login_label' => ['type' => 'string', 'label' => 'متن لینک ورود مشتریان', 'default' => 'ورود مشتریان', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_topbar_login_url' => ['type' => 'link', 'label' => 'لینک ورود مشتریان', 'default' => '#', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_lang_active' => ['type' => 'string', 'label' => 'زبان فعال', 'default' => 'FA', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_lang_active_url' => ['type' => 'link', 'label' => 'لینک زبان فعال', 'default' => '#', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_lang_alt' => ['type' => 'string', 'label' => 'زبان دوم', 'default' => 'EN', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_lang_alt_url' => ['type' => 'link', 'label' => 'لینک زبان دوم', 'default' => '#', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_search_title' => ['type' => 'string', 'label' => 'عنوان جستجو', 'default' => 'جستجو در سایت', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_search_suggestions' => [
+                'type' => 'repeater',
+                'label' => 'چیپ‌های پیشنهادی جستجو',
+                'item_label' => 'چیپ',
+                'storage' => 'array',
+                'fields' => [
+                    'label' => ['type' => 'string', 'label' => 'متن', 'default' => ''],
+                    'url' => ['type' => 'link', 'label' => 'لینک', 'default' => ''],
+                ],
+                'default' => [],
+                'panel' => 'content',
+                'group' => 'هدر شرکتی شماره ۱',
+                'condition' => ['header_skin' => 'corporate_v1'],
+            ],
+            'corporate_drawer_support_title' => ['type' => 'string', 'label' => 'عنوان پشتیبانی دراور موبایل', 'default' => 'پشتیبانی و فروش', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_drawer_support_phone' => ['type' => 'string', 'label' => 'شماره پشتیبانی دراور موبایل', 'default' => '۰۲۱ - ۹۱۰۰ ۹۱۰۰', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
+            'corporate_drawer_support_text' => ['type' => 'string', 'label' => 'متن پشتیبانی دراور موبایل', 'default' => 'شنبه تا پنجشنبه ۸:۰۰ تا ۱۷:۰۰', 'panel' => 'content', 'group' => 'هدر شرکتی شماره ۱', 'condition' => ['header_skin' => 'corporate_v1']],
 
             // ─── Style: Colors, Spacing & Container ──────────────────────────────────
             'header_skin'        => [
@@ -969,6 +1012,9 @@ final class SharedHeaderSchema
         if (in_array($skin, ['storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1'], true)) {
             return array_merge($base, self::storefrontDefaults());
         }
+        if (in_array($skin, ['corporate_v1', 'corporate-v1', 'header-corporate-v1', 'header_corporate_v1'], true)) {
+            return array_merge($base, self::corporateDefaults());
+        }
 
         // nav_header default
         return array_merge($base, [
@@ -1000,6 +1046,7 @@ final class SharedHeaderSchema
             'header-salimi-mega', 'salimi_mega', 'salimi-mega', 'header_salimi_mega', 'salimi' => 'header-salimi-mega',
             'header-sanobar-net', 'sanobar_net', 'sanobar-net', 'header_sanobar_net', 'sanobar' => 'header-sanobar-net',
             'storefront_v1', 'storefront-v1', 'header-storefront-v1', 'header_storefront_v1' => 'storefront_v1',
+            'corporate_v1', 'corporate-v1', 'header-corporate-v1', 'header_corporate_v1' => 'corporate_v1',
             default => 'default',
         };
 
@@ -1354,9 +1401,124 @@ final class SharedHeaderSchema
     }
 
     /**
+     * Complete factory content for the free Corporate V1 / Pars Novin header.
+     *
+     * @return array<string, mixed>
+     */
+    public static function corporateDefaults(): array
+    {
+        return [
+            '_preset_slug' => 'header-corporate-v1',
+            'header_skin' => 'corporate_v1',
+            'bg_color' => '#ffffff',
+            'text_color' => '#1a2a4a',
+            'content_max_width' => 1280,
+            'min_height' => 74,
+            'header_radius' => 0,
+            'border_bottom_width' => 0,
+            'sticky' => true,
+            'sticky_offset' => 0,
+            'shadow_on_scroll' => true,
+            'topbar_enable' => true,
+            'topbar_bg' => '#071a3d',
+            'topbar_color' => '#cfe0ff',
+            'topbar_gradient_start' => '#071a3d',
+            'topbar_gradient_end' => '#0d3470',
+            'topbar_text' => 'شنبه تا پنجشنبه ۸:۰۰ تا ۱۷:۰۰',
+            'topbar_phone' => '۰۲۱ - ۹۱۰۰ ۹۱۰۰',
+            'topbar_email' => 'info@parsnovin.ir',
+            'topbar_end_text' => '',
+            'topbar_end_url' => '',
+            'topbar_show_phone' => true,
+            'topbar_show_email' => true,
+            'topbar_hide_mobile' => false,
+            'topbar_height' => 38,
+            'topbar_align' => 'between',
+            'topbar_items_gap' => 22,
+            'logo_text' => 'پارس نوین',
+            'logo_text_accent' => 'نوین',
+            'logo_tagline' => 'راهکارهای یکپارچه سازمانی',
+            'logo_badge_symbol' => 'پ',
+            'logo_badge_size' => 50,
+            'logo_badge_radius' => 15,
+            'logo_height' => 50,
+            'logo_height_mobile' => 44,
+            'mobile_drawer_width' => 340,
+            'show_search' => true,
+            'search_placeholder' => 'جستجو در خدمات، محصولات و مقالات...',
+            'search_mode' => 'icon',
+            'cta_text' => 'درخواست مشاوره رایگان',
+            'cta_url' => '#',
+            'cta_bg' => '#0d3470',
+            'cta_text_color' => '#ffffff',
+            'cta_radius' => 10,
+            'burger_breakpoint' => 'mobile',
+            'drawer_side' => 'start',
+            'drawer_show_logo' => true,
+            'drawer_show_search' => false,
+            'drawer_show_social' => false,
+            'drawer_show_ctas' => true,
+            'menu_gap' => 4,
+            'menu_item_radius' => 8,
+            'menu_color' => '#334e6f',
+            'menu_hover_color' => '#0d3470',
+            'menu_active_color' => '#0d3470',
+            'corporate_topbar_login_label' => 'ورود مشتریان',
+            'corporate_topbar_login_url' => '#',
+            'corporate_lang_active' => 'FA',
+            'corporate_lang_active_url' => '#',
+            'corporate_lang_alt' => 'EN',
+            'corporate_lang_alt_url' => '#',
+            'corporate_search_title' => 'جستجو در سایت',
+            'corporate_search_suggestions' => [
+                ['label' => 'اتوماسیون اداری', 'url' => '#'],
+                ['label' => 'مدیریت ارتباط با مشتری', 'url' => '#'],
+                ['label' => 'امنیت شبکه', 'url' => '#'],
+                ['label' => 'طراحی سایت سازمانی', 'url' => '#'],
+            ],
+            'corporate_drawer_support_title' => 'پشتیبانی و فروش',
+            'corporate_drawer_support_phone' => '۰۲۱ - ۹۱۰۰ ۹۱۰۰',
+            'corporate_drawer_support_text' => 'شنبه تا پنجشنبه ۸:۰۰ تا ۱۷:۰۰',
+            'nav_links' => self::corporateNavLinks(),
+        ];
+    }
+
+    public static function corporateNavLinks(): array
+    {
+        return [
+            ['label' => 'خانه', 'url' => '/', 'active' => true, 'has_mega' => false, 'mega_columns' => []],
+            [
+                'label' => 'خدمات',
+                'url' => '#',
+                'active' => false,
+                'has_mega' => true,
+                'mega_columns' => [
+                    [
+                        'title' => 'راهکارهای نرم‌افزاری',
+                        'items' => [
+                            ['label' => 'اتوماسیون اداری', 'url' => '#', 'description' => 'مدیریت اسناد، گردش کار و نامه‌نگاری سازمانی', 'icon' => 'file-text'],
+                            ['label' => 'مدیریت ارتباط با مشتری', 'url' => '#', 'description' => 'CRM یکپارچه برای فروش، بازاریابی و پشتیبانی', 'icon' => 'users'],
+                        ],
+                    ],
+                    [
+                        'title' => 'زیرساخت و توسعه',
+                        'items' => [
+                            ['label' => 'امنیت شبکه و داده', 'url' => '#', 'description' => 'حفاظت، پشتیبان‌گیری و مانیتورینگ لحظه‌ای', 'icon' => 'shield'],
+                            ['label' => 'طراحی سایت سازمانی', 'url' => '#', 'description' => 'وب‌سایت شرکتی سریع، سئومحور و راست‌چین', 'icon' => 'monitor'],
+                        ],
+                    ],
+                ],
+            ],
+            ['label' => 'محصولات', 'url' => '#', 'active' => false, 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'درباره ما', 'url' => '#', 'active' => false, 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'پروژه‌ها', 'url' => '#', 'active' => false, 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'مجله کسب‌وکار', 'url' => '#', 'active' => false, 'has_mega' => false, 'mega_columns' => []],
+            ['label' => 'تماس با ما', 'url' => '#', 'active' => false, 'has_mega' => false, 'mega_columns' => []],
+        ];
+    }
+
+    /**
      * Sanobar Net design tokens (`custom_css_vars` rows: name/value/is_color).
-     * The single source both the package renderer and the SaaS preset asset
-     * read, so the design tokens can never drift between hosts.
      *
      * @return list<array{name: string, value: string, is_color: bool}>
      */
