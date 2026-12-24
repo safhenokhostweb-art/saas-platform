@@ -3140,7 +3140,8 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 }
 
 @media (max-width:1023.98px){
-  .tb-nav-header.tb-nav-header--salimi-mega{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background:#fff!important}
+  .tb-nav-header.tb-nav-header--salimi-mega{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .tb-nav-header.tb-nav-header--salimi-mega:not([data-tb-hdr-set~="bg"]){background:var(--tb-hdr-bg, #fff)}
 }
 
 .tb-nav-header.tb-nav-header--drawer-open,
