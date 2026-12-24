@@ -46,4 +46,3 @@ class BackupManagementController extends Controller
         return response()->json($result);
     }
 }
-PHP
