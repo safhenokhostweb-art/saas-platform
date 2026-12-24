@@ -46,6 +46,7 @@
         ['slug' => 'auth-center',         'label' => 'مرکز احراز هویت',   'url' => route('admin.infrastructure.auth-center.index')],
         ['slug' => 'dns-provider',        'label' => 'DNS آروان',         'url' => route('admin.infrastructure.dns-provider.index')],
         ['slug' => 'recovery-repository', 'label' => 'خزانه بازیابی',     'url' => route('admin.infrastructure.recovery-repository.index')],
+        ['slug' => 'disk-cleanup',      'label' => 'پاک‌سازی دیسک',     'url' => route('admin.infrastructure.disk-cleanup.index')],
     ];
 @endphp
 

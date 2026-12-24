@@ -2,19 +2,26 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Http\Controllers\Admin\Infrastructure\Concerns\RespondsToInfraTab;
 use App\Models\DiskCleanupLog;
 use App\Services\DevOps\ServerDiskCleanupService;
 use Illuminate\Http\Request;
 
 class ServerDiskCleanupController extends Controller
 {
+    use RespondsToInfraTab;
+
     public function __construct(private readonly ServerDiskCleanupService $svc) {}
 
-    public function index()
+    public function index(Request $request)
     {
-        return view('admin.infrastructure.disk-cleanup', [
+        $view = view('admin.infrastructure.disk-cleanup', [
             'logs' => DiskCleanupLog::latest()->limit(20)->get(),
         ]);
+        if ($this->isInfraTabRequest($request)) {
+            return $this->infraTabViewResponse($view);
+        }
+        return $view;
     }
 
     public function preview(Request $request)
