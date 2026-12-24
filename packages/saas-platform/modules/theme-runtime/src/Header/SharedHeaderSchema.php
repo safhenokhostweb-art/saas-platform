@@ -100,8 +100,9 @@ final class SharedHeaderSchema
             ],
             'menu_items'         => [
                 'type' => 'repeater',
-                'label' => 'آیتم‌های منو (معادل لینک‌های ناوبری)',
-                'item_label' => 'لینک منو',
+                'label' => 'آیتم‌های منو (قدیمی)',
+                'item_label' => 'آیتم منو',
+                'hidden' => true,
                 'storage' => 'array',
                 'fields' => [
                     'label' => ['type' => 'string', 'label' => 'عنوان لینک', 'default' => ''],
@@ -144,8 +145,8 @@ final class SharedHeaderSchema
             ],
             'nav_links'          => [
                 'type' => 'repeater',
-                'label' => 'لینک‌های دستی منو و مگامنو',
-                'item_label' => 'لینک',
+                'label' => 'آیتم‌های منوی ناوبری (لینک‌ها و مگامنو)',
+                'item_label' => 'آیتم منو',
                 'storage' => 'array',
                 'fields' => [
                     'label' => ['type' => 'string', 'label' => 'متن لینک', 'default' => ''],
@@ -1764,9 +1765,19 @@ final class SharedHeaderSchema
                 }
             }
 
-            // Ensure header_skin is set
+            // Ensure header_skin is set. A built-in free skin identity carried
+            // by its canonical preset slug must survive canonicalization even
+            // when an importer has reset the visible selector to `default`
+            // (for example after disabling full-fidelity HTML mode).
             if (! isset($normalizedProps['header_skin'])) {
                 $normalizedProps['header_skin'] = 'default';
+            }
+            $effectiveSkin = HeaderSkinPolicy::effectiveSkin($normalizedProps, null);
+            if ($normalizedProps['header_skin'] === 'default' && $effectiveSkin !== 'default') {
+                $normalizedProps['header_skin'] = $effectiveSkin;
+            }
+            if ($normalizedProps['header_skin'] === 'corporate_v1') {
+                $normalizedProps['_preset_slug'] = 'header-corporate-v1';
             }
 
             // Normalize nav_links structure if present

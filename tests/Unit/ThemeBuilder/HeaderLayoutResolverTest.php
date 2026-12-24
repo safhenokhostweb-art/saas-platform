@@ -30,6 +30,14 @@ class HeaderLayoutResolverTest extends TestCase
         $this->assertSame(['row1', 'row2', 'row3'], array_keys($threeRow['rows']));
         $this->assertContains('category', $threeRow['rows']['row3']);
 
+        $corporate = HeaderLayoutResolver::resolve(['header_skin' => 'corporate_v1']);
+        $this->assertSame(['row1', 'row2', 'row3'], array_keys($corporate['rows']));
+        $this->assertContains('topbar_msgs', $corporate['rows']['row1']);
+        $this->assertContains('logo', $corporate['rows']['row2']);
+        $this->assertContains('menu', $corporate['rows']['row2']);
+        $this->assertNotContains('category', $corporate['flat_order']);
+        $this->assertSame([], $corporate['displaced']);
+
         $customFourRow = [
             'skin_key' => 'custom_4_row',
             'rows' => [

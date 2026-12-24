@@ -1098,7 +1098,29 @@
             }
             el.title.textContent = state.title || 'استودیوی زندهٔ دارایی';
 
+            var previousHeaderProps = state.kind === 'header' && state.blocks[0] && state.blocks[0].props
+                ? clone(state.blocks[0].props)
+                : null;
             var convertedBlocks = normalizeStudioBlocks(data.blocks, state.kind);
+            if (state.kind === 'header' && !payloadObj.full_fidelity && previousHeaderProps && convertedBlocks[0] && convertedBlocks[0].props) {
+                // Turning off full-fidelity converts markup into editable
+                // canonical controls. Keep the already-selected built-in skin
+                // identity across that conversion instead of silently turning
+                // Corporate V1 into the generic base header.
+                var previousSlug = String(previousHeaderProps._preset_slug || previousHeaderProps.preset_slug || '').trim().toLowerCase();
+                var previousSkin = String(previousHeaderProps.header_skin || '').trim().toLowerCase();
+                var preservedCorporate = previousSkin === 'corporate_v1'
+                    || previousSkin === 'corporate-v1'
+                    || previousSkin === 'header-corporate-v1'
+                    || previousSlug === 'header-corporate-v1';
+                if (preservedCorporate && (!convertedBlocks[0].props.header_skin || convertedBlocks[0].props.header_skin === 'default')) {
+                    convertedBlocks[0].props.header_skin = 'corporate_v1';
+                    convertedBlocks[0].props._preset_slug = 'header-corporate-v1';
+                    convertedBlocks[0].props.custom_render_mode = 'canonical';
+                    convertedBlocks[0].props.custom_html = '';
+                    convertedBlocks[0].props.custom_js = '';
+                }
+            }
             if (state.kind === 'header' && (importTarget === 'top_header' || importTarget === 'mobile_bottom_bar') && state.blocks[0]) {
                 var currentProps = clone(props());
                 var incomingProps = convertedBlocks[0] && convertedBlocks[0].props ? convertedBlocks[0].props : {};

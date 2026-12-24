@@ -31,7 +31,20 @@ class HeaderStyleCatalogTest extends TestCase
         // free Storefront V1 skin. 'header-sanobar-net' is gated behind
         // `header:header-sanobar-net` and 'modern' is a style pack requiring a
         // grant, so neither is listed without entitlement.
-        $this->assertSame(['default', 'storefront_v1'], array_keys($schema['header_skin']['options']));
+        $this->assertSame(['default', 'storefront_v1', 'corporate_v1'], array_keys($schema['header_skin']['options']));
+    }
+
+    public function test_corporate_v1_is_free_and_keeps_visual_props_separate_from_content(): void
+    {
+        $style = HeaderStyleCatalog::styles()['corporate_v1'];
+        $this->assertSame(HeaderStyleCatalog::KIND_SKIN, $style['kind']);
+        $this->assertSame('corporate_v1', $style['render_skin']);
+        $this->assertNull($style['grant']);
+        $this->assertSame('overwrite', $style['apply_mode']);
+        $this->assertSame('corporate_v1', HeaderStyleCatalog::normalizeStyleKey(['header_skin' => 'header-corporate-v1']));
+        $this->assertTrue(HeaderStyleCatalog::isPatchKeyAllowed('topbar_gradient_start', 'corporate_v1'));
+        $this->assertFalse(HeaderStyleCatalog::isPatchKeyAllowed('corporate_topbar_login_label', 'corporate_v1'));
+        $this->assertFalse(HeaderStyleCatalog::isPatchKeyAllowed('nav_links', 'corporate_v1'));
     }
 
     public function test_glass_and_curved_appear_only_with_their_grants(): void

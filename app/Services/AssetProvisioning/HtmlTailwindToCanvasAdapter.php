@@ -228,6 +228,49 @@ class HtmlTailwindToCanvasAdapter
 
     // ─── Layer 2 Dispatch: Header ────────────────────────────────────────────
 
+    /**
+     * Preserve the identity of the built-in Corporate V1 skin when its
+     * canonical markup is converted out of full-fidelity mode. Without this,
+     * disabling fidelity always emitted `header_skin=default`, so the customer
+     * renderer silently replaced the corporate header with the base header.
+     */
+    private function hasCorporateHeaderIdentity(DOMXPath $xpath, ?DOMElement $root, string $html): bool
+    {
+        $markers = [
+            'tb-nav-header--corporate-v1',
+            'tb-corp-topbar',
+            'tb-corp-nav-list',
+            'tb-corp-brand',
+            'data-tb-asset-id="header-corporate-v1"',
+            'data-tb-base-id="header-corporate-v1"',
+        ];
+        foreach ($markers as $marker) {
+            if (str_contains($html, $marker)) {
+                return true;
+            }
+        }
+
+        if (! $root instanceof DOMElement) {
+            return false;
+        }
+
+        $identity = strtolower(trim($root->getAttribute('data-tb-asset-id') . ' ' . $root->getAttribute('data-tb-base-id')));
+        if (str_contains($identity, 'header-corporate-v1')) {
+            return true;
+        }
+
+        $class = ' ' . strtolower($root->getAttribute('class')) . ' ';
+        if (str_contains($class, ' tb-nav-header--corporate-v1 ')) {
+            return true;
+        }
+
+        // The parsed root may be an inner section; inspect only this header
+        // subtree for the distinctive corporate skin classes/asset identity.
+        $nodes = $xpath->query('.//*[@data-tb-asset-id="header-corporate-v1" or contains(concat(" ", normalize-space(@class), " "), " tb-nav-header--corporate-v1 ") or contains(concat(" ", normalize-space(@class), " "), " tb-corp-nav-list ")]', $root);
+
+        return $nodes !== false && $nodes->length > 0;
+    }
+
     private function convertHeader(
         DOMXPath $xpath,
         ?DOMElement $root,
@@ -244,7 +287,8 @@ class HtmlTailwindToCanvasAdapter
         string $importTarget = 'both',
         array &$partStatus = []
     ): array {
-        $skin = $features['glass'] ? 'modern' : 'default';
+        $isCorporateHeader = $this->hasCorporateHeaderIdentity($xpath, $root, $cleanHtml);
+        $skin = $features['glass'] ? 'modern' : ($isCorporateHeader ? 'corporate_v1' : 'default');
         $baseDefaults = SharedHeaderSchema::fullDefaultProps($skin);
         unset($baseDefaults['_preset_slug']);
 
@@ -331,6 +375,10 @@ class HtmlTailwindToCanvasAdapter
             $headerShadow = $this->compiler->resolveShadow($rootClasses);
             $scrollProgress = $this->extractScrollProgress($xpath, $root, $cleanHtml, $preparedCss, $themeTokens);
 
+            if ($isCorporateHeader && $navLinks === []) {
+                $navLinks = SharedHeaderSchema::corporateNavLinks();
+            }
+
             $props = array_replace($baseDefaults, [
                 'header_skin' => $skin,
                 'direction' => $direction,
@@ -416,6 +464,9 @@ class HtmlTailwindToCanvasAdapter
                 'custom_class' => $this->isolatedSkinClass($rootIdAttr, $cleanHtml),
                 'custom_css' => $this->stripMbbRulesFromTopHeaderCss($preparedCss),
             ]);
+            if ($isCorporateHeader) {
+                $props['_preset_slug'] = 'header-corporate-v1';
+            }
 
             // Populate CTA1 (primary / solid filled button) & CTA2 (secondary / outline button)
             $primary = null;

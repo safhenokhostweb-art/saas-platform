@@ -39,6 +39,14 @@ final class HeaderSkinPolicy
         'header_storefront_v1',
     ];
 
+    /** Free skin: corporate business header (پارس نوین), no grant. */
+    private const CORPORATE_SKINS = [
+        'corporate_v1',
+        'corporate-v1',
+        'header-corporate-v1',
+        'header_corporate_v1',
+    ];
+
     /**
      * ADR-091: the skin -> grant map is owned by HeaderStyleCatalog. This
      * method is the one compatibility accessor for callers that used to read
@@ -166,6 +174,9 @@ final class HeaderSkinPolicy
         if (in_array($skin, self::STOREFRONT_SKINS, true)) {
             return 'storefront_v1';
         }
+        if (in_array($skin, self::CORPORATE_SKINS, true)) {
+            return 'corporate_v1';
+        }
         // Preset-authored Sanobar blocks carry `header_skin=default` plus
         // `_preset_slug=header-sanobar-net`. The slug is an explicit Sanobar
         // signal; resolving it here requires the Sanobar grant.
@@ -176,6 +187,9 @@ final class HeaderSkinPolicy
             }
             if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::STOREFRONT_SKINS, true)) {
                 return 'storefront_v1';
+            }
+            if (is_scalar($slug) && in_array(strtolower(trim((string) $slug)), self::CORPORATE_SKINS, true)) {
+                return 'corporate_v1';
             }
         }
         if (in_array($skin, self::GLASS_SKINS, true)) {
@@ -261,6 +275,11 @@ final class HeaderSkinPolicy
         // skin+slug pair so editor, preview and customer render agree.
         if ($props['header_skin'] === 'storefront_v1') {
             $props['_preset_slug'] = 'header-storefront-v1';
+            unset($props['preset_slug']);
+        }
+        // Canonical Corporate V1 identity.
+        if ($props['header_skin'] === 'corporate_v1') {
+            $props['_preset_slug'] = 'header-corporate-v1';
             unset($props['preset_slug']);
         }
         // Canonical Salimi identity: legacy header keys remain readable and

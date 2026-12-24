@@ -1,0 +1,150 @@
+<?php
+
+namespace Tests\Unit\ThemeBuilder;
+
+use App\Services\ThemeBuilder\BlockRenderer;
+use PHPUnit\Framework\TestCase;
+use SaaSPlatform\ThemeRuntime\Header\HeaderLayoutResolver;
+use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
+
+class CorporateHeaderRenderTest extends TestCase
+{
+    public function test_corporate_factory_defaults_and_schema_round_trip_keep_authored_content(): void
+    {
+        $props = SharedHeaderSchema::defaultProps('corporate_v1');
+
+        $this->assertSame('corporate_v1', $props['header_skin']);
+        $this->assertSame('header-corporate-v1', $props['_preset_slug']);
+        $this->assertSame('پارس نوین', $props['logo_text']);
+        $this->assertSame('راهکارهای یکپارچه سازمانی', $props['logo_tagline']);
+        $this->assertSame('۰۲۱ - ۹۱۰۰ ۹۱۰۰', $props['topbar_phone']);
+        $this->assertSame('info@parsnovin.ir', $props['topbar_email']);
+
+        $fields = SharedHeaderSchema::schema();
+        $this->assertSame('آیتم‌های منوی ناوبری (لینک‌ها و مگامنو)', $fields['nav_links']['label']);
+        $this->assertTrue($fields['menu_items']['hidden'], 'Legacy menu repeater is retained for data compatibility but hidden to prevent duplicate controls.');
+        $this->assertArrayHasKey('mega_columns', $fields['nav_links']['fields']);
+        foreach ([
+            'corporate_topbar_login_label',
+            'corporate_topbar_login_url',
+            'corporate_lang_active',
+            'corporate_lang_alt',
+            'corporate_search_suggestions',
+            'corporate_drawer_support_phone',
+            'topbar_show_phone',
+            'topbar_show_email',
+        ] as $key) {
+            $this->assertArrayHasKey($key, $fields, "Corporate content field {$key} must survive schema normalization");
+        }
+
+        $normalized = SharedHeaderSchema::normalizePresetBlocks([
+            ['id' => 'corp1', 'type' => 'nav_header', 'props' => $props],
+        ]);
+        $saved = $normalized[0]['props'];
+        $this->assertSame('corporate_v1', $saved['header_skin']);
+        $this->assertSame('ورود مشتریان', $saved['corporate_topbar_login_label']);
+        $this->assertCount(7, $saved['nav_links']);
+        $megaItems = array_merge(
+            $saved['nav_links'][1]['mega_columns'][0]['items'] ?? [],
+            $saved['nav_links'][1]['mega_columns'][1]['items'] ?? [],
+        );
+        $this->assertCount(4, $megaItems);
+    }
+
+    public function test_corporate_preset_identity_survives_base_skin_value_after_fidelity_is_disabled(): void
+    {
+        $normalized = SharedHeaderSchema::normalizePresetBlocks([
+            ['id' => 'corp-fidelity-toggle', 'type' => 'nav_header', 'props' => [
+                'header_skin' => 'default',
+                '_preset_slug' => 'header-corporate-v1',
+                'custom_render_mode' => 'canonical',
+                'custom_html' => '',
+            ]],
+        ]);
+
+        $props = $normalized[0]['props'];
+        $this->assertSame('corporate_v1', $props['header_skin']);
+        $this->assertSame('header-corporate-v1', $props['_preset_slug']);
+    }
+
+    public function test_corporate_layout_can_reorder_menu_across_base_header_rows(): void
+    {
+        $layout = HeaderLayoutResolver::resolve([
+            'header_skin' => 'corporate_v1',
+            'header_rows' => [
+                'row1' => ['topbar_social', 'topbar_msgs'],
+                'row2' => ['logo', 'search', 'cta', 'burger'],
+                'row3' => ['menu', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'cta2'],
+            ],
+        ]);
+
+        $this->assertSame(['topbar_social', 'topbar_msgs'], $layout['rows']['row1']);
+        $this->assertContains('menu', $layout['rows']['row3']);
+        $this->assertContains('phone', $layout['rows']['row3']);
+        $this->assertSame([], $layout['displaced']);
+    }
+
+    public function test_corporate_topbar_respects_slot_order_and_contact_visibility(): void
+    {
+        $props = SharedHeaderSchema::defaultProps('corporate_v1');
+        $props['header_rows']['row1'] = ['topbar_social', 'topbar_msgs'];
+        $props['topbar_show_phone'] = false;
+
+        $html = (new BlockRenderer())->renderBlock([
+            'id' => 'corporate-topbar-order-test',
+            'type' => 'nav_header',
+            'props' => $props,
+        ]);
+
+        $socialPosition = strpos($html, 'data-tb-header-element="topbar_social"');
+        $messagesPosition = strpos($html, 'data-tb-header-element="topbar_msgs"');
+        $this->assertIsInt($socialPosition);
+        $this->assertIsInt($messagesPosition);
+        $this->assertLessThan($messagesPosition, $socialPosition);
+        $this->assertMatchesRegularExpression('/<div class="tb-corp-topbar-meta"[^>]*>(.*?)<\/div>/s', $html);
+        preg_match('/<div class="tb-corp-topbar-meta"[^>]*>(.*?)<\/div>/s', $html, $matches);
+        $this->assertNotEmpty($matches[1] ?? null);
+        $this->assertStringNotContainsString('tel:', $matches[1]);
+        $this->assertStringContainsString('mailto:info@parsnovin.ir', $matches[1]);
+    }
+
+    public function test_drawer_search_requires_the_base_search_control(): void
+    {
+        $props = SharedHeaderSchema::defaultProps('corporate_v1');
+        $props['show_search'] = false;
+        $props['drawer_show_search'] = true;
+
+        $html = (new BlockRenderer())->renderBlock([
+            'id' => 'corporate-drawer-search-test',
+            'type' => 'nav_header',
+            'props' => $props,
+        ]);
+
+        $markup = explode('<script data-tb-block-asset', $html, 2)[0];
+        $this->assertStringNotContainsString('class="tb-corp-drawer-search"', $markup);
+        $this->assertStringNotContainsString('data-tb-corp-search-open', $markup);
+    }
+
+    public function test_renderer_emits_canonical_corporate_header_with_live_interactions(): void
+    {
+        $props = SharedHeaderSchema::defaultProps('corporate_v1');
+        $html = (new BlockRenderer())->renderBlock([
+            'id' => 'corporate-header-test',
+            'type' => 'nav_header',
+            'props' => $props,
+        ]);
+
+        $this->assertStringContainsString('tb-nav-header--corporate-v1', $html);
+        $this->assertStringContainsString('info@parsnovin.ir', $html);
+        $this->assertStringContainsString('tel:+982191009100', $html);
+        $this->assertSame('string', SharedHeaderSchema::schema()['corporate_topbar_login_label']['type']);
+        $this->assertStringContainsString('tb-corp-search-trigger', $html);
+        $this->assertStringContainsString('data-tb-corp-search-open', $html);
+        $this->assertStringContainsString('tb-corp-mega', $html);
+        $this->assertStringContainsString('مدیریت اسناد، گردش کار و نامه‌نگاری سازمانی', $html);
+        $this->assertStringContainsString('data-tb-corp-drawer-open', $html);
+        $this->assertStringContainsString('data-tb-corp-drawer-close', $html);
+        $this->assertStringContainsString('پشتیبانی و فروش', $html);
+        $this->assertStringNotContainsString('برند شما', $html);
+    }
+}

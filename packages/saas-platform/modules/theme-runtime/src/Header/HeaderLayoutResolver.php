@@ -117,6 +117,12 @@ final class HeaderLayoutResolver
             ],
         ];
 
+        $threeRowCorporate = $threeRowStorefront;
+        $threeRowCorporate['rows'][1]['default_items'] = ['logo', 'menu', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'cta2', 'cta', 'burger'];
+        $threeRowCorporate['rows'][2]['default_items'] = [];
+        $threeRowCorporate['supported_elements'] = array_values(array_diff($threeRowCorporate['supported_elements'], ['category']));
+        $threeRowCorporate['supported_elements'][] = 'social';
+
         return [
             'default' => $singleRow,
             'glass_nimbus' => $singleRow,
@@ -131,6 +137,10 @@ final class HeaderLayoutResolver
             'header_sanobar_net' => $twoRow,
             'storefront_v1' => $threeRowStorefront,
             'header-storefront-v1' => $threeRowStorefront,
+            'corporate_v1' => $threeRowCorporate,
+            'header-corporate-v1' => $threeRowCorporate,
+            'header_corporate_v1' => $threeRowCorporate,
+            'corporate-v1' => $threeRowCorporate,
         ];
     }
 

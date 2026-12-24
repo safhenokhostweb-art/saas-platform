@@ -673,6 +673,15 @@ Route::prefix('admin')
             Route::put('{site}/quota', 'updateQuota')->whereNumber('site')->name('quota');
         });
 
+        // BACKUP MANAGEMENT
+        Route::prefix('backups')->name('backups.')->controller(\App\Http\Controllers\Admin\BackupManagementController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::get('list', 'list')->name('list');
+            Route::post('delete', 'deleteOne')->name('delete');
+            Route::post('delete-many', 'deleteMany')->name('delete-many');
+            Route::post('retention', 'retention')->name('retention');
+        });
+
         Route::middleware('notifications.enabled')->group(function () {
             Route::get('sites/notifications/create-bulk', [SiteNotificationController::class, 'createBulk'])->name('sites.notifications.create-bulk');
             Route::post('sites/notifications/store-bulk', [SiteNotificationController::class, 'storeBulk'])->name('sites.notifications.store-bulk');

@@ -79,6 +79,21 @@ class HeaderSkinPolicyTest extends TestCase
         $this->assertSame('#FFFFFF', HeaderSkinPolicy::sanitizeProps($props, $site)['curved_capsule_bg']);
     }
 
+    public function test_corporate_v1_is_a_free_canonical_skin_for_all_supported_spellings(): void
+    {
+        foreach (['corporate_v1', 'corporate-v1', 'header-corporate-v1', 'header_corporate_v1'] as $alias) {
+            $props = HeaderSkinPolicy::sanitizeProps([
+                'header_skin' => $alias,
+                'logo_text' => 'پارس نوین',
+            ], SiteAssetEntitlements::none());
+
+            $this->assertSame('corporate_v1', HeaderSkinPolicy::effectiveSkin($props, SiteAssetEntitlements::none()));
+            $this->assertSame('corporate_v1', $props['header_skin']);
+            $this->assertSame('header-corporate-v1', $props['_preset_slug']);
+            $this->assertArrayNotHasKey('preset_slug', $props);
+        }
+    }
+
     public function test_without_any_grant_the_glass_skin_stays_demoted_and_stripped(): void
     {
         $props = [

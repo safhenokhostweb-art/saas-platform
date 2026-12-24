@@ -70,6 +70,31 @@ HTML;
         $this->assertStringNotContainsString('alert', $props['custom_css']);
     }
 
+    public function test_disabling_full_fidelity_keeps_corporate_header_skin_identity_editable(): void
+    {
+        $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
+        $html = <<<'HTML'
+<header id="pars-header" class="tb-nav-header tb-nav-header--corporate-v1">
+    <div class="tb-corp-topbar"><span>۰۲۱-۹۱۰۰۹۱۰۰</span></div>
+    <div class="tb-corp-main"><a class="tb-corp-brand" href="/">پارس نوین</a>
+        <nav class="tb-corp-nav-list"><a href="/about">درباره ما</a></nav>
+    </div>
+</header>
+HTML;
+
+        $result = $adapter->convert([
+            'html' => $html,
+            'kind' => 'header',
+            'full_fidelity' => false,
+        ]);
+        $props = $result['blocks'][0]['props'];
+
+        $this->assertSame('corporate_v1', $props['header_skin']);
+        $this->assertSame('header-corporate-v1', $props['_preset_slug']);
+        $this->assertSame('canonical', $props['custom_render_mode']);
+        $this->assertSame('پارس نوین', $props['logo_text']);
+    }
+
     public function test_it_keeps_a_sections_inner_html_inside_rich_text(): void
     {
         $adapter = new HtmlTailwindToCanvasAdapter(new CanvasAssetContentSanitizer);
