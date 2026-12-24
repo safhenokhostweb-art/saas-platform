@@ -4668,16 +4668,24 @@ class BlockRenderer
         $langActiveUrl = $this->linkHref($props['corporate_lang_active_url'] ?? '#', '#');
         $langAltUrl = $this->linkHref($props['corporate_lang_alt_url'] ?? '#', '#');
 
-        $logoText = trim($this->stringify($props['brand_name'] ?? ''));
+        $logoText = trim($this->stringify($props['logo_text'] ?? ''));
         if ($logoText === '') {
-            $logoText = trim($this->stringify($props['logo_text'] ?? 'پارس نوین'));
+            $logoText = trim($this->stringify($props['brand_name'] ?? 'پارس نوین'));
         }
         if (in_array($logoText, ['برند شما', 'نام برند', 'Your Brand', 'Brand Name'], true)) {
             $logoText = 'پارس نوین';
         }
+        $logoAlt = trim($this->stringify($props['logo_alt'] ?? ''));
+        if ($logoAlt === '') {
+            $logoAlt = $logoText;
+        }
         $logoTagline = trim($this->stringify($props['logo_tagline'] ?? 'راهکارهای یکپارچه سازمانی'));
         $logoAccent = trim($this->stringify($props['logo_text_accent'] ?? 'نوین'));
         $logoSymbol = trim($this->stringify($props['logo_badge_symbol'] ?? 'پ'));
+        $rawLogoAnim = trim($this->stringify($props['logo_animation'] ?? 'none'));
+        $logoAnimClass = in_array($rawLogoAnim, ['rotate_pop', 'pulse', 'float', 'bounce', 'spin'], true)
+            ? ' tb-logo-anim-' . str_replace('_', '-', $rawLogoAnim)
+            : '';
         $logoHeightRaw = $props['logo_height'] ?? 50;
         $logoHeightMobileRaw = $props['logo_height_mobile'] ?? 44;
         $logoHeight = max(20, min(120, is_numeric($logoHeightRaw) ? (int) $logoHeightRaw : 50));
@@ -4734,8 +4742,8 @@ class BlockRenderer
         $brandImageSizeStyle = ' style="--tb-corp-logo-img-size:' . $logoHeight . 'px;--tb-corp-logo-img-size-mobile:' . $logoHeightMobile . 'px"';
         $brandMarkSizeStyle = ' style="--tb-corp-logo-size:' . $logoBadgeSize . 'px"';
         $brandMark = $logoImg !== ''
-            ? '<img class="tb-corp-brand-img"' . $brandImageSizeStyle . ' src="' . $this->escapeUrl($logoImg, '') . '" alt="' . $this->escapeAttr($logoText) . '" loading="eager" decoding="async">'
-            : '<span class="tb-corp-brand-mark"' . $brandMarkSizeStyle . '>' . $this->escape($logoSymbol) . '</span>';
+            ? '<img class="tb-corp-brand-img' . $logoAnimClass . '"' . $brandImageSizeStyle . ' src="' . $this->escapeUrl($logoImg, '') . '" alt="' . $this->escapeAttr($logoAlt) . '" loading="eager" decoding="async">'
+            : '<span class="tb-corp-brand-mark' . $logoAnimClass . '"' . $brandMarkSizeStyle . '>' . $this->escape($logoSymbol) . '</span>';
         $brand = '<a class="tb-corp-brand" href="' . $logoHref . '" data-tb-header-element="logo" data-widget-slot="logo"' . $this->inspectorSectionAttrs('logo', 'logo_image', 'logo_text', 'logo_url', 'logo_height') . ' aria-label="' . $this->escapeAttr($logoText) . '">'
             . $brandMark
             . '<span class="tb-corp-brand-text">'
@@ -4747,8 +4755,12 @@ class BlockRenderer
         if ($searchEnabled) {
             $slotHtml['search'] = '<button type="button" class="tb-corp-search-trigger" data-tb-corp-search-open aria-expanded="false" aria-controls="' . $escRoot . '-search" aria-label="جستجو"' . $this->inspectorSectionAttrs('search', 'show_search', 'action_icon_bg', 'search_scope') . '><span class="tb-corp-search-trigger-ico" aria-hidden="true">' . $this->iconHtml('search') . '</span></button>';
         }
-        if ($phone !== '') {
-            $slotHtml['phone'] = '<a class="tb-corp-action tb-corp-phone" href="tel:' . $this->escapeAttr($this->corporatePhoneNumber($phone)) . '" data-tb-header-element="phone"' . $this->inspectorSectionAttrs('phone', 'topbar_phone', 'action_icon_bg', 'sticky') . ' aria-label="' . $this->escapeAttr($phone) . '">' . $this->iconHtml('phone') . '<span class="tb-corp-phone-text" dir="ltr">' . $this->escape($phone) . '</span></a>';
+        $mainPhone = trim($this->stringify($props['phone'] ?? ''));
+        if ($mainPhone === '') {
+            $mainPhone = $phone;
+        }
+        if ($mainPhone !== '') {
+            $slotHtml['phone'] = '<a class="tb-corp-action tb-corp-phone" href="tel:' . $this->escapeAttr($this->corporatePhoneNumber($mainPhone)) . '" data-tb-header-element="phone"' . $this->inspectorSectionAttrs('phone', 'phone', 'action_icon_bg', 'sticky') . ' aria-label="' . $this->escapeAttr($mainPhone) . '">' . $this->iconHtml('phone') . '<span class="tb-corp-phone-text" dir="ltr">' . $this->escape($mainPhone) . '</span></a>';
         }
         if ($this->flag($props['show_account'] ?? false)) {
             $authUrl = $this->flag($props['is_logged_in'] ?? false) ? '/account' : '/auth';
@@ -4804,9 +4816,22 @@ class BlockRenderer
             }
         }
         if ($this->flag($props['topbar_enable'] ?? true)) {
-            $startColor = $this->cssColor($props['topbar_gradient_start'] ?? '#071a3d', '#071a3d');
-            $endColor = $this->cssColor($props['topbar_gradient_end'] ?? '#0d3470', '#0d3470');
+            $rawTopbarBg = trim($this->stringify($props['topbar_bg'] ?? ''));
+            $rawGradStart = trim($this->stringify($props['topbar_gradient_start'] ?? ''));
+            $rawGradEnd = trim($this->stringify($props['topbar_gradient_end'] ?? ''));
+            $startColor = $this->cssColor($rawGradStart !== '' ? $rawGradStart : '#071a3d', '#071a3d');
+            $endColor = $this->cssColor($rawGradEnd !== '' ? $rawGradEnd : '#0d3470', '#0d3470');
+            $useSolidTopbarBg = $rawTopbarBg !== ''
+                && $this->cssColor($rawTopbarBg, '') !== ''
+                && (
+                    ($rawGradStart === '' && $rawGradEnd === '')
+                    || (strtolower($rawTopbarBg) !== '#071a3d' && strtolower($startColor) === '#071a3d' && strtolower($endColor) === '#0d3470')
+                );
+            $topbarBgCss = $useSolidTopbarBg
+                ? $this->cssColor($rawTopbarBg, '#071a3d')
+                : 'linear-gradient(90deg,' . $startColor . ',' . $endColor . ')';
             $topbarColor = $this->cssColor($props['topbar_color'] ?? '#cfe0ff', '#cfe0ff');
+            $topbarAccent = $this->cssColor($props['topbar_accent_color'] ?? '', '');
             $topbarHeightRaw = $props['topbar_height'] ?? 38;
             $topbarHeight = max(0, min(200, is_numeric($topbarHeightRaw) ? (int) $topbarHeightRaw : 38));
             $topbarAlign = match ($props['topbar_align'] ?? 'between') {
@@ -4814,7 +4839,8 @@ class BlockRenderer
             };
             $topbarItemsGapRaw = $props['topbar_items_gap'] ?? 22;
             $topbarItemsGap = max(0, min(64, is_numeric($topbarItemsGapRaw) ? (int) $topbarItemsGapRaw : 22));
-            $topbarStyle = 'background:linear-gradient(90deg,' . $startColor . ',' . $endColor . ');color:' . $topbarColor . ';'
+            $topbarStyle = 'background:' . $topbarBgCss . ';color:' . $topbarColor . ';'
+                . ($topbarAccent !== '' ? '--tb-hdr-topbar-accent:' . $topbarAccent . ';' : '')
                 . '--tb-corp-topbar-align:' . $topbarAlign . ';--tb-corp-topbar-items-gap:' . $topbarItemsGap . 'px;'
                 . ($topbarHeight > 0 ? '--tb-corp-topbar-h:' . $topbarHeight . 'px;' : '');
             $topbarMobileClass = $this->flag($props['topbar_hide_mobile'] ?? false) ? ' tb-corp-topbar--hide-mobile' : '';
@@ -4977,7 +5003,10 @@ class BlockRenderer
         $phoneHref = $supportPhone !== '' ? 'tel:' . $this->corporatePhoneNumber($supportPhone) : '#';
         $drawerLogo = '';
         if ($this->flag($props['drawer_show_logo'] ?? true)) {
-            $brandName = trim($this->stringify($props['brand_name'] ?? $props['logo_text'] ?? 'پارس نوین'));
+            $brandName = trim($this->stringify($props['logo_text'] ?? ''));
+            if ($brandName === '') {
+                $brandName = trim($this->stringify($props['brand_name'] ?? 'پارس نوین'));
+            }
             $brandTagline = trim($this->stringify($props['logo_tagline'] ?? ''));
             $brandMark = trim($this->stringify($props['logo_badge_symbol'] ?? 'پ')) ?: 'پ';
             $drawerLogo = '<a class="tb-corp-drawer-brand" href="' . $this->linkHref($props['logo_url'] ?? '/', '/') . '"><span class="tb-corp-brand-mark">' . $this->escape($brandMark) . '</span><span class="tb-corp-brand-text"><span class="tb-corp-brand-name">' . $this->escape($brandName) . '</span>' . ($brandTagline !== '' ? '<span class="tb-corp-brand-tagline">' . $this->escape($brandTagline) . '</span>' : '') . '</span></a>';
@@ -5062,7 +5091,7 @@ class BlockRenderer
                     continue;
                 }
                 $links = [];
-                foreach ((array) ($col['items'] ?? []) as $it) {
+                foreach ((array) ($col['items'] ?? $col['links'] ?? []) as $it) {
                     if (!is_array($it)) {
                         continue;
                     }
@@ -9938,6 +9967,10 @@ class BlockRenderer
      */
     protected function isCustomFullFidelity(array $props): bool
     {
+        if (Header\HeaderSkinPolicy::effectiveSkin($props, null) === 'corporate_v1') {
+            return false;
+        }
+
         return ($props['custom_render_mode'] ?? '') === 'full_fidelity'
             && is_string($props['custom_html'] ?? null)
             && trim($props['custom_html']) !== '';

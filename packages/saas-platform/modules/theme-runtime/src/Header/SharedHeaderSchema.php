@@ -1417,6 +1417,13 @@ final class SharedHeaderSchema
             'min_height' => 74,
             'header_radius' => 0,
             'border_bottom_width' => 0,
+            'header_rows' => [
+                'row1' => ['topbar_msgs', 'topbar_social'],
+                'row2' => ['logo', 'search', 'cta', 'burger'],
+                'row3' => ['menu'],
+            ],
+            'pointer' => 'underline',
+            'menu_align' => 'start',
             'sticky' => true,
             'sticky_offset' => 0,
             'shadow_on_scroll' => true,
@@ -1436,6 +1443,7 @@ final class SharedHeaderSchema
             'topbar_height' => 38,
             'topbar_align' => 'between',
             'topbar_items_gap' => 22,
+            'logo_image' => '',
             'logo_text' => 'پارس نوین',
             'logo_text_accent' => 'نوین',
             'logo_tagline' => 'راهکارهای یکپارچه سازمانی',
@@ -1446,11 +1454,16 @@ final class SharedHeaderSchema
             'logo_height_mobile' => 44,
             'mobile_drawer_width' => 340,
             'show_search' => true,
+            'show_cart' => false,
+            'show_wishlist' => false,
+            'show_account' => false,
+            'show_login_btn' => false,
+            'show_dark_toggle' => false,
             'search_placeholder' => 'جستجو در خدمات، محصولات و مقالات...',
             'search_mode' => 'icon',
             'cta_text' => 'درخواست مشاوره رایگان',
             'cta_url' => '#',
-            'cta_bg' => '#0d3470',
+            'cta_bg_color' => '#0d3470',
             'cta_text_color' => '#ffffff',
             'cta_radius' => 10,
             'burger_breakpoint' => 'mobile',
@@ -1462,8 +1475,8 @@ final class SharedHeaderSchema
             'menu_gap' => 4,
             'menu_item_radius' => 8,
             'menu_color' => '#334e6f',
-            'menu_hover_color' => '#0d3470',
-            'menu_active_color' => '#0d3470',
+            'menu_color_hover' => '#0d3470',
+            'menu_color_active' => '#0d3470',
             'corporate_topbar_login_label' => 'ورود مشتریان',
             'corporate_topbar_login_url' => '#',
             'corporate_lang_active' => 'FA',
@@ -1778,6 +1791,9 @@ final class SharedHeaderSchema
             }
             if ($normalizedProps['header_skin'] === 'corporate_v1') {
                 $normalizedProps['_preset_slug'] = 'header-corporate-v1';
+                $normalizedProps['custom_render_mode'] = 'canonical';
+                $normalizedProps['custom_html'] = '';
+                $normalizedProps['custom_js'] = '';
             }
 
             // Normalize nav_links structure if present

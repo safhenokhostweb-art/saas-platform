@@ -1315,9 +1315,16 @@ Route::prefix('admin')
             Route::post('{commission}/rollback', [\App\Http\Controllers\Admin\MotionBespokeAdminController::class, 'rollback'])->name('rollback');
             Route::post('{commission}/revoke', [\App\Http\Controllers\Admin\MotionBespokeAdminController::class, 'revoke'])->name('revoke');
         });
-    });
+            });
 
-/*
+        // SERVER DISK CLEANUP
+        Route::prefix('infrastructure/disk-cleanup')->name('infrastructure.disk-cleanup.')->controller(\App\Http\Controllers\Admin\ServerDiskCleanupController::class)->group(function () {
+            Route::get('/', 'index')->name('index');
+            Route::post('preview', 'preview')->name('preview');
+            Route::post('run', 'run')->name('run');
+        });
+
+        /*
 |--------------------------------------------------------------------------
 | Stealth Admin Login (ورود اختصاصی ادمین) — must remain last
 |--------------------------------------------------------------------------

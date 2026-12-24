@@ -147,4 +147,66 @@ class CorporateHeaderRenderTest extends TestCase
         $this->assertStringContainsString('پشتیبانی و فروش', $html);
         $this->assertStringNotContainsString('برند شما', $html);
     }
+
+    public function test_content_style_and_advanced_tabs_wire_to_corporate_and_base_header_render(): void
+    {
+        $props = SharedHeaderSchema::defaultProps('corporate_v1');
+        $props['brand_name'] = 'برند قدیمی';
+        $props['logo_text'] = 'پارس نوین ویرایش‌شده';
+        $props['phone'] = '۰۲۱ - ۸۸۰۰ ۸۸۰۰';
+        $props['bg_color'] = '#f8fafc';
+        $props['text_color'] = '#0f172a';
+        $props['topbar_bg'] = '#1e293b';
+        $props['cta_bg_color'] = '#16a34a';
+        $props['menu_color'] = '#334155';
+        $props['menu_color_hover'] = '#2563eb';
+        $props['logo_animation'] = 'pulse';
+        $props['shrink_on_scroll'] = false;
+        $props['drawer_side'] = 'end';
+
+        $normalized = SharedHeaderSchema::normalizePresetBlocks([
+            ['id' => 'corp-tabs', 'type' => 'nav_header', 'props' => $props],
+        ]);
+        $saved = $normalized[0]['props'];
+
+        $this->assertSame('#16a34a', $saved['cta_bg_color']);
+        $this->assertSame('#2563eb', $saved['menu_color_hover']);
+        $this->assertSame(8, $saved['menu_item_radius']);
+
+        $html = (new BlockRenderer())->renderBlock($normalized[0]);
+        $this->assertStringContainsString('پارس نوین ویرایش‌شده', $html);
+        $this->assertStringNotContainsString('برند قدیمی', $html);
+        $this->assertStringContainsString('tel:+982188008800', $html);
+        $this->assertStringContainsString('tb-logo-anim-pulse', $html);
+        $this->assertStringContainsString('tb-corp-drawer-panel--left', $html);
+        $this->assertStringContainsString('noshrink', $html);
+        $this->assertStringContainsString('background:#1e293b;', $html);
+        $this->assertStringContainsString('--tb-hdr-cta-bg:#16a34a', $html);
+        $this->assertStringContainsString('data-tb-hdr-set="', $html);
+        $this->assertStringContainsString('cta-bg', $html);
+        $this->assertStringContainsString('bg', $html);
+        $this->assertStringContainsString('text', $html);
+
+        // Switching to base default skin preserves the 4-item Services mega menu.
+        $baseProps = $saved;
+        $baseProps['header_skin'] = 'default';
+        $baseProps['_preset_slug'] = 'header-default';
+        $baseHtml = (new BlockRenderer())->renderBlock([
+            'id' => 'base-mega-test',
+            'type' => 'nav_header',
+            'props' => $baseProps,
+        ]);
+        $this->assertStringContainsString('tb-mega-menu-panel', $baseHtml);
+        $this->assertStringContainsString('اتوماسیون اداری', $baseHtml);
+        $this->assertStringContainsString('طراحی سایت سازمانی', $baseHtml);
+    }
+
+    public function test_mega_menu_click_handler_does_not_double_toggle_corporate_v1(): void
+    {
+        $jsPath = dirname(__DIR__, 3) . '/packages/saas-platform/modules/theme-runtime/resources/js/blocks/site-header.js';
+        $js = file_get_contents($jsPath);
+        $this->assertIsString($js);
+        $this->assertStringContainsString("if (trigger.closest('.tb-nav-header--corporate-v1')) return;", $js);
+        $this->assertStringContainsString("item.classList.remove('tb-mega-suppress');", $js);
+    }
 }
