@@ -93,6 +93,19 @@ class HeaderRegionAdapter implements RegionAdapter
         $search = is_array($binding['search'] ?? null) ? $binding['search'] : [];
         $buttons = is_array($binding['buttons'] ?? null) ? $binding['buttons'] : [];
         $navLinks = is_array($binding['nav_links'] ?? null) ? $binding['nav_links'] : [];
+        foreach ($navLinks as &$nl) {
+            if (! is_array($nl)) {
+                continue;
+            }
+            $nl['has_mega'] = ! empty($nl['has_mega']) || ! empty($nl['mega_enabled']) || (! empty($nl['mega_columns']) && is_array($nl['mega_columns']));
+            if (! is_array($nl['mega_columns'] ?? null)) {
+                $nl['mega_columns'] = [];
+            }
+            if ($nl['has_mega'] && empty($nl['mega_title']) && ! empty($nl['mega_columns'][0]['title'])) {
+                $nl['mega_title'] = (string) $nl['mega_columns'][0]['title'];
+            }
+        }
+        unset($nl);
         $megaCount = (int) ($binding['mega_count'] ?? 0);
         $megaStyle = is_array($binding['mega_style'] ?? null) ? $binding['mega_style'] : [];
 
@@ -282,6 +295,16 @@ class HeaderRegionAdapter implements RegionAdapter
     private function adaptFullFidelity(ImportIr $ir, ImportContext $context, array $binding): RegionBinding
     {
         $props = SharedHeaderSchema::fullDefaultProps('default');
+        // Clear opaque default style overrides so custom_css controls 100% of
+        // the imported look until the user explicitly overrides a Style control.
+        foreach (['bg_color', 'text_color', 'menu_color', 'menu_color_hover', 'menu_color_active', 'cta_bg_color', 'cta_text_color', 'topbar_bg', 'topbar_color'] as $clrKey) {
+            $props[$clrKey] = '';
+        }
+        foreach (['min_height', 'header_radius', 'backdrop_blur', 'border_bottom_width', 'logo_badge_radius', 'logo_badge_size'] as $numKey) {
+            $props[$numKey] = '';
+        }
+        $props['header_shadow'] = '';
+        $props['sticky'] = false;
         $brand = is_array($binding['brand'] ?? null) ? $binding['brand'] : [];
         if (! empty($brand['logo_text'])) {
             $props['logo_text'] = $brand['logo_text'];
@@ -289,6 +312,39 @@ class HeaderRegionAdapter implements RegionAdapter
         if (! empty($brand['logo_url'])) {
             $props['logo_url'] = $brand['logo_url'];
         }
+        $buttons = is_array($binding['buttons'] ?? null) ? $binding['buttons'] : [];
+        $primary = is_array($buttons['primary'] ?? null) ? $buttons['primary'] : null;
+        if ($primary === null && preg_match('/<a\b[^>]*class="[^"]*(?:cta|btn)[^"]*"[^>]*href="([^"]*)"[^>]*>\s*([^<]+?)\s*<\/a>/iu', (string) $ir->fidelity->html, $cm)) {
+            $primary = ['url' => $cm[1], 'text' => trim($cm[2])];
+        }
+        if ($primary !== null) {
+            if (! empty($primary['text'])) {
+                $props['cta_text'] = (string) $primary['text'];
+                $props['ctaLabel'] = (string) $primary['text'];
+            }
+            if (! empty($primary['url'])) {
+                $props['cta_url'] = (string) $primary['url'];
+                $props['ctaUrl'] = (string) $primary['url'];
+            }
+        }
+        $topbar = is_array($binding['topbar'] ?? null) ? $binding['topbar'] : [];
+        $topbarPhone = (string) ($topbar['phone'] ?? '');
+        if ($topbarPhone === '' && preg_match('/\b(0\d{2,3}[-\s]?\d{6,8})\b/u', (string) $ir->fidelity->html, $pm)) {
+            $topbarPhone = $pm[1];
+        }
+        if ($topbarPhone !== '') {
+            $props['topbar_phone'] = $topbarPhone;
+        }
+        if (! empty($topbar['email'])) {
+            $props['topbar_email'] = (string) $topbar['email'];
+        }
+        $props['_ff_baseline'] = [
+            'logo_text' => (string) ($brand['logo_text'] ?? ''),
+            'cta_text' => (string) ($primary['text'] ?? ''),
+            'cta_url' => (string) ($primary['url'] ?? ''),
+            'topbar_phone' => $topbarPhone,
+            'topbar_email' => (string) ($topbar['email'] ?? ''),
+        ];
         $nav = is_array($binding['nav_links'] ?? null) ? $binding['nav_links'] : [];
         if ($nav !== []) {
             $props['nav_links'] = $nav;

@@ -179,7 +179,7 @@
 
                         <div>
                             <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:600;color:#0f172a;background:#eef2ff;padding:8px 10px;border-radius:10px;border:1px solid #c7d2fe;cursor:pointer;">
-                                <input type="checkbox" data-code-full-fidelity checked>
+                                <input type="checkbox" data-code-full-fidelity>
                                 <span>حالت وفاداری ۱۰۰٪ (حفظ کامل HTML / CSS / JS بدون خرد شدن به بلوک استاندارد)</span>
                             </label>
                         </div>
@@ -715,15 +715,7 @@
         if (!item || !item.name) { return; }
         item.value = newValue;
         var css = String(current.custom_css || '');
-        var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\        var css = String(current.custom_css || '');
         var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-<<<<<<< HEAD
-=======
-        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'i');
-        if (re.test(css)) {
-            current.custom_css = css.replace(re, '$1' + newValue + '$3');
-        }');
->>>>>>> 0eb7a3a2 (feat(canvas): finalize fidelity and region runtime)
         var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'gi');
         current.custom_css = css.replace(re, '$1' + newValue + '$3');
         syncJson(true);
@@ -1078,7 +1070,7 @@
             title: chosenTitle,
             import_target: importTarget,
             mbb_payload: mbbPayload,
-            full_fidelity: el.codeFullFidelity ? !!el.codeFullFidelity.checked : true
+            full_fidelity: el.codeFullFidelity ? !!el.codeFullFidelity.checked : false
         };
 
         if (state.codeMode === 'split') {

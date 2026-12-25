@@ -229,4 +229,52 @@ HTML;
         );
         $this->assertTrue(FidelityModePolicy::isFullFidelity($props));
     }
+
+    public function test_shared_header_schema_curated_panels_and_hidden_fields(): void
+    {
+        $schema = SharedHeaderSchema::schema();
+
+        // header_order must declare panel => 'advanced'
+        $this->assertArrayHasKey('header_order', $schema);
+        $this->assertSame('advanced', $schema['header_order']['panel'] ?? null);
+
+        // asset_version must declare panel => 'advanced' and hidden => true
+        $this->assertArrayHasKey('asset_version', $schema);
+        $this->assertSame('advanced', $schema['asset_version']['panel'] ?? null);
+        $this->assertTrue($schema['asset_version']['hidden'] ?? false);
+
+        // Every field that declares a panel must use one of the three curated tabs.
+        $validPanels = ['content', 'style', 'advanced'];
+        foreach ($schema as $fieldName => $fieldDef) {
+            if (isset($fieldDef['panel'])) {
+                $this->assertContains(
+                    $fieldDef['panel'],
+                    $validPanels,
+                    sprintf("Field '%s' uses invalid panel '%s'; expected one of: %s", $fieldName, $fieldDef['panel'], implode(', ', $validPanels))
+                );
+            }
+        }
+    }
+
+    public function test_header_import_maps_to_base_header_with_default_skin(): void
+    {
+        $adapter = app(HtmlTailwindToCanvasAdapter::class);
+
+        // Canonical header import maps to nav_header with header_skin = 'default'.
+        $result = $adapter->convert(['kind' => 'header', 'html' => self::HEADER_HTML]);
+        $this->assertSame('nav_header', $result['blocks'][0]['type']);
+        $this->assertSame('default', $result['blocks'][0]['props']['header_skin']);
+        $this->assertSame('canonical', $result['blocks'][0]['props']['custom_render_mode']);
+
+        // Full-fidelity header import also maps to nav_header but with full_fidelity render mode.
+        $full = $adapter->convert([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => self::HEADER_HTML,
+            'css' => '.brand { color: #fbbf24; }',
+        ]);
+        $this->assertSame('nav_header', $full['blocks'][0]['type']);
+        $this->assertSame('default', $full['blocks'][0]['props']['header_skin']);
+        $this->assertSame('full_fidelity', $full['blocks'][0]['props']['custom_render_mode']);
+    }
 }

@@ -649,7 +649,7 @@ final class SharedHeaderSchema
             'mega_icon_style'       => ['type' => 'select', 'label' => 'سبک آیکون آیتم‌های مگامنو', 'options' => ['bare' => 'ساده (بدون کادر)', 'boxed' => 'کادر رنگی (Boxed)'], 'default' => 'bare', 'panel' => 'style', 'group' => 'مگامنو'],
 
             // Advanced: Order & A11y
-            'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'category', 'menu', 'cta2', 'cta', 'topbar_msgs', 'topbar_social'], 'group' => 'چیدمان'],
+            'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'category', 'menu', 'cta2', 'cta', 'topbar_msgs', 'topbar_social'], 'panel' => 'advanced', 'group' => 'چیدمان'],
             'header_order_tablet'   => ['type' => 'array', 'label' => 'ترتیب اجزای هدر (تبلت)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
             'header_order_mobile'   => ['type' => 'array', 'label' => 'ترتیب اجزای هدر (موبایل)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
             'header_rows'           => ['type' => 'array', 'label' => 'چیدمان سطرهای هدر', 'default' => ['row1' => ['topbar_msgs', 'topbar_social'], 'row2' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'], 'row3' => ['category', 'menu', 'cta2', 'cta']], 'group' => 'چیدمان', 'hidden' => true],
@@ -678,7 +678,7 @@ final class SharedHeaderSchema
             'prism_line_color'          => ['type' => 'color', 'label' => 'رنگ حاشیه و خطوط (Prism TV)', 'default' => '#223052', 'panel' => 'style', 'group' => 'استایل اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
             'prism_blur'                => ['type' => 'range', 'label' => 'تاری شیشه‌ای پنل (Prism TV)', 'unit' => 'px', 'min' => 0, 'max' => 40, 'default' => 16, 'panel' => 'style', 'group' => 'استایل اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
             'prism_panel_transition_ms' => ['type' => 'number', 'label' => 'سرعت بازشدن پنل (ms)', 'min' => 0, 'max' => 1500, 'default' => 280, 'panel' => 'advanced', 'group' => 'تنظیمات اختصاصی Prism TV', 'condition' => ['_preset_slug' => 'header-prism-tv']],
-            'asset_version'         => ['type' => 'string', 'label' => 'نسخه هدر', 'default' => '1.2.0', 'group' => 'پیشرفته'],
+            'asset_version'         => ['type' => 'string', 'label' => 'نسخه هدر', 'default' => '1.2.0', 'panel' => 'advanced', 'group' => 'پیشرفته', 'hidden' => true],
             '_preset_slug'          => ['type' => 'string', 'label' => 'شناسه preset هدر', 'default' => '', 'group' => 'پیشرفته', 'hidden' => true],
 
             // Legacy camelCase Aliases for 100% Backwards Compatibility

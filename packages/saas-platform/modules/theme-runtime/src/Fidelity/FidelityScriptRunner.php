@@ -38,7 +38,7 @@ final class FidelityScriptRunner
             . '    if(prop==="querySelector"){return function(sel){if(container.matches&&container.matches(sel)){return container;}return container.querySelector(sel);};}'
             . '    if(prop==="querySelectorAll"){return function(sel){return container.querySelectorAll(sel);};}'
             . '    if(prop==="getElementById"){return function(id){if(container.id===id){return container;}var esc=(realWin.CSS&&realWin.CSS.escape)?realWin.CSS.escape(id):id.replace(/([^\\\\w-])/g,"\\\\$1");return container.querySelector("#"+esc)||realDoc.getElementById(id);};}'
-            . '    if(prop==="addEventListener"){return function(t,l,o){docListeners.push([t,l,o]);return realDoc.addEventListener(t,l,o);};}'
+            . '    if(prop==="addEventListener"){return function(t,l,o){if(t==="DOMContentLoaded"&&realDoc.readyState!=="loading"){if(typeof l==="function"){setTimeout(function(){try{l(new Event("DOMContentLoaded"));}catch(ex){}},0);}return;}docListeners.push([t,l,o]);return realDoc.addEventListener(t,l,o);};}'
             . '    if(prop==="removeEventListener"){return function(t,l,o){return realDoc.removeEventListener(t,l,o);};}'
             . '    var v=target[prop];return typeof v==="function"?v.bind(target):v;'
             . '  }});'

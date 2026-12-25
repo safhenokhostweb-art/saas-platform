@@ -40,6 +40,7 @@ final class FidelityOverrideEngine
         }
         self::$defaultsRegistered = true;
         self::registerContributor([self::class, 'prismTvContributor']);
+        self::registerContributor([self::class, 'navHeaderBaseContributor']);
     }
 
     /**
@@ -65,13 +66,13 @@ final class FidelityOverrideEngine
      */
     private function collectContributorOverrides(array $props): array
     {
-        $out = ['css_vars' => [], 'links' => [], 'texts' => [], 'attrs' => []];
+        $out = ['css_vars' => [], 'links' => [], 'texts' => [], 'attrs' => [], 'replacements' => []];
         foreach (self::$contributors as $contributor) {
             $result = $contributor($props);
             if (! is_array($result)) {
                 continue;
             }
-            foreach (['css_vars', 'links', 'texts', 'attrs'] as $key) {
+            foreach (['css_vars', 'links', 'texts', 'attrs', 'replacements'] as $key) {
                 if (! empty($result[$key]) && is_array($result[$key])) {
                     foreach ($result[$key] as $item) {
                         if (is_array($item)) {
@@ -83,6 +84,45 @@ final class FidelityOverrideEngine
         }
 
         return $out;
+    }
+
+    /**
+     * Bridge Base Header (nav_header) Content tab edits into full-fidelity HTML
+     * when edited props diverge from the imported _ff_baseline snapshot.
+     *
+     * @param array<string,mixed> $props
+     * @return array<string,mixed>
+     */
+    public static function navHeaderBaseContributor(array $props): array
+    {
+        $baseline = $props['_ff_baseline'] ?? null;
+        if (! is_array($baseline) || $baseline === []) {
+            return [];
+        }
+
+        $replacements = [];
+        foreach (['logo_text', 'topbar_phone', 'topbar_email'] as $key) {
+            $old = trim((string) ($baseline[$key] ?? ''));
+            $new = trim((string) ($props[$key] ?? ''));
+            if ($old !== '' && $new !== '' && $old !== $new) {
+                $replacements[] = ['from' => $old, 'to' => $new];
+            }
+        }
+
+        $oldCta = trim((string) ($baseline['cta_text'] ?? ''));
+        $newCta = trim((string) ($props['cta_text'] ?? ''));
+        $oldCtaUrl = trim((string) ($baseline['cta_url'] ?? ''));
+        $rawCtaUrl = $props['cta_url'] ?? '';
+        $newCtaUrl = is_array($rawCtaUrl) ? trim((string) ($rawCtaUrl['url'] ?? '')) : trim((string) $rawCtaUrl);
+        if ($oldCta !== '' && (($newCta !== '' && $newCta !== $oldCta) || ($newCtaUrl !== '' && $newCtaUrl !== $oldCtaUrl))) {
+            $replacements[] = [
+                'from' => $oldCta,
+                'to' => $newCta !== '' ? $newCta : $oldCta,
+                'href' => $newCtaUrl !== '' ? $newCtaUrl : null,
+            ];
+        }
+
+        return ['replacements' => $replacements];
     }
 
     /**
@@ -238,6 +278,43 @@ final class FidelityOverrideEngine
             if ($newText !== $currentText) {
                 $this->replaceElementTextPreservingSvg($dom, $node, $newText);
                 $changed = true;
+            }
+        }
+
+        foreach (is_array($contrib['replacements'] ?? null) ? $contrib['replacements'] : [] as $rep) {
+            if (! is_array($rep)) {
+                continue;
+            }
+            $from = trim((string) ($rep['from'] ?? ''));
+            $to = (string) ($rep['to'] ?? '');
+            $href = isset($rep['href']) && is_string($rep['href']) ? $rep['href'] : null;
+            if ($from === '') {
+                continue;
+            }
+            $candidates = $xpath->query('.//a | .//button | .//span | .//strong | .//h1 | .//h2 | .//p | .//div', $wrap);
+            if (! $candidates) {
+                continue;
+            }
+            foreach ($candidates as $node) {
+                if (! $node instanceof \DOMElement) {
+                    continue;
+                }
+                $text = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+                if ($text !== $from) {
+                    continue;
+                }
+                if ($to !== $text) {
+                    $this->replaceElementTextPreservingSvg($dom, $node, $to);
+                    $changed = true;
+                }
+                if ($href !== null && strtolower($node->tagName) === 'a') {
+                    $safeHref = $this->sanitizeHref($href);
+                    if ($node->getAttribute('href') !== $safeHref) {
+                        $node->setAttribute('href', $safeHref);
+                        $changed = true;
+                    }
+                }
+                break;
             }
         }
 

@@ -221,7 +221,7 @@ class HtmlToIrExtractor
                 }
             } elseif ($kind === 'section') {
                 try {
-                    $bindings['section'] = $this->buildSectionBindings($xpath, $root, $rootClasses, $cleanHtml, $sanitizedCss, $themeTokens);
+                    $bindings['section'] = $this->buildSectionBindings($xpath, $root, $rootClasses, $cleanHtml, $sanitizedCss, $themeTokens, $combinedCss);
                 } catch (\Throwable) {
                     $bindings['section'] = $this->emptySectionBindings($preparedCss);
                 }
@@ -252,7 +252,7 @@ class HtmlToIrExtractor
                 $bindings['footer'] = $footerBinding;
                 $diagnostics = array_merge($diagnostics, $this->diagnosticsFromBinding('footer', $footerBinding));
             } elseif ($kind === 'section') {
-                $bindings['section'] = $this->buildSectionBindings($xpath, $root, $rootClasses, $cleanHtml, $preparedCss, $themeTokens);
+                $bindings['section'] = $this->buildSectionBindings($xpath, $root, $rootClasses, $cleanHtml, $preparedCss, $themeTokens, $combinedCss);
             }
 
             if ($themeTokens['colors'] !== [] || $themeTokens['fonts'] !== []) {
@@ -388,11 +388,11 @@ class HtmlToIrExtractor
             $warningCodes[] = 'header.top_fallback';
         } else {
             $topbar = $this->extractHeaderTopbar($xpath, $root, $claimedNodes);
-            $brand = $this->extractHeaderBrand($xpath, $root, $claimedNodes, $themeTokens);
+            $brand = $this->extractHeaderBrand($xpath, $root, $claimedNodes, $themeTokens, $combinedCss);
             $navLinks = $this->extractHeaderNavLinks($xpath, $root, $claimedNodes);
             $navStyle = $this->extractHeaderNavStyle($xpath, $root, $themeTokens, $combinedCss);
             $search = $this->extractHeaderSearch($xpath, $root, $claimedNodes);
-            $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens);
+            $buttons = $this->extractHeaderActions($xpath, $root, $claimedNodes, $themeTokens, $combinedCss);
             $darkToggle = $this->detectHeaderDarkToggle($xpath, $root);
 
             $direction = 'rtl';
@@ -675,7 +675,8 @@ class HtmlToIrExtractor
         array $rootClasses,
         string $cleanHtml,
         string $preparedCss,
-        array $themeTokens
+        array $themeTokens,
+        string $combinedCss
     ): array {
         $innerRoot = $root instanceof DOMElement ? $root : $xpath->query('/html/body/*[1]')->item(0);
         $scanClasses = $this->allDocumentClasses($xpath, $root);
@@ -698,7 +699,7 @@ class HtmlToIrExtractor
             default => 'md',
         };
 
-        $nestedBlocks = $this->decomposeSectionIntoNestedBlocks($xpath, $innerRoot, $themeTokens, $direction);
+        $nestedBlocks = $this->decomposeSectionIntoNestedBlocks($xpath, $innerRoot, $themeTokens, $direction, $combinedCss);
 
         if ($nestedBlocks === []) {
             $innerHtml = $innerRoot instanceof DOMElement ? $this->innerHtml($innerRoot) : $cleanHtml;
@@ -795,7 +796,8 @@ class HtmlToIrExtractor
         DOMXPath $xpath,
         ?DOMElement $scope,
         array $themeTokens,
-        string $direction
+        string $direction,
+        string $combinedCss
     ): array {
         if (! $scope instanceof DOMElement) {
             return [];
@@ -805,7 +807,7 @@ class HtmlToIrExtractor
         $cardGrids = $this->findRepeatedCardGrids($xpath, $scope);
         $hasBadge = $this->findEyebrowBadge($xpath, $scope) !== null;
         $hasH1 = $xpath->query('.//h1', $scope)->length > 0;
-        $ctaButtons = $this->findSectionCtaButtons($xpath, $scope, $cardGrids, $themeTokens);
+        $ctaButtons = $this->findSectionCtaButtons($xpath, $scope, $cardGrids, $themeTokens, $combinedCss);
 
         // Simple <h2><p>...</p> sections without card grids, hero H1, eyebrow badges, or button groups
         // stay as canonical rich_text for 1:1 markup preservation.
@@ -981,7 +983,7 @@ class HtmlToIrExtractor
         return $blocks;
     }
 
-    public function extractHeaderBrand(DOMXPath $xpath, ?DOMElement $root, \SplObjectStorage $claimed, array $themeTokens): array
+    public function extractHeaderBrand(DOMXPath $xpath, ?DOMElement $root, \SplObjectStorage $claimed, array $themeTokens, string $combinedCss = ''): array
     {
         $brand = [
             'logo_text' => '',
@@ -1059,11 +1061,16 @@ class HtmlToIrExtractor
             $brand['logo_svg'] = $this->sanitizer->cleanSvg($this->outerHtml($svg));
             $badgeHolder = $svg->parentNode instanceof DOMElement ? $svg->parentNode : $svg;
             $badgeClasses = $this->classTokens($badgeHolder);
+            $badgeDecls = ($combinedCss !== '' && $badgeClasses !== [])
+                ? $this->compiler->extractRuleDeclarations($combinedCss, array_map(static fn (string $c): string => '.' . $c, $badgeClasses), $themeTokens)
+                : [];
             $brand['badge_bg'] = $this->inlineColor($badgeHolder, 'background-color')
                 ?? $this->compiler->resolveColor($badgeClasses, 'bg', $themeTokens)
+                ?? $this->extractCssColorDecl($badgeDecls, ['background-color', 'background'])
                 ?? '';
             $brand['badge_color'] = $this->inlineColor($badgeHolder, 'color')
                 ?? $this->compiler->resolveColor($badgeClasses, 'text', $themeTokens)
+                ?? $this->extractCssColorDecl($badgeDecls, ['color'])
                 ?? '';
             $rad = $this->compiler->resolveRadius($badgeClasses, $themeTokens);
             if ($rad !== null) {
@@ -1522,8 +1529,12 @@ class HtmlToIrExtractor
                 ], static fn ($v): bool => $v !== null);
 
                 if ($megaColumns !== []) {
+                    $item['has_mega'] = true;
                     $item['mega_enabled'] = true;
                     $item['mega_columns'] = $megaColumns;
+                } else {
+                    $item['has_mega'] = false;
+                    $item['mega_columns'] = [];
                 }
 
                 $items[] = $item;
@@ -1580,8 +1591,12 @@ class HtmlToIrExtractor
                     ], static fn ($v): bool => $v !== null);
 
                     if ($megaColumns !== []) {
+                        $item['has_mega'] = true;
                         $item['mega_enabled'] = true;
                         $item['mega_columns'] = $megaColumns;
+                    } else {
+                        $item['has_mega'] = false;
+                        $item['mega_columns'] = [];
                     }
 
                     $items[] = $item;
@@ -1737,7 +1752,7 @@ class HtmlToIrExtractor
         return null;
     }
 
-    public function extractHeaderActions(DOMXPath $xpath, ?DOMElement $root, \SplObjectStorage $claimed, array $themeTokens): array
+    public function extractHeaderActions(DOMXPath $xpath, ?DOMElement $root, \SplObjectStorage $claimed, array $themeTokens, string $combinedCss = ''): array
     {
         $buttons = [];
         $nodes = $xpath->query('.//a | .//button', $root);
@@ -1765,7 +1780,7 @@ class HtmlToIrExtractor
                 continue;
             }
 
-            $parsed = $this->parseStyledButton($xpath, $el, $themeTokens);
+            $parsed = $this->parseStyledButton($xpath, $el, $themeTokens, $combinedCss);
             if ($parsed['text'] === '') {
                 continue;
             }
@@ -1973,7 +1988,7 @@ class HtmlToIrExtractor
         return array_slice($legal, 0, 8);
     }
 
-    public function parseStyledButton(DOMXPath $xpath, DOMElement $el, array $themeTokens): array
+    public function parseStyledButton(DOMXPath $xpath, DOMElement $el, array $themeTokens, string $combinedCss = ''): array
     {
         $classes = $this->classTokens($el);
         $text = $this->textWithoutSvgOrHidden($el, 60);
@@ -1988,15 +2003,21 @@ class HtmlToIrExtractor
         $svgEl = $xpath->query('.//*[local-name()="svg"][1]', $el)->item(0);
         $svgSnapshot = $svgEl instanceof DOMElement ? $this->sanitizer->cleanSvg($this->outerHtml($svgEl)) : '';
 
+        $btnDecls = ($combinedCss !== '' && $classes !== [])
+            ? $this->compiler->extractRuleDeclarations($combinedCss, array_map(static fn (string $c): string => '.' . $c, $classes), $themeTokens)
+            : [];
         $bgColor = $this->inlineColor($el, 'background-color')
             ?? $this->inlineColor($el, 'background')
             ?? $this->compiler->resolveColor($classes, 'bg', $themeTokens)
+            ?? $this->extractCssColorDecl($btnDecls, ['background-color', 'background'])
             ?? '';
         $textColor = $this->inlineColor($el, 'color')
             ?? $this->compiler->resolveColor($classes, 'text', $themeTokens)
+            ?? $this->extractCssColorDecl($btnDecls, ['color'])
             ?? '';
         $borderColor = $this->inlineColor($el, 'border-color')
             ?? $this->compiler->resolveColor($classes, 'border', $themeTokens)
+            ?? $this->extractCssBorderColor($btnDecls)
             ?? '';
         $hoverBg = $this->compiler->resolveColor($classes, 'bg', $themeTokens, 'hover') ?? '';
         $hoverText = $this->compiler->resolveColor($classes, 'text', $themeTokens, 'hover') ?? '';
@@ -2096,7 +2117,7 @@ class HtmlToIrExtractor
         return null;
     }
 
-    public function findSectionCtaButtons(DOMXPath $xpath, DOMElement $scope, array $cardGrids, array $themeTokens): array
+    public function findSectionCtaButtons(DOMXPath $xpath, DOMElement $scope, array $cardGrids, array $themeTokens, string $combinedCss): array
     {
         $buttons = [];
         foreach ($xpath->query('.//a | .//button', $scope) as $el) {
@@ -2113,7 +2134,7 @@ class HtmlToIrExtractor
             if ($insideGrid) {
                 continue;
             }
-            $parsed = $this->parseStyledButton($xpath, $el, $themeTokens);
+            $parsed = $this->parseStyledButton($xpath, $el, $themeTokens, $combinedCss);
             if ($parsed['text'] !== '') {
                 $buttons[] = [
                     'text' => $parsed['text'],
@@ -2733,7 +2754,8 @@ class HtmlToIrExtractor
     public function findMobileBottomBarRoot(DOMXPath $xpath): ?DOMElement
     {
         $queries = [
-            '//*[contains(concat(" ", normalize-space(@class), " "), " tb-mobile-bottom-bar ") or contains(concat(" ", normalize-space(@class), " "), " mobile-bottom-bar ") or contains(concat(" ", normalize-space(@class), " "), " bottom-nav ") or contains(concat(" ", normalize-space(@class), " "), " bottom-bar ") or @data-mobile-bottom-bar]',
+            '//*[contains(concat(" ", normalize-space(@class), " "), " tb-mobile-bottom-bar ") or contains(concat(" ", normalize-space(@class), " "), " mobile-bottom-bar ") or contains(concat(" ", normalize-space(@class), " "), " bottom-nav ") or contains(concat(" ", normalize-space(@class), " "), " bottom-bar ") or contains(@class, "bottom-nav") or contains(@class, "bottom-bar") or @data-mobile-bottom-bar]',
+            '//nav[.//*[@data-bnav-tab]]',
             '//nav[contains(concat(" ", normalize-space(@class), " "), " fixed ") and contains(concat(" ", normalize-space(@class), " "), " bottom-0 ")]',
             '//div[contains(concat(" ", normalize-space(@class), " "), " fixed ") and contains(concat(" ", normalize-space(@class), " "), " bottom-0 ") and .//a]',
         ];
@@ -2983,8 +3005,28 @@ class HtmlToIrExtractor
             }
             $icon = $defaultIcons[$idx % count($defaultIcons)];
             $dataIcon = trim($node->getAttribute('data-icon'));
+            $bnavTab = strtolower(trim($node->getAttribute('data-bnav-tab')));
             if ($dataIcon !== '') {
                 $icon = $dataIcon;
+            } elseif ($bnavTab !== '') {
+                $icon = match ($bnavTab) {
+                    'home' => 'home',
+                    'services', 'categories', 'solutions' => 'grid',
+                    'search' => 'search',
+                    'action', 'consult', 'contact', 'chat' => 'message-circle',
+                    'menu' => 'menu',
+                    'cart' => 'shopping-cart',
+                    'account', 'profile' => 'user',
+                    default => $icon,
+                };
+            } elseif (preg_match('/جستجو/u', $label)) {
+                $icon = 'search';
+            } elseif (preg_match('/منو/u', $label)) {
+                $icon = 'menu';
+            } elseif (preg_match('/مشاوره|تماس|پشتیبانی/u', $label)) {
+                $icon = 'message-circle';
+            } elseif (preg_match('/راهکار|خدمات|دسته/u', $label)) {
+                $icon = 'grid';
             }
             $item = [
                 'label' => $label,

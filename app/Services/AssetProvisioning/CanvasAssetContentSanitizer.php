@@ -440,8 +440,11 @@ class CanvasAssetContentSanitizer
                 if (! empty($link['active'])) {
                     $item['active'] = true;
                 }
-                if (! empty($link['mega_enabled'])) {
+                if (! empty($link['has_mega']) || ! empty($link['mega_enabled'])) {
+                    $item['has_mega'] = true;
                     $item['mega_enabled'] = true;
+                } else {
+                    $item['has_mega'] = false;
                 }
                 if (isset($link['mega_columns']) && is_array($link['mega_columns'])) {
                     $item['mega_columns'] = $link['mega_columns'];
@@ -449,7 +452,7 @@ class CanvasAssetContentSanitizer
                 if (isset($link['mega_promo_cards']) && is_array($link['mega_promo_cards'])) {
                     $item['mega_promo_cards'] = $link['mega_promo_cards'];
                 }
-                foreach (['mega_banner_image', 'mega_banner_url', 'mega_banner_text', 'mega_banner_cta', 'mega_mobile_behavior'] as $megaStrKey) {
+                foreach (['mega_title', 'mega_subtitle', 'mega_banner_image', 'mega_banner_url', 'mega_banner_text', 'mega_banner_cta', 'mega_mobile_behavior'] as $megaStrKey) {
                     if (isset($link[$megaStrKey]) && is_string($link[$megaStrKey]) && $link[$megaStrKey] !== '') {
                         $item[$megaStrKey] = $link[$megaStrKey];
                     }

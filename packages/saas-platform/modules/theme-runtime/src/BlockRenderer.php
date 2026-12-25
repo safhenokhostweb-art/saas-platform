@@ -10058,6 +10058,9 @@ class BlockRenderer
                 'menu_color' => 'menu-color',
                 'menu_color_hover' => 'menu-color-hover',
                 'burger_color' => 'burger-color',
+                'cta_bg_color' => 'cta-bg',
+                'cta_text_color' => 'cta-color',
+                'cta_radius' => 'cta-radius',
             ] as $pKey => $sKey) {
                 if (isset($props[$pKey]) && $props[$pKey] !== '' && $props[$pKey] !== []) {
                     $hdrSet[] = $sKey;
@@ -10070,12 +10073,13 @@ class BlockRenderer
             $shrinkOnScroll = $this->flag($props['shrink_on_scroll'] ?? false);
             $scrollProgress = $this->flag($props['scroll_progress_enabled'] ?? false);
             $zIndex = max(1, min(9999, (int) ($props['z_index'] ?? 40)));
+            $stickyOffset = max(0, min(300, (int) ($props['sticky_offset'] ?? 0)));
             $stickyAttr = $sticky ? ' data-tb-sticky="1"' : '';
             $stickyHideAttr = $stickyHide ? ' data-tb-sticky-hide="1"' : '';
             $shrinkAttr = $shrinkOnScroll ? ' data-tb-shrink="1"' : '';
             $bg = trim((string) ($props['bg_color'] ?? ''));
             $txt = trim((string) ($props['text_color'] ?? ''));
-            $inlineVars = ['--tb-hdr-z:' . $zIndex];
+            $inlineVars = ['--tb-hdr-z:' . $zIndex, '--tb-hdr-sticky-top:' . $stickyOffset . 'px'];
             if ($bg !== '' && !preg_match('/[;{}<>]/', $bg)) {
                 $inlineVars[] = '--tb-hdr-bg:' . $this->escapeAttr($bg);
             }
@@ -10084,10 +10088,36 @@ class BlockRenderer
             }
             if ($sticky) {
                 $inlineVars[] = 'position:sticky';
-                $inlineVars[] = 'top:0';
+                $inlineVars[] = 'top:' . $stickyOffset . 'px';
                 $inlineVars[] = 'z-index:' . $zIndex;
             }
             $styleAttr = ' style="' . implode(';', $inlineVars) . ';"';
+            $extraClasses = [];
+            $customClass = trim((string) ($props['custom_class'] ?? ''));
+            if ($customClass !== '' && preg_match('/^[A-Za-z0-9_\-\s]+$/', $customClass)) {
+                $extraClasses[] = $customClass;
+            }
+            if ($this->flag($props['hide_on_mobile'] ?? false)) {
+                $extraClasses[] = 'tb-hide-mobile';
+            }
+            if ($this->flag($props['hide_on_tablet'] ?? false)) {
+                $extraClasses[] = 'tb-hide-tablet';
+            }
+            if ($this->flag($props['hide_on_desktop'] ?? false)) {
+                $extraClasses[] = 'tb-hide-desktop';
+            }
+            $extraClassStr = $extraClasses !== [] ? ' ' . $this->escapeAttr(implode(' ', $extraClasses)) : '';
+            $ffStyleBridge = "<style>"
+                . "#{$rootId}[data-tb-hdr-set~=\"bg\"] .tb-custom-asset-body,#{$rootId}[data-tb-hdr-set~=\"bg\"] .tb-custom-asset-body>header{background:var(--tb-hdr-bg)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"text\"] .tb-custom-asset-body{color:var(--tb-hdr-text)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"h\"] .tb-custom-asset-body>header,#{$rootId}[data-tb-hdr-set~=\"h\"] .tb-custom-asset-body>nav{min-height:var(--tb-hdr-h)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"radius\"] .tb-custom-asset-body,#{$rootId}[data-tb-hdr-set~=\"radius\"] .tb-custom-asset-body>header{border-radius:var(--tb-hdr-radius)!important;overflow:visible;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"shadow\"]{box-shadow:var(--tb-hdr-shadow)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"menu-color\"] .tb-custom-asset-body nav a{color:var(--tb-hdr-menu-color)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"menu-color-hover\"] .tb-custom-asset-body nav a:hover{color:var(--tb-hdr-menu-color-hover)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"cta-bg\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){background:var(--tb-hdr-cta-bg)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"cta-color\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){color:var(--tb-hdr-cta-color)!important;}"
+                . "</style>";
 
             // Full-fidelity: the custom HTML usually already contains its own
             // top/announcement row. When the importer hydrates that same copy
@@ -10109,17 +10139,20 @@ class BlockRenderer
                 ? $this->renderTopBarHtml($resolvedHeader['topbar'], is_array($props['social_links'] ?? null) ? $props['social_links'] : [])
                 : '';
             $progressHtml = $scrollProgress ? '<div class="tb-hdr-scroll-progress" aria-hidden="true"><span class="tb-hdr-scroll-progress-bar"></span></div>' : '';
-            $burgerHtml = '<button type="button" class="tb-custom-hdr-burger" aria-expanded="false" aria-label="باز کردن منو">'
+            $hasCustomBurger = (bool) preg_match('/(?:data-open-drawer|corp-menu-btn|tb-nav-header-toggle|aria-label=["\']باز کردن منو["\'])/u', $customHtml);
+            $burgerHtml = $hasCustomBurger ? '' : '<button type="button" class="tb-custom-hdr-burger" aria-expanded="false" aria-label="باز کردن منو">'
                 . '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
                 . '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>'
                 . '</svg></button>';
-            $mobileBottomBarHtml = $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
+            $hasCustomBottomNav = (bool) preg_match('/(?:corp-bottom-nav|tb-mobile-bottom-bar|data-bnav-tab|class="[^"]*bottom-nav)/iu', $customHtml);
+            $mobileBottomBarHtml = $hasCustomBottomNav ? '' : $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
             $this->headerNeedsScript = true;
             $headerAssets = $this->siteHeaderAssets();
 
             return $styleVars['style']
                 . $cssStyle
-                . '<header id="' . $rootId . '" class="tb-nav-header tb-nav-header--full-fidelity tb-custom-asset tb-custom-asset--nav_header tb-custom-header-root"'
+                . $ffStyleBridge
+                . '<header id="' . $rootId . '" class="tb-nav-header tb-nav-header--full-fidelity tb-custom-asset tb-custom-asset--nav_header tb-custom-header-root' . $extraClassStr . '"'
                 . ' data-tb-custom-asset="1" data-tb-custom-header="1" data-tb-custom-id="' . $this->escapeAttr($safeId) . '"'
                 . $hdrSetAttr . $baseAttr . $assetAttr . $stickyAttr . $stickyHideAttr . $shrinkAttr . $dirAttr . $styleAttr . '>'
                 . $topbarHtml
