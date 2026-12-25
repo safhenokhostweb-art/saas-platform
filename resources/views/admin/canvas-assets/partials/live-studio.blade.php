@@ -623,6 +623,26 @@
 
         var currentProps = props();
         if (currentProps.custom_render_mode === 'full_fidelity') {
+            // Generic descriptor normalization (shared concept with FidelityDescriptor): derive missing css vars from CSS.
+            if ((!Array.isArray(currentProps.custom_css_vars) || currentProps.custom_css_vars.length === 0) && typeof currentProps.custom_css === 'string' && currentProps.custom_css.indexOf('--') !== -1) {
+                var seen = {};
+                var vars = [];
+                var re = /(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/g;
+                var m;
+                while ((m = re.exec(currentProps.custom_css)) !== null) {
+                    var name = m[1].trim();
+                    var val = m[2].trim();
+                    if (!name || !val) continue;
+                    var color = /^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color-mix\(|var\()/i.test(val);
+                    if (!seen[name]) { seen[name] = { name: name, value: val, is_color: color }; vars.push(seen[name]); }
+                    else { seen[name].value = val; if (color) seen[name].is_color = true; }
+                    if (vars.length >= 120) break;
+                }
+                if (vars.length) currentProps.custom_css_vars = vars;
+            }
+            if (Array.isArray(currentProps.custom_css_vars)) {
+                currentProps.custom_css_vars.forEach(function(v){ if(v && !v.is_color){ var vv=String(v.value||''); if(/^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color-mix\(|var\()/i.test(vv)) v.is_color=true; } });
+            }
             html.push(renderFullFidelityQuickEdit(currentProps, state.panel));
         }
 
@@ -696,10 +716,8 @@
         item.value = newValue;
         var css = String(current.custom_css || '');
         var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'i');
-        if (re.test(css)) {
-            current.custom_css = css.replace(re, '$1' + newValue + '$3');
-        }
+        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'gi');
+        current.custom_css = css.replace(re, '$1' + newValue + '$3');
         syncJson(true);
         schedulePreview();
     }
