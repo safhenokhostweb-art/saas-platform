@@ -1423,8 +1423,18 @@ final class SharedHeaderSchema
             'border_bottom_width' => 0,
             'header_rows' => [
                 'row1' => ['topbar_msgs', 'corp_login', 'corp_lang', 'topbar_social'],
-                'row2' => ['logo', 'search', 'cta', 'burger'],
-                'row3' => ['menu'],
+                'row2' => ['logo', 'menu', 'search', 'cta', 'burger'],
+                'row3' => [],
+            ],
+            'header_rows_tablet' => [
+                'row1' => ['topbar_msgs', 'corp_login', 'corp_lang', 'topbar_social'],
+                'row2' => ['burger', 'logo', 'search', 'cta', 'menu'],
+                'row3' => [],
+            ],
+            'header_rows_mobile' => [
+                'row1' => ['topbar_msgs', 'corp_login', 'corp_lang', 'topbar_social'],
+                'row2' => ['burger', 'logo', 'search', 'cta', 'menu'],
+                'row3' => [],
             ],
             'pointer' => 'underline',
             'menu_align' => 'start',
