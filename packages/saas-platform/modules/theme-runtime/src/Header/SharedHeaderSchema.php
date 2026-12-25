@@ -650,7 +650,11 @@ final class SharedHeaderSchema
 
             // Advanced: Order & A11y
             'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'category', 'menu', 'cta2', 'cta', 'topbar_msgs', 'topbar_social'], 'group' => 'چیدمان'],
+            'header_order_tablet'   => ['type' => 'array', 'label' => 'ترتیب اجزای هدر (تبلت)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
+            'header_order_mobile'   => ['type' => 'array', 'label' => 'ترتیب اجزای هدر (موبایل)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
             'header_rows'           => ['type' => 'array', 'label' => 'چیدمان سطرهای هدر', 'default' => ['row1' => ['topbar_msgs', 'topbar_social'], 'row2' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'], 'row3' => ['category', 'menu', 'cta2', 'cta']], 'group' => 'چیدمان', 'hidden' => true],
+            'header_rows_tablet'    => ['type' => 'array', 'label' => 'چیدمان سطرهای هدر (تبلت)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
+            'header_rows_mobile'    => ['type' => 'array', 'label' => 'چیدمان سطرهای هدر (موبایل)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
             'menu_aria_label'       => ['type' => 'string', 'label' => 'نام منو برای صفحه‌خوان', 'default' => 'منوی اصلی', 'panel' => 'advanced', 'group' => 'دسترس‌پذیری'],
             'direction'             => ['type' => 'select', 'ui' => 'segmented', 'label' => 'جهت چیدمان', 'options' => ['rtl' => 'راست‌به‌چپ (RTL)', 'ltr' => 'چپ‌به‌راست (LTR)'], 'default' => 'rtl', 'panel' => 'advanced', 'group' => 'دسترس‌پذیری'],
 
@@ -1418,7 +1422,7 @@ final class SharedHeaderSchema
             'header_radius' => 0,
             'border_bottom_width' => 0,
             'header_rows' => [
-                'row1' => ['topbar_msgs', 'topbar_social'],
+                'row1' => ['topbar_msgs', 'corp_login', 'corp_lang', 'topbar_social'],
                 'row2' => ['logo', 'search', 'cta', 'burger'],
                 'row3' => ['menu'],
             ],

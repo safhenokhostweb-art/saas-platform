@@ -78,7 +78,7 @@ class CorporateHeaderRenderTest extends TestCase
             ],
         ]);
 
-        $this->assertSame(['topbar_social', 'topbar_msgs'], $layout['rows']['row1']);
+        $this->assertSame(['topbar_social', 'topbar_msgs', 'corp_login', 'corp_lang'], $layout['rows']['row1']);
         $this->assertContains('menu', $layout['rows']['row3']);
         $this->assertContains('phone', $layout['rows']['row3']);
         $this->assertSame([], $layout['displaced']);
@@ -87,7 +87,7 @@ class CorporateHeaderRenderTest extends TestCase
     public function test_corporate_topbar_respects_slot_order_and_contact_visibility(): void
     {
         $props = SharedHeaderSchema::defaultProps('corporate_v1');
-        $props['header_rows']['row1'] = ['topbar_social', 'topbar_msgs'];
+        $props['header_rows']['row1'] = ['corp_lang', 'corp_login', 'topbar_msgs', 'topbar_social'];
         $props['topbar_show_phone'] = false;
 
         $html = (new BlockRenderer())->renderBlock([
@@ -96,11 +96,14 @@ class CorporateHeaderRenderTest extends TestCase
             'props' => $props,
         ]);
 
-        $socialPosition = strpos($html, 'data-tb-header-element="topbar_social"');
+        $langPosition = strpos($html, 'data-tb-header-element="corp_lang"');
+        $loginPosition = strpos($html, 'data-tb-header-element="corp_login"');
         $messagesPosition = strpos($html, 'data-tb-header-element="topbar_msgs"');
-        $this->assertIsInt($socialPosition);
+        $this->assertIsInt($langPosition);
+        $this->assertIsInt($loginPosition);
         $this->assertIsInt($messagesPosition);
-        $this->assertLessThan($messagesPosition, $socialPosition);
+        $this->assertLessThan($loginPosition, $langPosition);
+        $this->assertLessThan($messagesPosition, $loginPosition);
         $this->assertMatchesRegularExpression('/<div class="tb-corp-topbar-meta"[^>]*>(.*?)<\/div>/s', $html);
         preg_match('/<div class="tb-corp-topbar-meta"[^>]*>(.*?)<\/div>/s', $html, $matches);
         $this->assertNotEmpty($matches[1] ?? null);
@@ -146,6 +149,7 @@ class CorporateHeaderRenderTest extends TestCase
         $this->assertStringContainsString('data-tb-corp-drawer-close', $html);
         $this->assertStringContainsString('پشتیبانی و فروش', $html);
         $this->assertStringNotContainsString('برند شما', $html);
+        $this->assertStringNotContainsString('tb-corp-phone', $html);
     }
 
     public function test_content_style_and_advanced_tabs_wire_to_corporate_and_base_header_render(): void
@@ -208,5 +212,40 @@ class CorporateHeaderRenderTest extends TestCase
         $this->assertIsString($js);
         $this->assertStringContainsString("if (trigger.closest('.tb-nav-header--corporate-v1')) return;", $js);
         $this->assertStringContainsString("item.classList.remove('tb-mega-suppress');", $js);
+        $this->assertStringContainsString('corpRunSuggest', $js);
+
+        $formsJsPath = dirname(__DIR__, 3) . '/packages/saas-platform/modules/theme-runtime/resources/js/blocks/site-forms.js';
+        $formsJs = file_get_contents($formsJsPath);
+        $this->assertIsString($formsJs);
+        $this->assertStringContainsString('tb-corp-search-form', $formsJs);
+        $this->assertStringContainsString('tb-corp-drawer-search', $formsJs);
+    }
+
+    public function test_responsive_header_rows_isolate_desktop_tablet_and_mobile(): void
+    {
+        $props = SharedHeaderSchema::defaultProps('corporate_v1');
+        $props['header_rows']['row2'] = ['logo', 'search', 'cta', 'burger'];
+        $props['header_rows_tablet'] = [
+            'row1' => ['topbar_msgs', 'topbar_social'],
+            'row2' => ['burger', 'logo', 'search'],
+            'row3' => ['menu', 'cta'],
+        ];
+        $props['header_rows_mobile'] = [
+            'row1' => ['topbar_msgs'],
+            'row2' => ['logo', 'burger', 'search'],
+            'row3' => [],
+        ];
+
+        $normalized = SharedHeaderSchema::normalizePresetBlocks([
+            ['id' => 'corp-bp', 'type' => 'nav_header', 'props' => $props],
+        ]);
+        $saved = $normalized[0]['props'];
+        $this->assertSame(['burger', 'logo', 'search'], $saved['header_rows_tablet']['row2']);
+        $this->assertSame(['logo', 'burger', 'search'], $saved['header_rows_mobile']['row2']);
+
+        $html = (new BlockRenderer())->renderBlock($normalized[0]);
+        $this->assertStringContainsString('tb-corp-bp--desktop', $html);
+        $this->assertStringContainsString('tb-corp-bp--tablet', $html);
+        $this->assertStringContainsString('tb-corp-bp--mobile', $html);
     }
 }
