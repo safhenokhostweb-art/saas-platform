@@ -1,4 +1,4 @@
-﻿<template x-if="selectedBlock && selectedBlock.props && selectedBlock.props.custom_render_mode === 'full_fidelity'">
+<template x-if="selectedBlock && selectedBlock.props && selectedBlock.props.custom_render_mode === 'full_fidelity'">
     <div class="border-t border-slate-200 bg-white"
         data-testid="tb-full-fidelity-inspector"
         data-inspector-group="colors"
@@ -35,11 +35,28 @@
                 } catch (e) {
                     item.value = hex;
                 }
+                this.syncCssVar(item);
                 schedulePropUpdate();
+            },
+            applyVarValue(item, val) {
+                item.value = val;
+                this.syncCssVar(item);
+                schedulePropUpdate();
+            },
+            syncCssVar(item) {
+                const p = selectedBlock && selectedBlock.props;
+                if (!p || typeof p.custom_css !== 'string' || !item || !item.name) return;
+                const escaped = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                const re = new RegExp('(' + escaped + '\\s*:\\s*)([^;{}]+)(;)', 'gi');
+                p.custom_css = p.custom_css.replace(re, '$1' + item.value + '$3');
             },
             colorVars() {
                 const list = (selectedBlock && selectedBlock.props && selectedBlock.props.custom_css_vars) || [];
                 return Array.isArray(list) ? list.filter((v) => v && v.is_color) : [];
+            },
+            otherVars() {
+                const list = (selectedBlock && selectedBlock.props && selectedBlock.props.custom_css_vars) || [];
+                return Array.isArray(list) ? list.filter((v) => v && !v.is_color) : [];
             },
             linkItems() {
                 const list = (selectedBlock && selectedBlock.props && selectedBlock.props.custom_links) || [];
@@ -93,12 +110,7 @@
                 }
             })()
         ">
-        <div x-show="selectedTab === 'content'" class="px-3 pb-3">
-            <div class="mt-2 px-3 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-[11px] leading-relaxed">
-                <strong>حالت Full-Fidelity فعال است:</strong>
-                محتوا، لینک‌ها و متن‌های استخراج‌شده به‌صورت عمومی برای header/footer/section قابل ویرایش‌اند. رنگ‌های اختصاصی در تب «استایل» قابل تنظیم هستند.
-            </div>
-
+        <div x-show="selectedTab === 'content' && (linkItems().length > 0 || textItems().length > 0)" class="px-3 pb-3">
             <div x-show="linkItems().length > 0" class="mt-2 space-y-1.5">
                 <div class="text-[11px] font-bold text-slate-700">لینک‌ها</div>
                 <template x-for="(item, idx) in linkItems()" :key="'ff-link-' + idx">
@@ -119,21 +131,13 @@
             </div>
         </div>
 
-        <div x-show="selectedTab === 'style' && colorVars().length > 0" class="px-3 pb-3">
+        <div x-show="selectedTab === 'style' && (colorVars().length > 0 || otherVars().length > 0)" class="px-3 pb-3">
             <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
                 data-inspector-group="colors"
                 data-inspector-field="custom_css_vars">
-                <div class="flex items-center justify-between gap-2">
-                    <div>
-                        <div class="text-[11px] font-bold text-slate-700">رنگ‌های اختصاصی دارایی</div>
-                        <p class="text-[10px] text-slate-500 leading-4 mt-0.5">
-                            این رنگ‌ها از CSS خود دارایی آمده‌اند و با ساختار پایه ذخیره و رندر می‌شوند.
-                        </p>
-                    </div>
-                    <span class="text-[10px] px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">Full-Fidelity</span>
-                </div>
+                <div class="text-[11px] font-bold text-slate-700">متغیرهای رنگ و ظاهر (--*)</div>
 
-                <div class="grid grid-cols-1 gap-1.5">
+                <div x-show="colorVars().length > 0" class="grid grid-cols-1 gap-1.5">
                     <template x-for="item in colorVars()" :key="'cfv-' + item.name">
                         <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white">
                             <span class="relative w-9 h-9 rounded-md border border-slate-200 overflow-hidden shrink-0"
@@ -157,9 +161,17 @@
                     </template>
                 </div>
 
-                <p class="text-[10px] text-emerald-700 leading-4">
-                    ساختار رنگ‌های پیشرفته مثل <code dir="ltr">oklch(...)</code>، <code dir="ltr">color-mix(...)</code> و <code dir="ltr">rgba(...)</code> در حد ممکن حفظ می‌شود. مقدارهای <code dir="ltr">var(--...)</code> به مقدار اجرایی قابل‌مشاهده تبدیل می‌شوند.
-                </p>
+                <div x-show="otherVars().length > 0" class="grid grid-cols-1 gap-1.5 pt-1">
+                    <template x-for="item in otherVars()" :key="'ofv-' + item.name">
+                        <label class="block p-2 rounded-lg border border-slate-200 bg-white space-y-1">
+                            <span class="block text-[10px] font-mono text-slate-500 truncate" dir="ltr" x-text="item.name"></span>
+                            <input type="text" dir="ltr"
+                                class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 font-mono"
+                                :value="item.value"
+                                @input="applyVarValue(item, $event.target.value)">
+                        </label>
+                    </template>
+                </div>
             </div>
         </div>
     </div>

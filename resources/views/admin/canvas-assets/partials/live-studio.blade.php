@@ -658,7 +658,6 @@
     function renderFullFidelityQuickEdit(currentProps, panel) {
         var out = [];
         if (panel === 'content') {
-            out.push('<div style="padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:11.5px;line-height:1.7;">حالت <strong>وفاداری ۱۰۰٪</strong> فعال است؛ ساختار HTML، SVGها، استایل CSS و کد JS به‌صورت دست‌نخورده و بدون تزریق دکمه پیش‌فرض رندر می‌شوند.</div>');
             var links = Array.isArray(currentProps.custom_links) ? currentProps.custom_links : [];
             if (links.length) {
                 out.push('<details class="tb-studio-group" open data-inspector-group="ویرایش سریع لینک‌ها"><summary>ویرایش سریع لینک‌ها (' + links.length + ')</summary><div class="tb-studio-group-body">');

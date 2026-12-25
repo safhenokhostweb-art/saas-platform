@@ -409,7 +409,6 @@ body.tb-drag-active .tb-drop-zone {
         if (blockEl) {
             var interactive = e.target.closest('a, button, input, select, textarea, form, [role="button"]');
             if (interactive && interactive.closest('a[href]')) e.preventDefault();
-            e.stopPropagation();
             var blockId = blockEl.getAttribute('data-tb-block-id')
                 || blockEl.getAttribute('data-canvas-block-id')
                 || (blockEl.closest('[data-tb-block-id]') ? blockEl.closest('[data-tb-block-id]').getAttribute('data-tb-block-id') : null)
@@ -424,7 +423,7 @@ body.tb-drag-active .tb-drop-zone {
                 selectBlock(blockId);
                 var inspectorTargetEl = e.target.closest('[data-tb-inspector-target]');
                 var inspectorTarget = inspectorTargetEl ? inspectorTargetEl.getAttribute('data-tb-inspector-target') : null;
-                notifyParent({ action: 'blockSelected', blockId: state.selectedBlockId || blockId, inspectorTarget: inspectorTarget });
+                notifyParent({ action: 'blockSelected', blockId: blockId, inspectorTarget: inspectorTarget });
             }
         }
     }
@@ -476,11 +475,19 @@ body.tb-drag-active .tb-drop-zone {
 
     /* ── Selection ────────────────────────────────────────────── */
     function selectBlock(blockId) {
-        var prev = document.querySelector('.tb-canvas-block.tb-selected');
-        if (prev) prev.classList.remove('tb-selected');
+        document.querySelectorAll('.tb-selected').forEach(function (prev) {
+            prev.classList.remove('tb-selected');
+        });
         state.selectedBlockId = blockId;
         if (blockId) {
-            var el = document.querySelector('[data-tb-block-id="' + blockId + '"]');
+            var safeId = (window.CSS && typeof window.CSS.escape === 'function') ? window.CSS.escape(String(blockId)) : String(blockId);
+            var el = document.querySelector('[data-tb-block-id="' + safeId + '"]');
+            if (!el && blockId === 'header') {
+                el = document.querySelector('[data-layout-slot="header"], .tb-nav-header');
+            }
+            if (!el && blockId === 'footer') {
+                el = document.querySelector('[data-layout-slot="footer"], .tb-nav-footer');
+            }
             if (el) {
                 el.classList.add('tb-selected');
                 el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });

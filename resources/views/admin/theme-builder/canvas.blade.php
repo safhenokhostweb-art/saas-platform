@@ -3689,7 +3689,16 @@ function themeCanvas() {
         },
 
         async switchTarget(target, pageKey = null) {
-            if (this.switchingTarget || (target === this.activeTarget && (!pageKey || pageKey === this.currentPage))) return;
+            if (this.switchingTarget) return;
+            if (target === this.activeTarget && (!pageKey || pageKey === this.currentPage)) {
+                if (target === 'header' || target === 'footer') {
+                    this.showLeftSidebar = true;
+                    if (this.blocks.length > 0) {
+                        this.selectBlock([0], true);
+                    }
+                }
+                return;
+            }
             this.switchingTarget = true;
             try {
                 // Failed saves leave the user on the dirty source zone. The
@@ -4881,7 +4890,7 @@ function themeCanvas() {
                 onChange: (on) => { this.inspectOn = on; if (!on) this.auditSummary = null; },
                 onAudit: (summary) => { this.auditSummary = this.inspectOn ? summary : null; },
                 // WU-3: a «سلامت ویجت» row selects its block.
-                select: (blockId) => { this.selectBlockById(blockId); this.sendToIframe({ action: 'select', blockId }); },
+                select: (blockId) => { this.showLeftSidebar = true; this.selectBlockById(blockId); this.sendToIframe({ action: 'select', blockId }); },
             }) ?? null;
 
             // TB3-S2: Keyboard shortcuts
