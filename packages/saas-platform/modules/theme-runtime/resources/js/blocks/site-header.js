@@ -1114,7 +1114,6 @@
         var input = root5.querySelector('.tb-corp-search-input');
         if (input) {
           input.value = fill.getAttribute('data-tb-corp-search-fill') || fill.textContent || '';
-          input.dispatchEvent(new Event('input', { bubbles: true }));
           try { input.focus({ preventScroll: true }); } catch (e) { input.focus(); }
         }
       }
@@ -1178,6 +1177,121 @@
       var trg = corpItem.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
       if (trg) trg.setAttribute('aria-expanded', 'false');
     }
+  });
+
+  var corpSuggestTimer = null;
+  var corpSetSuggestState = function (panel, showLive) {
+    if (!panel) return;
+    var staticBox = panel.querySelector('.tb-corp-search-suggest');
+    var liveBox = panel.querySelector('[data-tb-corp-live]');
+    if (staticBox) staticBox.hidden = !!showLive;
+    if (liveBox) liveBox.hidden = !showLive;
+  };
+  var corpRunSuggest = function (panel, form, query) {
+    var liveBox = panel.querySelector('[data-tb-corp-live]');
+    var status = panel.querySelector('[data-tb-corp-status]');
+    var results = panel.querySelector('[data-tb-corp-results]');
+    var allLink = panel.querySelector('[data-tb-corp-all]');
+    var endpoint = form.getAttribute('data-tb-suggest') || '';
+    if (!liveBox || !endpoint) {
+      corpSetSuggestState(panel, false);
+      return;
+    }
+    if (panel.__tbCorpController) panel.__tbCorpController.abort();
+    var controller = typeof AbortController === 'function' ? new AbortController() : null;
+    panel.__tbCorpController = controller;
+    corpSetSuggestState(panel, true);
+    if (results) results.textContent = '';
+    if (allLink) { allLink.hidden = true; allLink.removeAttribute('href'); }
+    if (status) { status.textContent = 'در حال جستجو…'; status.hidden = false; }
+    var url;
+    try { url = new URL(endpoint, location.href); } catch (e) {
+      if (status) { status.textContent = 'برای دیدن نتایج Enter را بزنید.'; status.hidden = false; }
+      return;
+    }
+    url.searchParams.set('q', query);
+    fetch(url.toString(), {
+      headers: { Accept: 'application/json' },
+      credentials: 'same-origin',
+      signal: controller ? controller.signal : undefined
+    })
+      .then(function (res) { return res.ok ? res.json() : Promise.reject(res.status); })
+      .then(function (body) {
+        if (panel.__tbCorpController !== controller) return;
+        var scope = form.getAttribute('data-tb-scope') || 'all';
+        var want = scope === 'products' ? 'product' : scope === 'posts' ? 'post' : null;
+        var items = (Array.isArray(body && body.items) ? body.items : []).filter(function (it) {
+          return it && typeof it.title === 'string' && typeof it.url === 'string'
+            && /^(https?:\/\/|\/)/i.test(it.url) && (!want || it.type === want);
+        });
+        if (!items.length) {
+          if (status) { status.textContent = 'نتیجه‌ای برای «' + query + '» پیدا نشد.'; status.hidden = false; }
+          return;
+        }
+        if (status) { status.textContent = items.length.toLocaleString('fa-IR') + ' پیشنهاد'; status.hidden = false; }
+        items.forEach(function (it) {
+          if (!results) return;
+          var a = document.createElement('a');
+          a.className = 'tb-corp-search-result';
+          a.href = it.url;
+          if (typeof it.image === 'string' && /^(https?:\/\/|\/)/i.test(it.image)) {
+            var img = document.createElement('img');
+            img.src = it.image;
+            img.alt = '';
+            img.loading = 'lazy';
+            a.appendChild(img);
+          }
+          var copy = document.createElement('span');
+          var title = document.createElement('span');
+          title.className = 'tb-corp-search-result-name';
+          title.textContent = it.title;
+          copy.appendChild(title);
+          var metaText = it.type === 'product' ? 'محصول' : it.type === 'post' ? 'مطلب' : '';
+          if (metaText) {
+            var meta = document.createElement('span');
+            meta.className = 'tb-corp-search-result-meta';
+            meta.textContent = metaText;
+            copy.appendChild(meta);
+          }
+          a.appendChild(copy);
+          results.appendChild(a);
+        });
+        if (allLink) {
+          var rawRoutes = form.getAttribute('data-tb-search');
+          try {
+            var routes = rawRoutes ? JSON.parse(rawRoutes) : {};
+            var route = routes[scope] || routes.all;
+            if (route && typeof route.action === 'string') {
+              var resUrl = new URL(route.action, location.href);
+              Object.keys(route.params || {}).forEach(function (k) { resUrl.searchParams.set(k, String(route.params[k])); });
+              resUrl.searchParams.set(route.param || 'q', query);
+              allLink.href = resUrl.toString();
+              allLink.textContent = 'مشاهدهٔ همهٔ نتایج برای «' + query + '»';
+              allLink.hidden = false;
+            }
+          } catch (e) {}
+        }
+      })
+      .catch(function (err) {
+        if (err && err.name === 'AbortError') return;
+        if (panel.__tbCorpController !== controller) return;
+        if (status) { status.textContent = 'برای دیدن نتایج Enter را بزنید.'; status.hidden = false; }
+      });
+  };
+  document.addEventListener('input', function (event) {
+    var input = event.target && event.target.closest && event.target.closest('.tb-corp-search-input');
+    if (!input) return;
+    var panel = input.closest('.tb-corp-search');
+    var form = input.closest('.tb-corp-search-form');
+    if (!panel || !form) return;
+    var q = (input.value || '').trim();
+    clearTimeout(corpSuggestTimer);
+    if (q.length < 2) {
+      if (panel.__tbCorpController) { panel.__tbCorpController.abort(); panel.__tbCorpController = null; }
+      corpSetSuggestState(panel, false);
+      return;
+    }
+    corpSuggestTimer = setTimeout(function () { corpRunSuggest(panel, form, q); }, 220);
   });
 
   var corpSyncScrolled = function () {

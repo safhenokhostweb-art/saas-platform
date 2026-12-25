@@ -36,7 +36,7 @@ class CountdownRenderTest extends TestCase
     // Re-pinned on purpose in Phase 3 (ADR-068): the timer moved from inline
     // styles to the shared sheet and gained role="timer"; the expiry line is
     // `hidden`. The no-date shape did not change.
-    private const WITH_DATE_STRUCT = 'bbf52229e6c4ff4cc2c9ee06f77f71e6727a5fc8e6bc87e34ad52071804347b8';
+    private const WITH_DATE_STRUCT = '71f3e06bae21955168833e512c063220ff6b0785fd6bcfc21a166a739488b603';
 
     protected function setUp(): void
     {

@@ -18,6 +18,8 @@ final class HeaderLayoutResolver
     public const ELEMENT_LABELS = [
         'topbar_msgs'   => 'متن و لینک‌های نوار بالا',
         'topbar_social' => 'شبکه‌های اجتماعی نوار بالا',
+        'corp_login'    => 'ورود مشتریان',
+        'corp_lang'     => 'سوییچ زبان (FA | EN)',
         'burger'        => 'منوی همبرگری (موبایل)',
         'logo'          => 'لوگو / برند',
         'search'        => 'جستجو',
@@ -118,10 +120,13 @@ final class HeaderLayoutResolver
         ];
 
         $threeRowCorporate = $threeRowStorefront;
+        $threeRowCorporate['rows'][0]['default_items'] = ['topbar_msgs', 'corp_login', 'corp_lang', 'topbar_social'];
         $threeRowCorporate['rows'][1]['default_items'] = ['logo', 'menu', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'cta2', 'cta', 'burger'];
         $threeRowCorporate['rows'][2]['default_items'] = [];
         $threeRowCorporate['supported_elements'] = array_values(array_diff($threeRowCorporate['supported_elements'], ['category']));
         $threeRowCorporate['supported_elements'][] = 'social';
+        $threeRowCorporate['supported_elements'][] = 'corp_login';
+        $threeRowCorporate['supported_elements'][] = 'corp_lang';
 
         return [
             'default' => $singleRow,

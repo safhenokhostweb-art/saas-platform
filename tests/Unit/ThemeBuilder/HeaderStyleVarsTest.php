@@ -84,7 +84,13 @@ class HeaderStyleVarsTest extends TestCase
             $this->assertArrayHasKey($name, HeaderStyleVars::VARS, "{$property} is not registered");
             // Skin-specific overrides may legitimately carry their own design
             // values; the base sheet is what must use the registered defaults.
-            if (str_contains($selector, 'storefront-v1') || str_contains($selector, 'tb-sfv1')) {
+            if (
+                str_contains($selector, 'storefront-v1')
+                || str_contains($selector, 'tb-sfv1')
+                || str_contains($selector, 'salimi-mega')
+                || str_contains($selector, 'corporate-v1')
+                || str_contains($selector, 'tb-corp')
+            ) {
                 $used[$name] = true;
                 continue;
             }

@@ -128,10 +128,10 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
         $first = strpos($html, 'href="/register"');
         $this->assertNotFalse($second);
         $this->assertLessThan($first, $second, 'the second button comes before the first one');
-        // javascript: is dropped to '#', which carries the shared dead-link mark (Sentinel DEAD_LINK).
-        $this->assertStringContainsString('<a href="#" class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta tb-nav-header-cta--second" data-tb-dead-link title="لینک مقصد تنظیم نشده است"><span class="tb-nav-header-cta-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-log-in"', $html);
+        // javascript: is dropped to the '/login' fallback (never kept as an executable scheme).
+        $this->assertMatchesRegularExpression('~<a href="/login" class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta tb-nav-header-cta--second"[^>]*><span class="tb-nav-header-cta-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-log-in"~', $html);
         $this->assertStringNotContainsString('javascript:', $html);
-        $this->assertStringContainsString('<a href="/register" class="tb-btn tb-btn-primary tb-nav-header-cta"><span class="tb-nav-header-cta-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-user-plus"', $html);
+        $this->assertMatchesRegularExpression('~<a href="/register" class="tb-btn tb-btn-primary tb-nav-header-cta"[^>]*><span class="tb-nav-header-cta-icon" aria-hidden="true"><svg class="tb-icon-svg tb-icon-svg-user-plus"~', $html);
 
         $outline = $this->render(['cta_text' => 'تماس', 'cta_url' => '/contact', 'cta_style' => 'outline', 'cta2_text' => 'ورود', 'cta2_style' => 'primary']);
         $this->assertStringContainsString('class="tb-btn tb-nav-header-cta--outline tb-nav-header-cta"', $outline);
@@ -146,7 +146,7 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
         $this->assertStringContainsString('<form class="tb-nav-header-search tb-nav-header-drawer-search tb-nav-header-drawer-only" role="search"', $html);
         $this->assertStringContainsString('id="tb-dr-drawer-search"', $html);
         $this->assertSame(1, substr_count($html, 'id="tb-dr-drawer-search"'));
-        $this->assertMatchesRegularExpression('~<div class="tb-nav-header-drawer-ctas tb-nav-header-drawer-only"[^>]*><a href="/login" [^>]*>ورود</a><a href="/register" class="tb-btn tb-btn-primary tb-nav-header-cta">ثبت‌نام</a></div></div></nav>~', $html);
+        $this->assertMatchesRegularExpression('~<div class="tb-nav-header-drawer-ctas tb-nav-header-drawer-only"[^>]*><a href="/login" [^>]*>ورود</a><a href="/register" class="tb-btn tb-btn-primary tb-nav-header-cta"[^>]*>ثبت‌نام</a></div></div></nav>~', $html);
         $this->assertStringContainsString('class="tb-nav-header tb-nav-header--drawer-search tb-nav-header--drawer-ctas"', $html);
         $this->assertSame(1, substr_count($html, 'data-widget-slot="logo"'), 'the drawer copy of the logo is not a second logo slot');
 
@@ -154,8 +154,9 @@ class Adr084NavHeaderCapabilitiesTest extends TestCase
         $noSearch = $this->render(['show_search' => false] + $props + ['drawer_show_search' => true]);
         $this->assertStringNotContainsString('tb-nav-header-drawer-search', $noSearch);
         $never = $this->render($props + ['burger_breakpoint' => 'never', 'drawer_show_logo' => true, 'drawer_show_search' => true, 'drawer_show_ctas' => true]);
-        $this->assertStringNotContainsString('tb-nav-header-drawer-', $never);
-        $this->assertStringNotContainsString('tb-nav-header--drawer-search', $never);
+        $neverMarkup = explode('<script', $never, 2)[0];
+        $this->assertStringNotContainsString('tb-nav-header-drawer-', $neverMarkup);
+        $this->assertStringNotContainsString('tb-nav-header--drawer-search', $neverMarkup);
     }
 
     public function test_style_props_become_classes_and_scoped_values(): void

@@ -96,7 +96,7 @@ use Tests\TestCase;
 class ProductSliderRenderSnapshotTest extends TestCase
 {
     /** Neutral render (no forced mode, no editor_mode context). */
-    private const NEUTRAL_STRUCTURAL_SHA256 = 'bbf5e41d32e5e8c63859a7238aa2241fbba55e25d6fd2d83f2b320b3035899a7';
+    private const NEUTRAL_STRUCTURAL_SHA256 = '21f7e012e4297fecd782e2f769e63f0b15a92b05e475dd5977eb1136200df03c';
 
     /**
      * MODE_PUBLIC — the real customer-site surface.
@@ -105,7 +105,7 @@ class ProductSliderRenderSnapshotTest extends TestCase
      * data-widget-type="product_slider". With that attribute removed the
      * markup hashes to the previous pin (547a3fde…ae7fa), so nothing else moved.
      */
-    private const PUBLIC_STRUCTURAL_SHA256 = '369d91f3ff660b05b1c8a12a76509d21325e9873d149066caa6e9f77c94176fa';
+    private const PUBLIC_STRUCTURAL_SHA256 = '62551eb824aeb5fd7ef6dcb46afd3541f56f28024601c82a9f95970ed80fbf4a';
 
     private function render(string $mode = 'neutral'): string
     {

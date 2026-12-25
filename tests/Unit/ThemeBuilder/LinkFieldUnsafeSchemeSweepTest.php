@@ -84,6 +84,9 @@ class LinkFieldUnsafeSchemeSweepTest extends TestCase
             }
         }
         $path = $target['path'];
+        if ($target['type'] === 'nav_header' && count($path) > 0 && str_starts_with($path[0], 'corporate_')) {
+            $props['header_skin'] = 'corporate_v1';
+        }
         if (count($path) === 1) {
             $props[$path[0]] = $value;
             return $props;

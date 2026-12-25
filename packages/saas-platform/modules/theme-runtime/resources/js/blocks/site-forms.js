@@ -440,7 +440,7 @@
   // (site-header.js), so it never enters this centred dialog. Its form keeps
   // data-tb-search for the real routes; only the dialog is skipped.
   function isAttachedSearch(form) {
-    return !!(form && form.classList && form.classList.contains('tb-sfv1-search'));
+    return !!(form && form.classList && (form.classList.contains('tb-sfv1-search') || form.classList.contains('tb-corp-search-form') || form.classList.contains('tb-corp-drawer-search')));
   }
 
   function searchFormOf(el) {
