@@ -1433,7 +1433,7 @@ final class SharedHeaderSchema
             ],
             'header_rows_mobile' => [
                 'row1' => ['topbar_msgs', 'corp_login', 'corp_lang', 'topbar_social'],
-                'row2' => ['burger', 'logo', 'search', 'cta', 'menu'],
+                'row2' => ['logo', 'search', 'burger', 'cta', 'menu'],
                 'row3' => [],
             ],
             'pointer' => 'underline',
@@ -1483,7 +1483,7 @@ final class SharedHeaderSchema
             'burger_breakpoint' => 'mobile',
             'drawer_side' => 'start',
             'drawer_show_logo' => true,
-            'drawer_show_search' => false,
+            'drawer_show_search' => true,
             'drawer_show_social' => false,
             'drawer_show_ctas' => true,
             'menu_gap' => 4,

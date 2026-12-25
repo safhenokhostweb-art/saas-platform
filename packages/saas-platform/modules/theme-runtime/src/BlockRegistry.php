@@ -2898,7 +2898,7 @@ class BlockRegistry
             $uniqueId = $isBase ? (string) $baseEntry['base_id'] : ('block:' . $type);
             $def['unique_id'] = $uniqueId;
             $def['is_base_structure'] = $isBase;
-            $def['display_label'] = Canvas\BaseStructureRegistry::formatDisplayName((string) ($def['label'] ?? $type), $uniqueId, $isBase);
+            $def['display_label'] = Canvas\BaseStructureRegistry::formatDisplayName((string) ($def['name'] ?? $def['label'] ?? $type), $uniqueId, $isBase);
 
             $filtered[$type] = $def;
         }
