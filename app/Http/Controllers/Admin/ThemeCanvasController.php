@@ -557,6 +557,7 @@ class ThemeCanvasController extends Controller
         foreach ($blocks as $block) {
             $bid = $block['id'] ?? '';
             if ($bid) {
+                $block = $this->normalizeFidelityBlockForPreview($block);
                 $renderedBlocks[$bid] = $this->renderer->renderBlock($block);
             }
         }
@@ -612,10 +613,14 @@ class ThemeCanvasController extends Controller
             unset($blockData['data']);
         }
 
+        $blockData = $this->normalizeFidelityBlockForPreview($blockData);
         $this->renderer->setContext(['editor_mode' => true, 'ext_container_types' => $this->extContainerTypesFor($theme), 'site_entitlements' => app(SiteAssetEntitlementService::class)->forTheme($theme)]);
         $html = $this->renderer->renderBlock($blockData);
 
-        return response()->json(['html' => $html]);
+        return response()->json([
+            'html' => $html,
+            'descriptor' => \SaaSPlatform\ThemeRuntime\Fidelity\FidelityDescriptor::fromProps(is_array($blockData['props'] ?? null) ? $blockData['props'] : []),
+        ]);
     }
 
     /**
@@ -695,6 +700,34 @@ class ThemeCanvasController extends Controller
 
         return redirect()->route('admin.theme-builder.index')
             ->with('success', 'صفحات قالب "' . $theme->name . '" با موفقیت در سایت "' . $site->title . '" همگام‌سازی شدند.');
+    }
+
+    /**
+     * @param array<string,mixed> $block
+     * @return array<string,mixed>
+     */
+    private function normalizeFidelityBlockForPreview(array $block): array
+    {
+        $props = is_array($block['props'] ?? null) ? $block['props'] : (is_array($block['data'] ?? null) ? $block['data'] : []);
+        if (!is_array($props) || $props === []) {
+            return $block;
+        }
+
+        $isFull = (($props['custom_render_mode'] ?? null) === 'full_fidelity')
+            && is_string($props['custom_html'] ?? null)
+            && trim((string) $props['custom_html']) !== '';
+        if (!$isFull) {
+            return $block;
+        }
+
+        $props = \SaaSPlatform\ThemeRuntime\Fidelity\FidelityDescriptor::normalizeProps($props);
+        $props['_fidelity_descriptor'] = \SaaSPlatform\ThemeRuntime\Fidelity\FidelityDescriptor::fromProps($props);
+        $block['props'] = $props;
+        if (isset($block['data']) && is_array($block['data'])) {
+            $block['data'] = $props;
+        }
+
+        return $block;
     }
 
     public function canvasTemplates(Request $request, Theme $theme): JsonResponse

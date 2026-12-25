@@ -354,10 +354,15 @@ class BlockRenderer
         $method = 'render' . Str::studly(str_replace(':', '_', $type));
         if ($this->isCustomFullFidelity($props)) {
             $html = $this->renderCustomFullFidelity($type, $props, $id);
-        } elseif (method_exists($this, $method)) {
-            $html = $this->{$method}($props, $inner, $id);
         } else {
-            $html = $this->renderFallback($type, $props, $inner, $id);
+            $registryHtml = $this->regionRendererRegistry()->render($this, $type, is_array($props) ? $props : [], $inner, $id);
+            if ($registryHtml !== null) {
+                $html = $registryHtml;
+            } elseif (method_exists($this, $method)) {
+                $html = $this->{$method}($props, $inner, $id);
+            } else {
+                $html = $this->renderFallback($type, $props, $inner, $id);
+            }
         }
 
         $output = $this->finalizeBlock(
@@ -10169,152 +10174,9 @@ class BlockRenderer
      */
     private function applyCustomFidelityOverrides(string $html, string $css, array $props): array
     {
-        $vars = is_array($props['custom_css_vars'] ?? null) ? $props['custom_css_vars'] : [];
-        // Prism TV (header-prism-tv) dedicated style props -> CSS variables
-        $prismVarMap = [
-            'prism_accent_color' => '--mm-12-acc',
-            'prism_surface_color' => '--mm-12-solid',
-            'prism_line_color' => '--mm-12-line',
-        ];
-        foreach ($prismVarMap as $propKey => $cssVar) {
-            $val = trim((string) ($props[$propKey] ?? ''));
-            if ($val !== '' && !preg_match('/[;{}<>]/', $val)) {
-                $vars[] = ['name' => $cssVar, 'value' => $val];
-            }
-        }
-        if (isset($props['prism_blur']) && is_numeric($props['prism_blur'])) {
-            $vars[] = ['name' => '--mm-12-blur', 'value' => max(0, min(60, (int) $props['prism_blur'])) . 'px'];
-        }
-        if (isset($props['prism_panel_transition_ms']) && is_numeric($props['prism_panel_transition_ms'])) {
-            $vars[] = ['name' => '--mm-12-swap', 'value' => max(0, min(3000, (int) $props['prism_panel_transition_ms'])) . 'ms'];
-        }
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
 
-        foreach ($vars as $var) {
-            if (!is_array($var)) {
-                continue;
-            }
-            $name = trim((string) ($var['name'] ?? ''));
-            $value = trim((string) ($var['value'] ?? ''));
-            if ($name === '' || $value === '' || !str_starts_with($name, '--') || preg_match('/[;{}<>]/', $value)) {
-                continue;
-            }
-            $pattern = '/(' . preg_quote($name, '/') . '\s*:\s*)([^;{}]+)(;)/i';
-            if (preg_match($pattern, $css)) {
-                $css = (string) preg_replace_callback(
-                    $pattern,
-                    static fn (array $m): string => $m[1] . $value . $m[3],
-                    $css,
-                    1
-                );
-            }
-        }
-
-        $links = is_array($props['custom_links'] ?? null) ? $props['custom_links'] : [];
-        $texts = is_array($props['custom_texts'] ?? null) ? $props['custom_texts'] : [];
-        $prismAvatar = isset($props['prism_avatar_text']) && is_string($props['prism_avatar_text']) ? trim($props['prism_avatar_text']) : '';
-        $hideSearch = array_key_exists('show_search', $props) && $props['show_search'] === false;
-        $hideDarkToggle = array_key_exists('show_dark_toggle', $props) && $props['show_dark_toggle'] === false;
-        $needsDom = $links !== [] || $texts !== [] || $prismAvatar !== '' || $hideSearch || $hideDarkToggle;
-
-        if ($html !== '' && $needsDom && class_exists(\DOMDocument::class)) {
-            $dom = new \DOMDocument('1.0', 'UTF-8');
-            $previous = libxml_use_internal_errors(true);
-            $loaded = @$dom->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="__tb_cf_root">' . $html . '</div></body></html>', LIBXML_NOWARNING | LIBXML_NOERROR);
-            libxml_clear_errors();
-            libxml_use_internal_errors($previous);
-
-            if ($loaded) {
-                $xpath = new \DOMXPath($dom);
-                $wrap = $xpath->query('//*[@id="__tb_cf_root"]')->item(0);
-                if ($wrap instanceof \DOMElement) {
-                    $changed = false;
-                    if ($links !== []) {
-                        $aNodes = $xpath->query('.//a', $wrap);
-                        foreach ($links as $i => $item) {
-                            if (!is_array($item)) {
-                                continue;
-                            }
-                            $idx = isset($item['index']) ? (int) $item['index'] : (int) $i;
-                            $node = $aNodes ? $aNodes->item($idx) : null;
-                            if (!$node instanceof \DOMElement) {
-                                continue;
-                            }
-                            if (isset($item['href']) && is_string($item['href'])) {
-                                $safeHref = $this->linkHref($item['href'], '#');
-                                if ($node->getAttribute('href') !== $safeHref) {
-                                    $node->setAttribute('href', $safeHref);
-                                    $changed = true;
-                                }
-                            }
-                            if (isset($item['text']) && is_string($item['text'])) {
-                                $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
-                                $nextText = trim($item['text']);
-                                if ($nextText !== '' && $nextText !== $currentText) {
-                                    $this->replaceElementTextPreservingSvg($dom, $node, $nextText);
-                                    $changed = true;
-                                }
-                            }
-                        }
-                    }
-                    if ($texts !== []) {
-                        $tNodes = $xpath->query('.//h1 | .//h2 | .//h3 | .//h4 | .//button | .//p', $wrap);
-                        foreach ($texts as $i => $item) {
-                            if (!is_array($item)) {
-                                continue;
-                            }
-                            $idx = isset($item['index']) ? (int) $item['index'] : (int) $i;
-                            $node = $tNodes ? $tNodes->item($idx) : null;
-                            if (!$node instanceof \DOMElement || !isset($item['text']) || !is_string($item['text'])) {
-                                continue;
-                            }
-                            $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
-                            $nextText = trim($item['text']);
-                            if ($nextText !== '' && $nextText !== $currentText) {
-                                $this->replaceElementTextPreservingSvg($dom, $node, $nextText);
-                                $changed = true;
-                            }
-                        }
-                    }
-                    if ($prismAvatar !== '') {
-                        foreach ($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " mm-12__avatar ")]', $wrap) ?: [] as $avNode) {
-                            if ($avNode instanceof \DOMElement && trim($avNode->textContent) !== $prismAvatar) {
-                                $avNode->textContent = mb_substr($prismAvatar, 0, 8);
-                                $changed = true;
-                            }
-                        }
-                    }
-                    if ($hideSearch) {
-                        foreach ($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " mm-12__search ")]', $wrap) ?: [] as $sNode) {
-                            if ($sNode instanceof \DOMElement) {
-                                $sNode->setAttribute('hidden', 'hidden');
-                                $sNode->setAttribute('style', 'display:none;');
-                                $changed = true;
-                            }
-                        }
-                    }
-                    if ($hideDarkToggle) {
-                        foreach ($xpath->query('.//*[contains(concat(" ", normalize-space(@class), " "), " mm-12__theme ")]', $wrap) ?: [] as $tNode) {
-                            if ($tNode instanceof \DOMElement) {
-                                $tNode->setAttribute('hidden', 'hidden');
-                                $tNode->setAttribute('style', 'display:none;');
-                                $changed = true;
-                            }
-                        }
-                    }
-                    if ($changed) {
-                        $out = '';
-                        foreach ($wrap->childNodes as $child) {
-                            $out .= $dom->saveHTML($child);
-                        }
-                        if (trim($out) !== '') {
-                            $html = $out;
-                        }
-                    }
-                }
-            }
-        }
-
-        return [$html, $css];
+        return $engine->apply($html, $css, $props);
     }
 
     private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): void
@@ -10361,60 +10223,35 @@ class BlockRenderer
 
     private function renderCustomAssetScript(string $rootId, string $customJs): string
     {
-        $runtime = '';
-        if (! $this->customAssetRunnerEmitted) {
+        $emitBootstrap = ! $this->customAssetRunnerEmitted;
+        if ($emitBootstrap) {
             $this->customAssetRunnerEmitted = true;
-            $runtime = '<script data-tb-custom-asset-runtime="1">(function(){'
-                . 'if(window.__tbRunCustomAsset){return;}'
-                . 'window.__tbCustomAssetCleanups=window.__tbCustomAssetCleanups||{};'
-                . 'window.__tbCleanupCustomAsset=function(rootId){'
-                . 'var prev=window.__tbCustomAssetCleanups[rootId];'
-                . 'if(typeof prev==="function"){try{prev();}catch(e){}delete window.__tbCustomAssetCleanups[rootId];}'
-                . 'var el=document.getElementById(rootId);'
-                . 'if(el){'
-                . 'if(typeof el.__tbCustomCleanup==="function"){try{el.__tbCustomCleanup();}catch(e){}}'
-                . 'if(typeof el.__mmCleanup==="function"){try{el.__mmCleanup();}catch(e){}}'
-                . 'var first=el.firstElementChild;'
-                . 'if(first){'
-                . 'if(typeof first.__mmCleanup==="function"){try{first.__mmCleanup();}catch(e){}}'
-                . 'if(typeof first.__tbCleanup==="function"){try{first.__tbCleanup();}catch(e){}}'
-                . '}'
-                . '}'
-                . '};'
-                . 'window.__tbRunCustomAsset=function(rootId,factory){'
-                . 'var container=document.getElementById(rootId);'
-                . 'if(!container){return;}'
-                . 'window.__tbCleanupCustomAsset(rootId);'
-                . 'var docListeners=[];'
-                . 'var realDoc=document;'
-                . 'var realWin=window;'
-                . 'var scopedDoc=new Proxy(realDoc,{get:function(target,prop){'
-                . 'if(prop==="querySelector"){return function(sel){if(container.matches&&container.matches(sel)){return container;}return container.querySelector(sel);};}'
-                . 'if(prop==="querySelectorAll"){return function(sel){return container.querySelectorAll(sel);};}'
-                . 'if(prop==="getElementById"){return function(id){if(container.id===id){return container;}var esc=(realWin.CSS&&realWin.CSS.escape)?realWin.CSS.escape(id):id.replace(/([^\\w-])/g,"\\\\$1");return container.querySelector("#"+esc)||realDoc.getElementById(id);};}'
-                . 'if(prop==="addEventListener"){return function(t,l,o){docListeners.push([t,l,o]);return realDoc.addEventListener(t,l,o);};}'
-                . 'if(prop==="removeEventListener"){return function(t,l,o){return realDoc.removeEventListener(t,l,o);};}'
-                . 'var v=target[prop];return typeof v==="function"?v.bind(target):v;'
-                . '}});'
-                . 'var cleanup=null;'
-                . 'try{cleanup=factory(scopedDoc,container);}catch(err){if(window.console&&console.error){console.error("[TB Custom Asset]",rootId,err);}}'
-                . 'window.__tbCustomAssetCleanups[rootId]=function(){'
-                . 'if(typeof cleanup==="function"){try{cleanup();}catch(e){}}'
-                . 'docListeners.forEach(function(e){try{realDoc.removeEventListener(e[0],e[1],e[2]);}catch(ex){}});'
-                . '};'
-                . '};'
-                . '})();</script>';
         }
 
-        $rootJson = json_encode($rootId, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        return \SaaSPlatform\ThemeRuntime\Fidelity\FidelityScriptRunner::render($rootId, $customJs, $emitBootstrap);
+    }
 
-        return $runtime
-            . '<script data-tb-custom-js="' . $this->escapeAttr($rootId) . '">'
-            . '(function(){var run=function(){if(typeof window.__tbRunCustomAsset==="function"){window.__tbRunCustomAsset('
-            . $rootJson
-            . ',function(document,__tbContainer){'
-            . "\n" . $customJs . "\n"
-            . '});}};if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",run,{once:true});}else{run();}})();'
-            . '</script>';
+    private ?\SaaSPlatform\ThemeRuntime\Render\RegionRendererRegistry $regionRendererRegistry = null;
+
+    protected function regionRendererRegistry(): \SaaSPlatform\ThemeRuntime\Render\RegionRendererRegistry
+    {
+        if ($this->regionRendererRegistry === null) {
+            $this->regionRendererRegistry = \SaaSPlatform\ThemeRuntime\Render\RegionRendererRegistry::defaults();
+        }
+
+        return $this->regionRendererRegistry;
+    }
+
+    /** @param array<string,mixed> $props */
+    public function renderNavFooterRegion(array $props, string $inner, string $id): string
+    {
+        return $this->renderNavFooter($props, $inner, $id);
+    }
+
+    /** @param array<string,mixed> $props */
+    public function renderSectionRegion(string $type, array $props, string $inner, string $id): string
+    {
+        // section_base currently maps to section rendering in canonical base model.
+        return $this->renderSection($props, $inner, $id);
     }
 }

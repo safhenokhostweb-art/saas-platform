@@ -715,7 +715,15 @@
         if (!item || !item.name) { return; }
         item.value = newValue;
         var css = String(current.custom_css || '');
+        var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\        var css = String(current.custom_css || '');
         var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+<<<<<<< HEAD
+=======
+        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'i');
+        if (re.test(css)) {
+            current.custom_css = css.replace(re, '$1' + newValue + '$3');
+        }');
+>>>>>>> 0eb7a3a2 (feat(canvas): finalize fidelity and region runtime)
         var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'gi');
         current.custom_css = css.replace(re, '$1' + newValue + '$3');
         syncJson(true);

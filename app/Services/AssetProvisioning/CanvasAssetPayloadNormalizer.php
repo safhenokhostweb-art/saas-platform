@@ -4,8 +4,11 @@ namespace App\Services\AssetProvisioning;
 
 use Illuminate\Validation\ValidationException;
 use SaaSPlatform\ThemeRuntime\BlockRegistry;
+use SaaSPlatform\ThemeRuntime\Fidelity\FidelityModePolicy;
+use SaaSPlatform\ThemeRuntime\Footer\FooterStyleCatalog;
 use SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog;
 use SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema;
+use SaaSPlatform\ThemeRuntime\Section\SectionStyleCatalog;
 
 /**
  * Normalizes every JSON intake shape the Canvas asset admin panel accepts into
@@ -635,8 +638,7 @@ class CanvasAssetPayloadNormalizer
                     continue;
                 }
                 if ($key === 'custom_render_mode') {
-                    $mode = strtolower(trim($value));
-                    $clean[$key] = in_array($mode, ['canonical', 'full_fidelity'], true) ? $mode : 'canonical';
+                    $clean[$key] = FidelityModePolicy::normalizeMode($value);
                     continue;
                 }
                 if ($key === 'logo_svg' || $key === 'svg_snapshot') {
@@ -678,14 +680,12 @@ class CanvasAssetPayloadNormalizer
             return false;
         }
 
+        $targetKeys = array_keys($this->schemaForKind($kind));
         if ($kind === 'header') {
-            $schemaKeys = array_keys(SharedHeaderSchema::schema());
-            $hits = array_intersect(array_keys($value), $schemaKeys);
+            $hits = array_intersect(array_keys($value), $targetKeys);
             return count($hits) >= 1 || isset($value['nav_links']);
         }
 
-        $targetType = $this->typeForKind($kind);
-        $targetKeys = array_keys(BlockRegistry::get($targetType)['schema'] ?? []);
         if ($targetKeys !== []) {
             return count(array_intersect(array_keys($value), $targetKeys)) >= 1;
         }
@@ -694,26 +694,32 @@ class CanvasAssetPayloadNormalizer
     }
 
     /** @return array<string, mixed> */
+    private function schemaForKind(string $kind): array
+    {
+        if ($kind === 'header') {
+            return SharedHeaderSchema::schema();
+        }
+
+        $definition = BlockRegistry::get($this->typeForKind($kind));
+
+        return is_array($definition['schema'] ?? null) ? $definition['schema'] : [];
+    }
+
+    /** @return array<string, mixed> */
     private function fullDefaultsForKind(string $kind, string $skin = 'default'): array
     {
-        return match ($kind) {
-            'footer' => BlockRegistry::fullDefaultProps('nav_footer'),
-            'section' => BlockRegistry::fullDefaultProps('section'),
-            'slider' => BlockRegistry::fullDefaultProps('slider'),
-            'button_list' => BlockRegistry::fullDefaultProps('button_list'),
-            'icon_list' => BlockRegistry::fullDefaultProps('icon_list'),
-            'button' => BlockRegistry::fullDefaultProps('button'),
-            'icon' => BlockRegistry::fullDefaultProps('icon'),
-            'motion' => BlockRegistry::fullDefaultProps('module:motion'),
-            default => SharedHeaderSchema::fullDefaultProps($skin),
-        };
+        if ($kind === 'header') {
+            return SharedHeaderSchema::fullDefaultProps($skin);
+        }
+
+        return BlockRegistry::fullDefaultProps($this->typeForKind($kind));
     }
 
     private function typeForKind(string $kind): string
     {
         return match ($kind) {
-            'footer' => 'nav_footer',
-            'section' => 'section',
+            'footer' => FooterStyleCatalog::stylePolicy()->primaryBlockType(),
+            'section' => SectionStyleCatalog::stylePolicy()->primaryBlockType(),
             'slider' => 'slider',
             'button_list' => 'button_list',
             'icon_list' => 'icon_list',

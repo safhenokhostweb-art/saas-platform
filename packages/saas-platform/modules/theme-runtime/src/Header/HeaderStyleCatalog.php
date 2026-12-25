@@ -4,6 +4,7 @@ namespace SaaSPlatform\ThemeRuntime\Header;
 
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Canvas\BaseStructureStyleAsset;
+use SaaSPlatform\ThemeRuntime\Canvas\RegionStylePolicy;
 
 /**
  * ADR-091: the one registry of header visual styles and style packs.
@@ -569,6 +570,46 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         }
 
         return parent::isPatchKeyAllowed($key, $styleKey);
+    }
+
+    public static function regionKey(): string
+    {
+        return 'header';
+    }
+
+    /** @return list<string> */
+    public static function regionBlockTypes(): array
+    {
+        return ['nav_header'];
+    }
+
+    /** @return list<string> */
+    public static function contentKeys(): array
+    {
+        return self::CONTENT_KEYS;
+    }
+
+    public static function stylePolicy(string $key = 'default'): RegionStylePolicy
+    {
+        $key = isset(self::styles()[$key]) ? $key : 'default';
+        $style = self::styles()[$key] ?? [];
+        $renderSkin = (string) ($style['render_skin'] ?? 'default');
+
+        return new RegionStylePolicy(
+            static::regionKey(),
+            static::regionBlockTypes(),
+            static::contentKeys(),
+            static::class,
+            $key,
+            static::applyMode($key),
+            $renderSkin,
+            static::defaultProps($key),
+        );
+    }
+
+    public static function regionStylePolicy(string $key = 'default'): RegionStylePolicy
+    {
+        return static::stylePolicy($key);
     }
 
     public static function normalizeStyleKey(array $props): string

@@ -1,0 +1,449 @@
+<?php
+
+declare(strict_types=1);
+
+namespace SaaSPlatform\ThemeRuntime\Fidelity;
+
+/**
+ * Generic override engine for full-fidelity custom assets.
+ *
+ * Responsibilities (Phase 2):
+ * - apply CSS variable overrides to ALL matching occurrences in scoped CSS
+ * - apply slot/binding style/text/link overrides from props
+ * - allow registered contributors to derive extra var/link/text overrides
+ *   (e.g. Prism TV mappings moved out of BlockRenderer)
+ */
+final class FidelityOverrideEngine
+{
+    /** @var array<int, callable(array<string,mixed>):array<string,mixed>> */
+    private static array $contributors = [];
+    private static bool $defaultsRegistered = false;
+
+    /**
+     * @param callable(array<string,mixed>):array<string,mixed> $contributor
+     */
+    public static function registerContributor(callable $contributor): void
+    {
+        self::$contributors[] = $contributor;
+    }
+
+    public static function resetContributors(): void
+    {
+        self::$contributors = [];
+        self::$defaultsRegistered = false;
+    }
+
+    private static function ensureDefaults(): void
+    {
+        if (self::$defaultsRegistered) {
+            return;
+        }
+        self::$defaultsRegistered = true;
+        self::registerContributor([self::class, 'prismTvContributor']);
+    }
+
+    /**
+     * Apply overrides to full-fidelity HTML/CSS.
+     *
+     * @param array<string,mixed> $props
+     * @return array{0:string,1:string}
+     */
+    public function apply(string $html, string $css, array $props): array
+    {
+        self::ensureDefaults();
+        $contrib = $this->collectContributorOverrides($props);
+
+        $css = $this->applyCssVarOverrides($css, $props, $contrib['css_vars']);
+        [$html] = $this->applyDomOverrides($html, $props, $contrib);
+
+        return [$html, $css];
+    }
+
+    /**
+     * @param array<string,mixed> $props
+     * @return array{css_vars:array<int,array{name:string,value:string}>,links:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,attrs:array<int,array<string,mixed>>}
+     */
+    private function collectContributorOverrides(array $props): array
+    {
+        $out = ['css_vars' => [], 'links' => [], 'texts' => [], 'attrs' => []];
+        foreach (self::$contributors as $contributor) {
+            $result = $contributor($props);
+            if (! is_array($result)) {
+                continue;
+            }
+            foreach (['css_vars', 'links', 'texts', 'attrs'] as $key) {
+                if (! empty($result[$key]) && is_array($result[$key])) {
+                    foreach ($result[$key] as $item) {
+                        if (is_array($item)) {
+                            $out[$key][] = $item;
+                        }
+                    }
+                }
+            }
+        }
+
+        return $out;
+    }
+
+    /**
+     * Default contributor: Prism TV mappings (moved out of BlockRenderer).
+     *
+     * @param array<string,mixed> $props
+     * @return array<string,mixed>
+     */
+    public static function prismTvContributor(array $props): array
+    {
+        $vars = [];
+        $prismVarMap = [
+            'prism_accent_color' => '--mm-12-acc',
+            'prism_surface_color' => '--mm-12-solid',
+            'prism_line_color' => '--mm-12-line',
+        ];
+        foreach ($prismVarMap as $propKey => $cssVar) {
+            $val = trim((string) ($props[$propKey] ?? ''));
+            if ($val !== '' && ! preg_match('/[;{}<>]/', $val)) {
+                $vars[] = ['name' => $cssVar, 'value' => $val];
+            }
+        }
+        if (isset($props['prism_blur']) && is_numeric($props['prism_blur'])) {
+            $vars[] = ['name' => '--mm-12-blur', 'value' => max(0, min(60, (int) $props['prism_blur'])) . 'px'];
+        }
+        if (isset($props['prism_panel_transition_ms']) && is_numeric($props['prism_panel_transition_ms'])) {
+            $vars[] = ['name' => '--mm-12-swap', 'value' => max(0, min(3000, (int) $props['prism_panel_transition_ms'])) . 'ms'];
+        }
+
+        $attrs = [];
+        $avatar = isset($props['prism_avatar_text']) && is_string($props['prism_avatar_text']) ? trim($props['prism_avatar_text']) : '';
+        if ($avatar !== '') {
+            $attrs[] = ['selector' => '.mm-12__avatar', 'text' => mb_substr($avatar, 0, 8)];
+        }
+        if (array_key_exists('show_search', $props) && $props['show_search'] === false) {
+            $attrs[] = ['selector' => '.mm-12__search', 'hidden' => true];
+        }
+        if (array_key_exists('show_dark_toggle', $props) && $props['show_dark_toggle'] === false) {
+            $attrs[] = ['selector' => '.mm-12__theme', 'hidden' => true];
+        }
+
+        return ['css_vars' => $vars, 'attrs' => $attrs];
+    }
+
+    /**
+     * Replace CSS variable values in ALL occurrences.
+     *
+     * @param array<string,mixed> $props
+     * @param array<int,array{name:string,value:string}> $extraVars
+     */
+    private function applyCssVarOverrides(string $css, array $props, array $extraVars): string
+    {
+        $vars = is_array($props['custom_css_vars'] ?? null) ? $props['custom_css_vars'] : [];
+        foreach ($extraVars as $var) {
+            $vars[] = $var;
+        }
+
+        foreach ($vars as $var) {
+            if (! is_array($var)) {
+                continue;
+            }
+            $name = trim((string) ($var['name'] ?? ''));
+            $value = trim((string) ($var['value'] ?? ''));
+            if ($name === '' || $value === '' || ! str_starts_with($name, '--') || preg_match('/[;{}<>]/', $value)) {
+                continue;
+            }
+            $pattern = '/(' . preg_quote($name, '/') . '\s*:\s*)([^;{}]+)(;)/i';
+            $css = (string) preg_replace_callback(
+                $pattern,
+                static fn (array $m): string => $m[1] . $value . $m[3],
+                $css
+            );
+        }
+
+        return $css;
+    }
+
+    /**
+     * Apply link/text/slot/attr overrides on HTML.
+     *
+     * @param array<string,mixed> $props
+     * @param array{links:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,attrs:array<int,array<string,mixed>>} $contrib
+     * @return array{0:string}
+     */
+    private function applyDomOverrides(string $html, array $props, array $contrib): array
+    {
+        $links = is_array($props['custom_links'] ?? null) ? $props['custom_links'] : [];
+        $texts = is_array($props['custom_texts'] ?? null) ? $props['custom_texts'] : [];
+        $slots = is_array($props['custom_slots'] ?? null) ? $props['custom_slots'] : [];
+        $attrs = $contrib['attrs'] ?? [];
+
+        $needsDom = $links !== [] || $texts !== [] || $slots !== [] || $attrs !== [] || ($contrib['links'] ?? []) !== [] || ($contrib['texts'] ?? []) !== [];
+        if ($html === '' || ! $needsDom || ! class_exists(\DOMDocument::class)) {
+            return [$html];
+        }
+
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $previous = libxml_use_internal_errors(true);
+        $loaded = @$dom->loadHTML('<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div id="__tb_cf_root">' . $html . '</div></body></html>', LIBXML_NOWARNING | LIBXML_NOERROR);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (! $loaded) {
+            return [$html];
+        }
+
+        $xpath = new \DOMXPath($dom);
+        $wrap = $xpath->query('//*[@id="__tb_cf_root"]')->item(0);
+        if (! $wrap instanceof \DOMElement) {
+            return [$html];
+        }
+
+        $changed = false;
+
+        foreach (array_merge(is_array($contrib['links'] ?? null) ? $contrib['links'] : [], $links) as $i => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $node = $this->resolveNode($xpath, $wrap, $item, 'a', $i);
+            if (! $node instanceof \DOMElement) {
+                continue;
+            }
+            if (isset($item['href']) && is_string($item['href'])) {
+                $safeHref = $this->sanitizeHref($item['href']);
+                if ($node->getAttribute('href') !== $safeHref) {
+                    $node->setAttribute('href', $safeHref);
+                    $changed = true;
+                }
+            }
+            $newText = $this->bindingText($item);
+            if ($newText !== null) {
+                $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+                if ($newText !== $currentText) {
+                    $this->replaceElementTextPreservingSvg($dom, $node, $newText);
+                    $changed = true;
+                }
+            }
+        }
+
+        $textQuery = './/h1 | .//h2 | .//h3 | .//h4 | .//button | .//p';
+        foreach (array_merge(is_array($contrib['texts'] ?? null) ? $contrib['texts'] : [], $texts) as $i => $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $node = $this->resolveNode($xpath, $wrap, $item, $textQuery, $i);
+            if (! $node instanceof \DOMElement) {
+                continue;
+            }
+            $newText = $this->bindingText($item);
+            if ($newText === null) {
+                continue;
+            }
+            $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+            if ($newText !== $currentText) {
+                $this->replaceElementTextPreservingSvg($dom, $node, $newText);
+                $changed = true;
+            }
+        }
+
+        foreach ($slots as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $selector = trim((string) ($item['selector'] ?? $item['slot'] ?? $item['role'] ?? ''));
+            if ($selector === '') {
+                continue;
+            }
+            $nodes = $this->querySelectorAll($xpath, $wrap, $selector);
+            foreach ($nodes as $node) {
+                if (! $node instanceof \DOMElement) {
+                    continue;
+                }
+                $newText = $this->bindingText($item);
+                if ($newText !== null) {
+                    $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+                    if ($newText !== $currentText) {
+                        $this->replaceElementTextPreservingSvg($dom, $node, $newText);
+                        $changed = true;
+                    }
+                }
+                if (isset($item['href']) && is_string($item['href']) && strtolower($node->tagName) === 'a') {
+                    $safeHref = $this->sanitizeHref($item['href']);
+                    if ($node->getAttribute('href') !== $safeHref) {
+                        $node->setAttribute('href', $safeHref);
+                        $changed = true;
+                    }
+                }
+                if (! empty($item['hidden'])) {
+                    $node->setAttribute('hidden', 'hidden');
+                    $node->setAttribute('style', trim($node->getAttribute('style') . ';display:none;'), ';');
+                    $changed = true;
+                }
+                if (array_key_exists('remove', $item) && $item['remove'] === true && $node->parentNode) {
+                    $node->parentNode->removeChild($node);
+                    $changed = true;
+                }
+            }
+        }
+
+        foreach ($attrs as $item) {
+            if (! is_array($item)) {
+                continue;
+            }
+            $selector = trim((string) ($item['selector'] ?? ''));
+            if ($selector === '') {
+                continue;
+            }
+            foreach ($this->querySelectorAll($xpath, $wrap, $selector) as $node) {
+                if (! $node instanceof \DOMElement) {
+                    continue;
+                }
+                $newText = $this->bindingText($item);
+                if ($newText !== null && trim($node->textContent) !== $newText) {
+                    $this->replaceElementTextPreservingSvg($dom, $node, $newText);
+                    $changed = true;
+                }
+                if (! empty($item['hidden'])) {
+                    $node->setAttribute('hidden', 'hidden');
+                    $node->setAttribute('style', 'display:none;');
+                    $changed = true;
+                }
+            }
+        }
+
+        if (! $changed) {
+            return [$html];
+        }
+
+        $out = '';
+        foreach ($wrap->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        return [trim($out) !== '' ? $out : $html];
+    }
+
+    /**
+     * @param array<string,mixed> $item
+     */
+    private function bindingText(array $item): ?string
+    {
+        foreach (['text', 'label', 'value'] as $key) {
+            if (isset($item[$key]) && is_string($item[$key])) {
+                $next = trim($item[$key]);
+                if ($next !== '') {
+                    return $next;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @param array<string,mixed> $item
+     */
+    private function resolveNode(\DOMXPath $xpath, \DOMElement $wrap, array $item, string $defaultQuery, int $fallbackIndex): ?\DOMElement
+    {
+        $selector = trim((string) ($item['selector'] ?? $item['slot'] ?? ''));
+        if ($selector !== '') {
+            $nodes = $this->querySelectorAll($xpath, $wrap, $selector);
+            if (isset($nodes[0]) && $nodes[0] instanceof \DOMElement) {
+                return $nodes[0];
+            }
+        }
+
+        $query = $defaultQuery;
+        if (isset($item['tag']) && is_string($item['tag']) && preg_match('/^[a-z][a-z0-9_-]*$/i', $item['tag'])) {
+            $query = './/' . strtolower($item['tag']);
+        } elseif (str_starts_with($defaultQuery, './/')) {
+            $query = $defaultQuery;
+        } else {
+            $query = './/' . $defaultQuery;
+        }
+
+        $nodes = $xpath->query($query, $wrap);
+        $idx = isset($item['index']) ? (int) $item['index'] : $fallbackIndex;
+        $node = $nodes ? $nodes->item($idx) : null;
+
+        return $node instanceof \DOMElement ? $node : null;
+    }
+
+    /**
+     * Very small selector support for slot/binding targeting: tag, .class, #id, [attr="value"].
+     * @return list<\DOMElement>
+     */
+    private function querySelectorAll(\DOMXPath $xpath, \DOMElement $wrap, string $selector): array
+    {
+        $selector = trim($selector);
+        if ($selector === '') {
+            return [];
+        }
+        $parts = preg_split('/\s+/', $selector) ?: [];
+        $expr = '.';
+        foreach ($parts as $part) {
+            $part = trim($part);
+            if ($part === '' || $part === '>') {
+                continue;
+            }
+            $expr .= '//' . $this->selectorTokenToXpath($part);
+        }
+        $nodes = $xpath->query($expr, $wrap);
+        $out = [];
+        if (! $nodes) {
+            return $out;
+        }
+        foreach ($nodes as $node) {
+            if ($node instanceof \DOMElement) {
+                $out[] = $node;
+            }
+        }
+        return $out;
+    }
+
+    private function selectorTokenToXpath(string $token): string
+    {
+        if (preg_match('/^#([A-Za-z_][A-Za-z0-9_\-:.]*)$/', $token, $m)) {
+            return '*[@id="' . $m[1] . '"]';
+        }
+        if (preg_match('/^\.([A-Za-z_][A-Za-z0-9_\-:.]*)$/', $token, $m)) {
+            return '*[contains(concat(" ", normalize-space(@class), " "), " ' . $m[1] . ' ")]';
+        }
+        if (preg_match('/^([A-Za-z][A-Za-z0-9_-]*)\.([A-Za-z_][A-Za-z0-9_\-:.]*)$/', $token, $m)) {
+            return strtolower($m[1]) . '[contains(concat(" ", normalize-space(@class), " "), " ' . $m[2] . ' ")]';
+        }
+        if (preg_match('/^([A-Za-z][A-Za-z0-9_-]*)\[([a-zA-Z0-9_\-:]+)="([^"]*)"\]$/', $token, $m)) {
+            return strtolower($m[1]) . '[@' . $m[2] . '="' . str_replace('"', '', $m[3]) . '"]';
+        }
+        if (preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $token)) {
+            return strtolower($token);
+        }
+
+        return '*';
+    }
+
+    private function sanitizeHref(string $href): string
+    {
+        $href = trim($href);
+        if ($href === '') {
+            return '#';
+        }
+        if (preg_match('/^(https?:\/\/|\/|#|mailto:|tel:)/i', $href)) {
+            return $href;
+        }
+
+        return '#';
+    }
+
+    private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): void
+    {
+        $svgNodes = [];
+        foreach (iterator_to_array($node->childNodes) as $child) {
+            if ($child instanceof \DOMElement && strtolower($child->tagName) === 'svg') {
+                $svgNodes[] = $child;
+            }
+        }
+        while ($node->firstChild) {
+            $node->removeChild($node->firstChild);
+        }
+        foreach ($svgNodes as $svg) {
+            $node->appendChild($svg);
+        }
+        $node->appendChild($dom->createTextNode($newText));
+    }
+}

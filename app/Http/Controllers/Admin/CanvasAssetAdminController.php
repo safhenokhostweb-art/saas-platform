@@ -1983,49 +1983,12 @@ class CanvasAssetAdminController extends Controller
             [$blocks, $source, $warnings] = $this->studioBlocks($normalizer, $data, $kind);
 
             if ($kind === 'header' && ! empty($blocks[0]['props']) && is_array($blocks[0]['props'])) {
-                $hdrProps = $blocks[0]['props'];
-                $rawSkin = strtolower(trim((string) ($hdrProps['_preset_slug'] ?? $hdrProps['preset_slug'] ?? $hdrProps['header_skin'] ?? '')));
-                $isSalimi = in_array($rawSkin, ['header-salimi-mega', 'salimi_mega', 'salimi-mega', 'header_salimi_mega', 'salimi'], true);
-
-                if ($isSalimi) {
-                    $blocks[0]['props'] = array_replace(SharedHeaderSchema::salimiDefaults(), $hdrProps);
-                    $authoredNavLinks = $hdrProps['nav_links'] ?? null;
-                    $factoryLinks = SharedHeaderSchema::salimiNavLinks();
-                    $factoryMega = $factoryLinks[0] ?? [];
-                    if (!is_array($authoredNavLinks) || $authoredNavLinks === []) {
-                        $blocks[0]['props']['nav_links'] = $factoryLinks;
-                    } else {
-                        $megaCount = 0;
-                        $resultLinks = [];
-                        foreach ($authoredNavLinks as $authoredLink) {
-                            if (!is_array($authoredLink)) continue;
-                            $megaCols = $authoredLink['mega_columns'] ?? null;
-                            $hasMega = !empty($authoredLink['has_mega']) || (is_array($megaCols) && $megaCols !== []);
-                            if ($hasMega) {
-                                $megaCopy = $factoryMega;
-                                foreach (['label','url','icon','_uid','_id'] as $scalarKey) {
-                                    if (array_key_exists($scalarKey, $authoredLink) && is_scalar($authoredLink[$scalarKey])) {
-                                        $megaCopy[$scalarKey] = $authoredLink[$scalarKey];
-                                    }
-                                }
-                                $resultLinks[] = $megaCopy;
-                                $megaCount++;
-                            } else {
-                                $resultLinks[] = $authoredLink;
-                            }
-                        }
-                        if ($megaCount === 0) {
-                            $resultLinks = $factoryLinks;
-                        }
-                        $blocks[0]['props']['nav_links'] = $resultLinks;
-                    }
-                    $blocks[0]['props']['header_skin'] = 'header-salimi-mega';
-                    $blocks[0]['props']['_preset_slug'] = 'header-salimi-mega';
-                }
-
-                if (! empty($hdrProps['mobile_bottom_bar_enable']) && empty($hdrProps['mobile_bottom_bar_items'])) {
-                    $blocks[0]['props']['mobile_bottom_bar_items'] = SharedHeaderSchema::defaultMobileBottomBarItems();
-                }
+                $blocks[0]['props'] = app(\App\Services\AssetProvisioning\HeaderFullFidelityNormalizer::class)->normalize($blocks[0]['props']);
+            }
+            if (! empty($blocks[0]['props']) && is_array($blocks[0]['props']) && ($blocks[0]['props']['custom_render_mode'] ?? '') === 'full_fidelity') {
+                $blocks[0]['props']['custom_css_vars'] = \SaaSPlatform\ThemeRuntime\Fidelity\FidelityDescriptor::cssVars($blocks[0]['props']);
+                $blocks[0]['props']['custom_links'] = \SaaSPlatform\ThemeRuntime\Fidelity\FidelityDescriptor::links($blocks[0]['props']);
+                $blocks[0]['props']['custom_texts'] = \SaaSPlatform\ThemeRuntime\Fidelity\FidelityDescriptor::texts($blocks[0]['props']);
             }
 
             $body = (in_array($kind, ['button', 'icon', 'motion'], true) && $blocks === [])

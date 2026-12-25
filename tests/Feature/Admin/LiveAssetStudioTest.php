@@ -679,4 +679,100 @@ JS;
         $this->assertSame('full_fidelity', $loadResponse->json('blocks.0.props.custom_render_mode'));
         $this->assertStringContainsString('mm-12__shell', (string) $loadResponse->json('blocks.0.props.custom_html'));
     }
+
+    public function test_full_fidelity_quick_edit_roundtrip_for_header_footer_section(): void
+    {
+        $admin = $this->admin();
+
+        $cases = [
+            'header' => [
+                'id' => 'hdr_ff',
+                'type' => 'nav_header',
+                'html' => '<div class="hero"><a class="cta" href="/old">Old</a><h2 class="title">Hello</h2></div>',
+                'css' => '.hero{--brand:#111; color:var(--brand); background:var(--brand);} .title{--brand:#222; color:var(--brand);} .cta{--brand:#333;}',
+            ],
+            'footer' => [
+                'id' => 'ftr_ff',
+                'type' => 'nav_footer',
+                'html' => '<div class="foot"><a class="cta" href="/old">Old</a><p class="title">Hello</p></div>',
+                'css' => '.foot{--brand:#111; color:var(--brand); background:var(--brand);} .title{--brand:#222; color:var(--brand);} .cta{--brand:#333;}',
+            ],
+            'section' => [
+                'id' => 'sec_ff',
+                'type' => 'section',
+                'html' => '<div class="sec"><a class="cta" href="/old">Old</a><h3 class="title">Hello</h3></div>',
+                'css' => '.sec{--brand:#111; color:var(--brand); background:var(--brand);} .title{--brand:#222; color:var(--brand);} .cta{--brand:#333;}',
+            ],
+        ];
+
+        foreach ($cases as $kind => $case) {
+            $blocks = [[
+                'id' => $case['id'],
+                'type' => $case['type'],
+                'props' => [
+                    'custom_render_mode' => 'full_fidelity',
+                    'custom_html' => $case['html'],
+                    'custom_css' => $case['css'],
+                    'custom_js' => 'window.__tbFfRuns = (window.__tbFfRuns||0)+1; return function(){};',
+                    'custom_css_vars' => [['name' => '--brand', 'value' => '#ff0000']],
+                    'custom_links' => [['index' => 0, 'text' => 'New Link', 'href' => '/new-link']],
+                    'custom_texts' => [['index' => 0, 'text' => 'New Title']],
+                ],
+            ]];
+
+            $preview = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-preview'), [
+                'kind' => $kind,
+                'blocks' => $blocks,
+            ]);
+            $preview->assertOk()->assertJson(['ok' => true, 'kind' => $kind]);
+            $html = (string) $preview->json('html');
+            $this->assertStringContainsString('New Link', $html);
+            $this->assertStringContainsString('/new-link', $html);
+            $this->assertStringContainsString('New Title', $html);
+            $this->assertSame(3, preg_match_all('/--brand\s*:\s*#ff0000\s*;/', $html));
+            $this->assertStringContainsString('data-tb-custom-asset-runtime="1"', $html);
+            $this->assertStringContainsString('window.__tbRunCustomAsset', $html);
+
+            $save = $this->actingAs($admin)->postJson(route('admin.canvas-assets.live-asset.save'), [
+                'kind' => $kind,
+                'id' => 0,
+                'title' => 'FF ' . $kind,
+                'blocks' => $blocks,
+            ]);
+            $save->assertOk()->assertJson(['ok' => true, 'kind' => $kind]);
+            $id = (int) $save->json('id');
+            $this->assertGreaterThan(0, $id);
+
+            $load = $this->actingAs($admin)->getJson(route('admin.canvas-assets.live-asset.load', ['kind' => $kind, 'id' => $id]));
+            $load->assertOk()->assertJson(['ok' => true]);
+            $props = $load->json('blocks.0.props');
+            $this->assertSame('full_fidelity', $props['custom_render_mode']);
+            $this->assertSame('#ff0000', $props['custom_css_vars'][0]['value'] ?? null);
+            $this->assertSame('/new-link', $props['custom_links'][0]['href'] ?? null);
+            $this->assertSame('New Title', $props['custom_texts'][0]['text'] ?? null);
+        }
+    }
+
+    public function test_full_fidelity_runtime_contract_supports_update_block_reexecution_hooks(): void
+    {
+        $runtime = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/runtime.blade.php'));
+        $livePreview = file_get_contents(resource_path('views/admin/theme-builder/canvas-live-preview.blade.php'));
+        $runner = file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/src/Fidelity/FidelityScriptRunner.php'));
+
+        $this->assertIsString($runtime);
+        $this->assertStringContainsString('cleanupFidelityRoot', $runtime);
+        $this->assertStringContainsString('executeScripts', $runtime);
+        $this->assertStringContainsString('__tbCleanupCustomAsset', $runtime);
+
+        $this->assertIsString($livePreview);
+        $this->assertStringContainsString("case 'updateBlock':", $livePreview);
+        $this->assertStringContainsString("updateBlockHtml(d.blockId, d.html || '');", $livePreview);
+        $this->assertStringContainsString("case 'setProp':", $livePreview);
+
+        $this->assertIsString($runner);
+        $this->assertStringContainsString('window.TBFidelityRuntime', $runner);
+        $this->assertStringContainsString('api.init', $runner);
+        $this->assertStringContainsString('api.cleanup', $runner);
+        $this->assertStringContainsString('window.__tbRunCustomAsset', $runner);
+    }
 }

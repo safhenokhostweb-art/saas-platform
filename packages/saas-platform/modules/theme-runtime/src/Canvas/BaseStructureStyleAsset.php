@@ -411,6 +411,28 @@ abstract class BaseStructureStyleAsset
         return static::filterPatch($defaults, $key);
     }
 
+    /** @return array<string,mixed> */
+    public static function defaultPropsForTarget(string $key, string $target = 'both'): array
+    {
+        return static::defaultProps($key);
+    }
+
+    /** @param array<string,mixed> $props @return array<string,mixed> */
+    public static function filterPatchForTarget(array $props, string $key, string $target = 'both'): array
+    {
+        return static::filterPatch($props, $key);
+    }
+
+    public static function applyMode(string $key): string
+    {
+        $mode = (string) (static::styles()[$key]['apply_mode'] ?? '');
+        if (in_array($mode, ['fill', 'overwrite'], true)) {
+            return $mode;
+        }
+
+        return static::isStylePack($key) ? 'overwrite' : 'fill';
+    }
+
     /**
      * Full defaults for creating a brand-new asset of this style.
      *

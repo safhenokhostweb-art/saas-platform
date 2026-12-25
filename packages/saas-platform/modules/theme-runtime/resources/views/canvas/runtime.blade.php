@@ -183,6 +183,45 @@
     function isStyleAsset(el) { return tagOf(el) === 'STYLE' || (tagOf(el) === 'LINK' && el.getAttribute('rel') === 'stylesheet'); }
     function isMbbSibling(el) { return !!(el && el.classList && el.classList.contains('tb-mobile-bottom-bar')); }
 
+    function isScriptAsset(el) { return tagOf(el) === 'SCRIPT'; }
+    function cleanupFidelityRoot(rootId) {
+        if (!rootId) return;
+        try {
+            if (window.TBFidelityRuntime && typeof window.TBFidelityRuntime.cleanup === 'function') {
+                window.TBFidelityRuntime.cleanup(rootId);
+                return;
+            }
+            if (typeof window.__tbCleanupCustomAsset === 'function') {
+                window.__tbCleanupCustomAsset(rootId);
+            }
+        } catch (e) {}
+    }
+    function collectFidelityRoots(nodes, blockId) {
+        const roots = new Set();
+        if (blockId) roots.add('tb-' + String(blockId).replace(/[^A-Za-z0-9_-]/g, '-'));
+        (nodes || []).forEach((el) => {
+            if (!el || typeof el.getAttribute !== 'function') return;
+            const rid = el.getAttribute('data-tb-custom-js') || el.getAttribute('data-tb-custom-id');
+            if (rid) roots.add(rid);
+            if (el.querySelectorAll) {
+                el.querySelectorAll('[data-tb-custom-js],[data-tb-custom-id]').forEach((n) => {
+                    const v = n.getAttribute('data-tb-custom-js') || n.getAttribute('data-tb-custom-id');
+                    if (v) roots.add(v);
+                });
+            }
+        });
+        return Array.from(roots);
+    }
+    function executeScripts(nodes, blockId) {
+        (nodes || []).filter(isScriptAsset).forEach((oldScript) => {
+            const script = document.createElement('script');
+            Array.from(oldScript.attributes || []).forEach((attr) => script.setAttribute(attr.name, attr.value));
+            if (blockId) script.setAttribute('data-tb-block-asset', blockId);
+            script.text = oldScript.textContent || '';
+            document.body.appendChild(script);
+        });
+    }
+
     function replaceNode(blockId, html) {
         if (typeof blockId !== 'string' || typeof html !== 'string') return null;
         const selector = '[data-tb-block-id="' + CSS.escape(blockId) + '"]';
@@ -202,16 +241,19 @@
         const at = nodes.indexOf(replacement);
         const leading = nodes.slice(0, at).filter(isStyleAsset);
         const trailing = nodes.slice(at + 1).filter(isStyleAsset);
+        const scripts = nodes.filter(isScriptAsset);
         const trailingMbb = nodes.slice(at + 1).filter(isMbbSibling);
         const selected = current.classList.contains('tb-selected');
         const scroll = { x: window.scrollX, y: window.scrollY };
+        const rootIds = Array.from(new Set(collectFidelityRoots(nodes, blockId).concat(collectFidelityRoots([current], blockId))));
+        rootIds.forEach(cleanupFidelityRoot);
         lifecycle('destroy', current, { blockId });
         const staleBars = Array.from(document.querySelectorAll('.tb-mobile-bottom-bar[data-tb-block-id="' + CSS.escape(blockId) + '"]'));
         const staleBarAnchor = staleBars.find((el) => el !== current && !current.contains(el)) || null;
         const staleBarParent = staleBarAnchor ? staleBarAnchor.parentNode : null;
         const staleBarNext = staleBarAnchor ? staleBarAnchor.nextSibling : null;
         staleBars.forEach((el) => { if (el !== current && el.parentNode) el.parentNode.removeChild(el); });
-        if (leading.length || trailing.length) {
+        if (leading.length || trailing.length || scripts.length) {
             // Retire the block's previous assets: the ones an earlier live
             // update tagged, else the untagged run the server rendered right
             // around the root (as many as the new markup brings).
@@ -228,6 +270,8 @@
             stale.filter((el) => el !== current).forEach((el) => el.remove());
             leading.forEach((el) => { el.setAttribute('data-tb-block-asset', blockId); current.before(el); });
         }
+        // remove previous custom scripts tied to this block
+        Array.from(document.querySelectorAll('script[data-tb-block-asset="' + CSS.escape(blockId) + '"][data-tb-custom-js], script[data-tb-block-asset="' + CSS.escape(blockId) + '"][data-tb-custom-asset-runtime]')).forEach((el) => el.remove());
         current.replaceWith(replacement);
         let anchor = replacement;
         trailing.forEach((el) => { el.setAttribute('data-tb-block-asset', blockId); anchor.after(el); anchor = el; });
@@ -245,6 +289,7 @@
         if (embeddedMbb && replacement.closest('.canvas-site-header')) {
             replacement.closest('.canvas-site-header').after(embeddedMbb);
         }
+        executeScripts(scripts, blockId);
         if (selected) replacement.classList.add('tb-selected');
         lifecycle('update', replacement, { blockId });
         window.scrollTo(scroll.x, scroll.y);

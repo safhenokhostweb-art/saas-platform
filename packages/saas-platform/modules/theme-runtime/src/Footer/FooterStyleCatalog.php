@@ -4,6 +4,7 @@ namespace SaaSPlatform\ThemeRuntime\Footer;
 
 use SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements;
 use SaaSPlatform\ThemeRuntime\Canvas\BaseStructureStyleAsset;
+use SaaSPlatform\ThemeRuntime\Canvas\RegionStylePolicy;
 
 /**
  * ADR-092: Footer style catalog following the BaseStructureStyleAsset pattern.
@@ -131,6 +132,55 @@ final class FooterStyleCatalog extends BaseStructureStyleAsset
         }
 
         return false;
+    }
+
+    /**
+     * Phase 1 region descriptor (additive; style apply behavior unchanged).
+     */
+    public static function regionKey(): string
+    {
+        return 'footer';
+    }
+
+    /** @return list<string> */
+    public static function regionBlockTypes(): array
+    {
+        return ['nav_footer'];
+    }
+
+    /** @return list<string> */
+    public static function contentKeys(): array
+    {
+        return self::CONTENT_KEYS;
+    }
+
+    public static function stylePolicy(): RegionStylePolicy
+    {
+        $key = static::defaultKey();
+        $style = static::styles()[$key] ?? [];
+        $renderSkin = (string) ($style['render_skin'] ?? 'default');
+        $applyMode = (string) ($style['apply_mode'] ?? ($style['kind'] === self::KIND_STYLE_PACK ? 'overwrite' : 'fill'));
+
+        return new RegionStylePolicy(
+            static::regionKey(),
+            static::regionBlockTypes(),
+            static::contentKeys(),
+            static::class,
+            $key,
+            $applyMode,
+            $renderSkin,
+            static::defaultProps($key),
+        );
+    }
+
+    public static function regionStylePolicy(): RegionStylePolicy
+    {
+        return static::stylePolicy();
+    }
+
+    public static function defaultKey(): string
+    {
+        return 'default';
     }
 
     /**
