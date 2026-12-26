@@ -732,17 +732,21 @@ final class FidelityOverrideEngine
 
     private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): void
     {
-        $svgNodes = [];
+        $preserved = [];
         foreach (iterator_to_array($node->childNodes) as $child) {
-            if ($child instanceof \DOMElement && strtolower($child->tagName) === 'svg') {
-                $svgNodes[] = $child;
+            if (! $child instanceof \DOMElement) {
+                continue;
+            }
+            $tag = strtolower($child->tagName);
+            if ($tag === 'svg' || $child->getElementsByTagName('svg')->length > 0) {
+                $preserved[] = $child;
             }
         }
         while ($node->firstChild) {
             $node->removeChild($node->firstChild);
         }
-        foreach ($svgNodes as $svg) {
-            $node->appendChild($svg);
+        foreach ($preserved as $el) {
+            $node->appendChild($el);
         }
         $node->appendChild($dom->createTextNode($newText));
     }

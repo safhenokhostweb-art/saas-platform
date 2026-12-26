@@ -10291,7 +10291,12 @@ class BlockRenderer
                 . '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">'
                 . '<line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/>'
                 . '</svg></button>';
-            $hasCustomBottomNav = (bool) preg_match('/(?:corp-bottom-nav|tb-mobile-bottom-bar|data-bnav-tab|class="[^"]*bottom-nav)/iu', $customHtml);
+            $customHtml = (string) preg_replace(
+                '/(<img\b[^>]*?\bsrc=)(["\'])\s*(?:#)?\s*\2/i',
+                '$1$2/images/storefront-v1/laptop-featured.avif$2',
+                $customHtml
+            );
+            $hasCustomBottomNav = (bool) preg_match('/(?:corp-bottom-nav|corp-bnav|tb-mobile-bottom-bar|data-bnav-tab|class="[^"]*(?:bottom-nav|bnav))/iu', $customHtml);
             $mobileBottomBarHtml = $hasCustomBottomNav ? '' : $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
             $this->headerNeedsScript = true;
             $headerAssets = $this->siteHeaderAssets();

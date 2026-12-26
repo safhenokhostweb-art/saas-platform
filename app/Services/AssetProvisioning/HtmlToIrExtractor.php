@@ -3245,20 +3245,22 @@ class HtmlToIrExtractor
         }
 
         $texts = [];
-        $textIndex = 0;
+        $tagCounts = [];
         foreach ($xpath->query('//h1 | //h2 | //h3 | //h4 | //button | //p') ?: [] as $node) {
             if (! $node instanceof DOMElement) {
                 continue;
             }
+            $tag = strtolower($node->tagName);
+            $perTagIndex = $tagCounts[$tag] ?? 0;
+            $tagCounts[$tag] = $perTagIndex + 1;
             $text = trim(preg_replace('/\s+/', ' ', $node->textContent) ?? '');
             if ($text !== '') {
                 $texts[] = [
-                    'index' => $textIndex,
-                    'tag' => strtolower($node->tagName),
+                    'index' => $perTagIndex,
+                    'tag' => $tag,
                     'text' => mb_substr($text, 0, 160),
                 ];
             }
-            $textIndex++;
             if (count($texts) >= 40) {
                 break;
             }
