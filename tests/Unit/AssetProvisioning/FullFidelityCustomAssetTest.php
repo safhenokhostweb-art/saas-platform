@@ -485,4 +485,30 @@ JS;
         $this->assertStringContainsString('<strong>مجتمع تحقیق و مهندسی انرژی غرب</strong>', $outHtml);
         $this->assertStringContainsString('<p>توضیح پروژه</p>', $outHtml);
     }
+
+    public function test_stale_combined_index_custom_texts_do_not_corrupt_drawer_accordions(): void
+    {
+        $html = '<div class="corp-drawer">'
+            . '<button type="button" class="corp-drawer-close">×</button>'
+            . '<p class="corp-kicker">توضیح اول</p>'
+            . '<button type="button" class="corp-acc-btn"><span>حوزه‌های فعالیت</span><svg></svg></button>'
+            . '<p class="corp-sub">جستجو در خدمات و مطالب...</p>'
+            . '<button type="button" class="corp-acc-btn"><span>امور سهامداران</span><svg></svg></button>'
+            . '</div>';
+
+        // Legacy combined-index snapshot where indices 0,2,4 were across (h1|h2|h3|h4|button|p)
+        $staleTexts = [
+            ['index' => 0, 'tag' => 'button', 'text' => '×'],
+            ['index' => 1, 'tag' => 'p', 'text' => 'توضیح اول'],
+            ['index' => 2, 'tag' => 'button', 'text' => 'حوزه‌های فعالیت'],
+            ['index' => 3, 'tag' => 'p', 'text' => 'جستجو در خدمات و مطالب...'],
+            ['index' => 4, 'tag' => 'button', 'text' => 'امور سهامداران'],
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml] = $engine->apply($html, '', ['custom_texts' => $staleTexts]);
+
+        $this->assertStringContainsString('<span>حوزه‌های فعالیت</span>', $outHtml);
+        $this->assertStringContainsString('<span>امور سهامداران</span>', $outHtml);
+    }
 }

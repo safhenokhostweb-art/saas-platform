@@ -433,21 +433,24 @@ final class FidelityOverrideEngine
         }
 
         $textQuery = './/h1 | .//h2 | .//h3 | .//h4 | .//button | .//p';
-        foreach (array_merge(is_array($contrib['texts'] ?? null) ? $contrib['texts'] : [], $texts) as $i => $item) {
-            if (! is_array($item)) {
-                continue;
-            }
-            $node = $this->resolveNode($xpath, $wrap, $item, $textQuery, $i);
-            if (! $node instanceof \DOMElement) {
-                continue;
-            }
-            $newText = $this->bindingText($item);
-            if ($newText === null) {
-                continue;
-            }
-            $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
-            if ($newText !== $currentText && $this->replaceElementTextPreservingSvg($dom, $node, $newText)) {
-                $changed = true;
+        $allTexts = array_merge(is_array($contrib['texts'] ?? null) ? $contrib['texts'] : [], $texts);
+        if (! $this->isStaleCombinedTextSnapshot($xpath, $wrap, $textQuery, $allTexts)) {
+            foreach ($allTexts as $i => $item) {
+                if (! is_array($item)) {
+                    continue;
+                }
+                $node = $this->resolveNode($xpath, $wrap, $item, $textQuery, $i);
+                if (! $node instanceof \DOMElement) {
+                    continue;
+                }
+                $newText = $this->bindingText($item);
+                if ($newText === null) {
+                    continue;
+                }
+                $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
+                if ($newText !== $currentText && $this->replaceElementTextPreservingSvg($dom, $node, $newText)) {
+                    $changed = true;
+                }
             }
         }
 
@@ -723,6 +726,55 @@ final class FidelityOverrideEngine
         }
 
         return '*';
+    }
+
+    /**
+     * Detect legacy auto-extracted `custom_texts` snapshots that used a single
+     * combined index across `h1|h2|h3|h4|button|p` instead of per-tag indices.
+     *
+     * @param array<int,mixed> $items
+     */
+    private function isStaleCombinedTextSnapshot(\DOMXPath $xpath, \DOMElement $wrap, string $combinedQuery, array $items): bool
+    {
+        $combinedNodes = $xpath->query($combinedQuery, $wrap);
+        if (! $combinedNodes || $combinedNodes->length === 0) {
+            return false;
+        }
+        $combinedHits = 0;
+        $perTagMismatches = 0;
+        foreach ($items as $item) {
+            if (! is_array($item) || isset($item['selector']) || isset($item['slot'])) {
+                continue;
+            }
+            if (! isset($item['index'], $item['tag']) || ! is_string($item['tag'])) {
+                continue;
+            }
+            $newText = $this->bindingText($item);
+            if ($newText === null) {
+                continue;
+            }
+            $idx = (int) $item['index'];
+            $tag = strtolower($item['tag']);
+            $combinedNode = $combinedNodes->item($idx);
+            if ($combinedNode instanceof \DOMElement && strtolower($combinedNode->tagName) === $tag) {
+                $combinedText = trim((string) preg_replace('/\s+/', ' ', $combinedNode->textContent));
+                if ($combinedText === $newText) {
+                    $combinedHits++;
+                }
+            }
+            $tagNodes = $xpath->query('.//' . $tag, $wrap);
+            $tagNode = $tagNodes ? $tagNodes->item($idx) : null;
+            if (! $tagNode instanceof \DOMElement) {
+                $perTagMismatches++;
+            } else {
+                $tagText = trim((string) preg_replace('/\s+/', ' ', $tagNode->textContent));
+                if ($tagText !== $newText) {
+                    $perTagMismatches++;
+                }
+            }
+        }
+
+        return $combinedHits >= 2 && $perTagMismatches >= 2;
     }
 
     private function sanitizeHref(string $href): string
