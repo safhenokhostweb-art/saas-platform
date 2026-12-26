@@ -933,11 +933,11 @@ JS;
 
         $css = ':root { --corp-surface: rgba(255, 255, 255, 0.88); --corp-panel-bg: #FFFFFF; --corp-accent: #0F5132; }'
             . '.corp-header { position: fixed; top: 14px; inset-inline: 0; z-index: 140; padding-inline: 14px; }'
-            . '.corp-mega-wrap { position: absolute; inset-inline: 0; margin-top: 10px; padding-inline: 14px; z-index: 150; }'
+            . '.corp-mega-wrap { position: absolute; inset-inline: 0; top: 100%; margin-top: 0; padding-top: 10px; padding-inline: 14px; z-index: 150; }'
             . '.corp-mega-wrap[hidden] { display: none !important; }'
             . '.corp-mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }';
 
-        $js = "document.addEventListener('DOMContentLoaded', () => { const triggers = document.querySelectorAll('[data-menu-trigger]'); const panels = document.querySelectorAll('[data-menu-panel]'); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { panels.forEach((p) => { p.hidden = true; }); triggers.forEach((t) => t.setAttribute('aria-expanded', 'false')); } }); });";
+        $js = "document.addEventListener('DOMContentLoaded', () => { let closeTimer = null; const triggers = document.querySelectorAll('[data-menu-trigger]'); const panels = document.querySelectorAll('[data-menu-panel]'); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { panels.forEach((p) => { p.hidden = true; }); triggers.forEach((t) => t.setAttribute('aria-expanded', 'false')); } }); });";
 
         $result = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class)->normalize([
             'kind' => 'header',
@@ -952,6 +952,8 @@ JS;
 
         $this->assertStringContainsString('z-index: 140', $rendered);
         $this->assertStringContainsString('z-index: 150', $rendered);
+        $this->assertStringContainsString('top: 100%', $rendered);
+        $this->assertStringContainsString('padding-top: 10px', $rendered);
         $this->assertStringContainsString('.corp-mega-wrap[hidden]', $rendered);
         $this->assertStringContainsString('display: none !important', $rendered);
         $this->assertStringContainsString('grid-template-columns: repeat(4, minmax(0, 1fr))', $rendered);
@@ -959,6 +961,7 @@ JS;
         $this->assertStringContainsString('لجستیک و بازرگانی بین‌الملل', $rendered);
         $this->assertStringContainsString('صورت‌های مالی حسابرسی‌شده', $rendered);
         $this->assertStringContainsString('گزارش توسعه پایدار', $rendered);
+        $this->assertStringContainsString("closeTimer", $rendered);
         $this->assertStringContainsString("e.key === 'Escape'", $rendered);
     }
 }
