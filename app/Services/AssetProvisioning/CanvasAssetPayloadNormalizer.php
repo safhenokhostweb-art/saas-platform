@@ -591,6 +591,14 @@ class CanvasAssetPayloadNormalizer
             }
 
             if ($this->isColorKey($key)) {
+                if (is_string($value) && trim($value) === '') {
+                    // Empty string intentionally clears a default style override
+                    // (e.g. in full_fidelity mode so custom_css owns the palette).
+                    // Keep '' so array_replace($baseDefaults, $props) never
+                    // restores opaque canonical defaults on top of custom_css.
+                    $clean[$key] = '';
+                    continue;
+                }
                 $color = $this->sanitizer->cleanColor($value);
                 if ($color === null) {
                     $warnings[] = 'رنگ نامعتبر در کلید «' . $key . '» حذف شد.';
@@ -664,6 +672,10 @@ class CanvasAssetPayloadNormalizer
 
     private function isColorKey(string $key): bool
     {
+        if (str_starts_with($key, 'is_') || str_starts_with($key, 'has_')) {
+            return false;
+        }
+
         return str_ends_with($key, '_color')
             || str_ends_with($key, '_bg')
             || in_array($key, [

@@ -174,6 +174,12 @@ class HtmlToIrExtractor
         );
 
         $sanitizedHtml = $this->sanitizer->sanitizeCustomHtml($cleanHtml);
+        if ($fullFidelity && $kind === 'header' && stripos($sanitizedHtml, '<header') !== false) {
+            $stripped = (string) preg_replace('#<main\b[^>]*>.*?</main>#is', '', $sanitizedHtml);
+            if (trim($stripped) !== '') {
+                $sanitizedHtml = trim($stripped);
+            }
+        }
         $sanitizedCss = \SaaSPlatform\ThemeRuntime\Css\ScopedCssRewriter::sanitize($combinedCss);
         $sanitizedJs = $this->sanitizer->sanitizeCustomJs($combinedJs);
         $fidelityPayload = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityPayload(
@@ -327,11 +333,19 @@ class HtmlToIrExtractor
     private function buildFidelityBindings(DOMXPath $xpath, \SaaSPlatform\ThemeRuntime\Fidelity\FidelityPayload $payload, array $raw): array
     {
         $cssVars = $this->extractCustomCssVariables($payload->sanitizedCss());
-        $extracted = $this->extractCustomLinksAndTexts($xpath);
+        $extractXpath = $xpath;
+        $sanitizedHtml = $payload->sanitizedHtml();
+        if ($sanitizedHtml !== '' && $sanitizedHtml !== $payload->html) {
+            $sanitizedDom = $this->loadDocument($sanitizedHtml);
+            if ($sanitizedDom instanceof DOMDocument) {
+                $extractXpath = new DOMXPath($sanitizedDom);
+            }
+        }
+        $extracted = $this->extractCustomLinksAndTexts($extractXpath);
         $suggestedTitle = $this->extractSuggestedTitle($xpath, $raw);
 
         return [
-            'sanitized_html' => $payload->sanitizedHtml(),
+            'sanitized_html' => $sanitizedHtml,
             'sanitized_css' => $payload->sanitizedCss(),
             'sanitized_js' => $payload->sanitizedJs(),
             'css_vars' => $cssVars,

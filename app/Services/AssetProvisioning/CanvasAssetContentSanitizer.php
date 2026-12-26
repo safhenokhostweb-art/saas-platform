@@ -147,7 +147,8 @@ class CanvasAssetContentSanitizer
     private const NAMED_COLORS = [
         'transparent', 'white', 'black', 'red', 'blue', 'green', 'gray', 'grey',
         'orange', 'purple', 'yellow', 'pink', 'silver', 'gold', 'navy', 'teal',
-        'brown', 'currentcolor',
+        'brown', 'currentcolor', 'inherit', 'initial', 'unset', 'revert', 'revert-layer',
+        'none',
     ];
 
     public function cleanText(mixed $value, int $limit = 120): string
@@ -344,15 +345,39 @@ class CanvasAssetContentSanitizer
             return $value;
         }
 
-        if (preg_match('/^(rgb|hsl|hwb|lab|lch|oklab|oklch)a?\([^()]{1,96}\)$/i', $value)) {
-            return $value;
-        }
+        if (strlen($value) <= 512 && ! preg_match('/[;{}<>]/', $value) && $this->hasBalancedParens($value)) {
+            if (preg_match('/^(?:rgb|hsl|hwb|lab|lch|oklab|oklch|color|color-mix)a?\(.+\)$/i', $value)) {
+                return $value;
+            }
 
-        if (preg_match('/^var\(\s*--[a-z0-9_-]+(?:\s*,\s*[^()]{1,64})?\s*\)$/i', $value)) {
-            return $value;
+            if (preg_match('/^(?:repeating-)?(?:linear|radial|conic)-gradient\(.+\)$/i', $value)) {
+                return $value;
+            }
+
+            if (preg_match('/^var\(\s*--[a-z0-9_-]+(?:\s*,\s*.+)?\s*\)$/i', $value)) {
+                return $value;
+            }
         }
 
         return null;
+    }
+
+    private function hasBalancedParens(string $value): bool
+    {
+        $depth = 0;
+        $len = strlen($value);
+        for ($i = 0; $i < $len; $i++) {
+            if ($value[$i] === '(') {
+                $depth++;
+            } elseif ($value[$i] === ')') {
+                $depth--;
+                if ($depth < 0) {
+                    return false;
+                }
+            }
+        }
+
+        return $depth === 0;
     }
 
     /**
@@ -596,6 +621,16 @@ class CanvasAssetContentSanitizer
 
         $html = mb_substr($value, 0, $maxLength);
         $html = str_replace("\0", '', $html);
+        // Unwrap full HTML documents so <head>/<title>/<meta>/<link> never leak
+        // visible text (e.g. page <title>) inside a scoped block container.
+        if (preg_match('/<body\b[^>]*>(.*?)<\/body>/is', $html, $bodyMatch)) {
+            $html = $bodyMatch[1];
+        } else {
+            $html = (string) preg_replace('#<!doctype\b[^>]*>#i', '', $html);
+            $html = (string) preg_replace('#<head\b[^>]*>.*?</head>#is', '', $html);
+            $html = (string) preg_replace('#<title\b[^>]*>.*?</title>#is', '', $html);
+            $html = (string) preg_replace('#</?(?:html|body|meta|link)\b[^>]*>#i', '', $html);
+        }
         $html = (string) preg_replace('#<script\b[^>]*>.*?</script>#is', '', $html);
         $html = (string) preg_replace('#<style\b[^>]*>.*?</style>#is', '', $html);
         $html = (string) preg_replace('/\s+on[a-z]+\s*=\s*(?:"[^"]*"|\'[^\']*\'|[^\s>]+)/i', '', $html);

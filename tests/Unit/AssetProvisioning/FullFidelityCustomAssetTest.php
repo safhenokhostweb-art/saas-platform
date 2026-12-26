@@ -665,4 +665,55 @@ JS;
         $this->assertStringContainsString('--corp-surface: #020617', $rendered);
         $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
     }
+
+    public function test_live_preview_normalize_preserves_full_fidelity_colors_and_strips_document_title_and_main_hero(): void
+    {
+        $fullDocHtml = '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="UTF-8">'
+            . '<title>عنوان صفحه که نباید در هدر نمایش داده شود</title></head>'
+            . '<body class="corp-style-executive">'
+            . '<header id="siteHeader" class="corp-header corp-style-executive">'
+            . '<div class="corp-bar"><a href="/" class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<nav class="corp-nav"><a href="#div" class="corp-nav-link" data-menu-trigger="divisions" aria-expanded="false" aria-controls="panel-divisions">حوزه‌های فعالیت</a></nav>'
+            . '</div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><a href="#d1" class="corp-mega-item">نفت و گاز</a></div></div>'
+            . '</header>'
+            . '<main class="corp-hero"><h1>متن نمونه هیرو که نباید داخل هدر بیاید</h1></main>'
+            . '</body></html>';
+
+        $css = ':root { --corp-surface: #020617; --corp-panel-bg: #0B1120; --corp-text: #F8FAFC; --corp-accent: #8C5221; }';
+
+        $result = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class)->normalize([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => $fullDocHtml,
+            'css' => $css,
+            'js' => '',
+        ], 'header');
+
+        foreach ($result['warnings'] as $warning) {
+            $this->assertStringNotContainsString('رنگ نامعتبر در کلید', $warning);
+        }
+
+        $block = $result['blocks'][0];
+        $this->assertSame('', $block['props']['bg_color']);
+        $this->assertSame('', $block['props']['text_color']);
+        $this->assertStringNotContainsString('عنوان صفحه که نباید در هدر نمایش داده شود', $block['props']['custom_html']);
+        $this->assertStringNotContainsString('متن نمونه هیرو که نباید داخل هدر بیاید', $block['props']['custom_html']);
+        $this->assertStringContainsString('panel-divisions', $block['props']['custom_html']);
+
+        $rendered = (new BlockRenderer())->renderBlock($block);
+        $this->assertStringContainsString('--corp-surface: #020617', $rendered);
+        $this->assertStringContainsString('--corp-panel-bg: #0B1120', $rendered);
+        $this->assertStringContainsString('--corp-text: #F8FAFC', $rendered);
+        $this->assertStringContainsString('--corp-accent: #8C5221', $rendered);
+    }
+
+    public function test_color_sanitizer_accepts_nested_var_color_mix_and_gradients(): void
+    {
+        $sanitizer = new \App\Services\AssetProvisioning\CanvasAssetContentSanitizer();
+
+        $this->assertSame('var(--bg, rgba(2, 6, 23, 0.9))', $sanitizer->cleanColor('var(--bg, rgba(2, 6, 23, 0.9))'));
+        $this->assertSame('color-mix(in srgb, #020617 85%, transparent)', $sanitizer->cleanColor('color-mix(in srgb, #020617 85%, transparent)'));
+        $this->assertSame('linear-gradient(135deg, #020617 0%, #8C5221 100%)', $sanitizer->cleanColor('linear-gradient(135deg, #020617 0%, #8C5221 100%)'));
+    }
 }
