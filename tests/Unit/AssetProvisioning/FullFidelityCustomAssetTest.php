@@ -1142,4 +1142,111 @@ JS;
         $this->assertStringContainsString('گزارش سالانه ۱۴۰۴', $rendered);
         $this->assertStringContainsString('ارتباط با واحد مشاوره', $rendered);
     }
+
+    public function test_corporate_header_1_base_props_override_css_vars_and_preserve_glass_panel_bg(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-glass">'
+            . '<div class="corp-utility"><span>تهران، بلوار نلسون ماندلا</span><a href="tel:02188504210">۰۲۱-۸۸۵۰۴۲۱۰</a></div>'
+            . '<div class="corp-bar"><a href="#" class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<nav class="corp-nav"><a href="#patterns" class="corp-nav-link">حوزه‌های فعالیت</a></nav>'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a></div></header>';
+
+        $css = ':root {'
+            . ' --corp-container: 1280px;'
+            . ' --corp-height: 72px;'
+            . ' --corp-nav-gap: 32px;'
+            . ' --corp-page-bg: #FAFAFA;'
+            . ' --corp-page-text: #0F172A;'
+            . ' --corp-surface: rgba(255, 255, 255, 0.88);'
+            . ' --corp-text: #0F172A;'
+            . ' --corp-nav-text: #475569;'
+            . ' --corp-muted: #64748B;'
+            . ' --corp-border: #E2E8F0;'
+            . ' --corp-panel-bg: #FFFFFF;'
+            . ' --corp-panel-hover: #F8FAFC;'
+            . ' --corp-accent: #1E3A8A;'
+            . ' --corp-cta-bg: #1E3A8A;'
+            . ' --corp-cta-text: #FFFFFF;'
+            . ' --corp-radius: 12px;'
+            . ' }';
+
+        $props = [
+            '_preset_slug' => 'header-hdr-shrkty-1',
+            'custom_render_mode' => 'full_fidelity',
+            'custom_html' => $html,
+            'custom_css' => $css,
+            'custom_css_vars' => [
+                ['name' => '--corp-container', 'value' => '1280px', 'is_color' => false],
+                ['name' => '--corp-height', 'value' => '72px', 'is_color' => false],
+                ['name' => '--corp-nav-gap', 'value' => '32px', 'is_color' => false],
+                ['name' => '--corp-page-bg', 'value' => '#FAFAFA', 'is_color' => true],
+                ['name' => '--corp-page-text', 'value' => '#0F172A', 'is_color' => true],
+                ['name' => '--corp-surface', 'value' => 'rgba(255, 255, 255, 0.88)', 'is_color' => true],
+                ['name' => '--corp-text', 'value' => '#0F172A', 'is_color' => true],
+                ['name' => '--corp-nav-text', 'value' => '#475569', 'is_color' => true],
+                ['name' => '--corp-muted', 'value' => '#64748B', 'is_color' => true],
+                ['name' => '--corp-border', 'value' => '#E2E8F0', 'is_color' => true],
+                ['name' => '--corp-panel-bg', 'value' => '#FFFFFF', 'is_color' => true],
+                ['name' => '--corp-panel-hover', 'value' => '#F8FAFC', 'is_color' => true],
+                ['name' => '--corp-accent', 'value' => '#1E3A8A', 'is_color' => true],
+                ['name' => '--corp-cta-bg', 'value' => '#1E3A8A', 'is_color' => true],
+                ['name' => '--corp-cta-text', 'value' => '#FFFFFF', 'is_color' => true],
+                ['name' => '--corp-radius', 'value' => '12px', 'is_color' => false],
+            ],
+            '_ff_baseline' => [
+                'logo_text' => 'گروه صنعتی آرسین',
+                'cta_text' => 'درخواست جلسه',
+                'cta_url' => '#contact',
+                'topbar_phone' => '02188504210',
+                'topbar_address' => 'تهران، بلوار نلسون ماندلا',
+                'bg_color' => 'rgba(255, 255, 255, 0.88)',
+                'text_color' => '#0F172A',
+            ],
+            'bg_color' => 'rgba(255, 255, 255, 0.88)',
+            'text_color' => '#0F172A',
+            'menu_color' => '#334155',
+            'menu_bg_hover' => '#E0F2FE',
+            'border_bottom_color' => '#CBD5E1',
+            'cta_bg_color' => '#0F766E',
+            'cta_text_color' => '#F8FAFC',
+            'min_height' => 84,
+            'header_radius' => 16,
+            'menu_gap' => 24,
+            'content_max_width' => 1440,
+            'cta_text' => 'رزرو مشاوره',
+            'topbar_address' => 'تهران، خیابان ولیعصر',
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml, $outCss] = $engine->apply($html, $css, $props);
+
+        // Glass bg_color must stay on --corp-surface and never overwrite opaque --corp-panel-bg
+        $this->assertStringContainsString('--corp-surface: rgba(255, 255, 255, 0.88);', $outCss);
+        $this->assertStringContainsString('--corp-panel-bg: #FFFFFF;', $outCss);
+
+        // Base Style overrides flow cleanly into matching --corp-* variables
+        $this->assertStringContainsString('--corp-nav-text: #334155;', $outCss);
+        $this->assertStringContainsString('--corp-panel-hover: #E0F2FE;', $outCss);
+        $this->assertStringContainsString('--corp-border: #CBD5E1;', $outCss);
+        $this->assertStringContainsString('--corp-cta-bg: #0F766E;', $outCss);
+        $this->assertStringContainsString('--corp-accent: #0F766E;', $outCss);
+        $this->assertStringContainsString('--corp-cta-text: #F8FAFC;', $outCss);
+        $this->assertStringContainsString('--corp-height: 84px;', $outCss);
+        $this->assertStringContainsString('--corp-radius: 16px;', $outCss);
+        $this->assertStringContainsString('--corp-nav-gap: 24px;', $outCss);
+        $this->assertStringContainsString('--corp-container: 1440px;', $outCss);
+
+        // Base Content overrides update real header markup
+        $this->assertStringContainsString('رزرو مشاوره', $outHtml);
+        $this->assertStringContainsString('تهران، خیابان ولیعصر', $outHtml);
+
+        // Inspector & Live Studio isolate categorized palette UI for header-hdr-shrkty-1
+        $studioView = (string) file_get_contents(resource_path('views/admin/canvas-assets/partials/live-studio.blade.php'));
+        $inspectorView = (string) file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/region-fidelity-inspector.blade.php'));
+        $this->assertStringContainsString('data-header-palette="header-hdr-shrkty-1"', $studioView);
+        $this->assertStringContainsString('parseCssColorToHex', $studioView);
+        $this->assertStringContainsString('پس‌زمینه شیشه‌ای نوار هدر', $studioView);
+        $this->assertStringContainsString('data-header-palette="header-hdr-shrkty-1"', $inspectorView);
+        $this->assertStringContainsString('corpHeader1Groups()', $inspectorView);
+    }
 }

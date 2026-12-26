@@ -101,7 +101,7 @@ final class FidelityOverrideEngine
         }
 
         $replacements = [];
-        foreach (['logo_text', 'topbar_phone', 'topbar_email'] as $key) {
+        foreach (['logo_text', 'topbar_phone', 'topbar_email', 'topbar_address'] as $key) {
             $old = trim((string) ($baseline[$key] ?? ''));
             $new = trim((string) ($props[$key] ?? ''));
             if ($old !== '' && $new !== '' && $old !== $new) {
@@ -151,15 +151,30 @@ final class FidelityOverrideEngine
             }
         }
         $cssVars = [];
-        $styleVarCandidates = [
-            'bg_color' => ['--corp-surface', '--corp-panel-bg', '--hdr-bg'],
-            'text_color' => ['--corp-text', '--corp-page-text', '--hdr-text'],
-            'menu_color' => ['--corp-nav-text', '--hdr-nav-text'],
-            'cta_bg_color' => ['--corp-cta-bg', '--corp-accent', '--hdr-cta-bg'],
-            'cta_text_color' => ['--corp-cta-text', '--hdr-cta-text'],
-            'min_height' => ['--corp-height', '--hdr-height'],
-            'header_radius' => ['--corp-radius', '--hdr-radius'],
-        ];
+        $isCorpHeader1 = ($props['_preset_slug'] ?? '') === 'header-hdr-shrkty-1';
+        $styleVarCandidates = $isCorpHeader1
+            ? [
+                'bg_color' => ['--corp-surface'],
+                'text_color' => ['--corp-text', '--corp-page-text'],
+                'menu_color' => ['--corp-nav-text'],
+                'menu_bg_hover' => ['--corp-panel-hover'],
+                'border_bottom_color' => ['--corp-border'],
+                'cta_bg_color' => ['--corp-cta-bg', '--corp-accent'],
+                'cta_text_color' => ['--corp-cta-text'],
+                'min_height' => ['--corp-height'],
+                'header_radius' => ['--corp-radius'],
+                'menu_gap' => ['--corp-nav-gap'],
+                'content_max_width' => ['--corp-container'],
+            ]
+            : [
+                'bg_color' => ['--corp-surface', '--corp-panel-bg', '--hdr-bg'],
+                'text_color' => ['--corp-text', '--corp-page-text', '--hdr-text'],
+                'menu_color' => ['--corp-nav-text', '--hdr-nav-text'],
+                'cta_bg_color' => ['--corp-cta-bg', '--corp-accent', '--hdr-cta-bg'],
+                'cta_text_color' => ['--corp-cta-text', '--hdr-cta-text'],
+                'min_height' => ['--corp-height', '--hdr-height'],
+                'header_radius' => ['--corp-radius', '--hdr-radius'],
+            ];
         $canonicalFallbacks = [
             'bg_color' => '#ffffff',
             'text_color' => '#111827',
@@ -180,7 +195,7 @@ final class FidelityOverrideEngine
                 && strtolower(trim((string) ($baseline[$propKey] ?? ''))) !== $canonicalFallbacks[$propKey]) {
                 continue;
             }
-            if (in_array($propKey, ['min_height', 'header_radius'], true) && is_numeric($val)) {
+            if (in_array($propKey, ['min_height', 'header_radius', 'menu_gap', 'content_max_width'], true) && is_numeric($val)) {
                 $val .= 'px';
             }
             foreach ($varNames as $varName) {
