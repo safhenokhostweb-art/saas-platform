@@ -977,4 +977,95 @@ JS;
         $this->assertStringContainsString('closeTimer', $rendered);
         $this->assertStringContainsString("e.key === 'Escape'", $rendered);
     }
+
+    public function test_editorial_split_corporate_header_5_full_fidelity_extract_and_render(): void
+    {
+        $html = '<!doctype html><html lang="fa" dir="rtl"><head><title>گروه صنعتی آرسین — استایل تحریریه متقارن</title></head>'
+            . '<body class="corp-style-editorial">'
+            . '<header id="siteHeader" class="corp-header corp-style-editorial">'
+            . '<div class="corp-bar"><div class="corp-container corp-bar-inner">'
+            . '<nav class="corp-nav corp-nav-split" aria-label="منوی راست">'
+            . '<a href="#patterns" class="corp-nav-link" data-menu-trigger="divisions" aria-expanded="false" aria-controls="panel-divisions"><span>حوزه‌های فعالیت</span></a>'
+            . '<a href="#standards" class="corp-nav-link">پروژه‌ها</a>'
+            . '</nav>'
+            . '<a href="#" class="corp-brand"><span class="corp-logo-box"><svg></svg></span><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<div class="corp-actions corp-actions-split">'
+            . '<nav class="corp-nav" aria-label="منوی چپ">'
+            . '<a href="#customize" class="corp-nav-link" data-menu-trigger="investors" aria-expanded="false" aria-controls="panel-investors"><span>امور سهامداران</span></a>'
+            . '<a href="#standards" class="corp-nav-link">درباره ما</a>'
+            . '</nav>'
+            . '<button type="button" class="corp-icon-btn" data-open-search aria-label="جستجو"></button>'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a>'
+            . '</div>'
+            . '<button type="button" class="corp-menu-btn" data-open-drawer aria-label="باز کردن منو"></button>'
+            . '</div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شرکت‌ها و دپارتمان‌های تخصصی</p><div class="corp-mega-grid"><a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span><span class="corp-mega-desc">طراحی و اجرای تأسیسات پالایشگاهی</span></a></div></div></div></div>'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شفافیت و گزارش‌دهی مالی</p><div class="corp-mega-grid"><a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span><span class="corp-mega-desc">دسترسی به گزارش‌های فصلی</span></a></div></div></div></div>'
+            . '</header>'
+            . '<div id="mobileDrawer" class="corp-drawer-root" hidden><aside class="corp-drawer-panel">'
+            . '<div class="corp-drawer-head"><span class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></span><button type="button" data-close-drawer>✕</button></div>'
+            . '<div class="corp-drawer-body"><button type="button" class="corp-drawer-search" data-open-search><span>جستجو در خدمات و مطالب...</span></button></div>'
+            . '<div class="corp-drawer-foot"><a href="#contact" class="corp-cta corp-cta-drawer">درخواست جلسه</a><a href="tel:۰۲۱۸۸۵۰۴۲۱۰" dir="ltr">۰۲۱-۸۸۵۰۴۲۱۰</a></div>'
+            . '</aside></div>'
+            . '<nav class="corp-bottom-nav"><div class="corp-bottom-nav-inner">'
+            . '<a href="#" class="corp-bnav-item is-active" data-bnav-tab="home"><span class="corp-bnav-label">آغاز</span></a>'
+            . '<a href="#services" class="corp-bnav-item" data-bnav-tab="services"><span class="corp-bnav-label">آثار</span></a>'
+            . '<a href="#contact" class="corp-bnav-item is-center" data-bnav-tab="action"><span class="corp-bnav-center-badge"><svg></svg></span><span class="corp-bnav-label">مشاوره</span></a>'
+            . '<button type="button" class="corp-bnav-item" data-open-search data-bnav-tab="search"><span class="corp-bnav-label">آرشیو</span></button>'
+            . '<button type="button" class="corp-bnav-item" data-open-drawer data-bnav-tab="menu"><span class="corp-bnav-label">نمایه</span></button>'
+            . '</div></nav>'
+            . '<div id="searchModal" class="corp-search-overlay" hidden><input id="searchInput" type="search" /><button type="button" data-close-search>✕</button></div>'
+            . '<main class="corp-hero"><h1>05. استایل تحریریه متقارن</h1></main>'
+            . '</body></html>';
+
+        $css = ':root { --corp-page-bg: #FAFAFA; --corp-page-text: #0F172A; --corp-surface: #FFFFFF; --corp-text: #0F172A; --corp-nav-text: #475569; --corp-muted: #64748B; --corp-border: #E2E8F0; --corp-panel-bg: #FFFFFF; --corp-panel-hover: #F8FAFC; --corp-accent: #0F172A; --corp-cta-bg: #0F172A; --corp-cta-text: #FFFFFF; --corp-radius: 8px; }'
+            . '.corp-header { position: sticky; top: 0; inset-inline: 0; z-index: 140; }'
+            . '.corp-mega-wrap { position: absolute; inset-inline: 0; top: 100%; z-index: 150; }'
+            . '.corp-mega-wrap[hidden] { display: none !important; }'
+            . '@media (min-width: 900px) { .corp-style-editorial .corp-bar-inner { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 24px; } }';
+
+        $result = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class)->normalize([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'title' => 'هدر شرکتی 5',
+            'html' => $html,
+            'css' => $css,
+            'js' => '',
+        ], 'header', 'header-hdr-shrkty-5');
+
+        foreach ($result['warnings'] as $warning) {
+            $this->assertStringNotContainsString('رنگ نامعتبر در کلید', $warning);
+        }
+
+        $block = $result['blocks'][0];
+        $props = $block['props'];
+        $this->assertSame('گروه صنعتی آرسین', $props['logo_text']);
+        $this->assertSame('', $props['bg_color']);
+        $this->assertSame('', $props['text_color']);
+        $this->assertCount(4, $props['nav_links']);
+        $this->assertTrue((bool) ($props['mobile_bottom_bar_enable'] ?? false));
+        $this->assertSame(
+            ['آغاز', 'آثار', 'مشاوره', 'آرشیو', 'نمایه'],
+            array_column($props['mobile_bottom_bar_items'] ?? [], 'label')
+        );
+        $this->assertStringNotContainsString('corp-hero', $props['custom_html']);
+        $this->assertStringNotContainsString('<title', $props['custom_html']);
+
+        $rendered = (new BlockRenderer())->renderBlock($block);
+        $this->assertStringContainsString('corp-style-editorial', $rendered);
+        $this->assertStringContainsString('corp-nav-split', $rendered);
+        $this->assertStringContainsString('corp-actions-split', $rendered);
+        $this->assertStringContainsString('panel-divisions', $rendered);
+        $this->assertStringContainsString('panel-investors', $rendered);
+        $this->assertStringContainsString('mobileDrawer', $rendered);
+        $this->assertStringContainsString('corp-bnav-center-badge', $rendered);
+        $this->assertStringContainsString('searchModal', $rendered);
+        $this->assertStringContainsString('--corp-page-bg: #FAFAFA', $rendered);
+        $this->assertStringContainsString('--corp-surface: #FFFFFF', $rendered);
+        $this->assertStringContainsString('--corp-accent: #0F172A', $rendered);
+        $this->assertStringContainsString('.corp-mega-wrap[hidden]', $rendered);
+        $this->assertStringContainsString('z-index: 140', $rendered);
+        $this->assertStringContainsString('z-index: 150', $rendered);
+        $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
+    }
 }
