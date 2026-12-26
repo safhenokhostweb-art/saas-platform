@@ -208,6 +208,12 @@ final class FidelityOverrideEngine
                     '[class*="__logo"] img',
                 ],
                 'fallback_selectors' => [
+                    '.corp-brand .corp-logo-box',
+                    '.brand .brand-mark',
+                    '.logo .logo-mark',
+                    '[class*="logo-box"]',
+                    '[class*="brand-mark"]',
+                    '[class*="logo-mark"]',
                     '.brand',
                     '.corp-brand',
                     '.logo',
@@ -244,6 +250,10 @@ final class FidelityOverrideEngine
                     '[class*="mobile"] [class*="logo"] img',
                 ],
                 'fallback_selectors' => [
+                    '[class*="drawer"] .corp-logo-box',
+                    '[class*="drawer"] [class*="logo-box"]',
+                    '[class*="drawer"] [class*="brand-mark"]',
+                    '[class*="drawer"] [class*="logo-mark"]',
                     '.mobile-drawer .brand',
                     '.mobile-menu .brand',
                     '.drawer .brand',

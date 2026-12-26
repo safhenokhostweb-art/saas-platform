@@ -460,4 +460,17 @@ JS;
         $this->assertStringContainsString('/images/storefront-v1/laptop-featured.avif', $rendered);
         $this->assertStringContainsString('[dir="rtl"] #tb-corp_mega_full .corp-mega-panel', $rendered);
     }
+
+    public function test_mobile_logo_injection_into_corp_logo_box_preserves_drawer_brand_text(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header"><a href="/" class="corp-brand"><span class="corp-logo-box">A</span><span>گروه صنعتی آرسین</span></a></header><div class="corp-drawer"><a href="/" class="corp-brand"><span class="corp-logo-box">A</span><span>گروه صنعتی آرسین</span></a></div>';
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml] = $engine->apply($html, '', [
+            '_ff_baseline' => ['logo_image' => '', 'mobile_logo' => ''],
+            'mobile_logo' => '/images/mobile-logo.png',
+        ]);
+
+        $this->assertStringContainsString('/images/mobile-logo.png', $outHtml);
+        $this->assertStringContainsString('گروه صنعتی آرسین', $outHtml);
+    }
 }
