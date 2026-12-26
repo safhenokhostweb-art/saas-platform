@@ -473,4 +473,16 @@ JS;
         $this->assertStringContainsString('/images/mobile-logo.png', $outHtml);
         $this->assertStringContainsString('گروه صنعتی آرسین', $outHtml);
     }
+
+    public function test_stale_custom_links_never_flatten_structured_megamenu_featured_card(): void
+    {
+        $html = '<div id="panel-divisions"><a href="/featured" class="corp-mega-featured"><img src="/img.jpg" alt=""><strong>مجتمع تحقیق و مهندسی انرژی غرب</strong><p>توضیح پروژه</p></a></div>';
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml] = $engine->apply($html, '', [
+            'custom_links' => [['index' => 0, 'text' => 'متن بریده‌شده', 'href' => '/featured']],
+        ]);
+
+        $this->assertStringContainsString('<strong>مجتمع تحقیق و مهندسی انرژی غرب</strong>', $outHtml);
+        $this->assertStringContainsString('<p>توضیح پروژه</p>', $outHtml);
+    }
 }

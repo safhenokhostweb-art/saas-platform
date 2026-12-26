@@ -426,8 +426,7 @@ final class FidelityOverrideEngine
             $newText = $this->bindingText($item);
             if ($newText !== null) {
                 $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
-                if ($newText !== $currentText) {
-                    $this->replaceElementTextPreservingSvg($dom, $node, $newText);
+                if ($newText !== $currentText && $this->replaceElementTextPreservingSvg($dom, $node, $newText)) {
                     $changed = true;
                 }
             }
@@ -447,8 +446,7 @@ final class FidelityOverrideEngine
                 continue;
             }
             $currentText = trim((string) preg_replace('/\s+/', ' ', $node->textContent));
-            if ($newText !== $currentText) {
-                $this->replaceElementTextPreservingSvg($dom, $node, $newText);
+            if ($newText !== $currentText && $this->replaceElementTextPreservingSvg($dom, $node, $newText)) {
                 $changed = true;
             }
         }
@@ -740,9 +738,17 @@ final class FidelityOverrideEngine
         return '#';
     }
 
-    private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): void
+    private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): bool
     {
+        foreach (['div', 'p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'strong', 'small', 'article', 'aside', 'figure', 'footer', 'ul', 'ol'] as $structuredTag) {
+            if ($node->getElementsByTagName($structuredTag)->length > 0) {
+                return false;
+            }
+        }
+
         $preserved = [];
+        $textSpan = null;
+        $nonMediaElementCount = 0;
         foreach (iterator_to_array($node->childNodes) as $child) {
             if (! $child instanceof \DOMElement) {
                 continue;
@@ -754,7 +760,20 @@ final class FidelityOverrideEngine
                 || $child->getElementsByTagName('img')->length > 0
             ) {
                 $preserved[] = $child;
+            } else {
+                $nonMediaElementCount++;
+                if ($tag === 'span' && $textSpan === null) {
+                    $textSpan = $child;
+                }
             }
+        }
+        if ($nonMediaElementCount > 1) {
+            return false;
+        }
+        if ($nonMediaElementCount === 1 && $textSpan instanceof \DOMElement) {
+            $textSpan->textContent = $newText;
+
+            return true;
         }
         while ($node->firstChild) {
             $node->removeChild($node->firstChild);
@@ -763,5 +782,7 @@ final class FidelityOverrideEngine
             $node->appendChild($el);
         }
         $node->appendChild($dom->createTextNode($newText));
+
+        return true;
     }
 }
