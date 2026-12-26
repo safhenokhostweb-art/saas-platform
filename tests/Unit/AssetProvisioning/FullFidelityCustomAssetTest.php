@@ -1249,4 +1249,71 @@ JS;
         $this->assertStringContainsString('data-header-palette="header-hdr-shrkty-1"', $inspectorView);
         $this->assertStringContainsString('corpHeader1Groups()', $inspectorView);
     }
+
+    public function test_corporate_header_1_exact_source_strips_title_and_hero_and_preserves_glass_vars(): void
+    {
+        $html = '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="UTF-8" />'
+            . '<title>گروه صنعتی آرسین — استایل شفاف مدرن و مگا‌منو</title></head>'
+            . '<body class="corp-style-glass">'
+            . '<header id="siteHeader" class="corp-header corp-style-glass">'
+            . '<div class="corp-bar"><div class="corp-container corp-bar-inner">'
+            . '<a href="#" class="corp-brand"><span class="corp-logo-box"><svg></svg></span><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<nav class="corp-nav" aria-label="منوی اصلی">'
+            . '<a href="#patterns" class="corp-nav-link" data-menu-trigger="divisions" aria-expanded="false" aria-controls="panel-divisions"><span>حوزه‌های فعالیت</span></a>'
+            . '<a href="#standards" class="corp-nav-link">پروژه‌ها</a>'
+            . '<a href="#customize" class="corp-nav-link" data-menu-trigger="investors" aria-expanded="false" aria-controls="panel-investors"><span>امور سهامداران</span></a>'
+            . '<a href="#standards" class="corp-nav-link">درباره ما</a>'
+            . '<a href="#export" class="corp-nav-link">اخبار</a>'
+            . '</nav>'
+            . '<div class="corp-actions"><button type="button" class="corp-icon-btn" data-open-search aria-label="جستجو"></button>'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a>'
+            . '<button type="button" class="corp-menu-btn" data-open-drawer aria-label="باز کردن منو"></button></div>'
+            . '</div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-grid">'
+            . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span></a>'
+            . '</div></div></div>'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-grid">'
+            . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span></a>'
+            . '</div></div></div>'
+            . '</header>'
+            . '<div id="mobileDrawer" class="corp-drawer-root" hidden><a href="tel:۰۲۱۸۸۵۰۴۲۱۰" dir="ltr">۰۲۱-۸۸۵۰۴۲۱۰</a></div>'
+            . '<nav class="corp-bottom-nav"><div class="corp-bottom-nav-inner"><a href="#" class="corp-bnav-item is-active">خانه</a></div></nav>'
+            . '<main class="corp-hero"><h1>توسعه زیرساخت‌های صنعتی</h1></main>'
+            . '</body></html>';
+
+        $css = ':root { --corp-surface: rgba(255, 255, 255, 0.88); --corp-panel-bg: #FFFFFF; --corp-text: #0F172A; --corp-accent: #1E3A8A; --corp-cta-bg: #1E3A8A; --corp-cta-text: #FFFFFF; --corp-border: #E2E8F0; }'
+            . '.corp-mega-wrap { position: absolute; inset-inline: 0; top: 100%; z-index: 120; }'
+            . '.corp-mega-wrap[hidden] { display: none !important; }'
+            . '.corp-mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }'
+            . '.corp-bottom-nav-inner { background: rgba(255, 255, 255, 0.88); }';
+
+        $result = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class)->normalize([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'title' => 'هدر شرکتی 1',
+            'html' => $html,
+            'css' => $css,
+            'js' => '',
+        ], 'header', 'header-hdr-shrkty-1');
+
+        foreach ($result['warnings'] as $warning) {
+            $this->assertStringNotContainsString('رنگ نامعتبر در کلید', $warning);
+        }
+
+        $block = $result['blocks'][0];
+        $this->assertStringNotContainsString('<title>', $block['props']['custom_html']);
+        $this->assertStringNotContainsString('corp-hero', $block['props']['custom_html']);
+        $this->assertStringNotContainsString('توسعه زیرساخت‌های صنعتی', $block['props']['custom_html']);
+        $this->assertStringNotContainsString('corp-utility', $block['props']['custom_html']);
+
+        $rendered = (new BlockRenderer())->renderBlock($block);
+        $this->assertStringContainsString('corp-style-glass', $rendered);
+        $this->assertStringContainsString('corp-mega-grid', $rendered);
+        $this->assertStringContainsString('.corp-mega-wrap[hidden]', $rendered);
+        $this->assertStringContainsString('z-index: 120', $rendered);
+        $this->assertStringContainsString('tel:۰۲۱۸۸۵۰۴۲۱۰', $rendered);
+        $this->assertStringContainsString('--corp-surface: rgba(255, 255, 255, 0.88);', $rendered);
+        $this->assertStringContainsString('--corp-panel-bg: #FFFFFF;', $rendered);
+        $this->assertStringContainsString('--corp-accent: #1E3A8A;', $rendered);
+    }
 }
