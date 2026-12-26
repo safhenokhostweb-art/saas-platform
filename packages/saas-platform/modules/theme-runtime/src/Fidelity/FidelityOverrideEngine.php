@@ -199,9 +199,15 @@ final class FidelityOverrideEngine
                 $val .= 'px';
             }
             foreach ($varNames as $varName) {
-                if (isset($existingVars[$varName])) {
+                if ($isCorpHeader1 || isset($existingVars[$varName])) {
                     $cssVars[] = ['name' => $varName, 'value' => $val];
                 }
+            }
+        }
+        if ($isCorpHeader1 && is_array($props['menu_typography'] ?? null)) {
+            $fontFamily = trim((string) ($props['menu_typography']['family'] ?? $props['menu_typography']['font_family'] ?? ''));
+            if ($fontFamily !== '' && ! preg_match('/[;{}<>]/', $fontFamily)) {
+                $cssVars[] = ['name' => '--corp-font', 'value' => $fontFamily];
             }
         }
 

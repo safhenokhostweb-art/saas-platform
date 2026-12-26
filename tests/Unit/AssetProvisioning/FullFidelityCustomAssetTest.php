@@ -1175,24 +1175,7 @@ JS;
             'custom_render_mode' => 'full_fidelity',
             'custom_html' => $html,
             'custom_css' => $css,
-            'custom_css_vars' => [
-                ['name' => '--corp-container', 'value' => '1280px', 'is_color' => false],
-                ['name' => '--corp-height', 'value' => '72px', 'is_color' => false],
-                ['name' => '--corp-nav-gap', 'value' => '32px', 'is_color' => false],
-                ['name' => '--corp-page-bg', 'value' => '#FAFAFA', 'is_color' => true],
-                ['name' => '--corp-page-text', 'value' => '#0F172A', 'is_color' => true],
-                ['name' => '--corp-surface', 'value' => 'rgba(255, 255, 255, 0.88)', 'is_color' => true],
-                ['name' => '--corp-text', 'value' => '#0F172A', 'is_color' => true],
-                ['name' => '--corp-nav-text', 'value' => '#475569', 'is_color' => true],
-                ['name' => '--corp-muted', 'value' => '#64748B', 'is_color' => true],
-                ['name' => '--corp-border', 'value' => '#E2E8F0', 'is_color' => true],
-                ['name' => '--corp-panel-bg', 'value' => '#FFFFFF', 'is_color' => true],
-                ['name' => '--corp-panel-hover', 'value' => '#F8FAFC', 'is_color' => true],
-                ['name' => '--corp-accent', 'value' => '#1E3A8A', 'is_color' => true],
-                ['name' => '--corp-cta-bg', 'value' => '#1E3A8A', 'is_color' => true],
-                ['name' => '--corp-cta-text', 'value' => '#FFFFFF', 'is_color' => true],
-                ['name' => '--corp-radius', 'value' => '12px', 'is_color' => false],
-            ],
+            'custom_css_vars' => [],
             '_ff_baseline' => [
                 'logo_text' => 'گروه صنعتی آرسین',
                 'cta_text' => 'درخواست جلسه',
@@ -1224,7 +1207,7 @@ JS;
         $this->assertStringContainsString('--corp-surface: rgba(255, 255, 255, 0.88);', $outCss);
         $this->assertStringContainsString('--corp-panel-bg: #FFFFFF;', $outCss);
 
-        // Base Style overrides flow cleanly into matching --corp-* variables
+        // Base Style overrides flow cleanly into matching --corp-* variables even with empty custom_css_vars
         $this->assertStringContainsString('--corp-nav-text: #334155;', $outCss);
         $this->assertStringContainsString('--corp-panel-hover: #E0F2FE;', $outCss);
         $this->assertStringContainsString('--corp-border: #CBD5E1;', $outCss);
@@ -1240,14 +1223,16 @@ JS;
         $this->assertStringContainsString('رزرو مشاوره', $outHtml);
         $this->assertStringContainsString('تهران، خیابان ولیعصر', $outHtml);
 
-        // Inspector & Live Studio isolate categorized palette UI for header-hdr-shrkty-1
+        // Extra palette groups and raw var box must be completely removed for header-hdr-shrkty-1
         $studioView = (string) file_get_contents(resource_path('views/admin/canvas-assets/partials/live-studio.blade.php'));
         $inspectorView = (string) file_get_contents(base_path('packages/saas-platform/modules/theme-runtime/resources/views/canvas/region-fidelity-inspector.blade.php'));
-        $this->assertStringContainsString('data-header-palette="header-hdr-shrkty-1"', $studioView);
+        $this->assertStringNotContainsString('data-header-palette="header-hdr-shrkty-1"', $studioView);
+        $this->assertStringNotContainsString('renderCorpHeader1PaletteGroups', $studioView);
         $this->assertStringContainsString('parseCssColorToHex', $studioView);
-        $this->assertStringContainsString('پس‌زمینه شیشه‌ای نوار هدر', $studioView);
-        $this->assertStringContainsString('data-header-palette="header-hdr-shrkty-1"', $inspectorView);
-        $this->assertStringContainsString('corpHeader1Groups()', $inspectorView);
+        $this->assertStringContainsString('applyCorpHeader1PropSync', $studioView);
+        $this->assertStringNotContainsString('data-header-palette="header-hdr-shrkty-1"', $inspectorView);
+        $this->assertStringNotContainsString('corpHeader1Groups()', $inspectorView);
+        $this->assertStringContainsString('!isCorpHeader1()', $inspectorView);
     }
 
     public function test_corporate_header_1_exact_source_strips_title_and_hero_and_preserves_glass_vars(): void

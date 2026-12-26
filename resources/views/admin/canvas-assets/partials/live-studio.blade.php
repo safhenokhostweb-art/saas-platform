@@ -619,7 +619,7 @@
 
         var currentProps = props();
         var corpH1 = currentProps._preset_slug === 'header-hdr-shrkty-1';
-        if (currentProps.custom_render_mode === 'full_fidelity') {
+        if (currentProps.custom_render_mode === 'full_fidelity' && !corpH1) {
             // Generic descriptor normalization (shared concept with FidelityDescriptor): derive missing css vars from CSS.
             if ((!Array.isArray(currentProps.custom_css_vars) || currentProps.custom_css_vars.length === 0) && typeof currentProps.custom_css === 'string' && currentProps.custom_css.indexOf('--') !== -1) {
                 var seen = {};
@@ -669,33 +669,8 @@
             html.push('</div></details>');
         });
 
-        if (state.panel === 'style' && corpH1 && Array.isArray(currentProps.custom_css_vars) && currentProps.custom_css_vars.length > 0) {
-            html.push(renderCorpHeader1PaletteGroups(currentProps.custom_css_vars));
-        }
-
         el.fields.innerHTML = html.join('');
     }
-
-    var CORP_H1_VAR_LABELS = {
-        '--corp-surface': 'پس‌زمینه شیشه‌ای نوار هدر',
-        '--corp-panel-bg': 'پس‌زمینه پنل مگامنو',
-        '--corp-panel-hover': 'پس‌زمینه هاور آیتم‌ها',
-        '--corp-page-bg': 'پس‌زمینه صفحه',
-        '--corp-border': 'رنگ خطوط و حاشیه‌ها',
-        '--corp-text': 'رنگ متن اصلی هدر',
-        '--corp-page-text': 'رنگ متن صفحه',
-        '--corp-nav-text': 'رنگ لینک‌های منو',
-        '--corp-muted': 'رنگ متن ثانویه و توضیحات',
-        '--corp-accent': 'رنگ تاکیدی برند',
-        '--corp-cta-bg': 'پس‌زمینه دکمه اقدام',
-        '--corp-cta-text': 'رنگ متن دکمه اقدام',
-        '--corp-height': 'ارتفاع نوار هدر',
-        '--corp-container': 'حداکثر عرض کانتینر',
-        '--corp-nav-gap': 'فاصله بین آیتم‌های منو',
-        '--corp-radius': 'گردی گوشه‌ها',
-        '--corp-font': 'فونت هدر',
-        '--corp-ease': 'منحنی حرکت (Easing)'
-    };
 
     var CORP_H1_PROP_TO_VARS = {
         bg_color: ['--corp-surface'],
@@ -709,20 +684,6 @@
         header_radius: ['--corp-radius'],
         menu_gap: ['--corp-nav-gap'],
         content_max_width: ['--corp-container']
-    };
-
-    var CORP_H1_VAR_TO_PROP = {
-        '--corp-surface': 'bg_color',
-        '--corp-text': 'text_color',
-        '--corp-nav-text': 'menu_color',
-        '--corp-panel-hover': 'menu_bg_hover',
-        '--corp-border': 'border_bottom_color',
-        '--corp-cta-bg': 'cta_bg_color',
-        '--corp-cta-text': 'cta_text_color',
-        '--corp-height': 'min_height',
-        '--corp-radius': 'header_radius',
-        '--corp-nav-gap': 'menu_gap',
-        '--corp-container': 'content_max_width'
     };
 
     function parseCssColorToHex(value) {
@@ -755,41 +716,6 @@
             '</span>';
     }
 
-    function renderCorpHeader1PaletteGroups(vars) {
-        var idxByName = {};
-        vars.forEach(function (v, idx) {
-            if (v && v.name) { idxByName[v.name] = idx; }
-        });
-        var defs = [
-            { title: 'پالت هدر شرکتی ۱ — سطوح و پس‌زمینه‌ها', names: ['--corp-surface', '--corp-panel-bg', '--corp-panel-hover', '--corp-page-bg', '--corp-border'] },
-            { title: 'پالت هدر شرکتی ۱ — متن و تایپوگرافی', names: ['--corp-text', '--corp-page-text', '--corp-nav-text', '--corp-muted'] },
-            { title: 'پالت هدر شرکتی ۱ — برند و دکمه اقدام (CTA)', names: ['--corp-accent', '--corp-cta-bg', '--corp-cta-text'] },
-            { title: 'پالت هدر شرکتی ۱ — ابعاد، فونت و انیمیشن', names: ['--corp-height', '--corp-container', '--corp-nav-gap', '--corp-radius', '--corp-font', '--corp-ease'] }
-        ];
-        var used = {};
-        var out = [];
-        defs.forEach(function (group) {
-            var rows = [];
-            group.names.forEach(function (name) {
-                var idx = idxByName[name];
-                if (idx === undefined) { return; }
-                used[name] = true;
-                var v = vars[idx];
-                var valStr = String(v.value === undefined || v.value === null ? '' : v.value);
-                var label = CORP_H1_VAR_LABELS[name] || name;
-                if (v.is_color) {
-                    rows.push('<div class="tb-studio-field"><label><span>' + escapeHtml(label) + '</span><code dir="ltr">' + escapeHtml(name) + '</code></label><div class="tb-studio-color-row">' + swatchPickerHtml(valStr, 'data-cf-var-picker="' + idx + '"') + '<input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(valStr) + '"></div></div>');
-                } else {
-                    rows.push('<div class="tb-studio-field"><label><span>' + escapeHtml(label) + '</span><code dir="ltr">' + escapeHtml(name) + '</code></label><input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(valStr) + '"></div>');
-                }
-            });
-            if (rows.length) {
-                out.push('<details class="tb-studio-group" data-header-palette="header-hdr-shrkty-1" data-inspector-group="' + escapeAttr(group.title) + '"><summary>' + escapeHtml(group.title) + '</summary><div class="tb-studio-group-body">' + rows.join('') + '</div></details>');
-            }
-        });
-        return out.join('');
-    }
-
     function applyCorpHeader1PropSync(key, value) {
         var current = props();
         if (current._preset_slug !== 'header-hdr-shrkty-1') { return; }
@@ -800,12 +726,8 @@
         if (['min_height', 'header_radius', 'menu_gap', 'content_max_width'].indexOf(key) !== -1 && /^-?\d+(\.\d+)?$/.test(valStr)) {
             valStr += 'px';
         }
-        var vars = Array.isArray(current.custom_css_vars) ? current.custom_css_vars : [];
         var css = String(current.custom_css || '');
         targets.forEach(function (varName) {
-            vars.forEach(function (item) {
-                if (item && item.name === varName) { item.value = valStr; }
-            });
             var escaped = varName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
             css = css.replace(new RegExp('(' + escaped + '\\s*:\\s*)([^;{}]+)(;|(?=\\s*\\}))', 'gi'), '$1' + valStr + '$3');
         });
@@ -822,15 +744,6 @@
         var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
         var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;|(?=\\s*\\}))', 'gi');
         current.custom_css = css.replace(re, '$1' + newValue + '$3');
-        if (current._preset_slug === 'header-hdr-shrkty-1' && CORP_H1_VAR_TO_PROP[item.name]) {
-            var mappedProp = CORP_H1_VAR_TO_PROP[item.name];
-            if (['min_height', 'header_radius', 'menu_gap', 'content_max_width'].indexOf(mappedProp) !== -1) {
-                var num = parseFloat(newValue);
-                if (!isNaN(num)) { current[mappedProp] = num; }
-            } else {
-                current[mappedProp] = newValue;
-            }
-        }
         syncJson(true);
         schedulePreview();
     }
