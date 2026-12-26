@@ -160,6 +160,10 @@ final class FidelityOverrideEngine
             'min_height' => ['--corp-height', '--hdr-height'],
             'header_radius' => ['--corp-radius', '--hdr-radius'],
         ];
+        $canonicalFallbacks = [
+            'bg_color' => '#ffffff',
+            'text_color' => '#111827',
+        ];
         foreach ($styleVarCandidates as $propKey => $varNames) {
             $rawVal = $props[$propKey] ?? '';
             if (! is_scalar($rawVal)) {
@@ -167,6 +171,13 @@ final class FidelityOverrideEngine
             }
             $val = trim((string) $rawVal);
             if ($val === '' || preg_match('/[;{}<>]/', $val)) {
+                continue;
+            }
+            // Guard against stale/backfilled canonical defaults overwriting an
+            // imported full-fidelity theme palette when _ff_baseline has no override.
+            if (isset($canonicalFallbacks[$propKey])
+                && strtolower($val) === $canonicalFallbacks[$propKey]
+                && strtolower(trim((string) ($baseline[$propKey] ?? ''))) !== $canonicalFallbacks[$propKey]) {
                 continue;
             }
             if (in_array($propKey, ['min_height', 'header_radius'], true) && is_numeric($val)) {

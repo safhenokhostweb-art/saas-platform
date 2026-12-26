@@ -435,6 +435,20 @@ class CanvasAssetPayloadNormalizer
                 : (string) ($props['header_skin'] ?? 'default');
             $baseDefaults = $this->fullDefaultsForKind($kind, $canonicalSkin);
             unset($baseDefaults['_preset_slug']);
+            if ($kind === 'header' && ($props['custom_render_mode'] ?? '') === FidelityModePolicy::MODE_FULL_FIDELITY) {
+                // Full-fidelity headers own their entire palette/metrics via custom_css.
+                // Never backfill missing/null style keys with canonical opaque defaults.
+                foreach ([
+                    'bg_color', 'text_color', 'menu_color', 'menu_color_hover', 'menu_color_active',
+                    'cta_bg_color', 'cta_text_color', 'topbar_bg', 'topbar_color',
+                    'min_height', 'header_radius', 'backdrop_blur', 'border_bottom_width',
+                    'logo_badge_radius', 'logo_badge_size', 'header_shadow',
+                ] as $ffClearKey) {
+                    if (array_key_exists($ffClearKey, $baseDefaults)) {
+                        $baseDefaults[$ffClearKey] = '';
+                    }
+                }
+            }
             $props = array_replace($baseDefaults, $props);
             if ($kind === 'header') {
                 $props['header_skin'] = $canonicalSkin;

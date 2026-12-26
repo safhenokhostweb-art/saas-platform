@@ -716,4 +716,34 @@ JS;
         $this->assertSame('color-mix(in srgb, #020617 85%, transparent)', $sanitizer->cleanColor('color-mix(in srgb, #020617 85%, transparent)'));
         $this->assertSame('linear-gradient(135deg, #020617 0%, #8C5221 100%)', $sanitizer->cleanColor('linear-gradient(135deg, #020617 0%, #8C5221 100%)'));
     }
+
+    public function test_stale_default_bg_and_text_colors_never_overwrite_full_fidelity_dark_palette(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-executive"><div class="corp-bar"><a href="/" class="corp-brand">آرسین</a></div></header>';
+        $css = ':root { --corp-surface: #020617; --corp-panel-bg: #0B1120; --corp-text: #F8FAFC; --corp-page-text: #F8FAFC; --corp-accent: #8C5221; }';
+
+        $props = [
+            'custom_render_mode' => 'full_fidelity',
+            'bg_color' => '#ffffff',
+            'text_color' => '#111827',
+            'custom_css_vars' => [
+                ['name' => '--corp-surface', 'value' => '#020617'],
+                ['name' => '--corp-panel-bg', 'value' => '#0B1120'],
+                ['name' => '--corp-text', 'value' => '#F8FAFC'],
+                ['name' => '--corp-page-text', 'value' => '#F8FAFC'],
+            ],
+            '_ff_baseline' => [
+                'logo_text' => 'آرسین',
+            ],
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [, $outCss] = $engine->apply($html, $css, $props);
+
+        $this->assertStringContainsString('--corp-surface: #020617', $outCss);
+        $this->assertStringContainsString('--corp-panel-bg: #0B1120', $outCss);
+        $this->assertStringContainsString('--corp-text: #F8FAFC', $outCss);
+        $this->assertStringNotContainsString('--corp-surface: #ffffff', $outCss);
+        $this->assertStringNotContainsString('--corp-text: #111827', $outCss);
+    }
 }
