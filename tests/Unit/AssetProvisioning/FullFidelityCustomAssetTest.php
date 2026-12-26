@@ -824,4 +824,87 @@ JS;
         $this->assertStringContainsString('--corp-accent: #0F172A', $rendered);
         $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
     }
+
+    public function test_floating_island_corporate_header_4_full_fidelity_extract_and_render(): void
+    {
+        $html = '<!doctype html><html lang="fa" dir="rtl"><head><title>گروه صنعتی آرسین — استایل جزیره شناور</title></head>'
+            . '<body class="corp-style-floating">'
+            . '<header id="siteHeader" class="corp-header corp-style-floating">'
+            . '<div class="corp-bar"><div class="corp-container corp-bar-inner">'
+            . '<a href="#" class="corp-brand"><span class="corp-logo-box"><svg></svg></span><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<nav class="corp-nav">'
+            . '<a href="#patterns" class="corp-nav-link" data-menu-trigger="divisions" aria-expanded="false" aria-controls="panel-divisions"><span>حوزه‌های فعالیت</span></a>'
+            . '<a href="#standards" class="corp-nav-link">پروژه‌ها</a>'
+            . '<a href="#customize" class="corp-nav-link" data-menu-trigger="investors" aria-expanded="false" aria-controls="panel-investors"><span>امور سهامداران</span></a>'
+            . '<a href="#standards" class="corp-nav-link">درباره ما</a>'
+            . '<a href="#export" class="corp-nav-link">اخبار</a>'
+            . '</nav>'
+            . '<div class="corp-actions">'
+            . '<button type="button" class="corp-icon-btn" data-open-search aria-label="جستجو"></button>'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a>'
+            . '<button type="button" class="corp-menu-btn" data-open-drawer aria-label="باز کردن منو"></button>'
+            . '</div></div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شرکت‌ها و دپارتمان‌های تخصصی</p><div class="corp-mega-grid"><a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span><span class="corp-mega-desc">طراحی و اجرای تأسیسات پالایشگاهی</span></a></div></div></div></div>'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شفافیت و گزارش‌دهی مالی</p><div class="corp-mega-grid"><a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span><span class="corp-mega-desc">دسترسی به گزارش‌های فصلی</span></a></div></div></div></div>'
+            . '</header>'
+            . '<div id="mobileDrawer" class="corp-drawer-root" hidden><aside class="corp-drawer-panel">'
+            . '<div class="corp-drawer-head"><span class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></span><button type="button" data-close-drawer>✕</button></div>'
+            . '<div class="corp-drawer-body"><button type="button" class="corp-drawer-search" data-open-search><span>جستجو در خدمات و مطالب...</span></button></div>'
+            . '<div class="corp-drawer-foot"><a href="#contact" class="corp-cta corp-cta-drawer">درخواست جلسه</a><a href="tel:۰۲۱۸۸۵۰۴۲۱۰" dir="ltr">۰۲۱-۸۸۵۰۴۲۱۰</a></div>'
+            . '</aside></div>'
+            . '<nav class="corp-bottom-nav"><div class="corp-bottom-nav-inner">'
+            . '<a href="#" class="corp-bnav-item is-active" data-bnav-tab="home"><span class="corp-bnav-label">خانه</span></a>'
+            . '<a href="#services" class="corp-bnav-item" data-bnav-tab="services"><span class="corp-bnav-label">محصولات</span></a>'
+            . '<a href="#contact" class="corp-bnav-item is-center" data-bnav-tab="action"><span class="corp-bnav-center-badge"><svg></svg></span><span class="corp-bnav-label">شروع</span></a>'
+            . '<button type="button" class="corp-bnav-item" data-open-search data-bnav-tab="search"><span class="corp-bnav-label">جستجو</span></button>'
+            . '<button type="button" class="corp-bnav-item" data-open-drawer data-bnav-tab="menu"><span class="corp-bnav-label">منو</span></button>'
+            . '</div></nav>'
+            . '<div id="searchModal" class="corp-search-overlay" hidden><input id="searchInput" type="search" /><button type="button" data-close-search>✕</button></div>'
+            . '<main class="corp-hero"><h1>04. استایل جزیره شناور</h1></main>'
+            . '</body></html>';
+
+        $css = ':root { --corp-page-bg: #090D16; --corp-surface: rgba(255, 255, 255, 0.88); --corp-accent: #0F5132; --corp-cta-bg: #0F5132; --corp-panel-bg: #FFFFFF; }'
+            . '.corp-header { position: fixed; top: 14px; inset-inline: 0; z-index: 100; padding-inline: 14px; }'
+            . '.corp-mega-wrap { position: absolute; inset-inline: 0; margin-top: 10px; z-index: 120; }'
+            . '.corp-bnav-center-badge { background: var(--corp-accent); }';
+
+        $result = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class)->normalize([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'title' => 'هدر شرکتی 4',
+            'html' => $html,
+            'css' => $css,
+            'js' => '',
+        ], 'header', 'header-hdr-shrkty-4');
+
+        foreach ($result['warnings'] as $warning) {
+            $this->assertStringNotContainsString('رنگ نامعتبر در کلید', $warning);
+        }
+
+        $block = $result['blocks'][0];
+        $props = $block['props'];
+        $this->assertSame('گروه صنعتی آرسین', $props['logo_text']);
+        $this->assertSame('', $props['bg_color']);
+        $this->assertSame('', $props['text_color']);
+        $this->assertCount(5, $props['nav_links']);
+        $this->assertTrue((bool) ($props['mobile_bottom_bar_enable'] ?? false));
+        $this->assertSame(
+            ['خانه', 'محصولات', 'شروع', 'جستجو', 'منو'],
+            array_column($props['mobile_bottom_bar_items'] ?? [], 'label')
+        );
+        $this->assertStringNotContainsString('corp-hero', $props['custom_html']);
+        $this->assertStringNotContainsString('<title', $props['custom_html']);
+
+        $rendered = (new BlockRenderer())->renderBlock($block);
+        $this->assertStringContainsString('corp-style-floating', $rendered);
+        $this->assertStringContainsString('panel-divisions', $rendered);
+        $this->assertStringContainsString('panel-investors', $rendered);
+        $this->assertStringContainsString('corp-mega-grid', $rendered);
+        $this->assertStringContainsString('mobileDrawer', $rendered);
+        $this->assertStringContainsString('corp-bnav-center-badge', $rendered);
+        $this->assertStringContainsString('searchModal', $rendered);
+        $this->assertStringContainsString('--corp-accent: #0F5132', $rendered);
+        $this->assertStringContainsString('--corp-surface: rgba(255, 255, 255, 0.88)', $rendered);
+        $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
+    }
 }
