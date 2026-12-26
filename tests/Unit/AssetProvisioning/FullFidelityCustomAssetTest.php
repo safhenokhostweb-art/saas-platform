@@ -381,4 +381,47 @@ JS;
         $this->assertStringContainsString('tb-nav-header-topbar', $htmlWithoutTopText);
         $this->assertStringContainsString('ارسال رایگان امروز', $htmlWithoutTopText);
     }
+
+    public function test_full_fidelity_css_does_not_hide_mobile_drawer_nav_or_clip_desktop_megamenu(): void
+    {
+        $headerCssPath = base_path('packages/saas-platform/modules/theme-runtime/resources/css/theme-runtime-header.css');
+        $headerCss = (string) file_get_contents($headerCssPath);
+
+        $this->assertStringNotContainsString('.tb-custom-header-root nav,', $headerCss);
+        $this->assertStringContainsString('.tb-custom-header-root:has(.mm-12) nav,', $headerCss);
+        $this->assertStringContainsString('.tb-nav-header--full-fidelity[data-tb-hdr-set~="radius"]{overflow:visible;}', $headerCss);
+        $this->assertMatchesRegularExpression('/\.tb-custom-header-root\{[^}]*z-index\s*:\s*50\b/', $headerCss);
+
+        $corpHtml = '<header id="siteHeader" class="corp-header"><div class="corp-bar"><nav class="corp-nav"><button type="button" class="corp-nav-link">حوزه‌های فعالیت</button><div class="corp-mega"><a href="/oil">نفت و گاز</a></div></nav></div></header><div class="corp-drawer"><nav class="corp-drawer-nav"><button type="button">حوزه‌های فعالیت</button><div class="corp-drawer-sub"><a href="/oil">نفت و گاز</a></div></nav></div><nav class="corp-bottom-nav"><a href="/">خانه</a><button type="button">جستجو</button><button type="button">منو</button></nav>';
+        $corpCss = '.corp-mega{display:none}@media(max-width:767px){.corp-drawer-nav{display:flex}}';
+
+        $ir = app(\App\Services\AssetProvisioning\HtmlToIrExtractor::class)->extract([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => $corpHtml,
+            'css' => $corpCss,
+        ]);
+        $binding = app(\App\Services\AssetProvisioning\HeaderRegionAdapter::class)->adapt(
+            $ir,
+            new \SaaSPlatform\ThemeRuntime\Import\Contract\ImportContext(
+                'header',
+                'header',
+                'both',
+                \SaaSPlatform\ThemeRuntime\Fidelity\FidelityModePolicy::MODE_FULL_FIDELITY
+            )
+        );
+        $props = app(\App\Services\AssetProvisioning\HeaderFullFidelityNormalizer::class)->normalize($binding->props);
+        $rendered = (new BlockRenderer())->renderBlock([
+            'id' => 'corp_ff_1',
+            'type' => 'nav_header',
+            'props' => $props,
+        ]);
+
+        $this->assertStringContainsString('corp-mega', $rendered);
+        $this->assertStringContainsString('corp-drawer-nav', $rendered);
+        $this->assertStringContainsString('corp-bottom-nav', $rendered);
+        $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
+        $this->assertStringContainsString('>جستجو</button>', $rendered);
+        $this->assertStringContainsString('>منو</button>', $rendered);
+    }
 }

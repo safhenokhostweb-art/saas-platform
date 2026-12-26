@@ -2432,10 +2432,11 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 /* ══════════════════════════════════════════════════════════════════
    Full-Fidelity Custom Header: Base Engine Bridge & Mobile Dropdown
    ══════════════════════════════════════════════════════════════════ */
-.tb-custom-header-root{position:relative;width:100%;}
-.tb-custom-header-root .tb-custom-asset-body > *{min-height:0 !important;height:auto !important;}
+.tb-custom-header-root{position:relative;width:100%;z-index:50;}
+.tb-nav-header--full-fidelity[data-tb-hdr-set~="radius"]{overflow:visible;}
+.tb-custom-header-root:has(.mm-12) .tb-custom-asset-body > *{min-height:0 !important;height:auto !important;}
 .tb-custom-header-root .mm-12__page,
-.tb-custom-header-root .tb-custom-asset-body main{display:none !important;}
+.tb-custom-header-root:has(.mm-12) .tb-custom-asset-body main{display:none !important;}
 .tb-custom-hdr-burger{display:none;}
 
 /* Base Header Style Tab Bridge (gated by data-tb-hdr-set) */
@@ -2489,7 +2490,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
     inline-size:calc(100% - 1rem) !important;
   }
   .tb-custom-header-root .mm-12__bar,
-  .tb-custom-header-root header > div:first-child{
+  .tb-custom-header-root:has(.mm-12) header > div:first-child{
     display:flex !important;
     flex-direction:row !important;
     flex-wrap:wrap !important;
@@ -2518,14 +2519,14 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
     inline-size:32px;
     block-size:32px;
   }
-  .tb-custom-header-root nav,
+  .tb-custom-header-root:has(.mm-12) nav,
   .tb-custom-header-root .mm-12__nav{
     display:none !important;
     order:10;
     flex:1 0 100% !important;
     width:100% !important;
   }
-  .tb-custom-header-root.is-mobile-nav-open nav,
+  .tb-custom-header-root:has(.mm-12).is-mobile-nav-open nav,
   .tb-custom-header-root.is-mobile-nav-open .mm-12__nav{
     display:block !important;
     border-block-start:1px solid var(--mm-12-line, rgba(148,163,184,.22));
