@@ -246,8 +246,9 @@
     var dialog = document.getElementById('tb-live-studio');
     if (!dialog) { return; }
 
+    @php($studioDesigner = \SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements::platformDesigner())
     var SCHEMAS = {
-        header: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema(\SaaSPlatform\ThemeRuntime\Access\SiteAssetEntitlements::platformDesigner())),
+        header: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::schema($studioDesigner)),
         footer: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('nav_footer')['schema'] ?? []),
         section: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('section')['schema'] ?? []),
         slider: @json(\SaaSPlatform\ThemeRuntime\BlockRegistry::get('slider')['schema'] ?? []),
@@ -273,14 +274,14 @@
         mobile_bottom_bar: @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::baseStylePropsForTarget('mobile_bottom_bar')),
         mbb_items: @json(\SaaSPlatform\ThemeRuntime\Header\SharedHeaderSchema::defaultMobileBottomBarItems())
     };
-    var HEADER_STYLE_CATALOG = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::all());
+    var HEADER_STYLE_CATALOG = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::catalogFor($studioDesigner));
     // ADR-091: the exact visual/feature defaults of every catalog style, per
     // target. The studio used to switch only `header_skin`/`_preset_slug`, so
     // a newly chosen skin kept the old header's colors until a manual reset.
     // Computed by HeaderStyleCatalog::styleDefaultsByTarget() — never build
     // collections/closures inside a Blade directive again: the compiler
     // miscounts nested brackets and the whole page dies with a 500.
-    var STYLE_DEFAULTS = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styleDefaultsByTarget());
+    var STYLE_DEFAULTS = @json(\SaaSPlatform\ThemeRuntime\Header\HeaderStyleCatalog::styleDefaultsByTarget($studioDesigner));
     var SITES = @json($grantSites ?? []);
     var GRANTS = @json($siteGrantsByAsset ?? []);
     var ROUTES = {
@@ -643,7 +644,6 @@
             if (Array.isArray(currentProps.custom_css_vars)) {
                 currentProps.custom_css_vars.forEach(function(v){ if(v && !v.is_color){ var vv=String(v.value||''); if(/^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color-mix\(|var\()/i.test(vv)) v.is_color=true; } });
             }
-            html.push(renderFullFidelityQuickEdit(currentProps, state.panel));
         }
 
         groupOrder.forEach(function (group, index) {
@@ -653,58 +653,6 @@
         });
 
         el.fields.innerHTML = html.join('');
-    }
-
-    function renderFullFidelityQuickEdit(currentProps, panel) {
-        var out = [];
-        if (panel === 'content') {
-            var links = Array.isArray(currentProps.custom_links) ? currentProps.custom_links : [];
-            if (links.length) {
-                out.push('<details class="tb-studio-group" open data-inspector-group="ویرایش سریع لینک‌ها"><summary>ویرایش سریع لینک‌ها (' + links.length + ')</summary><div class="tb-studio-group-body">');
-                links.forEach(function (item, idx) {
-                    out.push('<div class="tb-studio-field" style="padding:8px;border:1px solid #e2e8f0;border-radius:10px;background:#f8fafc;">'
-                        + '<label><span>لینک #' + (idx + 1) + '</span><code>a[' + Number(item.index || idx) + ']</code></label>'
-                        + '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">'
-                        + '<input type="text" data-cf-link-idx="' + idx + '" data-cf-link-key="text" value="' + escapeAttr(item.text || '') + '" placeholder="متن لینک">'
-                        + '<input type="text" dir="ltr" data-cf-link-idx="' + idx + '" data-cf-link-key="href" value="' + escapeAttr(item.href || '#') + '" placeholder="آدرس (URL)">'
-                        + '</div></div>');
-                });
-                out.push('</div></details>');
-            }
-            var texts = Array.isArray(currentProps.custom_texts) ? currentProps.custom_texts : [];
-            if (texts.length) {
-                out.push('<details class="tb-studio-group" data-inspector-group="ویرایش سریع متن‌ها"><summary>ویرایش سریع متن‌ها و دکمه‌ها (' + texts.length + ')</summary><div class="tb-studio-group-body">');
-                texts.forEach(function (item, idx) {
-                    out.push('<div class="tb-studio-field">'
-                        + '<label><span>' + escapeHtml((item.tag || 'text').toUpperCase()) + ' #' + (idx + 1) + '</span></label>'
-                        + '<input type="text" data-cf-text-idx="' + idx + '" value="' + escapeAttr(item.text || '') + '">'
-                        + '</div>');
-                });
-                out.push('</div></details>');
-            }
-        } else if (panel === 'style') {
-            var vars = Array.isArray(currentProps.custom_css_vars) ? currentProps.custom_css_vars : [];
-            if (vars.length) {
-                out.push('<details class="tb-studio-group" open data-inspector-group="متغیرهای CSS"><summary>متغیرهای CSS استخراج‌شده (--*)</summary><div class="tb-studio-group-body">');
-                vars.forEach(function (item, idx) {
-                    var name = item.name || '';
-                    var val = item.value || '';
-                    var isHex = /^#[0-9a-f]{3,8}$/i.test(val.trim());
-                    out.push('<div class="tb-studio-field"><label><span dir="ltr">' + escapeHtml(name) + '</span></label>');
-                    if (item.is_color) {
-                        out.push('<div class="tb-studio-color">'
-                            + '<input type="color" data-cf-var-picker="' + idx + '" value="' + escapeAttr(isHex ? val.trim() : '#6366f1') + '">'
-                            + '<input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(val) + '">'
-                            + '</div>');
-                    } else {
-                        out.push('<input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(val) + '">');
-                    }
-                    out.push('</div>');
-                });
-                out.push('</div></details>');
-            }
-        }
-        return out.join('');
     }
 
     function applyCustomCssVarChange(idx, newValue) {
@@ -1171,7 +1119,7 @@
         var html = [];
         Object.keys(HEADER_STYLE_CATALOG).forEach(function (key) {
             var item = HEADER_STYLE_CATALOG[key];
-            if (!item || item.deprecated) { return; }
+            if (!item || item.deprecated || item.selectable === false || item.kind === 'template') { return; }
             html.push('<option value="' + escapeHtml(key) + '">' + escapeHtml(item.title || key) + '</option>');
         });
         el.studioStyleSelect.innerHTML = html.join('');
@@ -1183,17 +1131,21 @@
             setMessage('اعمال مجزای استایل منوی بالا / پایین موبایل فقط برای خانواده هدر است.', true);
             return;
         }
-        var current = clone(props());
         var styleInfo = HEADER_STYLE_CATALOG && HEADER_STYLE_CATALOG[styleKey] ? HEADER_STYLE_CATALOG[styleKey] : null;
+        var targetDefaults = STYLE_DEFAULTS[target] && STYLE_DEFAULTS[target][styleKey] ? STYLE_DEFAULTS[target][styleKey] : null;
+        if (!styleInfo || !targetDefaults || styleInfo.deprecated || styleInfo.selectable === false || styleInfo.kind === 'template') {
+            setMessage('این استایل برای سایت/هدرمجاز نیست یا در دسترس نیست.', true);
+            return;
+        }
+        var current = clone(props());
         if (target === 'top_header') {
-            var topDefaults = (STYLE_DEFAULTS.top_header && STYLE_DEFAULTS.top_header[styleKey])
-                ? STYLE_DEFAULTS.top_header[styleKey]
-                : BASE_STYLES.top_header;
-            Object.keys(topDefaults).forEach(function (k) {
-                current[k] = clone(topDefaults[k]);
+            var patch = clone(targetDefaults);
+            Object.keys(patch).forEach(function (k) {
+                current[k] = clone(patch[k]);
             });
-            current.header_skin = styleKey || 'default';
-            if (styleInfo && styleInfo.asset_slug) { current._preset_slug = styleInfo.asset_slug; }
+            current.header_skin = styleInfo.render_skin || styleKey || 'default';
+            if (styleInfo.kind === 'style_pack' || styleKey === 'header-salimi-mega') { current.header_skin = styleKey; }
+            if (styleInfo.preset_slug || styleInfo.asset_slug) { current._preset_slug = styleInfo.preset_slug || styleInfo.asset_slug; }
             if (Array.isArray(current.custom_css_vars) && typeof current.custom_css === 'string') {
                 current.custom_css_vars.forEach(function (v) {
                     if (!v || !v.name || v.value === undefined) return;
@@ -1203,30 +1155,31 @@
             }
             setMessage('استایل انتخابی روی منوی بالا اعمال شد.', false);
         } else if (target === 'mobile_bottom_bar') {
-            var mbbDefaults = (STYLE_DEFAULTS.mobile_bottom_bar && STYLE_DEFAULTS.mobile_bottom_bar[styleKey])
-                ? STYLE_DEFAULTS.mobile_bottom_bar[styleKey]
-                : BASE_STYLES.mobile_bottom_bar;
-            Object.keys(mbbDefaults).forEach(function (k) {
-                current[k] = clone(mbbDefaults[k]);
+            var mbbPatch = clone(targetDefaults);
+            if (styleKey === 'glass_nimbus') {
+                mbbPatch.mobile_bottom_bar_bg = 'rgba(255, 255, 255, 0.72)';
+                mbbPatch.mobile_bottom_bar_blur = 16;
+                mbbPatch.mobile_bottom_bar_active_color = '#e20c35';
+            } else if (styleKey === 'modern') {
+                mbbPatch.mobile_bottom_bar_bg = '#0f172a';
+                mbbPatch.mobile_bottom_bar_text_color = '#cbd5e1';
+                mbbPatch.mobile_bottom_bar_active_color = '#38bdf8';
+            } else if (styleKey === 'curved') {
+                mbbPatch.mobile_bottom_bar_bg = '#ffffff';
+                mbbPatch.mobile_bottom_bar_active_color = '#4f46e5';
+            }
+            Object.keys(mbbPatch).forEach(function (k) {
+                current[k] = clone(mbbPatch[k]);
             });
             current.mobile_bottom_bar_enable = true;
             if (!Array.isArray(current.mobile_bottom_bar_items) || !current.mobile_bottom_bar_items.length) {
                 current.mobile_bottom_bar_items = clone(BASE_STYLES.mbb_items || []);
             }
-            if (styleKey === 'glass_nimbus') {
-                current.mobile_bottom_bar_bg = 'rgba(255, 255, 255, 0.72)';
-                current.mobile_bottom_bar_blur = 16;
-                current.mobile_bottom_bar_active_color = '#e20c35';
-            } else if (styleKey === 'modern') {
-                current.mobile_bottom_bar_bg = '#0f172a';
-                current.mobile_bottom_bar_text_color = '#cbd5e1';
-                current.mobile_bottom_bar_active_color = '#38bdf8';
-            } else if (styleKey === 'curved') {
-                current.mobile_bottom_bar_bg = '#ffffff';
-                current.mobile_bottom_bar_active_color = '#4f46e5';
-            }
             if (state.viewport !== 'mobile') { applyViewport('mobile'); }
             setMessage('استایل انتخابی روی منوی پایین موبایل اعمال شد.', false);
+        } else {
+            setMessage('هدف اعمال استایل نامعتبر است.', true);
+            return;
         }
         state.blocks[0].props = current;
         state.props = current;

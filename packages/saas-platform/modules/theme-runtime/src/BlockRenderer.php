@@ -4711,8 +4711,14 @@ class BlockRenderer
             $logoSymbol = mb_substr($logoText !== '' ? $logoText : 'پ', 0, 1);
         }
         $logoHref = $this->linkHref($props['logo_url'] ?? '/', '/');
-        $logoImg = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? $props['logo_url_image'] ?? ''), '');
-        $mobileLogoImg = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? $props['logo_mobile_image'] ?? ''), '');
+        $logoImg = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
+        if ($logoImg === '') {
+            $logoImg = $this->escapeUrl($this->mediaSrc($props['logo_url_image'] ?? ''), '');
+        }
+        $mobileLogoImg = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? ''), '');
+        if ($mobileLogoImg === '') {
+            $mobileLogoImg = $this->escapeUrl($this->mediaSrc($props['logo_mobile_image'] ?? ''), '');
+        }
 
         $searchEnabled = $this->flag($props['show_search'] ?? true);
         $searchScope = trim($this->stringify($props['search_scope'] ?? 'all'));
@@ -5125,7 +5131,16 @@ class BlockRenderer
             }
             $brandTagline = trim($this->stringify($props['logo_tagline'] ?? ''));
             $brandMark = trim($this->stringify($props['logo_badge_symbol'] ?? 'پ')) ?: 'پ';
-            $drawerImg = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? $props['logo_mobile_image'] ?? $props['logo_image'] ?? $props['logo_url_image'] ?? ''), '');
+            $drawerImg = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? ''), '');
+            if ($drawerImg === '') {
+                $drawerImg = $this->escapeUrl($this->mediaSrc($props['logo_mobile_image'] ?? ''), '');
+            }
+            if ($drawerImg === '') {
+                $drawerImg = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
+            }
+            if ($drawerImg === '') {
+                $drawerImg = $this->escapeUrl($this->mediaSrc($props['logo_url_image'] ?? ''), '');
+            }
             $drawerMarkHtml = $drawerImg !== ''
                 ? '<img class="tb-corp-brand-img" style="height:36px;width:auto" src="' . $drawerImg . '" alt="' . $this->escapeAttr($brandName) . '" loading="lazy" decoding="async">'
                 : '<span class="tb-corp-brand-mark">' . $this->escape($brandMark) . '</span>';
@@ -5537,7 +5552,13 @@ class BlockRenderer
             $colSubtitle = $this->escape(is_array($col) ? ($col['subtitle'] ?? '') : '');
             $colIconSvg = is_array($col) ? trim((string) ($col['icon_svg'] ?? '')) : '';
             $colIconHtml = $colIconSvg !== '' ? '<span class="tb-mega-menu-col-icon" aria-hidden="true">' . $colIconSvg . '</span>' : '';
+            $colImage = trim((string) (is_array($col) ? ($col['image'] ?? '') : ''));
+            $colImageHtml = '';
+            if ($colImage !== '') {
+                $colImageHtml = $this->imageWithFallback($colImage, $colTitle !== '' ? $colTitle : 'تصویر ستون', 'width:100%;height:auto;max-height:8rem;border-radius:0.5rem;margin-bottom:0.75rem;');
+            }
             $columnsHtml .= "<div class=\"tb-mega-menu-col\">"
+                . ($colImageHtml !== '' ? "<div class=\"tb-mega-menu-col-image\">{$colImageHtml}</div>" : '')
                 . ($colTitle !== '' ? "<div class=\"tb-mega-menu-col-title\">{$colIconHtml}{$colTitle}</div>" : '')
                 . ($colSubtitle !== '' ? "<div class=\"tb-mega-menu-col-subtitle\">{$colSubtitle}</div>" : '')
                 . "<div class=\"tb-mega-menu-col-links\">{$linksHtml}</div>"
@@ -6033,7 +6054,13 @@ class BlockRenderer
         $logoAlt = $this->escapeAttr($props['logo_alt'] ?? ($logoText !== '' ? $logoText : 'لوگو'));
         $logoUrl = $this->linkHref($props['logo_url'] ?? ($props['home_url'] ?? '/'), '/');
         $desktopLogoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
+        if ($desktopLogoImage === '') {
+            $desktopLogoImage = $this->escapeUrl($this->mediaSrc($props['logo_url_image'] ?? ''), '');
+        }
         $mobileLogoImage = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? ''), '');
+        if ($mobileLogoImage === '') {
+            $mobileLogoImage = $this->escapeUrl($this->mediaSrc($props['logo_mobile_image'] ?? ''), '');
+        }
         $rawLogoHeight = $props['logo_height'] ?? 40;
         $rawMobileLogoHeight = $props['logo_height_mobile'] ?? 32;
         $logoHeight = max(20, min(120, is_numeric($rawLogoHeight) ? (int) $rawLogoHeight : 40));
@@ -7542,7 +7569,13 @@ class BlockRenderer
 
         $logoAlt = $this->escapeAttr($mainText !== '' ? $logoText : 'لوگو');
         $logoImage = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? ''), '');
+        if ($logoImage === '') {
+            $logoImage = $this->escapeUrl($this->mediaSrc($props['logo_url_image'] ?? ''), '');
+        }
         $mobileLogoImage = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? ''), '');
+        if ($mobileLogoImage === '') {
+            $mobileLogoImage = $this->escapeUrl($this->mediaSrc($props['logo_mobile_image'] ?? ''), '');
+        }
 
         $mark = '<span class="tb-sfv1-brand-mark' . $logoAnimClass . '"' . $logoAnimStyle . ' aria-hidden="true">'
             . '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg" focusable="false">'
@@ -9940,6 +9973,29 @@ class BlockRenderer
      */
     protected function mediaSrc(mixed $value): string
     {
+        $resolver = $this->context['media_resolver'] ?? null;
+        if (is_callable($resolver) && (is_array($value) || is_object($value))) {
+            try {
+                $resolved = $resolver($value);
+                if (is_scalar($resolved) && trim((string) $resolved) !== '') {
+                    return trim((string) $resolved);
+                }
+            } catch (\Throwable) {
+                // fall through to structural extraction
+            }
+        }
+        if (is_object($value)) {
+            $value = (array) $value;
+        }
+        if (is_array($value)) {
+            foreach (['url', 'href', 'src', 'path', 'image', 'media_url', 'public_url'] as $key) {
+                if (isset($value[$key]) && is_scalar($value[$key]) && trim((string) $value[$key]) !== '') {
+                    return trim((string) $value[$key]);
+                }
+            }
+            return '';
+        }
+
         return trim($this->stringify($value));
     }
 

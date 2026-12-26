@@ -68,10 +68,12 @@ final class AssetAccessGate
     {
         $skin = trim($skin);
         if ($skin === 'glass_nimbus' || $skin === 'header_glass_nimbus') {
-            return HeaderSkinPolicy::hasGlassGrant($site) || HeaderSkinPolicy::hasPresetGrant($props, $site);
+            return $site?->hasGrant(HeaderSkinPolicy::GLASS_GRANT) === true
+                || HeaderSkinPolicy::hasPresetGrant($props, $site);
         }
         if ($skin === 'curved' || $skin === 'header_curved' || $skin === 'header-curved') {
-            return HeaderSkinPolicy::hasCurvedGrant($site) || HeaderSkinPolicy::hasPresetGrant($props, $site);
+            return $site?->hasGrant(HeaderSkinPolicy::CURVED_GRANT) === true
+                || HeaderSkinPolicy::hasPresetGrant($props, $site);
         }
 
         return true;

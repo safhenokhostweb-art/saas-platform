@@ -405,6 +405,8 @@ body.tb-col-resizing { cursor: col-resize !important; user-select: none; }
 .tb-mega-menu-col { min-width: 9rem; }
 .tb-mega-menu-col-title { font-weight: 700; margin-bottom: 0.6rem; color: var(--tb-text, #111827); }
 .tb-mega-menu-col-links { display: flex; flex-direction: column; gap: 0.4rem; }
+.tb-mega-menu-col-image { width: 100%; height: auto; max-height: 8rem; border-radius: 0.5rem; overflow: hidden; margin-bottom: 0.75rem; }
+.tb-mega-menu-col-image img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .tb-mega-menu-link { color: var(--tb-text-muted, #4b5563); text-decoration: none; font-size: 0.9rem; display: flex; align-items: center; gap: 0.5rem; }
 .tb-mega-menu-link:hover { color: var(--tb-primary, #4f46e5); }
 .tb-mega-menu-link-icon { flex-shrink: 0; font-size: 1.1rem; line-height: 1; }

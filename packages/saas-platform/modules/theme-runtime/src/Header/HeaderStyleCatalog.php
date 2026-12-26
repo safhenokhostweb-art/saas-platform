@@ -53,6 +53,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         'logo_url',
         'logo_image',
         'logo_alt',
+        'mobile_logo',
         'logo_mobile_image',
         'logo_badge_symbol',
         'logo_animation',
@@ -692,17 +693,94 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         return self::isStylePack($key) ? 'overwrite' : 'fill';
     }
 
-    public static function isAllowedForEntitlements(string $key, ?SiteAssetEntitlements $entitlements = null): bool
+    /**
+     * ADR-091: one entitlement decision for a catalog style. A gated style is
+     * allowed only when the site actually holds its grant (directly, via a
+     * legacy spelling, via an entitlement key, or transitively through the
+     * preset slug carried on the block props). Deprecated entries are never
+     * selectable. The platform design surface sees everything.
+     */
+    public static function isAllowed(string $key, ?SiteAssetEntitlements $entitlements, array $props = []): bool
     {
-        if ($entitlements === null) {
+        $style = self::styles()[$key] ?? null;
+        if ($style === null || ($style['deprecated'] ?? false) === true) {
+            return false;
+        }
+        if ($entitlements !== null && $entitlements->platformDesigner) {
             return true;
         }
-        $grant = self::grantFor($key);
-        if ($grant === null || $grant === '') {
+        if (parent::isAllowed($key, $entitlements)) {
+            return true;
+        }
+        if ($entitlements === null) {
+            return false;
+        }
+
+        $scope = (string) ($style['scope'] ?? self::SCOPE_GENERAL);
+        $scopeOk = $scope === self::SCOPE_GENERAL || $entitlements->hasGrant('template:' . $scope);
+        if (! $scopeOk) {
+            return false;
+        }
+
+        $grant = $style['grant'] ?? null;
+        if (is_string($grant) && $grant !== '') {
+            if ($entitlements->hasGrant($grant) || $entitlements->holdsAny([$grant])) {
+                return true;
+            }
+            foreach (self::legacyGrantsFor($key) as $legacyGrant) {
+                if ($entitlements->hasGrant($legacyGrant) || $entitlements->holdsAny([$legacyGrant])) {
+                    return true;
+                }
+            }
+        }
+
+        $props = is_array($props) ? $props : [];
+        $preset = trim((string) ($props['_preset_slug'] ?? $props['preset_slug'] ?? ''));
+        if ($preset !== '') {
+            $slugs = array_filter([
+                (string) ($style['asset_slug'] ?? ''),
+                (string) ($style['preset_slug'] ?? ''),
+                $key,
+            ]);
+            if (in_array($preset, $slugs, true)
+                && ($entitlements->hasGrant('header:' . $preset) || $entitlements->hasGrant('template:' . $preset))
+            ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static function isAllowedForEntitlements(string $key, ?SiteAssetEntitlements $entitlements = null): bool
+    {
+        $resolvedKey = self::keyForAssetSlug($key) ?? $key;
+        if (! isset(self::styles()[$resolvedKey])) {
+            // Unknown/custom preset slugs carry no catalog gating metadata.
             return true;
         }
 
-        return $entitlements->hasGrant($grant) || $entitlements->holdsAny([$grant]);
+        return self::isAllowed($resolvedKey, $entitlements);
+    }
+
+    /**
+     * Catalog metadata filtered to styles the given site may see/apply.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function catalogFor(?SiteAssetEntitlements $entitlements = null): array
+    {
+        $out = [];
+        foreach (self::all() as $key => $style) {
+            if (! self::isSelectable((string) $key)) {
+                continue;
+            }
+            if (self::isAllowed((string) $key, $entitlements)) {
+                $out[$key] = $style;
+            }
+        }
+
+        return $out;
     }
 
     /**
@@ -719,7 +797,7 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
             $out[$target] = [];
             foreach (array_keys(self::styles()) as $key) {
                 $styleKey = (string) $key;
-                if ($entitlements !== null && ! self::isAllowedForEntitlements($styleKey, $entitlements)) {
+                if (! self::isSelectable($styleKey) || ! self::isAllowed($styleKey, $entitlements)) {
                     continue;
                 }
                 $out[$target][$styleKey] = self::defaultPropsForTarget($styleKey, $target);

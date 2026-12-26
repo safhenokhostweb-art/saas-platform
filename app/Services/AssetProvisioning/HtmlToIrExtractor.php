@@ -990,6 +990,7 @@ class HtmlToIrExtractor
             'logo_alt' => '',
             'logo_url' => '/',
             'logo_image' => '',
+            'mobile_logo' => '',
             'logo_svg' => '',
             'tagline' => '',
             'badge_bg' => '',
@@ -1054,6 +1055,25 @@ class HtmlToIrExtractor
         if ($img instanceof DOMElement) {
             $brand['logo_image'] = $this->sanitizer->sanitizeUrl($img->getAttribute('src'), '');
             $brand['logo_alt'] = $this->sanitizer->cleanText($img->getAttribute('alt'), 120);
+        }
+
+        $brand['mobile_logo'] = '';
+        $mobileImg = null;
+        if ($scope instanceof DOMElement) {
+            foreach ([
+                './/*[contains(@class,"mobile-logo") or contains(@class,"logo-mobile") or contains(@class,"brand-mobile") or contains(@class,"mobile-brand")]//img[1]',
+                './/img[contains(@class,"mobile-logo") or contains(@class,"logo-mobile") or contains(@class,"mobile-brand")][1]',
+                './/*[contains(@class,"mobile-drawer") or contains(@class,"mobile-menu") or contains(@class,"offcanvas")]//*[contains(@class,"logo") or contains(@class,"brand")]//img[1]',
+            ] as $mobileXpath) {
+                $found = $xpath->query($mobileXpath, $scope);
+                if ($found !== false && $found->length > 0 && $found->item(0) instanceof DOMElement) {
+                    $mobileImg = $found->item(0);
+                    break;
+                }
+            }
+        }
+        if ($mobileImg instanceof DOMElement) {
+            $brand['mobile_logo'] = $this->sanitizer->sanitizeUrl($mobileImg->getAttribute('src'), '');
         }
 
         $svg = $xpath->query('.//*[local-name()="svg"][1]', $candidate)->item(0);
@@ -1235,16 +1255,32 @@ class HtmlToIrExtractor
                         continue;
                     }
                     $usedLinks->attach($a);
-                    $colItems[] = [
+                    $item = [
                         'label' => $label,
                         'url' => $this->sanitizer->sanitizeUrl($a->getAttribute('href'), '#'),
                     ];
+                    $itemImg = $xpath->query('.//img[1]', $a)->item(0);
+                    if ($itemImg instanceof DOMElement) {
+                        $itemImageUrl = $this->sanitizer->sanitizeUrl($itemImg->getAttribute('src'), '');
+                        if ($itemImageUrl !== '') {
+                            $item['image'] = $itemImageUrl;
+                        }
+                    }
+                    $colItems[] = $item;
                 }
                 if ($colItems !== []) {
-                    $columns[] = [
+                    $col = [
                         'title' => $title,
                         'items' => $colItems,
                     ];
+                    $colImg = $xpath->query('.//img[1]', $colNode)->item(0);
+                    if ($colImg instanceof DOMElement) {
+                        $colImageUrl = $this->sanitizer->sanitizeUrl($colImg->getAttribute('src'), '');
+                        if ($colImageUrl !== '') {
+                            $col['image'] = $colImageUrl;
+                        }
+                    }
+                    $columns[] = $col;
                 }
             }
         }
@@ -1261,10 +1297,18 @@ class HtmlToIrExtractor
                     if ($label === '') {
                         continue;
                     }
-                    $flatItems[] = [
+                    $flatItem = [
                         'label' => $label,
                         'url' => $this->sanitizer->sanitizeUrl($a->getAttribute('href'), '#'),
                     ];
+                    $flatImg = $xpath->query('.//img[1]', $a)->item(0);
+                    if ($flatImg instanceof DOMElement) {
+                        $flatImageUrl = $this->sanitizer->sanitizeUrl($flatImg->getAttribute('src'), '');
+                        if ($flatImageUrl !== '') {
+                            $flatItem['image'] = $flatImageUrl;
+                        }
+                    }
+                    $flatItems[] = $flatItem;
                 }
             }
             if ($flatItems !== []) {

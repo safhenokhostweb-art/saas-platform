@@ -62,17 +62,17 @@ final class FidelityOverrideEngine
 
     /**
      * @param array<string,mixed> $props
-     * @return array{css_vars:array<int,array{name:string,value:string}>,links:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,attrs:array<int,array<string,mixed>>}
+     * @return array{css_vars:array<int,array{name:string,value:string}>,links:array<int,array<string,mixed>>,texts:array<int,array<string,mixed>>,attrs:array<int,array<string,mixed>>,replacements:array<int,array<string,mixed>>,images:array<int,array<string,mixed>>}
      */
     private function collectContributorOverrides(array $props): array
     {
-        $out = ['css_vars' => [], 'links' => [], 'texts' => [], 'attrs' => [], 'replacements' => []];
+        $out = ['css_vars' => [], 'links' => [], 'texts' => [], 'attrs' => [], 'replacements' => [], 'images' => []];
         foreach (self::$contributors as $contributor) {
             $result = $contributor($props);
             if (! is_array($result)) {
                 continue;
             }
-            foreach (['css_vars', 'links', 'texts', 'attrs', 'replacements'] as $key) {
+            foreach (['css_vars', 'links', 'texts', 'attrs', 'replacements', 'images'] as $key) {
                 if (! empty($result[$key]) && is_array($result[$key])) {
                     foreach ($result[$key] as $item) {
                         if (is_array($item)) {
@@ -179,7 +179,85 @@ final class FidelityOverrideEngine
             }
         }
 
-        return ['replacements' => $replacements, 'css_vars' => $cssVars];
+        // Bridge desktop/mobile logo media + alt text into the imported DOM.
+        $images = [];
+        $currentLogo = self::mediaValue($props['logo_image'] ?? '');
+        if ($currentLogo === '') {
+            $currentLogo = self::mediaValue($props['logo_url_image'] ?? '');
+        }
+        $baseLogo = self::mediaValue($baseline['logo_image'] ?? '');
+        $baseAlt = trim((string) ($baseline['logo_alt'] ?? ''));
+        $currentAlt = trim((string) ($props['logo_alt'] ?? ''));
+        if (($currentLogo !== '' && $currentLogo !== $baseLogo) || ($currentAlt !== '' && $currentAlt !== $baseAlt)) {
+            $images[] = [
+                'src' => $currentLogo,
+                'alt' => $currentAlt !== '' ? $currentAlt : null,
+                'selectors' => [
+                    '.brand img',
+                    '.logo img',
+                    '.site-brand img',
+                    '.navbar-brand img',
+                    '.header-brand img',
+                    'a.brand img',
+                    'a.logo img',
+                ],
+                'fallback_selectors' => [
+                    '.brand',
+                    '.logo',
+                    '.site-brand',
+                    '.navbar-brand',
+                    '.header-brand',
+                    'a.brand',
+                    'a.logo',
+                ],
+            ];
+        }
+        $currentMobile = self::mediaValue($props['mobile_logo'] ?? '');
+        if ($currentMobile === '') {
+            $currentMobile = self::mediaValue($props['logo_mobile_image'] ?? '');
+        }
+        $baseMobile = self::mediaValue($baseline['mobile_logo'] ?? '');
+        if ($currentMobile !== '' && $currentMobile !== $baseMobile) {
+            $images[] = [
+                'src' => $currentMobile,
+                'alt' => $currentAlt !== '' ? $currentAlt : null,
+                'selectors' => [
+                    '.mobile-logo img',
+                    '.logo-mobile img',
+                    '.brand-mobile img',
+                    '.mobile-brand img',
+                    '[class*="mobile-logo"] img',
+                    '[class*="mobile-brand"] img',
+                ],
+                'fallback_selectors' => [
+                    '.mobile-drawer .brand',
+                    '.mobile-menu .brand',
+                    '.drawer .brand',
+                    '.offcanvas .brand',
+                    '.mobile-drawer .logo',
+                    '.mobile-menu .logo',
+                ],
+            ];
+        }
+
+        return ['replacements' => $replacements, 'css_vars' => $cssVars, 'images' => $images];
+    }
+
+    private static function mediaValue(mixed $value): string
+    {
+        if (is_object($value)) {
+            $value = (array) $value;
+        }
+        if (is_array($value)) {
+            foreach (['url', 'href', 'src', 'path', 'image', 'media_url', 'public_url'] as $key) {
+                if (isset($value[$key]) && is_scalar($value[$key]) && trim((string) $value[$key]) !== '') {
+                    return trim((string) $value[$key]);
+                }
+            }
+            return '';
+        }
+
+        return is_scalar($value) ? trim((string) $value) : '';
     }
 
     /**
@@ -270,8 +348,17 @@ final class FidelityOverrideEngine
         $texts = is_array($props['custom_texts'] ?? null) ? $props['custom_texts'] : [];
         $slots = is_array($props['custom_slots'] ?? null) ? $props['custom_slots'] : [];
         $attrs = $contrib['attrs'] ?? [];
+        $replacements = $contrib['replacements'] ?? [];
+        $images = $contrib['images'] ?? [];
 
-        $needsDom = $links !== [] || $texts !== [] || $slots !== [] || $attrs !== [] || ($contrib['links'] ?? []) !== [] || ($contrib['texts'] ?? []) !== [];
+        $needsDom = $links !== []
+            || $texts !== []
+            || $slots !== []
+            || $attrs !== []
+            || ($contrib['links'] ?? []) !== []
+            || ($contrib['texts'] ?? []) !== []
+            || $replacements !== []
+            || $images !== [];
         if ($html === '' || ! $needsDom || ! class_exists(\DOMDocument::class)) {
             return [$html];
         }
@@ -338,6 +425,64 @@ final class FidelityOverrideEngine
             }
         }
 
+        foreach ($images as $image) {
+            if (! is_array($image)) {
+                continue;
+            }
+            $src = trim((string) ($image['src'] ?? ''));
+            $alt = isset($image['alt']) && is_string($image['alt']) ? $image['alt'] : null;
+            if ($src === '' && $alt === null) {
+                continue;
+            }
+            $matched = false;
+            foreach ((is_array($image['selectors'] ?? null) ? $image['selectors'] : []) as $selector) {
+                if (! is_string($selector) || trim($selector) === '') {
+                    continue;
+                }
+                foreach ($this->querySelectorAll($xpath, $wrap, $selector) as $node) {
+                    if (! $node instanceof \DOMElement || strtolower($node->tagName) !== 'img') {
+                        continue;
+                    }
+                    $matched = true;
+                    if ($src !== '' && $node->getAttribute('src') !== $src) {
+                        $node->setAttribute('src', $src);
+                        $changed = true;
+                    }
+                    if ($alt !== null && $node->getAttribute('alt') !== $alt) {
+                        $node->setAttribute('alt', $alt);
+                        $changed = true;
+                    }
+                }
+            }
+            if ($matched || $src === '') {
+                continue;
+            }
+            foreach ((is_array($image['fallback_selectors'] ?? null) ? $image['fallback_selectors'] : []) as $selector) {
+                if (! is_string($selector) || trim($selector) === '') {
+                    continue;
+                }
+                $nodes = $this->querySelectorAll($xpath, $wrap, $selector);
+                if (! isset($nodes[0]) || ! $nodes[0] instanceof \DOMElement) {
+                    continue;
+                }
+                $node = $nodes[0];
+                if (strtolower($node->tagName) === 'img') {
+                    continue;
+                }
+                while ($node->firstChild) {
+                    $node->removeChild($node->firstChild);
+                }
+                $img = $dom->createElement('img');
+                $img->setAttribute('src', $src);
+                $img->setAttribute('alt', $alt ?? '');
+                $img->setAttribute('class', 'tb-injected-logo');
+                $img->setAttribute('decoding', 'async');
+                $node->appendChild($img);
+                $changed = true;
+                break;
+            }
+        }
+
         foreach (is_array($contrib['replacements'] ?? null) ? $contrib['replacements'] : [] as $rep) {
             if (! is_array($rep)) {
                 continue;
@@ -371,7 +516,6 @@ final class FidelityOverrideEngine
                         $changed = true;
                     }
                 }
-                break;
             }
         }
 
@@ -543,6 +687,9 @@ final class FidelityOverrideEngine
         }
         if (preg_match('/^([A-Za-z][A-Za-z0-9_-]*)\[([a-zA-Z0-9_\-:]+)="([^"]*)"\]$/', $token, $m)) {
             return strtolower($m[1]) . '[@' . $m[2] . '="' . str_replace('"', '', $m[3]) . '"]';
+        }
+        if (preg_match('/^\*?\[([a-zA-Z0-9_\-:]+)\*="([^"]+)"\]$/', $token, $m)) {
+            return '*[contains(@' . $m[1] . ', "' . str_replace('"', '', $m[2]) . '")]';
         }
         if (preg_match('/^[A-Za-z][A-Za-z0-9_-]*$/', $token)) {
             return strtolower($token);

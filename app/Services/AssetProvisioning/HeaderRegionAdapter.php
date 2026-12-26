@@ -104,6 +104,9 @@ class HeaderRegionAdapter implements RegionAdapter
             if ($nl['has_mega'] && empty($nl['mega_title']) && ! empty($nl['mega_columns'][0]['title'])) {
                 $nl['mega_title'] = (string) $nl['mega_columns'][0]['title'];
             }
+            if ($nl['has_mega'] && trim((string) ($nl['mega_banner_image'] ?? '')) === '') {
+                $nl['mega_banner_image'] = '/images/storefront-v1/laptop-featured.avif';
+            }
         }
         unset($nl);
         $megaCount = (int) ($binding['mega_count'] ?? 0);
@@ -152,6 +155,7 @@ class HeaderRegionAdapter implements RegionAdapter
             'logo_alt' => ($brand['logo_text'] ?? '') !== '' ? ($brand['logo_text'] ?? '') : ($brand['logo_alt'] ?? ''),
             'logo_url' => $brand['logo_url'] ?? '/',
             'logo_image' => $brand['logo_image'] ?? '',
+            'mobile_logo' => $brand['mobile_logo'] ?? ($brand['logo_mobile_image'] ?? ''),
             'logo_svg' => $brand['logo_svg'] ?? '',
             'logo_tagline' => $brand['tagline'] ?? '',
             'logo_badge_symbol' => '',
@@ -312,6 +316,18 @@ class HeaderRegionAdapter implements RegionAdapter
         if (! empty($brand['logo_url'])) {
             $props['logo_url'] = $brand['logo_url'];
         }
+        $brandImage = trim((string) ($brand['logo_image'] ?? ''));
+        if ($brandImage !== '') {
+            $props['logo_image'] = $brandImage;
+        }
+        $brandAlt = trim((string) ($brand['logo_alt'] ?? ''));
+        if ($brandAlt !== '') {
+            $props['logo_alt'] = $brandAlt;
+        }
+        $brandMobile = trim((string) ($brand['mobile_logo'] ?? ($brand['logo_mobile_image'] ?? '')));
+        if ($brandMobile !== '') {
+            $props['mobile_logo'] = $brandMobile;
+        }
         $buttons = is_array($binding['buttons'] ?? null) ? $binding['buttons'] : [];
         $primary = is_array($buttons['primary'] ?? null) ? $buttons['primary'] : null;
         if ($primary === null && preg_match('/<a\b[^>]*class="[^"]*(?:cta|btn)[^"]*"[^>]*href="([^"]*)"[^>]*>\s*([^<]+?)\s*<\/a>/iu', (string) $ir->fidelity->html, $cm)) {
@@ -349,6 +365,9 @@ class HeaderRegionAdapter implements RegionAdapter
         }
         $props['_ff_baseline'] = [
             'logo_text' => (string) ($brand['logo_text'] ?? ''),
+            'logo_image' => $brandImage,
+            'logo_alt' => $brandAlt,
+            'mobile_logo' => $brandMobile,
             'cta_text' => (string) ($primary['text'] ?? ''),
             'cta_url' => (string) ($primary['url'] ?? ''),
             'topbar_phone' => $topbarPhone,

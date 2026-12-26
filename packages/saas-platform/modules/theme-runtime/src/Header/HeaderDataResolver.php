@@ -18,10 +18,43 @@ final class HeaderDataResolver
      */
     public static function safeString(mixed $val, string $default = ''): string
     {
+        if (is_object($val)) {
+            $val = (array) $val;
+        }
         if (is_array($val)) {
-            $val = $val['url'] ?? $val['href'] ?? $val['id'] ?? $val['label'] ?? $val['name'] ?? $default;
+            foreach (['url', 'href', 'src', 'path', 'image', 'media_url', 'value', 'id', 'label', 'name'] as $key) {
+                if (isset($val[$key]) && is_scalar($val[$key]) && trim((string) $val[$key]) !== '') {
+                    $val = $val[$key];
+                    break;
+                }
+            }
+            if (is_array($val)) {
+                return $default;
+            }
         }
         return is_scalar($val) ? (string) $val : $default;
+    }
+
+    /**
+     * Resolve a media value (plain URL or Canvas media pick object/array) to a
+     * usable URL string. Unresolved picks ({media_id} only) count as empty so
+     * renderers fall back to the text/logo placeholder instead of emitting an
+     * object string.
+     */
+    public static function mediaString(mixed $val, string $default = ''): string
+    {
+        if (is_object($val)) {
+            $val = (array) $val;
+        }
+        if (is_array($val)) {
+            foreach (['url', 'href', 'src', 'path', 'image', 'media_url', 'public_url'] as $key) {
+                if (isset($val[$key]) && is_scalar($val[$key]) && trim((string) $val[$key]) !== '') {
+                    return trim((string) $val[$key]);
+                }
+            }
+            return $default;
+        }
+        return is_scalar($val) ? trim((string) $val) : $default;
     }
 
     /**
@@ -44,13 +77,16 @@ final class HeaderDataResolver
         $siteName = self::safeString($context['site_name'] ?? 'برند شما', 'برند شما');
         $logoSvg = trim(self::safeString($props['logo_svg'] ?? ''));
         $logoUrl = self::safeString($props['logo_url'] ?? $props['home_url'] ?? $props['homeUrl'] ?? '/', '/');
-        $desktopLogoImage = self::safeString($props['logo_image'] ?? '');
+        $desktopLogoImage = self::mediaString($props['logo_image'] ?? '');
+        if ($desktopLogoImage === '') {
+            $desktopLogoImage = self::mediaString($props['logo_url_image'] ?? '');
+        }
         // If logo_url was passed as an image (like in header_glass_nimbus), treat it as image if it looks like one
         if ($desktopLogoImage === '' && isset($props['logo_url']) && is_string($props['logo_url']) && (str_contains($props['logo_url'], '/') && !str_starts_with($props['logo_url'], 'http') && !str_starts_with($props['logo_url'], '/'))) {
             $desktopLogoImage = $props['logo_url'];
         }
         if ($desktopLogoImage === '' && !empty($props['logoUrl'])) {
-            $desktopLogoImage = self::safeString($props['logoUrl']);
+            $desktopLogoImage = self::mediaString($props['logoUrl']);
         }
 
         $hasExplicitLogoText = array_key_exists('logo_text', $props) || array_key_exists('brand_name', $props) || array_key_exists('brandName', $props);
@@ -59,7 +95,10 @@ final class HeaderDataResolver
             $logoText = $siteName;
         }
 
-        $mobileLogoImage = self::safeString($props['mobile_logo'] ?? '');
+        $mobileLogoImage = self::mediaString($props['mobile_logo'] ?? '');
+        if ($mobileLogoImage === '') {
+            $mobileLogoImage = self::mediaString($props['logo_mobile_image'] ?? '');
+        }
         $logoAlt = self::safeString($props['logo_alt'] ?? $logoText, $logoText);
         $logoHeight = (int) ($props['logo_height'] ?? 40);
         $mobileLogoHeight = (int) ($props['logo_height_mobile'] ?? 32);

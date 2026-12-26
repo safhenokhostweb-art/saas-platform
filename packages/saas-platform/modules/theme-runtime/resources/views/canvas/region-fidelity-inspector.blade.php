@@ -57,14 +57,6 @@
             otherVars() {
                 const list = (selectedBlock && selectedBlock.props && selectedBlock.props.custom_css_vars) || [];
                 return Array.isArray(list) ? list.filter((v) => v && !v.is_color) : [];
-            },
-            linkItems() {
-                const list = (selectedBlock && selectedBlock.props && selectedBlock.props.custom_links) || [];
-                return Array.isArray(list) ? list : [];
-            },
-            textItems() {
-                const list = (selectedBlock && selectedBlock.props && selectedBlock.props.custom_texts) || [];
-                return Array.isArray(list) ? list : [];
             }
         }"
         x-effect="
@@ -110,37 +102,6 @@
                 }
             })()
         ">
-        <div x-show="selectedTab === 'content' && (linkItems().length > 0 || textItems().length > 0)" class="border-b border-slate-100">
-            <details x-show="linkItems().length > 0" class="border-b border-slate-100">
-                <summary class="px-3 py-2.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
-                    <span>لینک‌های سریع هدر</span>
-                    <span class="text-[10px] font-normal text-slate-400" x-text="linkItems().length"></span>
-                </summary>
-                <div class="px-3 pb-3 space-y-1.5">
-                    <template x-for="(item, idx) in linkItems()" :key="'ff-link-' + idx">
-                        <div class="p-2 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1">
-                            <input type="text" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 bg-white" x-model="item.text" @input="schedulePropUpdate()" placeholder="متن لینک">
-                            <input type="text" dir="ltr" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 font-mono bg-white" x-model="item.href" @input="schedulePropUpdate()" placeholder="href">
-                        </div>
-                    </template>
-                </div>
-            </details>
-
-            <details x-show="textItems().length > 0">
-                <summary class="px-3 py-2.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
-                    <span>متن‌های سریع هدر</span>
-                    <span class="text-[10px] font-normal text-slate-400" x-text="textItems().length"></span>
-                </summary>
-                <div class="px-3 pb-3 space-y-1.5">
-                    <template x-for="(item, idx) in textItems()" :key="'ff-text-' + idx">
-                        <div class="p-2 rounded-lg border border-slate-200 bg-slate-50/50">
-                            <input type="text" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 bg-white" x-model="item.text" @input="schedulePropUpdate()" placeholder="متن">
-                        </div>
-                    </template>
-                </div>
-            </details>
-        </div>
-
         <div x-show="selectedTab === 'style' && (colorVars().length > 0 || otherVars().length > 0)" class="border-b border-slate-100"
             data-inspector-group="colors"
             data-inspector-field="custom_css_vars">
