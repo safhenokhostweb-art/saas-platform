@@ -421,9 +421,11 @@ body.tb-drag-active .tb-drop-zone {
             }
             if (blockId) {
                 selectBlock(blockId);
+                var isHeaderSlot = !!(blockEl.classList.contains('tb-nav-header') || blockEl.getAttribute('data-layout-slot') === 'header' || blockEl.closest('[data-layout-slot="header"], .tb-nav-header') || blockId === 'header');
+                var isFooterSlot = !isHeaderSlot && !!(blockEl.classList.contains('tb-nav-footer') || blockEl.getAttribute('data-layout-slot') === 'footer' || blockEl.closest('[data-layout-slot="footer"], .tb-nav-footer') || blockId === 'footer');
                 var inspectorTargetEl = e.target.closest('[data-tb-inspector-target]');
                 var inspectorTarget = inspectorTargetEl ? inspectorTargetEl.getAttribute('data-tb-inspector-target') : null;
-                notifyParent({ action: 'blockSelected', blockId: blockId, inspectorTarget: inspectorTarget });
+                notifyParent({ action: 'blockSelected', blockId: blockId, slot: isHeaderSlot ? 'header' : (isFooterSlot ? 'footer' : null), inspectorTarget: inspectorTarget });
             }
         }
     }
@@ -458,7 +460,8 @@ body.tb-drag-active .tb-drop-zone {
             }
             if (blockId) {
                 selectBlock(blockId);
-                var isHeaderSlot = blockEl.classList.contains('tb-nav-header') || blockEl.getAttribute('data-layout-slot') === 'header' || blockId === 'header';
+                var isHeaderSlot = !!(blockEl.classList.contains('tb-nav-header') || blockEl.getAttribute('data-layout-slot') === 'header' || blockEl.closest('[data-layout-slot="header"], .tb-nav-header') || blockId === 'header');
+                var isFooterSlot = !isHeaderSlot && !!(blockEl.classList.contains('tb-nav-footer') || blockEl.getAttribute('data-layout-slot') === 'footer' || blockEl.closest('[data-layout-slot="footer"], .tb-nav-footer') || blockId === 'footer');
                 var targetContent = targetEl
                     ? (targetEl.getAttribute('data-tb-target-content') || targetEl.getAttribute('data-tb-inspector-target') || targetEl.getAttribute('data-tb-focus-section') || targetEl.getAttribute('data-inspector-section'))
                     : (isHeaderSlot ? 'header' : null);
@@ -467,6 +470,7 @@ body.tb-drag-active .tb-drop-zone {
                 notifyParent({
                     action: 'blockDblClicked',
                     blockId: blockId,
+                    slot: isHeaderSlot ? 'header' : (isFooterSlot ? 'footer' : null),
                     inspectorTarget: targetContent,
                     targetContent: targetContent,
                     targetStyle: targetStyle,

@@ -370,6 +370,13 @@ class HeaderRegionAdapter implements RegionAdapter
             unset($navItem);
             $props['nav_links'] = $nav;
             $props['nav_source'] = 'custom_links';
+            $props['_ff_baseline']['nav_links'] = array_values(array_map(
+                static fn (array $item): array => [
+                    'label' => trim((string) ($item['label'] ?? '')),
+                    'url' => trim((string) ($item['url'] ?? '#')),
+                ],
+                array_filter($nav, 'is_array')
+            ));
         }
         $mbbResult = is_array($binding['mbb_result'] ?? null) ? $binding['mbb_result'] : [];
         $mbbProps = is_array($mbbResult['props'] ?? null) ? $mbbResult['props'] : [];

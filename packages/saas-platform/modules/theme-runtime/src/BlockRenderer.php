@@ -4624,6 +4624,9 @@ class BlockRenderer
         }
         $navLinks = is_array($navLinks) ? array_values(array_filter($navLinks, 'is_array')) : [];
         $menuSource = trim($this->stringify($props['menu_source'] ?? 'custom_links'));
+        if ($menuSource === '') {
+            $menuSource = 'custom_links';
+        }
         $resolvedItems = $resolvedHeader['navigation']['items'] ?? [];
         if ($menuSource !== 'custom_links' && is_array($resolvedItems) && $resolvedItems !== []) {
             $navLinks = array_values(array_filter($resolvedItems, 'is_array'));
@@ -4632,6 +4635,12 @@ class BlockRenderer
             $navLinks = SharedHeaderSchema::corporateNavLinks();
         }
         foreach ($navLinks as &$navLink) {
+            if (! isset($navLink['label']) && isset($navLink['title'])) {
+                $navLink['label'] = $navLink['title'];
+            }
+            if (! isset($navLink['url']) && isset($navLink['href'])) {
+                $navLink['url'] = $navLink['href'];
+            }
             $columns = $navLink['mega_columns'] ?? [];
             if (is_string($columns)) {
                 $decodedColumns = json_decode($columns, true);
@@ -4702,7 +4711,8 @@ class BlockRenderer
             $logoSymbol = mb_substr($logoText !== '' ? $logoText : 'پ', 0, 1);
         }
         $logoHref = $this->linkHref($props['logo_url'] ?? '/', '/');
-        $logoImg = trim($this->stringify($props['logo_image'] ?? $props['logo_url_image'] ?? ''));
+        $logoImg = $this->escapeUrl($this->mediaSrc($props['logo_image'] ?? $props['logo_url_image'] ?? ''), '');
+        $mobileLogoImg = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? $props['logo_mobile_image'] ?? ''), '');
 
         $searchEnabled = $this->flag($props['show_search'] ?? true);
         $searchScope = trim($this->stringify($props['search_scope'] ?? 'all'));
@@ -4743,10 +4753,28 @@ class BlockRenderer
         }
         $brandImageSizeStyle = ' style="--tb-corp-logo-img-size:' . $logoHeight . 'px;--tb-corp-logo-img-size-mobile:' . $logoHeightMobile . 'px"';
         $brandMarkSizeStyle = ' style="--tb-corp-logo-size:' . $logoBadgeSize . 'px"';
-        $brandMark = $logoImg !== ''
-            ? '<img class="tb-corp-brand-img' . $logoAnimClass . '"' . $brandImageSizeStyle . ' src="' . $this->escapeUrl($logoImg, '') . '" alt="' . $this->escapeAttr($logoAlt) . '" loading="eager" decoding="async">'
-            : '<span class="tb-corp-brand-mark' . $logoAnimClass . '"' . $brandMarkSizeStyle . '>' . $this->escape($logoSymbol) . '</span>';
-        $brand = '<a class="tb-corp-brand" href="' . $logoHref . '" data-tb-header-element="logo" data-widget-slot="logo"' . $this->inspectorSectionAttrs('logo', 'logo_image', 'logo_text', 'logo_url', 'logo_height') . ' aria-label="' . $this->escapeAttr($logoText) . '">'
+        $logoRespCss = '';
+        if ($mobileLogoImg !== '') {
+            $logoRespCss = '<style>'
+                . '#' . $escRoot . ' .tb-corp-brand-img--mobile{display:none}'
+                . '@media(max-width:1023px){'
+                . '#' . $escRoot . ' .tb-corp-brand-img--desktop,#' . $escRoot . ' .tb-corp-brand-mark--desktop-only{display:none}'
+                . '#' . $escRoot . ' .tb-corp-brand-img--mobile{display:block;height:var(--tb-corp-logo-img-size-mobile,44px);width:auto}'
+                . '}'
+                . '</style>';
+        }
+        if ($logoImg !== '' && $mobileLogoImg !== '') {
+            $brandMark = '<img class="tb-corp-brand-img tb-corp-brand-img--desktop' . $logoAnimClass . '"' . $brandImageSizeStyle . ' src="' . $logoImg . '" alt="' . $this->escapeAttr($logoAlt) . '" loading="eager" decoding="async">'
+                . '<img class="tb-corp-brand-img tb-corp-brand-img--mobile' . $logoAnimClass . '"' . $brandImageSizeStyle . ' src="' . $mobileLogoImg . '" alt="' . $this->escapeAttr($logoAlt) . '" loading="eager" decoding="async">';
+        } elseif ($logoImg !== '') {
+            $brandMark = '<img class="tb-corp-brand-img' . $logoAnimClass . '"' . $brandImageSizeStyle . ' src="' . $logoImg . '" alt="' . $this->escapeAttr($logoAlt) . '" loading="eager" decoding="async">';
+        } elseif ($mobileLogoImg !== '') {
+            $brandMark = '<span class="tb-corp-brand-mark tb-corp-brand-mark--desktop-only' . $logoAnimClass . '"' . $brandMarkSizeStyle . '>' . $this->escape($logoSymbol) . '</span>'
+                . '<img class="tb-corp-brand-img tb-corp-brand-img--mobile' . $logoAnimClass . '"' . $brandImageSizeStyle . ' src="' . $mobileLogoImg . '" alt="' . $this->escapeAttr($logoAlt) . '" loading="eager" decoding="async">';
+        } else {
+            $brandMark = '<span class="tb-corp-brand-mark' . $logoAnimClass . '"' . $brandMarkSizeStyle . '>' . $this->escape($logoSymbol) . '</span>';
+        }
+        $brand = $logoRespCss . '<a class="tb-corp-brand" href="' . $logoHref . '" data-tb-header-element="logo" data-widget-slot="logo"' . $this->inspectorSectionAttrs('logo', 'logo_image', 'logo_text', 'logo_url', 'logo_height') . ' aria-label="' . $this->escapeAttr($logoText) . '">'
             . $brandMark
             . '<span class="tb-corp-brand-text">'
             . '<span class="tb-corp-brand-name">' . $logoTextHtml . '</span>'
@@ -4874,9 +4902,15 @@ class BlockRenderer
             $active = $this->flag($link['active'] ?? $link['is_active'] ?? false) || $index === 0 && !array_filter($navLinks, fn($l) => is_array($l) && $this->flag($l['active'] ?? $l['is_active'] ?? false));
             $activeClass = $active ? ' is-active' : '';
             $megaCols = is_array($link['mega_columns'] ?? null) ? $link['mega_columns'] : [];
-            $hasMega = $this->flag($link['has_mega'] ?? false) && $megaCols !== [];
+            $hasMegaFlag = $this->flag($link['has_mega'] ?? false) || $this->flag($link['mega_enabled'] ?? false);
+            $hasMegaPayload = $megaCols !== []
+                || trim($this->stringify($link['mega_title'] ?? '')) !== ''
+                || trim($this->stringify($link['mega_banner_image'] ?? '')) !== ''
+                || trim($this->stringify($link['mega_banner_text'] ?? '')) !== ''
+                || (! empty($link['mega_promo_cards']) && is_array($link['mega_promo_cards']));
+            $hasMega = $hasMegaFlag && $hasMegaPayload;
             if ($hasMega) {
-                $panel = $this->renderCorporateMegaPanel($megaCols, $safeId . '_mega_' . $index);
+                $panel = $this->renderCorporateMegaPanel($megaCols, $safeId . '_mega_' . $index, $link);
                 $navItems .= '<div class="tb-corp-nav-item tb-mega-menu-item' . $activeClass . '" data-tb-header-element="menu">'
                     . '<button type="button" class="tb-corp-nav-link tb-mega-menu-trigger" aria-expanded="false" aria-haspopup="true">' . $this->escape($label)
                     . '<svg class="tb-corp-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
@@ -4974,23 +5008,37 @@ class BlockRenderer
         return $digits !== '' ? $digits : $phone;
     }
 
-    private function renderCorporateMegaPanel(array $columns, string $idBase): string
+    private function renderCorporateMegaPanel(array $columns, string $idBase, array $link = []): string
     {
         $cols = '';
         $count = 0;
         foreach ($columns as $col) {
             if (!is_array($col)) continue;
             $links = is_array($col['links'] ?? null) ? $col['links'] : (is_array($col['items'] ?? null) ? $col['items'] : []);
+            $cards = is_array($col['cards'] ?? null) ? $col['cards'] : [];
             $items = '';
             foreach ($links as $item) {
                 if (!is_array($item)) continue;
-                $label = trim($this->stringify($item['label'] ?? ''));
+                $label = trim($this->stringify($item['label'] ?? $item['title'] ?? ''));
                 if ($label === '') continue;
-                $url = $this->linkHref($item['url'] ?? '#', '#');
+                $url = $this->linkHref($item['url'] ?? $item['href'] ?? '#', '#');
                 $desc = trim($this->stringify($item['description'] ?? ''));
                 $icon = $this->iconHtml($item['icon'] ?? 'file-text');
                 $items .= '<a class="tb-corp-mega-item" href="' . $url . '">'
                     . '<span class="tb-corp-mega-icon" aria-hidden="true">' . $icon . '</span>'
+                    . '<span class="tb-corp-mega-copy">'
+                    . '<span class="tb-corp-mega-label">' . $this->escape($label) . '</span>'
+                    . ($desc !== '' ? '<span class="tb-corp-mega-desc">' . $this->escape($desc) . '</span>' : '')
+                    . '</span></a>';
+            }
+            foreach ($cards as $card) {
+                if (!is_array($card)) continue;
+                $label = trim($this->stringify($card['title'] ?? ''));
+                if ($label === '') continue;
+                $url = $this->linkHref($card['url'] ?? '#', '#');
+                $desc = trim($this->stringify($card['description'] ?? ''));
+                $items .= '<a class="tb-corp-mega-item" href="' . $url . '">'
+                    . '<span class="tb-corp-mega-icon" aria-hidden="true">' . $this->iconHtml('sparkles') . '</span>'
                     . '<span class="tb-corp-mega-copy">'
                     . '<span class="tb-corp-mega-label">' . $this->escape($label) . '</span>'
                     . ($desc !== '' ? '<span class="tb-corp-mega-desc">' . $this->escape($desc) . '</span>' : '')
@@ -5004,8 +5052,31 @@ class BlockRenderer
                 . '</div>';
             $count++;
         }
+        $bannerImg = $this->escapeUrl($this->mediaSrc($link['mega_banner_image'] ?? ''), '');
+        $bannerText = trim($this->stringify($link['mega_banner_text'] ?? ''));
+        $bannerUrl = $this->linkHref($link['mega_banner_url'] ?? '#', '#');
+        $bannerCta = trim($this->stringify($link['mega_banner_cta'] ?? ''));
+        if ($bannerImg !== '' || $bannerText !== '') {
+            $imgSrc = $bannerImg !== '' ? $bannerImg : '/images/storefront-v1/laptop-featured.avif';
+            $cols .= '<div class="tb-corp-mega-col tb-corp-mega-col--banner">'
+                . '<a class="tb-corp-mega-item" href="' . $bannerUrl . '" style="display:block;padding:10px;border-radius:10px;border:1px solid #e2e8f0;background:#f8fafc;">'
+                . '<img src="' . $imgSrc . '" alt="' . $this->escapeAttr($bannerText) . '" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:8px;">'
+                . ($bannerText !== '' ? '<span class="tb-corp-mega-label" style="display:block;font-weight:700;">' . $this->escape($bannerText) . '</span>' : '')
+                . ($bannerCta !== '' ? '<span class="tb-corp-mega-desc" style="display:block;margin-top:4px;color:#1d4ed8;">' . $this->escape($bannerCta) . '</span>' : '')
+                . '</a></div>';
+            $count++;
+        }
         if ($cols === '') return '';
-        return '<div class="tb-corp-mega" role="menu"><div class="tb-corp-mega-inner tb-corp-mega-inner--cols-' . max(1, min(4, $count)) . '">' . $cols . '</div></div>';
+        $megaHeader = '';
+        $megaTitle = trim($this->stringify($link['mega_title'] ?? ''));
+        $megaSub = trim($this->stringify($link['mega_subtitle'] ?? ''));
+        if ($megaTitle !== '' || $megaSub !== '') {
+            $megaHeader = '<div class="tb-corp-mega-head" style="margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid #e2e8f0;">'
+                . ($megaTitle !== '' ? '<div style="font-size:13px;font-weight:700;color:#0f172a;">' . $this->escape($megaTitle) . '</div>' : '')
+                . ($megaSub !== '' ? '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">' . $this->escape($megaSub) . '</div>' : '')
+                . '</div>';
+        }
+        return '<div class="tb-corp-mega" role="menu">' . $megaHeader . '<div class="tb-corp-mega-inner tb-corp-mega-inner--cols-' . max(1, min(4, $count)) . '">' . $cols . '</div></div>';
     }
 
     private function renderCorporateDrawer(array $props, array $navLinks, string $rootId, string $menuLabel, string $loginLabel, string $loginUrl, string $supportTitle, string $supportPhone, string $supportText, string $searchScope = 'all'): string
@@ -5054,7 +5125,11 @@ class BlockRenderer
             }
             $brandTagline = trim($this->stringify($props['logo_tagline'] ?? ''));
             $brandMark = trim($this->stringify($props['logo_badge_symbol'] ?? 'پ')) ?: 'پ';
-            $drawerLogo = '<a class="tb-corp-drawer-brand" href="' . $this->linkHref($props['logo_url'] ?? '/', '/') . '"><span class="tb-corp-brand-mark">' . $this->escape($brandMark) . '</span><span class="tb-corp-brand-text"><span class="tb-corp-brand-name">' . $this->escape($brandName) . '</span>' . ($brandTagline !== '' ? '<span class="tb-corp-brand-tagline">' . $this->escape($brandTagline) . '</span>' : '') . '</span></a>';
+            $drawerImg = $this->escapeUrl($this->mediaSrc($props['mobile_logo'] ?? $props['logo_mobile_image'] ?? $props['logo_image'] ?? $props['logo_url_image'] ?? ''), '');
+            $drawerMarkHtml = $drawerImg !== ''
+                ? '<img class="tb-corp-brand-img" style="height:36px;width:auto" src="' . $drawerImg . '" alt="' . $this->escapeAttr($brandName) . '" loading="lazy" decoding="async">'
+                : '<span class="tb-corp-brand-mark">' . $this->escape($brandMark) . '</span>';
+            $drawerLogo = '<a class="tb-corp-drawer-brand" href="' . $this->linkHref($props['logo_url'] ?? '/', '/') . '">' . $drawerMarkHtml . '<span class="tb-corp-brand-text"><span class="tb-corp-brand-name">' . $this->escape($brandName) . '</span>' . ($brandTagline !== '' ? '<span class="tb-corp-brand-tagline">' . $this->escape($brandTagline) . '</span>' : '') . '</span></a>';
         }
         $drawerSearch = '';
         if ($this->flag($props['drawer_show_search'] ?? false) && $this->flag($props['show_search'] ?? true)) {
@@ -10049,7 +10124,7 @@ class BlockRenderer
         $customHtml = $this->sanitizeCustomAssetHtml((string) ($props['custom_html'] ?? ''));
         $customCss = (string) ($props['custom_css'] ?? '');
         [$customHtml, $customCss] = $this->applyCustomFidelityOverrides($customHtml, $customCss, $props);
-        if ($type === 'nav_header' && ($this->context['editor_mode'] ?? false)) {
+        if ($type === 'nav_header' && $this->isEditorRendering()) {
             $customHtml = $this->injectHeaderInspectorTargets($customHtml);
         }
 

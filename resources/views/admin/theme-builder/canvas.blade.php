@@ -4316,7 +4316,7 @@ function themeCanvas() {
                         if (d.inspectorTarget) {
                             this.focusInspectorTarget(d.inspectorTarget, true);
                         }
-                    } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
+                    } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.slot === 'header' || d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
                         if (this.activeTarget !== 'header') {
                             await this.switchTarget('header');
@@ -4330,7 +4330,7 @@ function themeCanvas() {
                                 }
                             }
                         });
-                    } else if (CanvasIdentity.findById(this.footerBlocks, d.blockId) || (this.footerBlocks.length > 0 && (d.blockId === 'footer' || this.footerBlocks.some(b => b.id === d.blockId)))) {
+                    } else if (CanvasIdentity.findById(this.footerBlocks, d.blockId) || (this.footerBlocks.length > 0 && (d.slot === 'footer' || d.blockId === 'footer' || this.footerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
                         if (this.activeTarget !== 'footer') {
                             await this.switchTarget('footer');
@@ -4367,22 +4367,24 @@ function themeCanvas() {
                         if (target || d.targetContent || d.targetStyle || d.targetAdvanced) {
                             this.focusInspectorTarget(target, true, explicitTargets);
                         }
-                    } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
+                    } else if (CanvasIdentity.findById(this.headerBlocks, d.blockId) || (this.headerBlocks.length > 0 && (d.slot === 'header' || d.blockId === 'header' || this.headerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
                         if (this.activeTarget !== 'header') {
                             await this.switchTarget('header');
                         }
                         this.$nextTick(() => {
-                            const blockTarget = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
-                            if (blockTarget) {
-                                this.selectedTab = activeTab;
-                                this.selectBlock(CanvasIdentity.pathForId(this.blocks, blockTarget.id) || [0], true);
-                                if (target || d.targetContent || d.targetStyle || d.targetAdvanced) {
-                                    this.focusInspectorTarget(target, true, explicitTargets);
+                            this.$nextTick(() => {
+                                const blockTarget = CanvasIdentity.findById(this.blocks, d.blockId) || this.blocks[0];
+                                if (blockTarget) {
+                                    this.selectedTab = activeTab;
+                                    this.selectBlock(CanvasIdentity.pathForId(this.blocks, blockTarget.id) || [0], true);
+                                    if (target || d.targetContent || d.targetStyle || d.targetAdvanced) {
+                                        this.focusInspectorTarget(target, true, explicitTargets);
+                                    }
                                 }
-                            }
+                            });
                         });
-                    } else if (CanvasIdentity.findById(this.footerBlocks, d.blockId) || (this.footerBlocks.length > 0 && (d.blockId === 'footer' || this.footerBlocks.some(b => b.id === d.blockId)))) {
+                    } else if (CanvasIdentity.findById(this.footerBlocks, d.blockId) || (this.footerBlocks.length > 0 && (d.slot === 'footer' || d.blockId === 'footer' || this.footerBlocks.some(b => b.id === d.blockId)))) {
                         this.showLeftSidebar = true;
                         if (this.activeTarget !== 'footer') {
                             await this.switchTarget('footer');

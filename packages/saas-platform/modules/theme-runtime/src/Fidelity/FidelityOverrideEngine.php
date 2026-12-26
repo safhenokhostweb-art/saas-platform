@@ -122,6 +122,26 @@ final class FidelityOverrideEngine
             ];
         }
 
+        $baseNav = is_array($baseline['nav_links'] ?? null) ? $baseline['nav_links'] : [];
+        $curNav = is_array($props['nav_links'] ?? null) ? $props['nav_links'] : [];
+        foreach ($baseNav as $idx => $oldItem) {
+            if (! is_array($oldItem) || ! isset($curNav[$idx]) || ! is_array($curNav[$idx])) {
+                continue;
+            }
+            $oldLabel = trim((string) ($oldItem['label'] ?? ''));
+            $newLabel = trim((string) ($curNav[$idx]['label'] ?? $curNav[$idx]['title'] ?? ''));
+            $oldUrl = trim((string) ($oldItem['url'] ?? ''));
+            $rawNewUrl = $curNav[$idx]['url'] ?? $curNav[$idx]['href'] ?? '';
+            $newUrl = is_array($rawNewUrl) ? trim((string) ($rawNewUrl['url'] ?? '')) : trim((string) $rawNewUrl);
+            if ($oldLabel !== '' && (($newLabel !== '' && $newLabel !== $oldLabel) || ($newUrl !== '' && $newUrl !== $oldUrl))) {
+                $replacements[] = [
+                    'from' => $oldLabel,
+                    'to' => $newLabel !== '' ? $newLabel : $oldLabel,
+                    'href' => $newUrl !== '' ? $newUrl : null,
+                ];
+            }
+        }
+
         // Bridge explicit Base Header Style props into matching custom CSS variables
         // when the user edits standard Style controls (only for non-empty values).
         $existingVars = [];
