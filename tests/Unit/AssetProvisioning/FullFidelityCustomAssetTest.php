@@ -1386,4 +1386,76 @@ JS;
         ]);
         $this->assertStringContainsString(':not([class*="featured-cta"])', $renderedWithCta);
     }
+
+    public function test_corporate_header_4_floating_island_preserves_emerald_palette_and_base_overrides(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-floating">'
+            . '<div class="corp-bar"><div class="corp-container corp-bar-inner">'
+            . '<a href="#" class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<nav class="corp-nav"><a href="#patterns" class="corp-nav-link" data-menu-trigger="divisions">حوزه‌های فعالیت</a></nav>'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a>'
+            . '</div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-layout">'
+            . '<div class="corp-mega-main"><div class="corp-mega-grid corp-mega-grid--2col"><a href="#patterns" class="corp-mega-item">نفت و گاز</a></div><div class="corp-mega-footer"><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div>'
+            . '<a href="#patterns" class="corp-mega-featured"><span class="corp-mega-featured-badge">پروژه شاخص</span></a>'
+            . '</div></div></div></header>';
+
+        $css = ':root {'
+            . ' --corp-container: 1280px;'
+            . ' --corp-height: 72px;'
+            . ' --corp-nav-gap: 32px;'
+            . ' --corp-page-bg: #090D16;'
+            . ' --corp-page-text: #F8FAFC;'
+            . ' --corp-surface: rgba(255, 255, 255, 0.88);'
+            . ' --corp-text: #0F172A;'
+            . ' --corp-nav-text: #475569;'
+            . ' --corp-border: #E2E8F0;'
+            . ' --corp-panel-bg: #FFFFFF;'
+            . ' --corp-panel-hover: #F8FAFC;'
+            . ' --corp-accent: #0F5132;'
+            . ' --corp-cta-bg: #0F5132;'
+            . ' --corp-cta-text: #FFFFFF;'
+            . ' --corp-radius: 12px;'
+            . ' }'
+            . '.corp-header { position: fixed; top: 14px; inset-inline: 0; z-index: 140; }'
+            . '.corp-bar { max-width: var(--corp-container); margin-inline: auto; border-radius: 16px; }';
+
+        $rendered = (new BlockRenderer())->renderBlock([
+            'id' => 'hdr_corp_floating_04',
+            'type' => 'nav_header',
+            'props' => [
+                '_preset_slug' => 'header-hdr-shrkty-4',
+                'custom_render_mode' => 'full_fidelity',
+                'custom_html' => $html,
+                'custom_css' => $css,
+                'custom_css_vars' => [],
+                'bg_color' => 'rgba(255, 255, 255, 0.88)',
+                'text_color' => '#0F172A',
+                'cta_bg_color' => '#0F5132',
+                'cta_text_color' => '#FFFFFF',
+                'min_height' => 72,
+                'header_radius' => 12,
+                'menu_gap' => 32,
+                'content_max_width' => 1280,
+            ],
+        ]);
+
+        $this->assertStringContainsString('corp-style-floating', $rendered);
+        $this->assertStringContainsString('border-radius: 16px', $rendered);
+        $this->assertStringContainsString('--corp-accent: #0F5132;', $rendered);
+        $this->assertStringContainsString('--corp-cta-bg: #0F5132;', $rendered);
+        $this->assertStringContainsString('--corp-panel-bg: #FFFFFF;', $rendered);
+        $this->assertStringContainsString('--corp-page-text: #F8FAFC;', $rendered);
+        $this->assertStringContainsString('corp-mega-featured', $rendered);
+        $this->assertStringNotContainsString('#1E3A8A', $rendered);
+
+        // Verify customer-site Canvas Editor applies full_fidelity preset custom_css instead of skipping it
+        $editorPath = dirname(base_path()) . DIRECTORY_SEPARATOR . 'customer-site' . DIRECTORY_SEPARATOR
+            . 'resources' . DIRECTORY_SEPARATOR . 'views' . DIRECTORY_SEPARATOR . 'admin' . DIRECTORY_SEPARATOR
+            . 'theme-design' . DIRECTORY_SEPARATOR . 'canvas-editor.blade.php';
+        if (is_file($editorPath)) {
+            $editorSource = (string) file_get_contents($editorPath);
+            $this->assertStringContainsString('isFullFidelityPreset', $editorSource);
+        }
+    }
 }

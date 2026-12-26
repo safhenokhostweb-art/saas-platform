@@ -151,11 +151,14 @@ final class FidelityOverrideEngine
             }
         }
         $cssVars = [];
-        $isCorpHeader1 = ($props['_preset_slug'] ?? '') === 'header-hdr-shrkty-1';
-        $styleVarCandidates = $isCorpHeader1
+        $presetSlug = (string) ($props['_preset_slug'] ?? '');
+        $isCorpHeader1 = $presetSlug === 'header-hdr-shrkty-1';
+        $isCorpHeader4 = $presetSlug === 'header-hdr-shrkty-4';
+        $isCorpMapped = $isCorpHeader1 || $isCorpHeader4;
+        $styleVarCandidates = $isCorpMapped
             ? [
                 'bg_color' => ['--corp-surface'],
-                'text_color' => ['--corp-text', '--corp-page-text'],
+                'text_color' => $isCorpHeader4 ? ['--corp-text'] : ['--corp-text', '--corp-page-text'],
                 'menu_color' => ['--corp-nav-text'],
                 'menu_bg_hover' => ['--corp-panel-hover'],
                 'border_bottom_color' => ['--corp-border'],
@@ -199,12 +202,12 @@ final class FidelityOverrideEngine
                 $val .= 'px';
             }
             foreach ($varNames as $varName) {
-                if ($isCorpHeader1 || isset($existingVars[$varName])) {
+                if ($isCorpMapped || isset($existingVars[$varName])) {
                     $cssVars[] = ['name' => $varName, 'value' => $val];
                 }
             }
         }
-        if ($isCorpHeader1 && is_array($props['menu_typography'] ?? null)) {
+        if ($isCorpMapped && is_array($props['menu_typography'] ?? null)) {
             $fontFamily = trim((string) ($props['menu_typography']['family'] ?? $props['menu_typography']['font_family'] ?? ''));
             if ($fontFamily !== '' && ! preg_match('/[;{}<>]/', $fontFamily)) {
                 $cssVars[] = ['name' => '--corp-font', 'value' => $fontFamily];
