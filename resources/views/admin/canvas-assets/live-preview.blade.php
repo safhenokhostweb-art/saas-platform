@@ -174,6 +174,7 @@ html[data-theme="dark"] .tb-live-demo-card { background: #111827; border-color: 
         document.body.classList.toggle('dark', mode === 'dark');
         document.body.classList.toggle('tb-dark-mode', mode === 'dark');
     }
+    setTheme(root.getAttribute('data-theme') || 'light');
     window.addEventListener('message', function (event) {
         var data = event.data || {};
         if (data.__tbLivePreview !== true) { return; }

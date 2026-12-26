@@ -136,7 +136,7 @@ function scopedWin(realWin,realDoc,container,docListeners,winListeners,sdoc){
       };}
       if(prop==="removeEventListener"){return function(t,l,o){try{return target.removeEventListener(t,l,o);}catch(e){}};}
       var v=target[prop];
-      if(prop==="localStorage"||prop==="sessionStorage"){return v;}
+      if(prop==="localStorage"||prop==="sessionStorage"||(typeof prop==="string"&&/^[A-Z]/.test(prop))){return v;}
       return typeof v==="function"?v.bind(target):v;
     },
     set:function(target,prop,value){target[prop]=value;return true;}

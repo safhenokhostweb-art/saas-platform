@@ -194,21 +194,31 @@ final class FidelityOverrideEngine
                 'alt' => $currentAlt !== '' ? $currentAlt : null,
                 'selectors' => [
                     '.brand img',
+                    '.corp-brand img',
                     '.logo img',
                     '.site-brand img',
                     '.navbar-brand img',
                     '.header-brand img',
                     'a.brand img',
                     'a.logo img',
+                    '[class*="corp-brand"] img',
+                    '[class*="-brand"] img',
+                    '[class*="__brand"] img',
+                    '[class*="-logo"] img',
+                    '[class*="__logo"] img',
                 ],
                 'fallback_selectors' => [
                     '.brand',
+                    '.corp-brand',
                     '.logo',
                     '.site-brand',
                     '.navbar-brand',
                     '.header-brand',
                     'a.brand',
                     'a.logo',
+                    '[class*="corp-brand"]',
+                    '[class*="-brand"]',
+                    '[class*="__brand"]',
                 ],
             ];
         }
@@ -228,6 +238,10 @@ final class FidelityOverrideEngine
                     '.mobile-brand img',
                     '[class*="mobile-logo"] img',
                     '[class*="mobile-brand"] img',
+                    '[class*="drawer"] [class*="brand"] img',
+                    '[class*="drawer"] [class*="logo"] img',
+                    '[class*="mobile"] [class*="brand"] img',
+                    '[class*="mobile"] [class*="logo"] img',
                 ],
                 'fallback_selectors' => [
                     '.mobile-drawer .brand',
@@ -236,6 +250,10 @@ final class FidelityOverrideEngine
                     '.offcanvas .brand',
                     '.mobile-drawer .logo',
                     '.mobile-menu .logo',
+                    '[class*="drawer"] [class*="brand"]',
+                    '[class*="drawer"] [class*="logo"]',
+                    '[class*="mobile-drawer"] [class*="brand"]',
+                    '[class*="mobile-menu"] [class*="brand"]',
                 ],
             ];
         }
@@ -324,7 +342,7 @@ final class FidelityOverrideEngine
             if ($name === '' || $value === '' || ! str_starts_with($name, '--') || preg_match('/[;{}<>]/', $value)) {
                 continue;
             }
-            $pattern = '/(' . preg_quote($name, '/') . '\s*:\s*)([^;{}]+)(;)/i';
+            $pattern = '/(' . preg_quote($name, '/') . '\s*:\s*)([^;{}]+)(;|(?=\s*\}))/i';
             $css = (string) preg_replace_callback(
                 $pattern,
                 static fn (array $m): string => $m[1] . $value . $m[3],
@@ -476,6 +494,7 @@ final class FidelityOverrideEngine
                 $img->setAttribute('src', $src);
                 $img->setAttribute('alt', $alt ?? '');
                 $img->setAttribute('class', 'tb-injected-logo');
+                $img->setAttribute('style', 'height:var(--tb-logo-h,42px);width:auto;max-width:100%;object-fit:contain;display:block;');
                 $img->setAttribute('decoding', 'async');
                 $node->appendChild($img);
                 $changed = true;

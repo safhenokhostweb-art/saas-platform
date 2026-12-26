@@ -5568,11 +5568,14 @@ class BlockRenderer
         // Phase 1 (ADR-067): the promo slot — image, title and an optional
         // call to action, all from the nested repeater item.
         $bannerImage = trim((string) ($mega['banner_image'] ?? ''));
+        $bannerTextRaw = trim((string) ($mega['banner_text'] ?? ''));
+        $bannerCtaRaw = trim((string) ($mega['banner_cta'] ?? ''));
         $bannerHtml = '';
-        if ($bannerImage !== '') {
+        if ($bannerImage !== '' || $bannerTextRaw !== '' || $bannerCtaRaw !== '') {
+            $bannerImage = $bannerImage !== '' ? $bannerImage : '/images/storefront-v1/laptop-featured.avif';
             $bannerUrl = $this->linkHref($mega['banner_url'] ?? '', '#');
-            $bannerText = $this->escape($mega['banner_text'] ?? '');
-            $bannerCta = $this->escape($mega['banner_cta'] ?? '');
+            $bannerText = $this->escape($bannerTextRaw);
+            $bannerCta = $this->escape($bannerCtaRaw);
             $bannerImgHtml = $this->imageWithFallback($bannerImage, (string) ($mega['banner_text'] ?? $label), 'width:100%;height:100%;');
             $bannerHtml = "<a href=\"{$bannerUrl}\" class=\"tb-mega-menu-banner\">"
                 . "<div class=\"tb-mega-menu-banner-img\">{$bannerImgHtml}</div>"

@@ -47,7 +47,7 @@
                 const p = selectedBlock && selectedBlock.props;
                 if (!p || typeof p.custom_css !== 'string' || !item || !item.name) return;
                 const escaped = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-                const re = new RegExp('(' + escaped + '\\s*:\\s*)([^;{}]+)(;)', 'gi');
+                const re = new RegExp('(' + escaped + '\\s*:\\s*)([^;{}]+)(;|(?=\\s*\\}))', 'gi');
                 p.custom_css = p.custom_css.replace(re, '$1' + item.value + '$3');
             },
             colorVars() {

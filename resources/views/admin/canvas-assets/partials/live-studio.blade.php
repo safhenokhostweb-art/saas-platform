@@ -617,18 +617,13 @@
             groups[group].push([key, field]);
         });
 
-        if (!groupOrder.length) {
-            el.fields.innerHTML = '<p style="font-size:12px;color:#64748b;line-height:1.9;">برای این بخش، کنترلی در این تب وجود ندارد؛ سایر تب‌های محتوا/استایل/پیشرفته یا ویرایشگر JSON را بررسی کنید.</p>';
-            return;
-        }
-
         var currentProps = props();
         if (currentProps.custom_render_mode === 'full_fidelity') {
             // Generic descriptor normalization (shared concept with FidelityDescriptor): derive missing css vars from CSS.
             if ((!Array.isArray(currentProps.custom_css_vars) || currentProps.custom_css_vars.length === 0) && typeof currentProps.custom_css === 'string' && currentProps.custom_css.indexOf('--') !== -1) {
                 var seen = {};
                 var vars = [];
-                var re = /(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+);/g;
+                var re = /(--[A-Za-z0-9_-]+)\s*:\s*([^;{}]+)(?:;|(?=\s*\}))/g;
                 var m;
                 while ((m = re.exec(currentProps.custom_css)) !== null) {
                     var name = m[1].trim();
@@ -644,6 +639,27 @@
             if (Array.isArray(currentProps.custom_css_vars)) {
                 currentProps.custom_css_vars.forEach(function(v){ if(v && !v.is_color){ var vv=String(v.value||''); if(/^(?:#[0-9a-f]{3,8}|rgba?\(|hsla?\(|hwb\(|oklch\(|oklab\(|lab\(|lch\(|color-mix\(|var\()/i.test(vv)) v.is_color=true; } });
             }
+        }
+
+        if (state.panel === 'style' && Array.isArray(currentProps.custom_css_vars) && currentProps.custom_css_vars.length > 0) {
+            html.push('<details class="tb-studio-group" open data-inspector-group="متغیرهای رنگ و ظاهر (--*)"><summary>متغیرهای رنگ و ظاهر (--*)</summary><div class="tb-studio-group-body">');
+            currentProps.custom_css_vars.forEach(function (v, idx) {
+                if (!v || !v.name) { return; }
+                var valStr = String(v.value === undefined || v.value === null ? '' : v.value);
+                if (v.is_color) {
+                    var hexMatch = valStr.match(/#[0-9a-f]{6}\b/i);
+                    var hexVal = hexMatch ? hexMatch[0] : '#4f46e5';
+                    html.push('<div class="tb-studio-field"><label><span>' + escapeHtml(v.name) + '</span><code dir="ltr">' + escapeHtml(v.name) + '</code></label><div class="tb-studio-color-row"><input type="color" value="' + escapeAttr(hexVal) + '" data-cf-var-picker="' + idx + '"><input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(valStr) + '"></div></div>');
+                } else {
+                    html.push('<div class="tb-studio-field"><label><span>' + escapeHtml(v.name) + '</span><code dir="ltr">' + escapeHtml(v.name) + '</code></label><input type="text" dir="ltr" data-cf-var-idx="' + idx + '" value="' + escapeAttr(valStr) + '"></div>');
+                }
+            });
+            html.push('</div></details>');
+        }
+
+        if (!groupOrder.length && !html.length) {
+            el.fields.innerHTML = '<p style="font-size:12px;color:#64748b;line-height:1.9;">برای این بخش، کنترلی در این تب وجود ندارد؛ سایر تب‌های محتوا/استایل/پیشرفته یا ویرایشگر JSON را بررسی کنید.</p>';
+            return;
         }
 
         groupOrder.forEach(function (group, index) {
@@ -663,7 +679,7 @@
         item.value = newValue;
         var css = String(current.custom_css || '');
         var escapedName = item.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;)', 'gi');
+        var re = new RegExp('(' + escapedName + '\\s*:\\s*)([^;{}]+)(;|(?=\\s*\\}))', 'gi');
         current.custom_css = css.replace(re, '$1' + newValue + '$3');
         syncJson(true);
         schedulePreview();
@@ -760,7 +776,27 @@
             return '<div class="tb-studio-field">' + meta + '<textarea ' + attrs + ' data-json-value="1" dir="ltr">' + escapeHtml(encoded) + '</textarea></div>';
         }
 
+        if (type === 'image' || type === 'media') {
+            var mediaVal = mediaString(value);
+            var previewHtml = mediaVal ? '<img src="' + escapeAttr(mediaVal) + '" alt="" style="width:32px;height:32px;object-fit:contain;border-radius:6px;border:1px solid #e2e8f0;background:#f8fafc;flex-shrink:0;">' : '';
+            return '<div class="tb-studio-field">' + meta + '<div style="display:flex;gap:8px;align-items:center;">' + previewHtml + '<input type="text" ' + attrs + ' value="' + escapeAttr(mediaVal) + '" dir="ltr" placeholder="https://... یا /images/..."></div></div>';
+        }
+
         return '<div class="tb-studio-field">' + meta + '<input type="text" ' + attrs + ' value="' + escapeAttr(value === null || value === undefined ? '' : String(value)) + '"></div>';
+    }
+
+    function mediaString(value) {
+        if (value && typeof value === 'object') {
+            var keys = ['url', 'href', 'src', 'path', 'image', 'media_url', 'public_url'];
+            for (var i = 0; i < keys.length; i++) {
+                var candidate = value[keys[i]];
+                if (candidate !== undefined && candidate !== null && String(candidate).trim() !== '') {
+                    return String(candidate).trim();
+                }
+            }
+            return '';
+        }
+        return value === null || value === undefined ? '' : String(value).trim();
     }
 
     function navLinksControl(links) {
