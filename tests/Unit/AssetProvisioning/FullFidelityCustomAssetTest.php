@@ -597,8 +597,8 @@ JS;
             . '<a href="#contact" class="corp-cta">درخواست جلسه</a>'
             . '<button type="button" class="corp-menu-btn" data-open-drawer aria-label="باز کردن منو"></button>'
             . '</div></div></div>'
-            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-grid"><a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span></a></div></div></div>'
-            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-grid"><a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span></a></div></div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-layout"><div class="corp-mega-main"><div class="corp-mega-grid corp-mega-grid--2col"><a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span></a></div><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا</span><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div><a href="#patterns" class="corp-mega-featured"><img src="/images/storefront-v1/laptop-featured.avif" alt="پروژه شاخص" /><span class="corp-mega-featured-badge">پروژه شاخص</span></a></div></div></div>'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-layout"><div class="corp-mega-main"><div class="corp-mega-grid corp-mega-grid--2col"><a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span></a></div><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا</span><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div><a href="#customize" class="corp-mega-featured"><img src="/images/storefront-v1/laptop-featured.avif" alt="گزارش سالانه" /><span class="corp-mega-featured-badge">گزارش سالانه ۱۴۰۴</span></a></div></div></div>'
             . '</header>'
             . '<div id="mobileDrawer" class="corp-drawer-root" hidden><aside class="corp-drawer-panel">'
             . '<div class="corp-drawer-head"><span class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></span><button type="button" data-close-drawer>✕</button></div>'
@@ -766,8 +766,8 @@ JS;
             . '<a href="#contact" class="corp-cta">درخواست جلسه</a>'
             . '<button type="button" class="corp-menu-btn" data-open-drawer aria-label="باز کردن منو"></button>'
             . '</div></div></div>'
-            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-grid"><a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span></a></div></div></div>'
-            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-grid"><a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span></a></div></div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-layout"><div class="corp-mega-main"><div class="corp-mega-grid corp-mega-grid--2col"><a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span></a></div><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا</span><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div><a href="#patterns" class="corp-mega-featured"><img src="/images/storefront-v1/laptop-featured.avif" alt="پروژه شاخص" /><span class="corp-mega-featured-badge">پروژه شاخص</span></a></div></div></div>'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-mega-layout"><div class="corp-mega-main"><div class="corp-mega-grid corp-mega-grid--2col"><a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span></a></div><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا</span><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div><a href="#customize" class="corp-mega-featured"><img src="/images/storefront-v1/laptop-featured.avif" alt="گزارش سالانه" /><span class="corp-mega-featured-badge">گزارش سالانه ۱۴۰۴</span></a></div></div></div>'
             . '</header>'
             . '<div id="mobileDrawer" class="corp-drawer-root" hidden><aside class="corp-drawer-panel">'
             . '<div class="corp-drawer-head"><span class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></span><button type="button" data-close-drawer>✕</button></div>'
@@ -816,6 +816,10 @@ JS;
         $this->assertStringContainsString('corp-style-minimal', $rendered);
         $this->assertStringContainsString('panel-divisions', $rendered);
         $this->assertStringContainsString('panel-investors', $rendered);
+        $this->assertStringContainsString('corp-mega-layout', $rendered);
+        $this->assertStringContainsString('corp-mega-grid--2col', $rendered);
+        $this->assertStringContainsString('corp-mega-featured', $rendered);
+        $this->assertStringContainsString('corp-mega-footer', $rendered);
         $this->assertStringContainsString('mobileDrawer', $rendered);
         $this->assertStringContainsString('--corp-accent: #0F172A', $rendered);
         $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
