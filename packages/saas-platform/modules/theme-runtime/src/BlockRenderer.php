@@ -10296,6 +10296,11 @@ class BlockRenderer
                 '$1$2/images/storefront-v1/laptop-featured.avif$2',
                 $customHtml
             );
+            $customHtml = (string) preg_replace(
+                '/<img\b(?![^>]*\bsrc=)([^>]*?)(\s*\/?)>/i',
+                '<img src="/images/storefront-v1/laptop-featured.avif"$1$2>',
+                $customHtml
+            );
             $hasCustomBottomNav = (bool) preg_match('/(?:corp-bottom-nav|corp-bnav|tb-mobile-bottom-bar|data-bnav-tab|class="[^"]*(?:bottom-nav|bnav))/iu', $customHtml);
             $mobileBottomBarHtml = $hasCustomBottomNav ? '' : $this->renderMobileBottomBar($props, $safeId, $resolvedHeader, $id);
             $this->headerNeedsScript = true;

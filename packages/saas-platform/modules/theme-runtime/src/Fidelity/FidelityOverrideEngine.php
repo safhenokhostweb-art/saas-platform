@@ -738,7 +738,11 @@ final class FidelityOverrideEngine
                 continue;
             }
             $tag = strtolower($child->tagName);
-            if ($tag === 'svg' || $child->getElementsByTagName('svg')->length > 0) {
+            if (
+                in_array($tag, ['svg', 'img', 'picture'], true)
+                || $child->getElementsByTagName('svg')->length > 0
+                || $child->getElementsByTagName('img')->length > 0
+            ) {
                 $preserved[] = $child;
             }
         }

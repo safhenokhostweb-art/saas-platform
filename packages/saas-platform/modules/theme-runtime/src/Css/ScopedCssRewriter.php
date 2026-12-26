@@ -248,6 +248,13 @@ final class ScopedCssRewriter
         if (str_contains($selector, ':root')) {
             return null;
         }
+        if (preg_match('/^(\[(?:dir|data-theme|data-mode)[^\]]*\])(.*)$/i', $selector, $am) === 1) {
+            $attr = $am[1];
+            $tail = $am[2];
+            $tailWithSpace = $tail !== '' ? (preg_match('/^[\s>+~]/', $tail) ? $tail : ' ' . $tail) : '';
+
+            return $scope . $attr . $tailWithSpace . ',' . $attr . ' ' . $scope . $tailWithSpace;
+        }
         foreach ($selfClasses as $selfClass) {
             if ($selfClass !== '' && preg_match('/^' . preg_quote($selfClass, '/') . '(?=$|[\s.:\[>+~])/', $selector) === 1) {
                 $prefix = str_starts_with($selfClass, 'nav.') ? 'nav' . $scope : $scope;

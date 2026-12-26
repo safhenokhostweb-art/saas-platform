@@ -3234,7 +3234,7 @@ class HtmlToIrExtractor
             if ($text !== '' || $href !== '') {
                 $links[] = [
                     'index' => $linkIndex,
-                    'text' => mb_substr($text, 0, 120),
+                    'text' => mb_substr($text, 0, 1000),
                     'href' => mb_substr($href !== '' ? $href : '#', 0, 300),
                 ];
             }
@@ -3258,7 +3258,7 @@ class HtmlToIrExtractor
                 $texts[] = [
                     'index' => $perTagIndex,
                     'tag' => $tag,
-                    'text' => mb_substr($text, 0, 160),
+                    'text' => mb_substr($text, 0, 1000),
                 ];
             }
             if (count($texts) >= 40) {

@@ -424,4 +424,40 @@ JS;
         $this->assertStringContainsString('>جستجو</button>', $rendered);
         $this->assertStringContainsString('>منو</button>', $rendered);
     }
+
+    public function test_full_fidelity_megamenu_featured_card_with_long_text_and_footer_survives_render_and_scoping(): void
+    {
+        $longCardHtml = '<header id="siteHeader" class="corp-header"><nav class="corp-nav"><button type="button" data-menu-trigger="divisions" aria-controls="panel-divisions">حوزه‌های فعالیت</button><div id="panel-divisions" class="corp-mega-panel"><div class="corp-mega-cols"><a href="/oil">نفت، گاز و پتروشیمی</a><a href="/solar">نیروگاه و انرژی خورشیدی</a><a href="/epc">مهندسی و ساخت (EPC)</a><a href="/logistics">لجستیک و بازرگانی بین‌الملل</a></div><a href="/featured-project" class="corp-mega-featured"><img alt="پروژه شاخص"><span class="corp-badge">پروژه شاخص</span><strong>مجتمع تحقیق و مهندسی انرژی غرب</strong><p>بهره‌برداری از نخستین پردیس هوشمند پایش انرژی با کاهش ۲۴ درصدی مصرف صنعتی در تمام واحدهای تولیدی گروه صنعتی آرسین.</p><span class="corp-more">مطالعه گزارش پروژه</span></a><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا • ۰۲۱-۸۸۵۰۴۲۱۰</span><a href="/consult">ارتباط با واحد مشاوره</a></div></div></nav></header>';
+        $css = '[dir="rtl"] .corp-mega-panel{display:grid;grid-template-columns:1fr 320px;}';
+
+        $ir = app(\App\Services\AssetProvisioning\HtmlToIrExtractor::class)->extract([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => $longCardHtml,
+            'css' => $css,
+        ]);
+        $binding = app(\App\Services\AssetProvisioning\HeaderRegionAdapter::class)->adapt(
+            $ir,
+            new \SaaSPlatform\ThemeRuntime\Import\Contract\ImportContext(
+                'header',
+                'header',
+                'both',
+                \SaaSPlatform\ThemeRuntime\Fidelity\FidelityModePolicy::MODE_FULL_FIDELITY
+            )
+        );
+        $props = app(\App\Services\AssetProvisioning\HeaderFullFidelityNormalizer::class)->normalize($binding->props);
+        $rendered = (new BlockRenderer())->renderBlock([
+            'id' => 'corp_mega_full',
+            'type' => 'nav_header',
+            'props' => $props,
+        ]);
+
+        $this->assertStringContainsString('corp-mega-featured', $rendered);
+        $this->assertStringContainsString('مجتمع تحقیق و مهندسی انرژی غرب', $rendered);
+        $this->assertStringContainsString('مطالعه گزارش پروژه', $rendered);
+        $this->assertStringContainsString('corp-mega-footer', $rendered);
+        $this->assertStringContainsString('ارتباط با واحد مشاوره', $rendered);
+        $this->assertStringContainsString('/images/storefront-v1/laptop-featured.avif', $rendered);
+        $this->assertStringContainsString('[dir="rtl"] #tb-corp_mega_full .corp-mega-panel', $rendered);
+    }
 }
