@@ -338,6 +338,15 @@ class HeaderRegionAdapter implements RegionAdapter
         if (! empty($topbar['email'])) {
             $props['topbar_email'] = (string) $topbar['email'];
         }
+        if (! empty($topbar['text'])) {
+            $props['topbar_text'] = (string) $topbar['text'];
+        }
+        if (! empty($topbar['address'])) {
+            $props['topbar_address'] = (string) $topbar['address'];
+        }
+        if (! empty($topbar['enabled']) || $topbarPhone !== '' || ! empty($topbar['email']) || ! empty($topbar['text']) || ! empty($topbar['address'])) {
+            $props['topbar_enable'] = true;
+        }
         $props['_ff_baseline'] = [
             'logo_text' => (string) ($brand['logo_text'] ?? ''),
             'cta_text' => (string) ($primary['text'] ?? ''),
@@ -347,8 +356,25 @@ class HeaderRegionAdapter implements RegionAdapter
         ];
         $nav = is_array($binding['nav_links'] ?? null) ? $binding['nav_links'] : [];
         if ($nav !== []) {
+            foreach ($nav as &$navItem) {
+                if (! is_array($navItem)) {
+                    continue;
+                }
+                $hasMega = ! empty($navItem['has_mega']) || ! empty($navItem['mega_enabled']) || (! empty($navItem['mega_columns']) && is_array($navItem['mega_columns']));
+                $navItem['has_mega'] = $hasMega;
+                $navItem['mega_enabled'] = $hasMega;
+                if ($hasMega && empty($navItem['mega_banner_image'])) {
+                    $navItem['mega_banner_image'] = '/images/storefront-v1/laptop-featured.avif';
+                }
+            }
+            unset($navItem);
             $props['nav_links'] = $nav;
             $props['nav_source'] = 'custom_links';
+        }
+        $mbbResult = is_array($binding['mbb_result'] ?? null) ? $binding['mbb_result'] : [];
+        $mbbProps = is_array($mbbResult['props'] ?? null) ? $mbbResult['props'] : [];
+        foreach ($mbbProps as $mbbKey => $mbbVal) {
+            $props[$mbbKey] = $mbbVal;
         }
         $features = is_array($ir->structure['features'] ?? null) ? $ir->structure['features'] : [];
         $props['show_search'] = (bool) ($features['search'] ?? false) || ! empty($binding['dom_has_search']);

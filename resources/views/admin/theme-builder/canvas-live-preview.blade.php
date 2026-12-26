@@ -458,12 +458,15 @@ body.tb-drag-active .tb-drop-zone {
             }
             if (blockId) {
                 selectBlock(blockId);
-                var targetContent = targetEl ? (targetEl.getAttribute('data-tb-target-content') || targetEl.getAttribute('data-tb-inspector-target') || targetEl.getAttribute('data-tb-focus-section') || targetEl.getAttribute('data-inspector-section')) : null;
+                var isHeaderSlot = blockEl.classList.contains('tb-nav-header') || blockEl.getAttribute('data-layout-slot') === 'header' || blockId === 'header';
+                var targetContent = targetEl
+                    ? (targetEl.getAttribute('data-tb-target-content') || targetEl.getAttribute('data-tb-inspector-target') || targetEl.getAttribute('data-tb-focus-section') || targetEl.getAttribute('data-inspector-section'))
+                    : (isHeaderSlot ? 'header' : null);
                 var targetStyle = targetEl ? targetEl.getAttribute('data-tb-target-style') : null;
                 var targetAdvanced = targetEl ? targetEl.getAttribute('data-tb-target-advanced') : null;
                 notifyParent({
                     action: 'blockDblClicked',
-                    blockId: state.selectedBlockId || blockId,
+                    blockId: blockId,
                     inspectorTarget: targetContent,
                     targetContent: targetContent,
                     targetStyle: targetStyle,

@@ -1,5 +1,5 @@
 <template x-if="selectedBlock && selectedBlock.props && selectedBlock.props.custom_render_mode === 'full_fidelity'">
-    <div class="border-t border-slate-200 bg-white"
+    <div class="bg-white"
         data-testid="tb-full-fidelity-inspector"
         data-inspector-group="colors"
         data-inspector-field="custom_css_vars"
@@ -110,69 +110,83 @@
                 }
             })()
         ">
-        <div x-show="selectedTab === 'content' && (linkItems().length > 0 || textItems().length > 0)" class="px-3 pb-3">
-            <div x-show="linkItems().length > 0" class="mt-2 space-y-1.5">
-                <div class="text-[11px] font-bold text-slate-700">لینک‌ها</div>
-                <template x-for="(item, idx) in linkItems()" :key="'ff-link-' + idx">
-                    <div class="p-2 rounded-lg border border-slate-200 bg-white space-y-1">
-                        <input type="text" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1" x-model="item.text" @input="schedulePropUpdate()" placeholder="متن لینک">
-                        <input type="text" dir="ltr" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 font-mono" x-model="item.href" @input="schedulePropUpdate()" placeholder="href">
-                    </div>
-                </template>
-            </div>
+        <div x-show="selectedTab === 'content' && (linkItems().length > 0 || textItems().length > 0)" class="border-b border-slate-100">
+            <details x-show="linkItems().length > 0" class="border-b border-slate-100">
+                <summary class="px-3 py-2.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
+                    <span>لینک‌های سریع هدر</span>
+                    <span class="text-[10px] font-normal text-slate-400" x-text="linkItems().length"></span>
+                </summary>
+                <div class="px-3 pb-3 space-y-1.5">
+                    <template x-for="(item, idx) in linkItems()" :key="'ff-link-' + idx">
+                        <div class="p-2 rounded-lg border border-slate-200 bg-slate-50/50 space-y-1">
+                            <input type="text" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 bg-white" x-model="item.text" @input="schedulePropUpdate()" placeholder="متن لینک">
+                            <input type="text" dir="ltr" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 font-mono bg-white" x-model="item.href" @input="schedulePropUpdate()" placeholder="href">
+                        </div>
+                    </template>
+                </div>
+            </details>
 
-            <div x-show="textItems().length > 0" class="mt-2 space-y-1.5">
-                <div class="text-[11px] font-bold text-slate-700">متن‌ها</div>
-                <template x-for="(item, idx) in textItems()" :key="'ff-text-' + idx">
-                    <div class="p-2 rounded-lg border border-slate-200 bg-white">
-                        <input type="text" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1" x-model="item.text" @input="schedulePropUpdate()" placeholder="متن">
-                    </div>
-                </template>
-            </div>
+            <details x-show="textItems().length > 0">
+                <summary class="px-3 py-2.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
+                    <span>متن‌های سریع هدر</span>
+                    <span class="text-[10px] font-normal text-slate-400" x-text="textItems().length"></span>
+                </summary>
+                <div class="px-3 pb-3 space-y-1.5">
+                    <template x-for="(item, idx) in textItems()" :key="'ff-text-' + idx">
+                        <div class="p-2 rounded-lg border border-slate-200 bg-slate-50/50">
+                            <input type="text" class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 bg-white" x-model="item.text" @input="schedulePropUpdate()" placeholder="متن">
+                        </div>
+                    </template>
+                </div>
+            </details>
         </div>
 
-        <div x-show="selectedTab === 'style' && (colorVars().length > 0 || otherVars().length > 0)" class="px-3 pb-3">
-            <div class="mt-2 rounded-xl border border-slate-200 bg-slate-50/70 p-3 space-y-2"
-                data-inspector-group="colors"
-                data-inspector-field="custom_css_vars">
-                <div class="text-[11px] font-bold text-slate-700">متغیرهای رنگ و ظاهر (--*)</div>
+        <div x-show="selectedTab === 'style' && (colorVars().length > 0 || otherVars().length > 0)" class="border-b border-slate-100"
+            data-inspector-group="colors"
+            data-inspector-field="custom_css_vars">
+            <details open>
+                <summary class="px-3 py-2.5 text-[11px] font-bold text-slate-700 cursor-pointer select-none flex items-center justify-between">
+                    <span>متغیرهای رنگ و ظاهر (--*)</span>
+                    <span class="text-[10px] font-normal text-slate-400" x-text="colorVars().length + otherVars().length"></span>
+                </summary>
+                <div class="px-3 pb-3 space-y-2">
+                    <div x-show="colorVars().length > 0" class="grid grid-cols-1 gap-1.5">
+                        <template x-for="item in colorVars()" :key="'cfv-' + item.name">
+                            <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white">
+                                <span class="relative w-8 h-8 rounded-md border border-slate-200 overflow-hidden shrink-0"
+                                      style="background-image:conic-gradient(#e2e8f0 25%,#fff 0 50%,#e2e8f0 0 75%,#fff 0);background-size:10px 10px;"
+                                      aria-hidden="true">
+                                    <span class="absolute inset-0" :style="'background:' + previewColor(item.value)"></span>
+                                    <input type="color"
+                                        :value="pickerHex(item.value)"
+                                        @input="applyPick(item, $event.target.value)"
+                                        class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                                        data-testid="tb-ff-color-picker"
+                                        :data-var="item.name"
+                                        aria-label="انتخاب رنگ">
+                                </span>
 
-                <div x-show="colorVars().length > 0" class="grid grid-cols-1 gap-1.5">
-                    <template x-for="item in colorVars()" :key="'cfv-' + item.name">
-                        <label class="flex items-center gap-2 p-2 rounded-lg border border-slate-200 bg-white">
-                            <span class="relative w-9 h-9 rounded-md border border-slate-200 overflow-hidden shrink-0"
-                                  style="background-image:conic-gradient(#e2e8f0 25%,#fff 0 50%,#e2e8f0 0 75%,#fff 0);background-size:10px 10px;"
-                                  aria-hidden="true">
-                                <span class="absolute inset-0" :style="'background:' + previewColor(item.value)"></span>
-                                <input type="color"
-                                    :value="pickerHex(item.value)"
-                                    @input="applyPick(item, $event.target.value)"
-                                    class="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                                    data-testid="tb-ff-color-picker"
-                                    :data-var="item.name"
-                                    aria-label="انتخاب رنگ">
-                            </span>
+                                <span class="flex-1 min-w-0">
+                                    <span class="block text-[10px] font-mono text-slate-500 truncate" dir="ltr" x-text="item.name"></span>
+                                    <span class="block text-[11px] font-mono text-slate-700 truncate" dir="ltr" x-text="item.value" :title="item.value"></span>
+                                </span>
+                            </label>
+                        </template>
+                    </div>
 
-                            <span class="flex-1 min-w-0">
+                    <div x-show="otherVars().length > 0" class="grid grid-cols-1 gap-1.5 pt-1">
+                        <template x-for="item in otherVars()" :key="'ofv-' + item.name">
+                            <label class="block p-2 rounded-lg border border-slate-200 bg-white space-y-1">
                                 <span class="block text-[10px] font-mono text-slate-500 truncate" dir="ltr" x-text="item.name"></span>
-                                <span class="block text-[11px] font-mono text-slate-700 truncate" dir="ltr" x-text="item.value" :title="item.value"></span>
-                            </span>
-                        </label>
-                    </template>
+                                <input type="text" dir="ltr"
+                                    class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 font-mono"
+                                    :value="item.value"
+                                    @input="applyVarValue(item, $event.target.value)">
+                            </label>
+                        </template>
+                    </div>
                 </div>
-
-                <div x-show="otherVars().length > 0" class="grid grid-cols-1 gap-1.5 pt-1">
-                    <template x-for="item in otherVars()" :key="'ofv-' + item.name">
-                        <label class="block p-2 rounded-lg border border-slate-200 bg-white space-y-1">
-                            <span class="block text-[10px] font-mono text-slate-500 truncate" dir="ltr" x-text="item.name"></span>
-                            <input type="text" dir="ltr"
-                                class="w-full text-[11px] border border-slate-200 rounded px-2 py-1 font-mono"
-                                :value="item.value"
-                                @input="applyVarValue(item, $event.target.value)">
-                        </label>
-                    </template>
-                </div>
-            </div>
+            </details>
         </div>
     </div>
 </template>

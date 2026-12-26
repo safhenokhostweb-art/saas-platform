@@ -122,7 +122,44 @@ final class FidelityOverrideEngine
             ];
         }
 
-        return ['replacements' => $replacements];
+        // Bridge explicit Base Header Style props into matching custom CSS variables
+        // when the user edits standard Style controls (only for non-empty values).
+        $existingVars = [];
+        foreach ((is_array($props['custom_css_vars'] ?? null) ? $props['custom_css_vars'] : []) as $v) {
+            if (is_array($v) && ! empty($v['name'])) {
+                $existingVars[(string) $v['name']] = true;
+            }
+        }
+        $cssVars = [];
+        $styleVarCandidates = [
+            'bg_color' => ['--corp-surface', '--corp-panel-bg', '--hdr-bg'],
+            'text_color' => ['--corp-text', '--corp-page-text', '--hdr-text'],
+            'menu_color' => ['--corp-nav-text', '--hdr-nav-text'],
+            'cta_bg_color' => ['--corp-cta-bg', '--corp-accent', '--hdr-cta-bg'],
+            'cta_text_color' => ['--corp-cta-text', '--hdr-cta-text'],
+            'min_height' => ['--corp-height', '--hdr-height'],
+            'header_radius' => ['--corp-radius', '--hdr-radius'],
+        ];
+        foreach ($styleVarCandidates as $propKey => $varNames) {
+            $rawVal = $props[$propKey] ?? '';
+            if (! is_scalar($rawVal)) {
+                continue;
+            }
+            $val = trim((string) $rawVal);
+            if ($val === '' || preg_match('/[;{}<>]/', $val)) {
+                continue;
+            }
+            if (in_array($propKey, ['min_height', 'header_radius'], true) && is_numeric($val)) {
+                $val .= 'px';
+            }
+            foreach ($varNames as $varName) {
+                if (isset($existingVars[$varName])) {
+                    $cssVars[] = ['name' => $varName, 'value' => $val];
+                }
+            }
+        }
+
+        return ['replacements' => $replacements, 'css_vars' => $cssVars];
     }
 
     /**

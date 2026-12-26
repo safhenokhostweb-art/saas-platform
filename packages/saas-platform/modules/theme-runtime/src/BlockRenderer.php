@@ -10013,8 +10013,18 @@ class BlockRenderer
     protected function isCustomFullFidelity(array $props): bool
     {
         $skin = Header\HeaderSkinPolicy::effectiveSkin($props, null);
+        if (! \SaaSPlatform\ThemeRuntime\Fidelity\FidelityModePolicy::isFullFidelity($props, $skin)) {
+            return false;
+        }
+        $presetSlug = trim((string) ($props['_preset_slug'] ?? ''));
+        if ($presetSlug !== '') {
+            $entitlements = $this->siteAssetEntitlements();
+            if ($entitlements !== null && ! Header\HeaderStyleCatalog::isAllowedForEntitlements($presetSlug, $entitlements)) {
+                return false;
+            }
+        }
 
-        return \SaaSPlatform\ThemeRuntime\Fidelity\FidelityModePolicy::isFullFidelity($props, $skin);
+        return true;
     }
 
     /**
@@ -10039,6 +10049,9 @@ class BlockRenderer
         $customHtml = $this->sanitizeCustomAssetHtml((string) ($props['custom_html'] ?? ''));
         $customCss = (string) ($props['custom_css'] ?? '');
         [$customHtml, $customCss] = $this->applyCustomFidelityOverrides($customHtml, $customCss, $props);
+        if ($type === 'nav_header' && ($this->context['editor_mode'] ?? false)) {
+            $customHtml = $this->injectHeaderInspectorTargets($customHtml);
+        }
 
         $cssStyle = Header\HeaderCustomCss::render($rootId, $customCss);
         $customJs = $this->sanitizeCustomAssetJs((string) ($props['custom_js'] ?? ''));
@@ -10108,15 +10121,15 @@ class BlockRenderer
             }
             $extraClassStr = $extraClasses !== [] ? ' ' . $this->escapeAttr(implode(' ', $extraClasses)) : '';
             $ffStyleBridge = "<style>"
-                . "#{$rootId}[data-tb-hdr-set~=\"bg\"] .tb-custom-asset-body,#{$rootId}[data-tb-hdr-set~=\"bg\"] .tb-custom-asset-body>header{background:var(--tb-hdr-bg)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"text\"] .tb-custom-asset-body{color:var(--tb-hdr-text)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"h\"] .tb-custom-asset-body>header,#{$rootId}[data-tb-hdr-set~=\"h\"] .tb-custom-asset-body>nav{min-height:var(--tb-hdr-h)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"radius\"] .tb-custom-asset-body,#{$rootId}[data-tb-hdr-set~=\"radius\"] .tb-custom-asset-body>header{border-radius:var(--tb-hdr-radius)!important;overflow:visible;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"shadow\"]{box-shadow:var(--tb-hdr-shadow)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"menu-color\"] .tb-custom-asset-body nav a{color:var(--tb-hdr-menu-color)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"menu-color-hover\"] .tb-custom-asset-body nav a:hover{color:var(--tb-hdr-menu-color-hover)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"cta-bg\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){background:var(--tb-hdr-cta-bg)!important;}"
-                . "#{$rootId}[data-tb-hdr-set~=\"cta-color\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){color:var(--tb-hdr-cta-color)!important;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"bg\"] .tb-custom-asset-body,#{$rootId}[data-tb-hdr-set~=\"bg\"] .tb-custom-asset-body>header{background:var(--tb-hdr-bg);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"text\"] .tb-custom-asset-body{color:var(--tb-hdr-text);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"h\"] .tb-custom-asset-body>header,#{$rootId}[data-tb-hdr-set~=\"h\"] .tb-custom-asset-body>nav{min-height:var(--tb-hdr-h);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"radius\"] .tb-custom-asset-body,#{$rootId}[data-tb-hdr-set~=\"radius\"] .tb-custom-asset-body>header{border-radius:var(--tb-hdr-radius);overflow:visible;}"
+                . "#{$rootId}[data-tb-hdr-set~=\"shadow\"]{box-shadow:var(--tb-hdr-shadow);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"menu-color\"] .tb-custom-asset-body nav a{color:var(--tb-hdr-menu-color);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"menu-color-hover\"] .tb-custom-asset-body nav a:hover{color:var(--tb-hdr-menu-color-hover);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"cta-bg\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){background:var(--tb-hdr-cta-bg);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"cta-color\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){color:var(--tb-hdr-cta-color);}"
                 . "</style>";
 
             // Full-fidelity: the custom HTML usually already contains its own
@@ -10210,6 +10223,57 @@ class BlockRenderer
         $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
 
         return $engine->apply($html, $css, $props);
+    }
+
+    private function injectHeaderInspectorTargets(string $html): string
+    {
+        if ($html === '' || ! class_exists(\DOMDocument::class)) {
+            return $html;
+        }
+        $prev = libxml_use_internal_errors(true);
+        $dom = new \DOMDocument('1.0', 'UTF-8');
+        $wrapped = '<div id="__tb_hdr_wrap">' . $html . '</div>';
+        $loaded = $dom->loadHTML('<?xml encoding="UTF-8">' . $wrapped, LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+        libxml_clear_errors();
+        libxml_use_internal_errors($prev);
+        if (! $loaded) {
+            return $html;
+        }
+        $xpath = new \DOMXPath($dom);
+        $rules = [
+            ['.//*[contains(@class,"corp-brand") or contains(@class,"brand") or contains(@class,"logo")][not(ancestor::nav)]', 'logo', 'logo_text', 'logo_height', 'sticky'],
+            ['.//*[contains(@class,"topbar") or contains(@class,"top-bar") or contains(@class,"utility")]', 'topbar', 'topbar_enable', 'topbar_bg', 'topbar_hide_mobile'],
+            ['.//nav[not(contains(@class,"bottom-nav")) and not(contains(@class,"mobile-bottom-bar"))]', 'menu', 'nav_links', 'menu_typography', 'burger_breakpoint'],
+            ['.//*[@data-open-search or contains(@class,"search-btn") or contains(@class,"search-trigger")]', 'search', 'show_search', 'action_icon_bg', 'search_scope'],
+            ['.//*[self::a or self::button][contains(@class,"cta") or contains(@class,"btn-primary")]', 'cta', 'cta_text', 'cta_bg_color', 'sticky'],
+            ['.//*[@data-open-drawer or contains(@class,"menu-btn") or contains(@class,"corp-drawer-root")]', 'mobile', 'drawer_show_logo', 'burger_color', 'burger_breakpoint'],
+            ['.//*[contains(@class,"corp-bottom-nav") or contains(@class,"bottom-nav") or contains(@class,"mobile-bottom-bar")]', 'mobile_bottom_bar', 'mobile_bottom_bar_items', 'mobile_bottom_bar_bg', 'mobile_bottom_bar_safe_area'],
+        ];
+        foreach ($rules as [$query, $target, $c, $s, $a]) {
+            $nodes = $xpath->query($query);
+            if ($nodes === false) {
+                continue;
+            }
+            foreach ($nodes as $node) {
+                if (! $node instanceof \DOMElement || $node->hasAttribute('data-tb-inspector-target')) {
+                    continue;
+                }
+                $node->setAttribute('data-tb-inspector-target', $target);
+                $node->setAttribute('data-tb-target-content', $c);
+                $node->setAttribute('data-tb-target-style', $s);
+                $node->setAttribute('data-tb-target-advanced', $a);
+            }
+        }
+        $wrap = $dom->getElementById('__tb_hdr_wrap');
+        if (! $wrap) {
+            return $html;
+        }
+        $out = '';
+        foreach ($wrap->childNodes as $child) {
+            $out .= $dom->saveHTML($child);
+        }
+
+        return $out !== '' ? $out : $html;
     }
 
     private function replaceElementTextPreservingSvg(\DOMDocument $dom, \DOMElement $node, string $newText): void

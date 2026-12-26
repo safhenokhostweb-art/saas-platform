@@ -1208,9 +1208,6 @@
         var current = clone(props());
         var styleInfo = HEADER_STYLE_CATALOG && HEADER_STYLE_CATALOG[styleKey] ? HEADER_STYLE_CATALOG[styleKey] : null;
         if (target === 'top_header') {
-            // Prefer the selected style's own catalog defaults (already
-            // filtered to patch-allowed, non-content keys) over the generic
-            // base snapshot, so skin colors/toggles actually change.
             var topDefaults = (STYLE_DEFAULTS.top_header && STYLE_DEFAULTS.top_header[styleKey])
                 ? STYLE_DEFAULTS.top_header[styleKey]
                 : BASE_STYLES.top_header;
@@ -1219,6 +1216,13 @@
             });
             current.header_skin = styleKey || 'default';
             if (styleInfo && styleInfo.asset_slug) { current._preset_slug = styleInfo.asset_slug; }
+            if (Array.isArray(current.custom_css_vars) && typeof current.custom_css === 'string') {
+                current.custom_css_vars.forEach(function (v) {
+                    if (!v || !v.name || v.value === undefined) return;
+                    var esc = String(v.name).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+                    current.custom_css = current.custom_css.replace(new RegExp('(' + esc + '\\s*:\\s*)([^;{}]+)(;)', 'gi'), '$1' + v.value + '$3');
+                });
+            }
             setMessage('استایل انتخابی روی منوی بالا اعمال شد.', false);
         } else if (target === 'mobile_bottom_bar') {
             var mbbDefaults = (STYLE_DEFAULTS.mobile_bottom_bar && STYLE_DEFAULTS.mobile_bottom_bar[styleKey])

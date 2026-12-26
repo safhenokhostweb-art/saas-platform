@@ -223,6 +223,9 @@ final class ScopedCssRewriter
         if ($selector === '' || str_contains($selector, '{') || str_contains($selector, '}')) {
             return null;
         }
+        if (preg_match('/^(?:html|body)(\.[A-Za-z0-9_-]+.*)$/i', $selector, $bm) === 1) {
+            return $scope . $bm[1];
+        }
         if (preg_match('/^(html|body)(?![\w-])/i', $selector) === 1) {
             return null;
         }

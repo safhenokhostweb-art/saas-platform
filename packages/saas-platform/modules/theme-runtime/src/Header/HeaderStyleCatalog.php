@@ -692,6 +692,19 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         return self::isStylePack($key) ? 'overwrite' : 'fill';
     }
 
+    public static function isAllowedForEntitlements(string $key, ?SiteAssetEntitlements $entitlements = null): bool
+    {
+        if ($entitlements === null) {
+            return true;
+        }
+        $grant = self::grantFor($key);
+        if ($grant === null || $grant === '') {
+            return true;
+        }
+
+        return $entitlements->hasGrant($grant) || $entitlements->holdsAny([$grant]);
+    }
+
     /**
      * Per-target defaults of every catalog style, for editors that embed
      * them as JSON (Live Studio). Kept here — not in Blade — so no Blade
@@ -699,13 +712,17 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
      *
      * @return array<string, array<string, array<string, mixed>>>
      */
-    public static function styleDefaultsByTarget(): array
+    public static function styleDefaultsByTarget(?SiteAssetEntitlements $entitlements = null): array
     {
         $out = [];
         foreach ([self::TARGET_TOP_HEADER, self::TARGET_MOBILE_BOTTOM_BAR] as $target) {
             $out[$target] = [];
             foreach (array_keys(self::styles()) as $key) {
-                $out[$target][(string) $key] = self::defaultPropsForTarget((string) $key, $target);
+                $styleKey = (string) $key;
+                if ($entitlements !== null && ! self::isAllowedForEntitlements($styleKey, $entitlements)) {
+                    continue;
+                }
+                $out[$target][$styleKey] = self::defaultPropsForTarget($styleKey, $target);
             }
         }
 
