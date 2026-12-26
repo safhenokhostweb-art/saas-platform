@@ -917,17 +917,21 @@ JS;
             . '<a href="#patterns" class="corp-nav-link" data-menu-trigger="divisions" aria-expanded="false" aria-controls="panel-divisions"><span>حوزه‌های فعالیت</span></a>'
             . '<a href="#customize" class="corp-nav-link" data-menu-trigger="investors" aria-expanded="false" aria-controls="panel-investors"><span>امور سهامداران</span></a>'
             . '</nav></div></div>'
-            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شرکت‌ها و دپارتمان‌های تخصصی</p><div class="corp-mega-grid">'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><div class="corp-mega-layout"><div class="corp-mega-main"><div><p class="corp-mega-heading">شرکت‌ها و دپارتمان‌های تخصصی</p><div class="corp-mega-grid corp-mega-grid--2col">'
             . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span><span class="corp-mega-desc">طراحی و اجرای تأسیسات پالایشگاهی و خطوط انتقال</span></a>'
             . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نیروگاه و انرژی خورشیدی</span><span class="corp-mega-desc">تولید پاک و توسعه نیروگاه‌های مقیاس صنعتی</span></a>'
             . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">مهندسی و ساخت (EPC)</span><span class="corp-mega-desc">مدیریت کلیددر‌دست پروژه‌های ملی و زیرساختی</span></a>'
             . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">لجستیک و بازرگانی بین‌الملل</span><span class="corp-mega-desc">زنجیره تأمین مواد اولیه و صادرات منطقه‌ای</span></a>'
+            . '</div></div><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا · ۰۲۱-۸۸۵۰۴۲۱۰</span><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div>'
+            . '<a href="#patterns" class="corp-mega-featured"><div class="corp-mega-featured-media"><img src="/images/storefront-v1/laptop-featured.avif" alt="پروژه شاخص" /><span class="corp-mega-featured-badge">پروژه شاخص</span></div><div class="corp-mega-featured-body"><strong class="corp-mega-featured-title">مجتمع تحقیق و مهندسی انرژی غرب</strong><p class="corp-mega-featured-desc">بهره‌برداری از نخستین پردیس هوشمند پایش انرژی.</p><span class="corp-mega-featured-cta">مطالعه گزارش پروژه ←</span></div></a>'
             . '</div></div></div></div>'
-            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شفافیت و گزارش‌دهی مالی</p><div class="corp-mega-grid">'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><div class="corp-mega-layout"><div class="corp-mega-main"><div><p class="corp-mega-heading">شفافیت و گزارش‌دهی مالی</p><div class="corp-mega-grid corp-mega-grid--2col">'
             . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span><span class="corp-mega-desc">دسترسی به گزارش‌های فصلی و سالانه گروه</span></a>'
             . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">تقویم مجامع و اطلاعیه‌ها</span><span class="corp-mega-desc">برنامه زمان‌بندی مجامع عمومی و تقسیم سود</span></a>'
             . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">حاکمیت شرکتی</span><span class="corp-mega-desc">منشور اخلاقی، کمیته‌های تخصصی و اعضای هیئت‌مدیره</span></a>'
             . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">گزارش توسعه پایدار</span><span class="corp-mega-desc">عملکرد زیست‌محیطی و مسئولیت اجتماعی هلدینگ</span></a>'
+            . '</div></div><div class="corp-mega-footer"><span>تهران، بلوار نلسون ماندلا · ۰۲۱-۸۸۵۰۴۲۱۰</span><a href="#contact" class="corp-mega-footer-link">ارتباط با واحد مشاوره</a></div></div>'
+            . '<a href="#customize" class="corp-mega-featured"><div class="corp-mega-featured-media"><img src="/images/storefront-v1/laptop-featured.avif" alt="گزارش سالانه" /><span class="corp-mega-featured-badge">گزارش سالانه ۱۴۰۴</span></div><div class="corp-mega-featured-body"><strong class="corp-mega-featured-title">عملکرد مالی و چشم‌انداز راهبردی</strong><p class="corp-mega-featured-desc">خلاصه دستاوردهای عملیاتی و رشد صادرات.</p><span class="corp-mega-featured-cta">مشاهده خلاصه گزارش ←</span></div></a>'
             . '</div></div></div></div>'
             . '</header>';
 
@@ -935,7 +939,10 @@ JS;
             . '.corp-header { position: fixed; top: 14px; inset-inline: 0; z-index: 140; padding-inline: 14px; }'
             . '.corp-mega-wrap { position: absolute; inset-inline: 0; top: 100%; margin-top: 0; padding-top: 10px; padding-inline: 14px; z-index: 150; }'
             . '.corp-mega-wrap[hidden] { display: none !important; }'
-            . '.corp-mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }';
+            . '.corp-mega-layout { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 32px; align-items: stretch; }'
+            . '.corp-mega-grid--2col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; }'
+            . '.corp-mega-footer { margin-top: 24px; padding-top: 14px; }'
+            . '.corp-mega-featured { display: flex; flex-direction: column; }';
 
         $js = "document.addEventListener('DOMContentLoaded', () => { let closeTimer = null; const triggers = document.querySelectorAll('[data-menu-trigger]'); const panels = document.querySelectorAll('[data-menu-panel]'); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { panels.forEach((p) => { p.hidden = true; }); triggers.forEach((t) => t.setAttribute('aria-expanded', 'false')); } }); });";
 
@@ -956,12 +963,18 @@ JS;
         $this->assertStringContainsString('padding-top: 10px', $rendered);
         $this->assertStringContainsString('.corp-mega-wrap[hidden]', $rendered);
         $this->assertStringContainsString('display: none !important', $rendered);
-        $this->assertStringContainsString('grid-template-columns: repeat(4, minmax(0, 1fr))', $rendered);
+        $this->assertStringContainsString('corp-mega-layout', $rendered);
+        $this->assertStringContainsString('corp-mega-grid--2col', $rendered);
+        $this->assertStringContainsString('grid-template-columns: repeat(2, minmax(0, 1fr))', $rendered);
+        $this->assertStringContainsString('corp-mega-featured', $rendered);
+        $this->assertStringContainsString('corp-mega-featured-badge', $rendered);
+        $this->assertStringContainsString('corp-mega-featured-cta', $rendered);
+        $this->assertStringContainsString('corp-mega-footer', $rendered);
         $this->assertStringContainsString('نفت، گاز و پتروشیمی', $rendered);
         $this->assertStringContainsString('لجستیک و بازرگانی بین‌الملل', $rendered);
         $this->assertStringContainsString('صورت‌های مالی حسابرسی‌شده', $rendered);
         $this->assertStringContainsString('گزارش توسعه پایدار', $rendered);
-        $this->assertStringContainsString("closeTimer", $rendered);
+        $this->assertStringContainsString('closeTimer', $rendered);
         $this->assertStringContainsString("e.key === 'Escape'", $rendered);
     }
 }
