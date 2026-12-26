@@ -907,4 +907,58 @@ JS;
         $this->assertStringContainsString('--corp-surface: rgba(255, 255, 255, 0.88)', $rendered);
         $this->assertStringNotContainsString('data-tb-block-type="nav_header_mobile_bottom_bar"', $rendered);
     }
+
+    public function test_floating_island_header_4_megamenu_hidden_rule_and_z_index_isolation(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-floating">'
+            . '<div class="corp-bar"><div class="corp-container corp-bar-inner">'
+            . '<a href="#" class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></a>'
+            . '<nav class="corp-nav">'
+            . '<a href="#patterns" class="corp-nav-link" data-menu-trigger="divisions" aria-expanded="false" aria-controls="panel-divisions"><span>حوزه‌های فعالیت</span></a>'
+            . '<a href="#customize" class="corp-nav-link" data-menu-trigger="investors" aria-expanded="false" aria-controls="panel-investors"><span>امور سهامداران</span></a>'
+            . '</nav></div></div>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شرکت‌ها و دپارتمان‌های تخصصی</p><div class="corp-mega-grid">'
+            . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نفت، گاز و پتروشیمی</span><span class="corp-mega-desc">طراحی و اجرای تأسیسات پالایشگاهی و خطوط انتقال</span></a>'
+            . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">نیروگاه و انرژی خورشیدی</span><span class="corp-mega-desc">تولید پاک و توسعه نیروگاه‌های مقیاس صنعتی</span></a>'
+            . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">مهندسی و ساخت (EPC)</span><span class="corp-mega-desc">مدیریت کلیددر‌دست پروژه‌های ملی و زیرساختی</span></a>'
+            . '<a href="#patterns" class="corp-mega-item"><span class="corp-mega-title">لجستیک و بازرگانی بین‌الملل</span><span class="corp-mega-desc">زنجیره تأمین مواد اولیه و صادرات منطقه‌ای</span></a>'
+            . '</div></div></div></div>'
+            . '<div id="panel-investors" class="corp-mega-wrap" data-menu-panel hidden><div class="corp-mega-panel"><div class="corp-container corp-mega-inner"><p class="corp-mega-heading">شفافیت و گزارش‌دهی مالی</p><div class="corp-mega-grid">'
+            . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">صورت‌های مالی حسابرسی‌شده</span><span class="corp-mega-desc">دسترسی به گزارش‌های فصلی و سالانه گروه</span></a>'
+            . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">تقویم مجامع و اطلاعیه‌ها</span><span class="corp-mega-desc">برنامه زمان‌بندی مجامع عمومی و تقسیم سود</span></a>'
+            . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">حاکمیت شرکتی</span><span class="corp-mega-desc">منشور اخلاقی، کمیته‌های تخصصی و اعضای هیئت‌مدیره</span></a>'
+            . '<a href="#customize" class="corp-mega-item"><span class="corp-mega-title">گزارش توسعه پایدار</span><span class="corp-mega-desc">عملکرد زیست‌محیطی و مسئولیت اجتماعی هلدینگ</span></a>'
+            . '</div></div></div></div>'
+            . '</header>';
+
+        $css = ':root { --corp-surface: rgba(255, 255, 255, 0.88); --corp-panel-bg: #FFFFFF; --corp-accent: #0F5132; }'
+            . '.corp-header { position: fixed; top: 14px; inset-inline: 0; z-index: 140; padding-inline: 14px; }'
+            . '.corp-mega-wrap { position: absolute; inset-inline: 0; margin-top: 10px; padding-inline: 14px; z-index: 150; }'
+            . '.corp-mega-wrap[hidden] { display: none !important; }'
+            . '.corp-mega-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }';
+
+        $js = "document.addEventListener('DOMContentLoaded', () => { const triggers = document.querySelectorAll('[data-menu-trigger]'); const panels = document.querySelectorAll('[data-menu-panel]'); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { panels.forEach((p) => { p.hidden = true; }); triggers.forEach((t) => t.setAttribute('aria-expanded', 'false')); } }); });";
+
+        $result = app(\App\Services\AssetProvisioning\CanvasAssetPayloadNormalizer::class)->normalize([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'title' => 'هدر شرکتی 4',
+            'html' => $html,
+            'css' => $css,
+            'js' => $js,
+        ], 'header', 'header-hdr-shrkty-4');
+
+        $rendered = (new BlockRenderer())->renderBlock($result['blocks'][0]);
+
+        $this->assertStringContainsString('z-index: 140', $rendered);
+        $this->assertStringContainsString('z-index: 150', $rendered);
+        $this->assertStringContainsString('.corp-mega-wrap[hidden]', $rendered);
+        $this->assertStringContainsString('display: none !important', $rendered);
+        $this->assertStringContainsString('grid-template-columns: repeat(4, minmax(0, 1fr))', $rendered);
+        $this->assertStringContainsString('نفت، گاز و پتروشیمی', $rendered);
+        $this->assertStringContainsString('لجستیک و بازرگانی بین‌الملل', $rendered);
+        $this->assertStringContainsString('صورت‌های مالی حسابرسی‌شده', $rendered);
+        $this->assertStringContainsString('گزارش توسعه پایدار', $rendered);
+        $this->assertStringContainsString("e.key === 'Escape'", $rendered);
+    }
 }
