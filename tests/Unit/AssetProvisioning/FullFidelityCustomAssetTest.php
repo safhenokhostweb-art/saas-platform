@@ -511,4 +511,42 @@ JS;
         $this->assertStringContainsString('<span>حوزه‌های فعالیت</span>', $outHtml);
         $this->assertStringContainsString('<span>امور سهامداران</span>', $outHtml);
     }
+
+    public function test_shifted_per_tag_custom_texts_do_not_overwrite_drawer_accordions_or_bottom_nav(): void
+    {
+        $html = '<header class="corp-header">'
+            . '<button type="button" aria-label="جستجو"></button>'
+            . '<button type="button" aria-label="منو"></button>'
+            . '<button type="button">حوزه‌های فعالیت</button>'
+            . '<button type="button">امور سهامداران</button>'
+            . '</header>'
+            . '<div class="corp-drawer">'
+            . '<button type="button">✕</button>'
+            . '<button type="button">جستجو در خدمات و مطالب...</button>'
+            . '<button type="button"><span>حوزه‌های فعالیت</span><svg></svg></button>'
+            . '<button type="button"><span>امور سهامداران</span><svg></svg></button>'
+            . '</div>'
+            . '<nav class="corp-bottom-nav">'
+            . '<button type="button"><span>جستجو</span><svg></svg></button>'
+            . '<button type="button"><span>منو</span><svg></svg></button>'
+            . '</nav>';
+
+        // Shifted snapshot where the two empty icon buttons were skipped without incrementing
+        $shiftedTexts = [
+            ['index' => 0, 'tag' => 'button', 'text' => 'حوزه‌های فعالیت'],
+            ['index' => 1, 'tag' => 'button', 'text' => 'امور سهامداران'],
+            ['index' => 2, 'tag' => 'button', 'text' => '✕'],
+            ['index' => 3, 'tag' => 'button', 'text' => 'جستجو در خدمات و مطالب...'],
+            ['index' => 4, 'tag' => 'button', 'text' => 'حوزه‌های فعالیت'],
+            ['index' => 5, 'tag' => 'button', 'text' => 'امور سهامداران'],
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml] = $engine->apply($html, '', ['custom_texts' => $shiftedTexts]);
+
+        $this->assertStringContainsString('<button type="button"><span>حوزه‌های فعالیت</span><svg></svg></button>', $outHtml);
+        $this->assertStringContainsString('<button type="button"><span>امور سهامداران</span><svg></svg></button>', $outHtml);
+        $this->assertStringContainsString('<button type="button"><span>جستجو</span><svg></svg></button>', $outHtml);
+        $this->assertStringContainsString('<button type="button"><span>منو</span><svg></svg></button>', $outHtml);
+    }
 }

@@ -434,7 +434,7 @@ final class FidelityOverrideEngine
 
         $textQuery = './/h1 | .//h2 | .//h3 | .//h4 | .//button | .//p';
         $allTexts = array_merge(is_array($contrib['texts'] ?? null) ? $contrib['texts'] : [], $texts);
-        if (! $this->isStaleCombinedTextSnapshot($xpath, $wrap, $textQuery, $allTexts)) {
+        if (! $this->isStaleTextSnapshot($xpath, $wrap, $textQuery, $allTexts)) {
             foreach ($allTexts as $i => $item) {
                 if (! is_array($item)) {
                     continue;
@@ -729,12 +729,13 @@ final class FidelityOverrideEngine
     }
 
     /**
-     * Detect legacy auto-extracted `custom_texts` snapshots that used a single
-     * combined index across `h1|h2|h3|h4|button|p` instead of per-tag indices.
+     * Detect legacy or shifted auto-extracted `custom_texts` snapshots
+     * (e.g. combined index across `h1|h2|h3|h4|button|p`, or per-tag index
+     * shifted when empty-text icon buttons were skipped without incrementing).
      *
      * @param array<int,mixed> $items
      */
-    private function isStaleCombinedTextSnapshot(\DOMXPath $xpath, \DOMElement $wrap, string $combinedQuery, array $items): bool
+    private function isStaleTextSnapshot(\DOMXPath $xpath, \DOMElement $wrap, string $combinedQuery, array $items): bool
     {
         $combinedNodes = $xpath->query($combinedQuery, $wrap);
         if (! $combinedNodes || $combinedNodes->length === 0) {
@@ -742,6 +743,9 @@ final class FidelityOverrideEngine
         }
         $combinedHits = 0;
         $perTagMismatches = 0;
+        $shiftedTagHits = 0;
+        $tagTextCache = [];
+
         foreach ($items as $item) {
             if (! is_array($item) || isset($item['selector']) || isset($item['slot'])) {
                 continue;
@@ -762,19 +766,25 @@ final class FidelityOverrideEngine
                     $combinedHits++;
                 }
             }
-            $tagNodes = $xpath->query('.//' . $tag, $wrap);
-            $tagNode = $tagNodes ? $tagNodes->item($idx) : null;
-            if (! $tagNode instanceof \DOMElement) {
+            if (! isset($tagTextCache[$tag])) {
+                $tagTextCache[$tag] = [];
+                $tagNodes = $xpath->query('.//' . $tag, $wrap);
+                if ($tagNodes) {
+                    foreach ($tagNodes as $n) {
+                        $tagTextCache[$tag][] = trim((string) preg_replace('/\s+/', ' ', $n->textContent));
+                    }
+                }
+            }
+            $actualAtIdx = $tagTextCache[$tag][$idx] ?? null;
+            if ($actualAtIdx !== $newText) {
                 $perTagMismatches++;
-            } else {
-                $tagText = trim((string) preg_replace('/\s+/', ' ', $tagNode->textContent));
-                if ($tagText !== $newText) {
-                    $perTagMismatches++;
+                if (in_array($newText, $tagTextCache[$tag], true)) {
+                    $shiftedTagHits++;
                 }
             }
         }
 
-        return $combinedHits >= 2 && $perTagMismatches >= 2;
+        return $perTagMismatches >= 2 && ($combinedHits >= 2 || $shiftedTagHits >= 2);
     }
 
     private function sanitizeHref(string $href): string
