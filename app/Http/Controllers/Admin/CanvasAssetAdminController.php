@@ -2195,6 +2195,11 @@ class CanvasAssetAdminController extends Controller
                     ]);
                 }
 
+                if ($kind === 'header' && $preset->slug === 'header-hdr-shrkty-1' && isset($normalized['blocks'][0]['props']) && is_array($normalized['blocks'][0]['props'])) {
+                    $normalized['blocks'][0]['props'] = app(\App\Services\AssetProvisioning\CustomerSiteHeaderSyncService::class)
+                        ->sanitizeHeaderProps((string) $preset->slug, $normalized['blocks'][0]['props']);
+                }
+
                 $nextVersion = $this->nextStudioVersion((string) ($preset->current_version ?: '1.0.0'), $data['version'] ?? null);
                 $before = $this->canvasChanges->snapshot($preset, $assetKind);
                 $prevVersion = (string) ($preset->current_version ?: '1.0.0');
@@ -2321,6 +2326,11 @@ class CanvasAssetAdminController extends Controller
                     Auth::id(),
                 );
                 $applied[] = (int) $site->id;
+            }
+
+            if ($kind === 'header' && $preset->slug === 'header-hdr-shrkty-1' && isset($normalized['blocks'][0]) && is_array($normalized['blocks'][0])) {
+                app(\App\Services\AssetProvisioning\CustomerSiteHeaderSyncService::class)
+                    ->syncToCustomerSite((string) $preset->slug, $normalized['blocks'][0], $applied !== []);
             }
 
             return response()->json([

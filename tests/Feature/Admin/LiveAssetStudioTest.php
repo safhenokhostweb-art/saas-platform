@@ -775,4 +775,84 @@ JS;
         $this->assertStringContainsString('api.cleanup', $runner);
         $this->assertStringContainsString('window.__tbRunCustomAsset', $runner);
     }
+
+    public function test_header_1_live_save_strips_extra_props_and_sync_service_patches_customer_site_payload(): void
+    {
+        $preset = CanvasHeaderPreset::query()->updateOrCreate(
+            ['slug' => 'header-hdr-shrkty-1'],
+            [
+                'title' => 'هدر شرکتی 1',
+                'category_label' => 'شرکتی',
+                'blocks' => [[
+                    'id' => 'hdr_corp_glass_01',
+                    'type' => 'nav_header',
+                    'props' => array_merge(SharedHeaderSchema::defaultProps('default'), [
+                        '_preset_slug' => 'header-hdr-shrkty-1',
+                        'custom_render_mode' => 'full_fidelity',
+                        'custom_html' => '<header class="corp-header"><div class="corp-bar">آرسین</div></header>',
+                        'custom_css' => ':root { --corp-surface: rgba(255, 255, 255, 0.88); --corp-accent: #1E3A8A; }',
+                        'bg_color' => 'rgba(255, 255, 255, 0.88)',
+                    ]),
+                ]],
+                'access_type' => 'free',
+                'current_version' => '1.0.0',
+                'is_active' => true,
+                'sort_order' => 0,
+            ]
+        );
+
+        $site = $this->site('header1-sync');
+        $response = $this->actingAs($this->admin())->postJson(route('admin.canvas-assets.live-asset.save'), [
+            'kind' => 'header',
+            'id' => $preset->id,
+            'blocks' => [[
+                'id' => 'hdr_corp_glass_01',
+                'type' => 'nav_header',
+                'props' => [
+                    '_preset_slug' => 'header-hdr-shrkty-1',
+                    'custom_render_mode' => 'full_fidelity',
+                    'custom_html' => '<header class="corp-header"><div class="corp-bar">آرسین به‌روز</div></header>',
+                    'custom_css' => ':root { --corp-surface: rgba(255, 255, 255, 0.88); --corp-accent: #0F766E; }',
+                    'custom_css_vars' => [['name' => '--corp-accent', 'value' => '#0F766E', 'is_color' => true]],
+                    'prism_avatar_text' => 'SR',
+                    'prism_accent_color' => '#6aa8ff',
+                    'bg_color' => 'rgba(255, 255, 255, 0.88)',
+                    'cta_bg_color' => '#0F766E',
+                ],
+            ]],
+            'apply_site_ids' => [$site->id],
+        ]);
+
+        $response->assertOk()->assertJson(['ok' => true, 'slug' => 'header-hdr-shrkty-1']);
+        $savedProps = $response->json('blocks.0.props');
+        $this->assertSame([], $savedProps['custom_css_vars']);
+        $this->assertArrayNotHasKey('prism_avatar_text', $savedProps);
+        $this->assertArrayNotHasKey('prism_accent_color', $savedProps);
+        $this->assertSame('#0F766E', $savedProps['cta_bg_color']);
+
+        // Verify payload patch helper updates mismatched block IDs cleanly and leaves unrelated headers alone
+        $sync = app(\App\Services\AssetProvisioning\CustomerSiteHeaderSyncService::class);
+        $newBlock = $response->json('blocks.0');
+
+        $draftPayload = [
+            'header_blocks' => [[
+                'id' => 'blk_old_random_id',
+                'type' => 'nav_header',
+                'props' => ['_preset_slug' => 'header-hdr-shrkty-1', 'cta_bg_color' => '#1E3A8A'],
+            ]],
+        ];
+        $this->assertTrue($sync->patchPayloadHeader($draftPayload, $newBlock, 'header-hdr-shrkty-1'));
+        $this->assertSame('hdr_corp_glass_01', $draftPayload['header_blocks'][0]['id']);
+        $this->assertSame('#0F766E', $draftPayload['header_blocks'][0]['props']['cta_bg_color']);
+
+        $otherPayload = [
+            'header_blocks' => [[
+                'id' => 'hdr_other',
+                'type' => 'nav_header',
+                'props' => ['_preset_slug' => 'header-hdr-shrkty-5'],
+            ]],
+        ];
+        $this->assertFalse($sync->patchPayloadHeader($otherPayload, $newBlock, 'header-hdr-shrkty-1', false));
+        $this->assertSame('header-hdr-shrkty-5', $otherPayload['header_blocks'][0]['props']['_preset_slug']);
+    }
 }
