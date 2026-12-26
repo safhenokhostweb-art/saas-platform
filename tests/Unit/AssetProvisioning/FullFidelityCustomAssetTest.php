@@ -549,4 +549,30 @@ JS;
         $this->assertStringContainsString('<button type="button"><span>جستجو</span><svg></svg></button>', $outHtml);
         $this->assertStringContainsString('<button type="button"><span>منو</span><svg></svg></button>', $outHtml);
     }
+
+    public function test_extract_header_brand_prefers_prefixed_brand_over_utility_tel_link(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header">'
+            . '<div class="corp-utility"><a href="tel:02188504210" class="corp-hotline">۰۲۱-۸۸۵۰۴۲۱۰</a></div>'
+            . '<div class="corp-bar"><a href="/" class="corp-brand"><span class="corp-logo-box"><svg></svg></span><span class="corp-brand-name">گروه صنعتی آرسین</span></a></div>'
+            . '</header>';
+
+        $ir = app(\App\Services\AssetProvisioning\HtmlToIrExtractor::class)->extract([
+            'kind' => 'header',
+            'full_fidelity' => true,
+            'html' => $html,
+        ]);
+        $binding = app(\App\Services\AssetProvisioning\HeaderRegionAdapter::class)->adapt(
+            $ir,
+            new \SaaSPlatform\ThemeRuntime\Import\Contract\ImportContext(
+                'header',
+                'header',
+                'both',
+                \SaaSPlatform\ThemeRuntime\Fidelity\FidelityModePolicy::MODE_FULL_FIDELITY
+            )
+        );
+
+        $this->assertSame('گروه صنعتی آرسین', $binding->props['logo_text']);
+        $this->assertSame('گروه صنعتی آرسین', $binding->props['_ff_baseline']['logo_text']);
+    }
 }

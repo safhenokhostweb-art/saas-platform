@@ -1002,13 +1002,32 @@ class HtmlToIrExtractor
         $scope = $root;
         $candidate = $this->firstByClass($xpath, ['brand', 'logo', 'site-brand', 'navbar-brand'], $scope);
 
-        // If no explicit .brand/.logo class, look for the first <a> or logo box outside <ul>.
+        if (! $candidate instanceof DOMElement && $scope instanceof DOMElement) {
+            $prefixed = $xpath->query('.//*[contains(@class,"-brand") or contains(@class,"__brand") or contains(@class,"-logo") or contains(@class,"__logo")][not(ancestor::nav) and not(ancestor::*[contains(@class,"utility") or contains(@class,"topbar") or contains(@class,"top-bar") or contains(@class,"drawer") or contains(@class,"mega")])]', $scope);
+            if ($prefixed !== false) {
+                foreach ($prefixed as $el) {
+                    if ($el instanceof DOMElement && ! $this->hasAnyClass($this->classTokens($el), ['logo-box', 'logo-icon', 'logo-mark', 'brand-mark'])) {
+                        $candidate = $el;
+                        break;
+                    }
+                }
+            }
+        }
+
+        // If no explicit .brand/.logo class, look for the first non-contact <a> outside <ul>/<nav>/utility/topbar.
         if (! $candidate instanceof DOMElement) {
-            $outsideLinks = $xpath->query('.//a[not(ancestor::ul) and not(ancestor::nav)]', $scope);
-            if ($outsideLinks !== false && $outsideLinks->length > 0) {
-                $firstA = $outsideLinks->item(0);
-                if ($firstA instanceof DOMElement && ! $this->hasButtonStyling($firstA)) {
+            $outsideLinks = $xpath->query('.//a[not(ancestor::ul) and not(ancestor::nav) and not(ancestor::*[contains(@class,"utility") or contains(@class,"topbar") or contains(@class,"top-bar")])]', $scope);
+            if ($outsideLinks !== false) {
+                foreach ($outsideLinks as $firstA) {
+                    if (! $firstA instanceof DOMElement || $this->hasButtonStyling($firstA)) {
+                        continue;
+                    }
+                    $href = strtolower(trim($firstA->getAttribute('href')));
+                    if (str_starts_with($href, 'tel:') || str_starts_with($href, 'mailto:')) {
+                        continue;
+                    }
                     $candidate = $firstA;
+                    break;
                 }
             }
         }
