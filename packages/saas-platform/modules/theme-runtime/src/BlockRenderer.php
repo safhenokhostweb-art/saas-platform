@@ -10262,8 +10262,8 @@ class BlockRenderer
                 . "#{$rootId}[data-tb-hdr-set~=\"shadow\"]{box-shadow:var(--tb-hdr-shadow);}"
                 . "#{$rootId}[data-tb-hdr-set~=\"menu-color\"] .tb-custom-asset-body nav a{color:var(--tb-hdr-menu-color);}"
                 . "#{$rootId}[data-tb-hdr-set~=\"menu-color-hover\"] .tb-custom-asset-body nav a:hover{color:var(--tb-hdr-menu-color-hover);}"
-                . "#{$rootId}[data-tb-hdr-set~=\"cta-bg\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){background:var(--tb-hdr-cta-bg);}"
-                . "#{$rootId}[data-tb-hdr-set~=\"cta-color\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"],[class*=\"btn-primary\"]){color:var(--tb-hdr-cta-color);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"cta-bg\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"]:not([class*=\"featured-cta\"]),[class*=\"btn-primary\"]){background:var(--tb-hdr-cta-bg);}"
+                . "#{$rootId}[data-tb-hdr-set~=\"cta-color\"] .tb-custom-asset-body :is(a.cta,a.btn,button.cta,button.btn,[class*=\"cta\"]:not([class*=\"featured-cta\"]),[class*=\"btn-primary\"]){color:var(--tb-hdr-cta-color);}"
                 . "</style>";
 
             // Full-fidelity: the custom HTML usually already contains its own

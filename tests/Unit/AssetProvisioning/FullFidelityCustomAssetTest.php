@@ -976,6 +976,19 @@ JS;
         $this->assertStringContainsString('گزارش توسعه پایدار', $rendered);
         $this->assertStringContainsString('closeTimer', $rendered);
         $this->assertStringContainsString("e.key === 'Escape'", $rendered);
+
+        // Ensure Base Header cta-bg/cta-color overrides never turn .corp-mega-featured-cta into a solid button box
+        $renderedWithCta = (new BlockRenderer())->renderBlock([
+            'id' => 'hdr_corp_glass_cta_test',
+            'type' => 'nav_header',
+            'props' => array_replace($result['blocks'][0]['props'], [
+                'cta_bg_color' => '#1E3A8A',
+                'cta_text_color' => '#FFFFFF',
+                'custom_texts' => [],
+                'custom_links' => [],
+            ]),
+        ]);
+        $this->assertStringContainsString(':not([class*="featured-cta"])', $renderedWithCta);
     }
 
     public function test_editorial_split_corporate_header_5_full_fidelity_extract_and_render(): void
@@ -1359,5 +1372,18 @@ JS;
         $this->assertStringContainsString('--corp-panel-bg: #FFFFFF;', $rendered);
         $this->assertStringContainsString('closeTimer', $rendered);
         $this->assertStringContainsString("e.key === 'Escape'", $rendered);
+
+        // Ensure Base Header cta-bg/cta-color overrides never turn .corp-mega-featured-cta into a solid button box
+        $renderedWithCta = (new BlockRenderer())->renderBlock([
+            'id' => 'hdr_corp_glass_cta_test',
+            'type' => 'nav_header',
+            'props' => array_replace($result['blocks'][0]['props'], [
+                'cta_bg_color' => '#1E3A8A',
+                'cta_text_color' => '#FFFFFF',
+                'custom_texts' => [],
+                'custom_links' => [],
+            ]),
+        ]);
+        $this->assertStringContainsString(':not([class*="featured-cta"])', $renderedWithCta);
     }
 }
