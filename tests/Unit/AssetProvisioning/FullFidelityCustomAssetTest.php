@@ -1248,6 +1248,146 @@ JS;
         $this->assertStringContainsString('!isCorpHeader1()', $inspectorView);
     }
 
+    public function test_corporate_header_1_mega_title_subtitle_description_replace_in_full_fidelity(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-glass">'
+            . '<div class="corp-bar"><a href="#" class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></a></div>'
+            . '<nav class="corp-nav">'
+            . '<a href="#divisions" class="corp-nav-link">حوزه‌های فعالیت</a>'
+            . '</nav>'
+            . '<div id="panel-divisions" class="corp-mega-wrap" data-menu-panel hidden>'
+            . '<div class="corp-mega-panel"><div class="corp-mega-head">'
+            . '<div style="font-size:13px;font-weight:700;color:#0f172a;">نفت، گاز و پتروشیمی</div>'
+            . '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">تمام ابزارهای صنعت energia</div>'
+            . '</div><div class="corp-mega-grid">'
+            . '<a href="#patterns" class="corp-mega-item">'
+            . '<span class="corp-mega-label">نفت خام</span>'
+            . '<span class="tb-corp-mega-desc">شرح کوتاه نفت خام</span>'
+            . '</a>'
+            . '</div></div></div>'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a></div></header>';
+
+        $css = ':root { --corp-surface: rgba(255, 255, 255, 0.88); --corp-accent: #1E3A8A; }';
+
+        $props = [
+            '_preset_slug' => 'header-hdr-shrkty-1',
+            'custom_render_mode' => 'full_fidelity',
+            'custom_html' => $html,
+            'custom_css' => $css,
+            'custom_css_vars' => [],
+            '_ff_baseline' => [
+                'logo_text' => 'گروه صنعتی آرسین',
+                'cta_text' => 'درخواست جلسه',
+                'cta_url' => '#contact',
+                'nav_links' => [
+                    [
+                        'label' => 'حوزه‌های فعالیت',
+                        'url' => '#divisions',
+                        'mega_title' => 'نفت، گاز و پتروشیمی',
+                        'mega_subtitle' => 'تمام ابزارهای صنعت energia',
+                        'description' => 'شرح کوتاه نفت خام',
+                    ],
+                ],
+            ],
+            'nav_links' => [
+                [
+                    'label' => 'حوزه‌های فعالیت',
+                    'url' => '#divisions',
+                    'mega_title' => ' энергетика modernen',
+                    'mega_subtitle' => ' completo strumenti aziendali',
+                    'description' => 'توضیح جدید آیتم',
+                ],
+            ],
+            'cta_text' => 'رزرو مشاوره',
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml, $outCss] = $engine->apply($html, $css, $props);
+
+        // mega_title replaced in mega panel header
+        $this->assertStringContainsString('энергетика modernen', $outHtml);
+        $this->assertStringNotContainsString('نفت، گاز و پتروشیمی', $outHtml);
+
+        // mega_subtitle replaced in mega panel header
+        $this->assertStringContainsString('completo strumenti aziendali', $outHtml);
+        $this->assertStringNotContainsString('تمام ابزارهای صنعت energia', $outHtml);
+
+        // description replaced in mega item
+        $this->assertStringContainsString('توضیح جدید آیتم', $outHtml);
+        $this->assertStringNotContainsString('شرح کوتاه نفت خام', $outHtml);
+
+        // cta_text replaced
+        $this->assertStringContainsString('رزرو مشاوره', $outHtml);
+        $this->assertStringNotContainsString('درخواست جلسه', $outHtml);
+    }
+
+    public function test_corporate_header_1_phone_and_cta2_replace_in_full_fidelity(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-glass">'
+            . '<div class="corp-utility"><span>تهران، بلوار نلسون ماندلا</span><a href="tel:02188504210">02188504210</a></div>'
+            . '<div class="corp-bar"><a href="#" class="corp-brand"><span class="corp-brand-name">گروه صنعتی آرسین</span></a></div>'
+            . '<a href="/login" class="corp-cta--secondary">ورود</a></div></header>';
+
+        $css = ':root { --corp-surface: rgba(255, 255, 255, 0.88); }';
+
+        $props = [
+            '_preset_slug' => 'header-hdr-shrkty-1',
+            'custom_render_mode' => 'full_fidelity',
+            'custom_html' => $html,
+            'custom_css' => $css,
+            'custom_css_vars' => [],
+            '_ff_baseline' => [
+                'topbar_phone' => '02188504210',
+                'cta2_text' => 'ورود',
+                'cta2_url' => '/login',
+            ],
+            'topbar_phone' => '02188504211',
+            'cta2_text' => 'ثبت‌نام سریع',
+            'cta2_url' => '/register',
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml, $outCss] = $engine->apply($html, $css, $props);
+
+        // phone replaced (text content updated; href attribute kept as authored)
+        $this->assertStringContainsString('02188504211', $outHtml);
+        $this->assertStringNotContainsString('>02188504210<', $outHtml);
+
+        // cta2_text replaced
+        $this->assertStringContainsString('ثبت‌نام سریع', $outHtml);
+        $this->assertStringNotContainsString('ورود', $outHtml);
+    }
+
+    public function test_corporate_header_1_cta_style_css_vars_bridge_for_solid_color(): void
+    {
+        $html = '<header id="siteHeader" class="corp-header corp-style-glass">'
+            . '<a href="#contact" class="corp-cta">درخواست جلسه</a></div></header>';
+
+        $css = ':root { --corp-accent: #1E3A8A; --corp-cta-bg: #1E3A8A; --corp-cta-text: #FFFFFF; }';
+
+        $props = [
+            '_preset_slug' => 'header-hdr-shrkty-1',
+            'custom_render_mode' => 'full_fidelity',
+            'custom_html' => $html,
+            'custom_css' => $css,
+            'custom_css_vars' => [],
+            '_ff_baseline' => [
+                'cta_bg_color' => '#1E3A8A',
+                'cta_text_color' => '#FFFFFF',
+            ],
+            'cta_bg_color' => '#0F766E',
+            'cta_text_color' => '#F8FAFC',
+        ];
+
+        $engine = new \SaaSPlatform\ThemeRuntime\Fidelity\FidelityOverrideEngine();
+        [$outHtml, $outCss] = $engine->apply($html, $css, $props);
+
+        // CTA style vars bridged to --corp-* variables
+        $this->assertStringContainsString('--corp-cta-bg: #0F766E;', $outCss);
+        $this->assertStringContainsString('--corp-accent: #0F766E;', $outCss);
+        $this->assertStringContainsString('--corp-cta-text: #F8FAFC;', $outCss);
+    }
+
     public function test_corporate_header_1_exact_source_strips_title_and_hero_and_preserves_glass_vars(): void
     {
         $html = '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="UTF-8" />'

@@ -101,7 +101,7 @@ final class FidelityOverrideEngine
         }
 
         $replacements = [];
-        foreach (['logo_text', 'topbar_phone', 'topbar_email', 'topbar_address'] as $key) {
+        foreach (['logo_text', 'topbar_phone', 'topbar_email', 'topbar_address', 'phone'] as $key) {
             $old = trim((string) ($baseline[$key] ?? ''));
             $new = trim((string) ($props[$key] ?? ''));
             if ($old !== '' && $new !== '' && $old !== $new) {
@@ -122,6 +122,19 @@ final class FidelityOverrideEngine
             ];
         }
 
+        $oldCta2 = trim((string) ($baseline['cta2_text'] ?? ''));
+        $newCta2 = trim((string) ($props['cta2_text'] ?? ''));
+        $oldCta2Url = trim((string) ($baseline['cta2_url'] ?? ''));
+        $rawCta2Url = $props['cta2_url'] ?? '';
+        $newCta2Url = is_array($rawCta2Url) ? trim((string) ($rawCta2Url['url'] ?? '')) : trim((string) $rawCta2Url);
+        if ($oldCta2 !== '' && (($newCta2 !== '' && $newCta2 !== $oldCta2) || ($newCta2Url !== '' && $newCta2Url !== $oldCta2Url))) {
+            $replacements[] = [
+                'from' => $oldCta2,
+                'to' => $newCta2 !== '' ? $newCta2 : $oldCta2,
+                'href' => $newCta2Url !== '' ? $newCta2Url : null,
+            ];
+        }
+
         $baseNav = is_array($baseline['nav_links'] ?? null) ? $baseline['nav_links'] : [];
         $curNav = is_array($props['nav_links'] ?? null) ? $props['nav_links'] : [];
         foreach ($baseNav as $idx => $oldItem) {
@@ -139,6 +152,21 @@ final class FidelityOverrideEngine
                     'to' => $newLabel !== '' ? $newLabel : $oldLabel,
                     'href' => $newUrl !== '' ? $newUrl : null,
                 ];
+            }
+            $oldMegaTitle = trim((string) ($oldItem['mega_title'] ?? ''));
+            $newMegaTitle = trim((string) ($curNav[$idx]['mega_title'] ?? ''));
+            if ($oldMegaTitle !== '' && $newMegaTitle !== '' && $oldMegaTitle !== $newMegaTitle) {
+                $replacements[] = ['from' => $oldMegaTitle, 'to' => $newMegaTitle];
+            }
+            $oldMegaSub = trim((string) ($oldItem['mega_subtitle'] ?? ''));
+            $newMegaSub = trim((string) ($curNav[$idx]['mega_subtitle'] ?? ''));
+            if ($oldMegaSub !== '' && $newMegaSub !== '' && $oldMegaSub !== $newMegaSub) {
+                $replacements[] = ['from' => $oldMegaSub, 'to' => $newMegaSub];
+            }
+            $oldDesc = trim((string) ($oldItem['description'] ?? ''));
+            $newDesc = trim((string) ($curNav[$idx]['description'] ?? ''));
+            if ($oldDesc !== '' && $newDesc !== '' && $oldDesc !== $newDesc) {
+                $replacements[] = ['from' => $oldDesc, 'to' => $newDesc];
             }
         }
 
