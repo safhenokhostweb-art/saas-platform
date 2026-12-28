@@ -4763,7 +4763,7 @@ class BlockRenderer
         if ($mobileLogoImg !== '') {
             $logoRespCss = '<style>'
                 . '#' . $escRoot . ' .tb-corp-brand-img--mobile{display:none}'
-                . '@media(max-width:1023px){'
+                . '@media(max-width:1023.98px){'
                 . '#' . $escRoot . ' .tb-corp-brand-img--desktop,#' . $escRoot . ' .tb-corp-brand-mark--desktop-only{display:none}'
                 . '#' . $escRoot . ' .tb-corp-brand-img--mobile{display:block;height:var(--tb-corp-logo-img-size-mobile,44px);width:auto}'
                 . '}'
@@ -4916,9 +4916,10 @@ class BlockRenderer
                 || (! empty($link['mega_promo_cards']) && is_array($link['mega_promo_cards']));
             $hasMega = $hasMegaFlag && $hasMegaPayload;
             if ($hasMega) {
-                $panel = $this->renderCorporateMegaPanel($megaCols, $safeId . '_mega_' . $index, $link);
+                $panelId = $safeId . '_mega_' . $index;
+                $panel = $this->renderCorporateMegaPanel($megaCols, $panelId, $link);
                 $navItems .= '<div class="tb-corp-nav-item tb-mega-menu-item' . $activeClass . '" data-tb-header-element="menu">'
-                    . '<button type="button" class="tb-corp-nav-link tb-mega-menu-trigger" aria-expanded="false" aria-haspopup="true">' . $this->escape($label)
+                    . '<button type="button" class="tb-corp-nav-link tb-mega-menu-trigger" aria-expanded="false" aria-haspopup="true" aria-controls="' . $this->escapeAttr($panelId) . '">' . $this->escape($label)
                     . '<svg class="tb-corp-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>'
                     . '</button>'
                     . $panel
@@ -5082,7 +5083,7 @@ class BlockRenderer
                 . ($megaSub !== '' ? '<div style="font-size:11.5px;color:#64748b;margin-top:2px;">' . $this->escape($megaSub) . '</div>' : '')
                 . '</div>';
         }
-        return '<div class="tb-corp-mega" role="menu">' . $megaHeader . '<div class="tb-corp-mega-inner tb-corp-mega-inner--cols-' . max(1, min(4, $count)) . '">' . $cols . '</div></div>';
+        return '<div id="' . $this->escapeAttr($idBase) . '" class="tb-corp-mega" role="menu">' . $megaHeader . '<div class="tb-corp-mega-inner tb-corp-mega-inner--cols-' . max(1, min(4, $count)) . '">' . $cols . '</div></div>';
     }
 
     private function renderCorporateDrawer(array $props, array $navLinks, string $rootId, string $menuLabel, string $loginLabel, string $loginUrl, string $supportTitle, string $supportPhone, string $supportText, string $searchScope = 'all'): string

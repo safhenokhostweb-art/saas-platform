@@ -962,6 +962,10 @@
   "use strict";
   // No DOM (the Node helper tests) — nothing to bind, like the block above.
   if (typeof document === 'undefined' || !document.addEventListener) return;
+  if (typeof window !== 'undefined') {
+    if (window.__tbCorpV1SiteHeaderBound) return;
+    window.__tbCorpV1SiteHeaderBound = true;
+  }
   document.addEventListener("click", function (ev) {
     var trigger = ev.target.closest ? ev.target.closest(".sn-mega-trigger") : null;
     var item = trigger ? trigger.closest(".sn-nav-item") : null;
@@ -1071,7 +1075,6 @@
         event.preventDefault();
         var item = megaTrigger.closest('.tb-corp-nav-item');
         if (item) {
-          item.classList.remove('tb-mega-suppress');
           var open = !item.classList.contains('tb-mega-open');
           root.querySelectorAll('.tb-corp-nav-item.tb-mega-open').forEach(function (el) {
             el.classList.remove('tb-mega-open');
@@ -1079,6 +1082,7 @@
             if (trg) trg.setAttribute('aria-expanded', 'false');
           });
           item.classList.toggle('tb-mega-open', open);
+          item.classList.toggle('tb-mega-suppress', !open);
           megaTrigger.setAttribute('aria-expanded', String(open));
         }
       }
@@ -1119,17 +1123,63 @@
       }
       return;
     }
-    // Outside click closes any open corporate V1 mega menu.
-    if (!t.closest('.tb-corp-nav-item')) {
-      document.querySelectorAll('.tb-corp-nav-item.tb-mega-open').forEach(function (el) {
+    // Clicking another nav item or outside closes any open corporate V1 mega menu.
+    var clickedCorpItem = t.closest('.tb-corp-nav-item');
+    document.querySelectorAll('.tb-corp-nav-item.tb-mega-open').forEach(function (el) {
+      if (el !== clickedCorpItem) {
         el.classList.remove('tb-mega-open');
         var trg = el.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
         if (trg) trg.setAttribute('aria-expanded', 'false');
-      });
+      }
+    });
+  });
+
+  var isCorpTouchMenu = function () {
+    return !window.matchMedia('(hover: hover) and (min-width: 1024px)').matches;
+  };
+
+  document.addEventListener('mouseover', function (event) {
+    var item = event.target && event.target.closest && event.target.closest('.tb-nav-header--corporate-v1 .tb-corp-nav-item.tb-mega-menu-item');
+    if (!item || isCorpTouchMenu() || item.classList.contains('tb-mega-suppress')) return;
+    var trg = item.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
+    if (trg) trg.setAttribute('aria-expanded', 'true');
+  });
+
+  document.addEventListener('mouseout', function (event) {
+    var item = event.target && event.target.closest && event.target.closest('.tb-nav-header--corporate-v1 .tb-corp-nav-item.tb-mega-menu-item');
+    if (!item || item.contains(event.relatedTarget)) return;
+    item.classList.remove('tb-mega-suppress');
+    if (!item.classList.contains('tb-mega-open')) {
+      var trg = item.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
+      if (trg) trg.setAttribute('aria-expanded', 'false');
     }
   });
 
+  document.addEventListener('focusin', function (event) {
+    var item = event.target && event.target.closest && event.target.closest('.tb-nav-header--corporate-v1 .tb-corp-nav-item.tb-mega-menu-item');
+    if (!item || isCorpTouchMenu() || item.classList.contains('tb-mega-suppress')) return;
+    var trg = item.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
+    if (trg) trg.setAttribute('aria-expanded', 'true');
+  });
+
+  document.addEventListener('focusout', function (event) {
+    var item = event.target && event.target.closest && event.target.closest('.tb-nav-header--corporate-v1 .tb-corp-nav-item.tb-mega-menu-item');
+    if (!item || item.contains(event.relatedTarget)) return;
+    item.classList.remove('tb-mega-suppress');
+    item.classList.remove('tb-mega-open');
+    var trg = item.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
+    if (trg) trg.setAttribute('aria-expanded', 'false');
+  });
+
   document.addEventListener('keydown', function (event) {
+    if (event.key === ' ' || event.key === 'Spacebar') {
+      var spaceEl = document.activeElement;
+      if (spaceEl && spaceEl.matches && spaceEl.matches('.tb-nav-header--corporate-v1 .tb-corp-nav-link.tb-mega-menu-trigger')) {
+        event.preventDefault();
+        spaceEl.click();
+        return;
+      }
+    }
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       var activeEl = document.activeElement;
       var corpItem = activeEl && activeEl.closest && activeEl.closest('.tb-nav-header--corporate-v1 .tb-corp-nav-item');
@@ -1167,16 +1217,6 @@
         }
       });
     });
-  });
-
-  document.addEventListener('focusout', function (event) {
-    var corpItem = event.target && event.target.closest && event.target.closest('.tb-nav-header--corporate-v1 .tb-corp-nav-item');
-    if (corpItem && !corpItem.contains(event.relatedTarget)) {
-      corpItem.classList.remove('tb-mega-suppress');
-      corpItem.classList.remove('tb-mega-open');
-      var trg = corpItem.querySelector('.tb-corp-nav-link.tb-mega-menu-trigger');
-      if (trg) trg.setAttribute('aria-expanded', 'false');
-    }
   });
 
   var corpSuggestTimer = null;

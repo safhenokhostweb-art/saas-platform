@@ -4624,7 +4624,7 @@ html.dark .tb-header-skin--curved .tb-hdr-curved-search-btn,
 
 /* Mega menu */
 .tb-nav-header--corporate-v1 .tb-corp-mega{position:absolute;top:calc(100% + 10px);inset-inline-start:0;width:520px;max-width:min(520px, calc(100vw - 32px));background:#fff;border:1px solid #e3ebf5;border-radius:14px;box-shadow:0 18px 40px rgba(15,35,70,.13);padding:16px;opacity:0;visibility:hidden;transform:translateY(8px);transition:all .2s ease;z-index:120;pointer-events:none;}
-.tb-nav-header--corporate-v1 .tb-corp-nav-item:hover > .tb-corp-mega,.tb-nav-header--corporate-v1 .tb-corp-nav-item:focus-within > .tb-corp-mega,.tb-nav-header--corporate-v1 .tb-corp-nav-item.tb-mega-open > .tb-corp-mega{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto;}
+.tb-nav-header--corporate-v1 .tb-corp-nav-item:is(:hover,:focus-within):not(.tb-mega-suppress) > .tb-corp-mega,.tb-nav-header--corporate-v1 .tb-corp-nav-item.tb-mega-open > .tb-corp-mega{opacity:1;visibility:visible;transform:translateY(0);pointer-events:auto;}
 .tb-nav-header--corporate-v1 .tb-corp-mega-inner{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;}
 .tb-nav-header--corporate-v1 .tb-corp-mega-col{min-width:0;}
 .tb-nav-header--corporate-v1 .tb-corp-mega-col-title{font-size:12px;font-weight:700;color:#6e84a1;margin-bottom:10px;padding:0 6px;}

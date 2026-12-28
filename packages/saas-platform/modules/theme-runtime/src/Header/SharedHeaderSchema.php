@@ -649,7 +649,7 @@ final class SharedHeaderSchema
             'mega_icon_style'       => ['type' => 'select', 'label' => 'سبک آیکون آیتم‌های مگامنو', 'options' => ['bare' => 'ساده (بدون کادر)', 'boxed' => 'کادر رنگی (Boxed)'], 'default' => 'bare', 'panel' => 'style', 'group' => 'مگامنو'],
 
             // Advanced: Order & A11y
-            'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'category', 'menu', 'cta2', 'cta', 'topbar_msgs', 'topbar_social'], 'panel' => 'advanced', 'group' => 'چیدمان'],
+            'header_order'          => ['type' => 'array', 'label' => 'ترتیب اجزای هدر', 'default' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle', 'category', 'menu', 'cta2', 'cta', 'topbar_msgs', 'topbar_social'], 'group' => 'چیدمان'],
             'header_order_tablet'   => ['type' => 'array', 'label' => 'ترتیب اجزای هدر (تبلت)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
             'header_order_mobile'   => ['type' => 'array', 'label' => 'ترتیب اجزای هدر (موبایل)', 'default' => null, 'group' => 'چیدمان', 'hidden' => true],
             'header_rows'           => ['type' => 'array', 'label' => 'چیدمان سطرهای هدر', 'default' => ['row1' => ['topbar_msgs', 'topbar_social'], 'row2' => ['burger', 'logo', 'search', 'social', 'phone', 'account', 'wishlist', 'cart', 'dark_toggle'], 'row3' => ['category', 'menu', 'cta2', 'cta']], 'group' => 'چیدمان', 'hidden' => true],

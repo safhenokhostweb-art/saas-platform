@@ -868,11 +868,45 @@
     function navLinksControl(links) {
         var rows = links.map(function (link, index) {
             link = link && typeof link === 'object' ? link : {};
-            return '<div class="tb-studio-repeater-row" data-link-row="' + index + '">' +
+            var hasMega = !!(link.has_mega || link.mega_enabled);
+            var cols = Array.isArray(link.mega_columns) ? link.mega_columns : [];
+            var megaHtml = '';
+            if (hasMega) {
+                var colsHtml = cols.map(function (col, colIndex) {
+                    col = col && typeof col === 'object' ? col : {};
+                    var colItems = Array.isArray(col.items) ? col.items : (Array.isArray(col.links) ? col.links : []);
+                    var itemsHtml = colItems.map(function (item, itemIndex) {
+                        item = item && typeof item === 'object' ? item : {};
+                        return '<div class="tb-studio-mega-item" data-mega-item="' + index + ':' + colIndex + ':' + itemIndex + '" style="display:grid;grid-template-columns:1fr 1fr 24px;gap:4px;padding:4px;background:#fff;border:1px solid #e5e7eb;border-radius:6px;">' +
+                            '<input type="text" data-mega-link-index="' + index + '" data-mega-col-index="' + colIndex + '" data-mega-item-index="' + itemIndex + '" data-mega-item-key="label" value="' + escapeAttr(item.label || item.title || '') + '" placeholder="عنوان لینک">' +
+                            '<input type="text" data-mega-link-index="' + index + '" data-mega-col-index="' + colIndex + '" data-mega-item-index="' + itemIndex + '" data-mega-item-key="url" value="' + escapeAttr(item.url || item.href || '#') + '" placeholder="لینک" dir="ltr">' +
+                            '<button type="button" data-action="remove-mega-item" data-link-index="' + index + '" data-col-index="' + colIndex + '" data-item-index="' + itemIndex + '" title="حذف لینک" style="padding:2px 4px;">✕</button>' +
+                            '<input type="text" data-mega-link-index="' + index + '" data-mega-col-index="' + colIndex + '" data-mega-item-index="' + itemIndex + '" data-mega-item-key="description" value="' + escapeAttr(item.description || '') + '" placeholder="توضیح کوتاه" style="grid-column:span 2;">' +
+                            '<input type="text" data-mega-link-index="' + index + '" data-mega-col-index="' + colIndex + '" data-mega-item-index="' + itemIndex + '" data-mega-item-key="icon" value="' + escapeAttr(item.icon || '') + '" placeholder="آیکن" dir="ltr">' +
+                        '</div>';
+                    }).join('');
+                    return '<div class="tb-studio-mega-col" data-mega-col="' + index + ':' + colIndex + '" style="padding:6px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;display:grid;gap:6px;">' +
+                        '<div style="display:grid;grid-template-columns:1fr 24px;gap:6px;align-items:center;">' +
+                            '<input type="text" data-mega-col-title="1" data-link-index="' + index + '" data-col-index="' + colIndex + '" value="' + escapeAttr(col.title || '') + '" placeholder="عنوان ستون مگامنو">' +
+                            '<button type="button" data-action="remove-mega-col" data-link-index="' + index + '" data-col-index="' + colIndex + '" title="حذف ستون" style="padding:2px 4px;">✕</button>' +
+                        '</div>' +
+                        itemsHtml +
+                        '<button type="button" data-action="add-mega-item" data-link-index="' + index + '" data-col-index="' + colIndex + '" style="font-size:11px;padding:4px 8px;">+ افزودن لینک به ستون</button>' +
+                    '</div>';
+                }).join('');
+                megaHtml = '<div class="tb-studio-mega-editor" data-mega-editor="' + index + '" style="grid-column:1/-1;margin-top:4px;padding:8px;background:#f1f5f9;border-radius:8px;display:grid;gap:6px;">' +
+                    '<div style="font-size:11px;font-weight:700;color:#334155;">ستون‌های مگامنو (' + cols.length + ')</div>' +
+                    colsHtml +
+                    '<button type="button" data-action="add-mega-col" data-link-index="' + index + '" style="font-size:11px;padding:5px 8px;">+ افزودن ستون مگامنو</button>' +
+                '</div>';
+            }
+            return '<div class="tb-studio-repeater-row" data-link-row="' + index + '" style="grid-template-columns: 1fr 1fr 70px auto 28px;">' +
                 '<input type="text" data-link-index="' + index + '" data-link-key="label" value="' + escapeAttr(link.label || link.title || '') + '" placeholder="عنوان">' +
                 '<input type="text" data-link-index="' + index + '" data-link-key="url" value="' + escapeAttr(link.url || '#') + '" placeholder="لینک" dir="ltr">' +
                 '<input type="text" data-link-index="' + index + '" data-link-key="icon" value="' + escapeAttr(link.icon || '') + '" placeholder="آیکن">' +
+                '<label style="display:inline-flex;align-items:center;gap:4px;font-size:11px;white-space:nowrap;cursor:pointer;"><input type="checkbox" data-link-mega-toggle="1" data-link-index="' + index + '" ' + (hasMega ? 'checked' : '') + '> مگامنو</label>' +
                 '<button type="button" data-action="remove-link" data-link-index="' + index + '" title="حذف آیتم">✕</button>' +
+                megaHtml +
             '</div>';
         }).join('');
         return '<div class="tb-studio-field"><label><span>آیتم‌های منو</span><code>nav_links</code></label><div class="tb-studio-repeater" data-repeater="nav_links">' + rows + '<button type="button" data-action="add-link">+ افزودن آیتم منو</button></div></div>';
@@ -1457,7 +1491,7 @@
         if (action === 'add-link') {
             var links = props().nav_links;
             if (!Array.isArray(links)) { links = []; }
-            links.push({ label: 'آیتم جدید', url: '#', icon: '' });
+            links.push({ label: 'آیتم جدید', url: '#', icon: '', has_mega: false, mega_enabled: false, mega_columns: [] });
             props().nav_links = links;
             renderVisual(); syncJson(true); schedulePreview();
             return;
@@ -1468,6 +1502,56 @@
             if (Array.isArray(list) && index >= 0) { list.splice(index, 1); }
             props().nav_links = list;
             renderVisual(); syncJson(true); schedulePreview();
+            return;
+        }
+        if (action === 'add-mega-col') {
+            var linkIdx = Number(target.getAttribute('data-link-index'));
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[linkIdx]) {
+                if (!Array.isArray(navList[linkIdx].mega_columns)) { navList[linkIdx].mega_columns = []; }
+                navList[linkIdx].has_mega = true;
+                navList[linkIdx].mega_enabled = true;
+                navList[linkIdx].mega_columns.push({ title: 'ستون جدید', items: [{ label: 'لینک جدید', url: '#', description: '', icon: 'file-text' }] });
+                renderVisual(); syncJson(true); schedulePreview();
+            }
+            return;
+        }
+        if (action === 'remove-mega-col') {
+            var linkIdx = Number(target.getAttribute('data-link-index'));
+            var colIdx = Number(target.getAttribute('data-col-index'));
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[linkIdx] && Array.isArray(navList[linkIdx].mega_columns) && colIdx >= 0) {
+                navList[linkIdx].mega_columns.splice(colIdx, 1);
+                renderVisual(); syncJson(true); schedulePreview();
+            }
+            return;
+        }
+        if (action === 'add-mega-item') {
+            var linkIdx = Number(target.getAttribute('data-link-index'));
+            var colIdx = Number(target.getAttribute('data-col-index'));
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[linkIdx] && Array.isArray(navList[linkIdx].mega_columns) && navList[linkIdx].mega_columns[colIdx]) {
+                var col = navList[linkIdx].mega_columns[colIdx];
+                var itemsKey = Array.isArray(col.links) && !Array.isArray(col.items) ? 'links' : 'items';
+                if (!Array.isArray(col[itemsKey])) { col[itemsKey] = []; }
+                col[itemsKey].push({ label: 'لینک جدید', url: '#', description: '', icon: 'file-text' });
+                renderVisual(); syncJson(true); schedulePreview();
+            }
+            return;
+        }
+        if (action === 'remove-mega-item') {
+            var linkIdx = Number(target.getAttribute('data-link-index'));
+            var colIdx = Number(target.getAttribute('data-col-index'));
+            var itemIdx = Number(target.getAttribute('data-item-index'));
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[linkIdx] && Array.isArray(navList[linkIdx].mega_columns) && navList[linkIdx].mega_columns[colIdx]) {
+                var col = navList[linkIdx].mega_columns[colIdx];
+                var arr = Array.isArray(col.items) ? col.items : (Array.isArray(col.links) ? col.links : null);
+                if (arr && itemIdx >= 0) {
+                    arr.splice(itemIdx, 1);
+                    renderVisual(); syncJson(true); schedulePreview();
+                }
+            }
             return;
         }
         if (action === 'add-mbb-item') {
@@ -1500,6 +1584,46 @@
         }
         if (input.hasAttribute('data-cf-text-idx')) {
             applyCustomTextChange(Number(input.getAttribute('data-cf-text-idx')), input.value);
+            return;
+        }
+        if (input.hasAttribute('data-link-mega-toggle')) {
+            var toggleIdx = Number(input.getAttribute('data-link-index'));
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[toggleIdx]) {
+                var checked = !!input.checked;
+                navList[toggleIdx].has_mega = checked;
+                navList[toggleIdx].mega_enabled = checked;
+                if (checked && !Array.isArray(navList[toggleIdx].mega_columns)) {
+                    navList[toggleIdx].mega_columns = [];
+                }
+                renderVisual(); syncJson(true); schedulePreview();
+            }
+            return;
+        }
+        if (input.hasAttribute('data-mega-col-title')) {
+            var linkIdx = Number(input.getAttribute('data-link-index'));
+            var colIdx = Number(input.getAttribute('data-col-index'));
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[linkIdx] && Array.isArray(navList[linkIdx].mega_columns) && navList[linkIdx].mega_columns[colIdx]) {
+                navList[linkIdx].mega_columns[colIdx].title = input.value;
+                syncJson(true); schedulePreview();
+            }
+            return;
+        }
+        if (input.hasAttribute('data-mega-item-key')) {
+            var linkIdx = Number(input.getAttribute('data-mega-link-index'));
+            var colIdx = Number(input.getAttribute('data-mega-col-index'));
+            var itemIdx = Number(input.getAttribute('data-mega-item-index'));
+            var itemKey = input.getAttribute('data-mega-item-key');
+            var navList = props().nav_links;
+            if (Array.isArray(navList) && navList[linkIdx] && Array.isArray(navList[linkIdx].mega_columns) && navList[linkIdx].mega_columns[colIdx]) {
+                var col = navList[linkIdx].mega_columns[colIdx];
+                var arr = Array.isArray(col.items) ? col.items : (Array.isArray(col.links) ? col.links : null);
+                if (arr && arr[itemIdx]) {
+                    arr[itemIdx][itemKey] = input.value;
+                    syncJson(true); schedulePreview();
+                }
+            }
             return;
         }
         if (input.hasAttribute('data-link-index')) {

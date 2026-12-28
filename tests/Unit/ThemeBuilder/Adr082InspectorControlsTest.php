@@ -256,6 +256,7 @@ class Adr082InspectorControlsTest extends TestCase
         $this->assertNotContains('header_social_display', $byPanel['advanced']);
 
         $this->assertContains('logo_image', $byPanel['content']);
+        $this->assertContains('header_order', $byPanel['content'], 'header_order (Layout / چیدمان) must be a Content field so the «چیدمان» section returns to the Content tab');
         $this->assertContains('mobile_bottom_bar_enable', $byPanel['content']);
         $this->assertContains('mobile_bottom_bar_items', $byPanel['content']);
         $this->assertSame(true, $definition['editor']['hideGenericStyle']);
