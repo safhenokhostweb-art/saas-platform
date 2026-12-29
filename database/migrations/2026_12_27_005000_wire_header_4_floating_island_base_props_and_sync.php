@@ -97,8 +97,7 @@ return new class extends Migration
                 'updated_at' => now(),
             ]);
 
-        // Sync any existing header-hdr-shrkty-4 records in customer-site without overriding other active headers.
-        app(CustomerSiteHeaderSyncService::class)->syncToCustomerSite(self::SLUG, $blocks[0], false);
+        // Cross-database sync into customer-site intentionally removed for DB isolation.
     }
 
     public function down(): void

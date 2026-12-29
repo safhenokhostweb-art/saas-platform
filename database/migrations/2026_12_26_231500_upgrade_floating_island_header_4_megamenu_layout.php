@@ -195,65 +195,7 @@ CSS;
             return;
         }
 
-        $hasCustomerDb = DB::select(
-            "SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = 'customer_site' LIMIT 1"
-        );
-        if ($hasCustomerDb === []) {
-            return;
-        }
-
-        $activeRow = DB::select("SELECT value FROM `customer_site`.`settings` WHERE `key` = 'active_canvas_theme_data' LIMIT 1");
-        $draftRow = DB::select("SELECT value FROM `customer_site`.`settings` WHERE `key` = 'canvas_draft_data' LIMIT 1");
-        $baseRaw = $activeRow[0]->value ?? $draftRow[0]->value ?? null;
-        if (! is_string($baseRaw) || $baseRaw === '') {
-            return;
-        }
-
-        $themeData = json_decode($baseRaw, true);
-        if (! is_array($themeData)) {
-            return;
-        }
-
-        $existingBlockId = (string) ($themeData['header_blocks'][0]['id'] ?? $block['id'] ?? 'hdr_corp_floating_04');
-        $syncedBlock = [
-            'id' => $existingBlockId !== '' ? $existingBlockId : 'hdr_corp_floating_04',
-            'type' => 'nav_header',
-            'props' => $props,
-        ];
-
-        $themeData['header_blocks'] = [$syncedBlock];
-        $encodedTheme = json_encode($themeData, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
-
-        DB::update(
-            "UPDATE `customer_site`.`settings` SET `value` = ?, `updated_at` = ? WHERE `key` = 'canvas_draft_data'",
-            [$encodedTheme, $now]
-        );
-        DB::update(
-            "UPDATE `customer_site`.`settings` SET `value` = ?, `updated_at` = ? WHERE `key` = 'active_canvas_theme_data'",
-            [$encodedTheme, $now]
-        );
-
-        $latestRev = DB::select(
-            "SELECT id, revision_number FROM `customer_site`.`theme_instance_revisions` WHERE theme_identifier = 'default' ORDER BY id DESC LIMIT 1"
-        );
-        $nextRevNum = $latestRev !== [] ? ((int) $latestRev[0]->revision_number) + 1 : 1;
-        $meta = json_encode(['theme_name' => 'قالب پایه', 'reason' => 'upgrade_header_4_megamenu_2part'], JSON_UNESCAPED_UNICODE);
-
-        DB::insert(
-            "INSERT INTO `customer_site`.`theme_instance_revisions` (`theme_identifier`, `revision_number`, `type`, `theme_data`, `metadata`, `created_at`) VALUES ('default', ?, 'publish', ?, ?, ?)",
-            [$nextRevNum, $encodedTheme, $meta, $now]
-        );
-        $newRevId = DB::select("SELECT id FROM `customer_site`.`theme_instance_revisions` WHERE theme_identifier = 'default' ORDER BY id DESC LIMIT 1")[0]->id ?? null;
-        if ($newRevId !== null) {
-            DB::update(
-                "UPDATE `customer_site`.`settings` SET `value` = ?, `updated_at` = ? WHERE `key` = 'active_theme_revision_id'",
-                [(string) $newRevId, $now]
-            );
-            DB::update(
-                "UPDATE `customer_site`.`site_themes` SET `active_revision_id` = ?, `updated_at` = ? WHERE `theme_slug` = 'default'",
-                [(int) $newRevId, $now]
-            );
-        }
+        // Cross-database sync into customer_site intentionally removed for DB isolation.
     }
 
     public function down(): void

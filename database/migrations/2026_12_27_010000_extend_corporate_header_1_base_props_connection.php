@@ -37,7 +37,7 @@ return new class extends Migration
                 'updated_at' => now(),
             ]);
 
-        $this->syncCustomerSiteDatabase($updatedProps);
+        // Cross-database sync into customer-site intentionally removed for DB isolation.
     }
 
     public function down(): void
@@ -181,44 +181,7 @@ return new class extends Migration
 
     private function connectCustomerSitePdo(): ?PDO
     {
-        $envPath = dirname(base_path()) . DIRECTORY_SEPARATOR . 'customer-site' . DIRECTORY_SEPARATOR . '.env';
-        if (! is_file($envPath)) {
-            return null;
-        }
-
-        $env = [];
-        $lines = file($envPath, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [];
-        foreach ($lines as $line) {
-            $trimmed = trim($line);
-            if ($trimmed === '' || str_starts_with($trimmed, '#')) {
-                continue;
-            }
-            $pos = strpos($trimmed, '=');
-            if ($pos === false) {
-                continue;
-            }
-            $k = trim(substr($trimmed, 0, $pos));
-            $v = trim(substr($trimmed, $pos + 1), " \t\n\r\0\x0B\"'");
-            $env[$k] = $v;
-        }
-
-        if (($env['DB_CONNECTION'] ?? 'mysql') !== 'mysql' || empty($env['DB_DATABASE'])) {
-            return null;
-        }
-
-        try {
-            $dsn = sprintf(
-                'mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4',
-                $env['DB_HOST'] ?? '127.0.0.1',
-                $env['DB_PORT'] ?? '3306',
-                $env['DB_DATABASE']
-            );
-
-            return new PDO($dsn, $env['DB_USERNAME'] ?? 'root', $env['DB_PASSWORD'] ?? '', [
-                PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
-            ]);
-        } catch (Throwable) {
-            return null;
-        }
+        // Cross-database PDO access intentionally disabled for DB isolation.
+        return null;
     }
 };

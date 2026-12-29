@@ -102,7 +102,7 @@ CSS;
                 'updated_at' => now(),
             ]);
 
-        $sync->syncToCustomerSite(self::SLUG, $blocks[0], true);
+        // Cross-database sync into customer-site intentionally removed for DB isolation.
     }
 
     public function down(): void
