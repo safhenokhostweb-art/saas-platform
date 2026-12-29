@@ -27,6 +27,9 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
     protected static string $assetKind = 'header';
     protected static string $presetModel = 'App\\Models\\CanvasHeaderPreset';
 
+    /** Canonical version of the Base Header (`nav_header`) contract. */
+    public const BASE_VERSION = '1.0.0';
+
     public const TARGET_BOTH = 'both';
     public const TARGET_TOP_HEADER = 'top_header';
     public const TARGET_MOBILE_BOTTOM_BAR = 'mobile_bottom_bar';
@@ -56,9 +59,6 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         'mobile_logo',
         'logo_mobile_image',
         'logo_badge_symbol',
-        'logo_animation',
-        'logo_animation_duration',
-        'logo_badge_symbol',
         'nav_links',
         'nav_source',
         'menu_source',
@@ -67,11 +67,19 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         'menu_location',
         'selected_menu_id',
         'selected_page_ids',
+        'phone',
         'cta_text',
         'cta_url',
         'cta_label',
+        'cta_icon',
         'cta2_text',
         'cta2_url',
+        'cta2_icon',
+        'drawer_tagline',
+        'drawer_cta_text',
+        'drawer_cta_url',
+        'drawer_cta2_text',
+        'drawer_cta2_url',
         'social_links',
         'topbar_text',
         'topbar_badge',
@@ -958,5 +966,35 @@ final class HeaderStyleCatalog extends BaseStructureStyleAsset
         }
 
         return array_replace($topBase, $mbbBase);
+    }
+
+    /**
+     * Phase 1 (Header Base + Style Architecture): retrieve the validated
+     * HeaderStyleManifest for a catalog key, slug, or alias.
+     */
+    public static function manifest(string $keyOrSlug): ?HeaderStyleManifest
+    {
+        return HeaderStyleRegistry::get($keyOrSlug);
+    }
+
+    /**
+     * Phase 1: resolve a header configuration deterministically using
+     * Base Defaults -> Style Defaults -> Customer Overrides -> HeaderViewModel.
+     *
+     * @param  array<string, mixed>  $customerProps
+     * @param  array<string, mixed>  $context
+     * @return array<string, mixed>
+     */
+    public static function resolveConfiguration(string $keyOrSlug, array $customerProps = [], array $context = []): array
+    {
+        return HeaderConfigurationResolver::resolve($keyOrSlug, $customerProps, $context);
+    }
+
+    /**
+     * Phase 1: expose the canonical Base Header version for compatibility checks.
+     */
+    public static function baseVersion(): string
+    {
+        return self::BASE_VERSION;
     }
 }

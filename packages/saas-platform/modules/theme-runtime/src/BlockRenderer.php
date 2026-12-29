@@ -102,6 +102,13 @@ class BlockRenderer
     private bool $customAssetRunnerEmitted = false;
 
     /**
+     * Controlled Phase 3 internal seam: opt-in Registry-driven Header Template
+     * Adapter dispatch. Never readable from block props, URL params, HTTP input,
+     * marketplace data, or database values. Default remains Legacy Renderer.
+     */
+    private bool $useHeaderTemplateAdapter = false;
+
+    /**
      * Phase 9 / Step 2 — same once-per-document rule for the shared
      * carousel asset, and for the same reason: several short-lived renderer
      * instances render the several carousels of one page, and each would
@@ -160,6 +167,131 @@ class BlockRenderer
             $this->setMode(is_string($this->context['mode']) ? $this->context['mode'] : '');
         }
         return $this;
+    }
+
+    /**
+     * Execute a single rendering callback with Registry-driven Header Template
+     * Adapter dispatch enabled strictly for the duration of the callback.
+     *
+     * Restores the previous dispatch state in a `finally` block even when an
+     * exception is thrown, ensuring reused BlockRenderer instances never leak
+     * Adapter mode into subsequent renders. Nested scopes restore deterministically.
+     *
+     * Never activatable from block props, URL params, HTTP input, marketplace
+     * asset content, or database values. Default remains Legacy Renderer.
+     *
+     * @template T
+     * @param  callable(self): T  $callback
+     * @return T
+     */
+    public function withHeaderTemplateAdapter(callable $callback): mixed
+    {
+        $previous = $this->useHeaderTemplateAdapter;
+        $this->useHeaderTemplateAdapter = true;
+
+        try {
+            return $callback($this);
+        } finally {
+            $this->useHeaderTemplateAdapter = $previous;
+        }
+    }
+
+    /**
+     * Controlled Registry-driven Header Template Adapter dispatch seam.
+     *
+     * Returns rendered body HTML when opt-in scoped dispatch is active AND the
+     * style resolves to a compatible, validated adapter in HeaderStyleRegistry.
+     * Builds trusted runtime context exclusively from host context and canonical
+     * searchRoutes() — never from customer block properties.
+     */
+    private function renderHeaderBodyViaAdapter(
+        string $styleKey,
+        array $props,
+        string $rootId,
+        string $menuLabel,
+        array $resolvedHeader = []
+    ): ?string {
+        if (!$this->useHeaderTemplateAdapter) {
+            return null;
+        }
+
+        $adapter = Header\HeaderStyleRegistry::resolveAdapter($styleKey);
+        if ($adapter === null) {
+            return null;
+        }
+
+        $resolution = Header\HeaderConfigurationResolver::resolve($styleKey, $props);
+        if (!($resolution['compatible'] ?? false)) {
+            return null;
+        }
+
+        /** @var Header\HeaderViewModel $baseVm */
+        $baseVm = $resolution['view_model'];
+        $effectiveProps = array_replace(
+            $resolution['style_defaults'],
+            $resolution['customer_overrides'],
+            [
+                '_root_id' => $rootId,
+                'menu_label' => $menuLabel,
+            ]
+        );
+
+        // Trusted host/runtime context — strictly separated from customer props.
+        $searchScope = trim($this->stringify($effectiveProps['search_scope'] ?? 'all'));
+        if (!in_array($searchScope, ['all', 'products', 'posts'], true)) {
+            $searchScope = 'all';
+        }
+        $searchRoutes = $this->searchRoutes();
+        $resolvedScope = isset($searchRoutes[$searchScope])
+            ? $searchScope
+            : (isset($searchRoutes['all']) ? 'all' : ($searchRoutes !== [] ? (string) array_key_first($searchRoutes) : $searchScope));
+        $primarySearchRoute = $searchRoutes[$resolvedScope] ?? null;
+        $suggest = (string) ($this->siteEndpoints()['suggest'] ?? '');
+        $cartEndpoints = $this->cartEndpoints();
+        $cartAssets = '';
+        if ($cartEndpoints !== null && $this->flag($effectiveProps['show_cart'] ?? false)) {
+            // Note: BlockRenderer::renderNavHeader() line 6442 may have already
+            // set $this->cartAssetsEmitted = true inside a generic $cartHtml variable
+            // that the corporate_v1 branch discards. Read cart.js directly for the
+            // Adapter runtime context so the Adapter emits it exactly once.
+            $cartJs = @file_get_contents(ThemeRuntimeServiceProvider::cartScriptPath());
+            if (!is_string($cartJs) || $cartJs === '') {
+                throw new \RuntimeException('Theme runtime packaging fault: cart.js is missing.');
+            }
+            $this->cartAssetsEmitted = true;
+            $cartAssets = '<script data-tb-block-asset="cart">' . $cartJs . '</script>';
+        }
+        $runtimeContext = [
+            'is_logged_in' => $this->flag($this->context['is_logged_in'] ?? false),
+            'search_scope' => $resolvedScope,
+            'search_action' => is_array($primarySearchRoute) ? (string) ($primarySearchRoute['action'] ?? '') : '',
+            'search_param' => is_array($primarySearchRoute) ? (string) ($primarySearchRoute['param'] ?? 'q') : 'q',
+            'search_params' => is_array($primarySearchRoute['params'] ?? null) ? $primarySearchRoute['params'] : [],
+            'search_routes' => $searchRoutes,
+            'search_suggest' => ($suggest !== '' && \SaaSPlatform\ThemeRuntime\Security\HtmlSanitizer::isValidUrl($suggest)) ? $suggest : '',
+            'cart' => $cartEndpoints,
+            'cart_assets' => $cartAssets,
+            'digits' => $this->context['digits'] ?? null,
+        ];
+
+        $viewData = $resolvedHeader !== [] ? $resolvedHeader : $baseVm->data();
+        $viewModel = new Header\HeaderViewModel(
+            styleId: $baseVm->styleId,
+            baseType: $baseVm->baseType,
+            baseVersion: $baseVm->baseVersion,
+            data: $viewData,
+            resolvedProps: $effectiveProps,
+            cssAssets: $baseVm->cssAssets,
+            jsAdapter: $baseVm->jsAdapter,
+            responsiveRules: $baseVm->responsiveRules,
+            previewConfig: $baseVm->previewConfig,
+            ownership: $baseVm->ownership,
+            runtimeContext: $runtimeContext,
+        );
+
+        $this->headerNeedsScript = true;
+
+        return $adapter->render($viewModel);
     }
 
     protected function siteAssetEntitlements(): ?SiteAssetEntitlements
@@ -4835,7 +4967,7 @@ class BlockRenderer
         $corpLoginHtml = $loginLabel !== ''
             ? '<a class="tb-corp-topbar-link tb-corp-topbar-login" href="' . $loginUrl . '" data-tb-header-element="corp_login"' . $this->inspectorSectionAttrs('topbar', 'corporate_topbar_login_label', 'topbar_color', 'topbar_enable') . '>' . $this->escape($loginLabel) . '</a>'
             : '';
-        $corpLangHtml = '<span class="tb-corp-lang" data-tb-header-element="corp_lang" aria-label="Language switch"' . $this->inspectorSectionAttrs('topbar', 'corporate_lang_active', 'topbar_color', 'topbar_enable') . '><a class="tb-corp-lang-link is-active" href="' . $langActiveUrl . '">' . $this->escape($langActive) . '</a><span class="tb-corp-lang-sep" aria-hidden="true">|</span><a class="tb-corp-lang-link" href="' . $langAltUrl . '">' . $this->escape($langAlt) . '</a></span>';
+        $corpLangHtml = '<span class="tb-corp-lang" role="group" data-tb-header-element="corp_lang" aria-label="Language switch"' . $this->inspectorSectionAttrs('topbar', 'corporate_lang_active', 'topbar_color', 'topbar_enable') . '><a class="tb-corp-lang-link is-active" href="' . $langActiveUrl . '">' . $this->escape($langActive) . '</a><span class="tb-corp-lang-sep" aria-hidden="true">|</span><a class="tb-corp-lang-link" href="' . $langAltUrl . '">' . $this->escape($langAlt) . '</a></span>';
         if ($corpLoginHtml !== '') {
             $slotHtml['corp_login'] = $corpLoginHtml;
         }
@@ -4932,17 +5064,26 @@ class BlockRenderer
         }
         $slotHtml['menu'] = '<nav class="tb-corp-nav-list" data-tb-header-element="menu" data-widget-slot="menu"' . $this->inspectorSectionAttrs('menu', 'nav_links', 'menu_source', 'menu_align', 'menu_gap') . ' aria-label="' . $this->escapeAttr($menuLabel) . '">' . $navItems . '</nav>';
 
-        $buildRowsMarkup = static function (array $rowsMap) use ($slotHtml, $renderRowSlots, $topbarEnable, $topbarMobileClass, $topbarInspector, $topbarStyleAttr): array {
+        $buildRowsMarkup = static function (array $rowsMap, string $bpSuffix = '') use ($slotHtml, $renderRowSlots, $topbarEnable, $topbarMobileClass, $topbarInspector, $topbarStyleAttr, $safeId): array {
+            $bpSlots = $slotHtml;
+            if ($bpSuffix !== '' && isset($bpSlots['menu'])) {
+                $idPrefix = preg_quote($safeId . '_mega_', '/');
+                $bpSlots['menu'] = (string) preg_replace(
+                    '/\b(id|aria-controls)="' . $idPrefix . '(\d+)"/',
+                    '$1="' . $safeId . '_mega_$2_' . $bpSuffix . '"',
+                    $bpSlots['menu']
+                );
+            }
             $r1 = $rowsMap['row1'] ?? ['topbar_msgs'];
             $r2 = $rowsMap['row2'] ?? ['logo', 'search', 'cta', 'burger'];
             $r3 = $rowsMap['row3'] ?? ['menu'];
             $tb = '';
             if ($topbarEnable) {
-                $tbContent = $renderRowSlots($r1, $slotHtml);
+                $tbContent = $renderRowSlots($r1, $bpSlots);
                 $tb = '<div class="tb-corp-topbar' . $topbarMobileClass . '" data-tb-header-row="row1"' . $topbarInspector . $topbarStyleAttr . '><div class="tb-corp-topbar-inner">' . $tbContent . '</div></div>';
             }
-            $mainHtml = '<div class="tb-corp-main" data-tb-header-row="row2"><div class="tb-corp-main-inner">' . $renderRowSlots($r2, $slotHtml) . '</div></div>';
-            $r3Content = $renderRowSlots($r3, $slotHtml);
+            $mainHtml = '<div class="tb-corp-main" data-tb-header-row="row2"><div class="tb-corp-main-inner">' . $renderRowSlots($r2, $bpSlots) . '</div></div>';
+            $r3Content = $renderRowSlots($r3, $bpSlots);
             $navHtml = $r3Content !== '' ? '<div class="tb-corp-nav" data-tb-header-row="row3"><div class="tb-corp-nav-inner">' . $r3Content . '</div></div>' : '';
             return [$tb, $mainHtml . $navHtml];
         };
@@ -4958,8 +5099,8 @@ class BlockRenderer
             $mobileRows = is_array($mobileRaw) && $mobileRaw !== []
                 ? Header\HeaderLayoutResolver::resolve(array_replace($props, ['header_rows' => $mobileRaw]), $corpDef)['rows']
                 : $layoutRows;
-            [$tbTablet, $stickyTablet] = $buildRowsMarkup($tabletRows);
-            [$tbMobile, $stickyMobile] = $buildRowsMarkup($mobileRows);
+            [$tbTablet, $stickyTablet] = $buildRowsMarkup($tabletRows, 'tablet');
+            [$tbMobile, $stickyMobile] = $buildRowsMarkup($mobileRows, 'mobile');
             $topbar = '<div class="tb-corp-bp tb-corp-bp--desktop">' . $topbar . '</div>'
                 . '<div class="tb-corp-bp tb-corp-bp--tablet">' . $tbTablet . '</div>'
                 . '<div class="tb-corp-bp tb-corp-bp--mobile">' . $tbMobile . '</div>';
@@ -4983,7 +5124,7 @@ class BlockRenderer
                 . '<form class="tb-corp-search-form"' . $searchAttrs . ' role="search">'
                 . $hiddenSearchInputs
                 . '<span class="tb-corp-search-ico" aria-hidden="true">' . $this->iconHtml('search') . '</span>'
-                . '<input class="tb-corp-search-input" type="search" name="' . $this->escapeAttr($searchParam) . '" placeholder="' . $this->escapeAttr($searchPlaceholder) . '" autocomplete="off">'
+                . '<input class="tb-corp-search-input" type="search" name="' . $this->escapeAttr($searchParam) . '" placeholder="' . $this->escapeAttr($searchPlaceholder) . '" aria-label="' . $this->escapeAttr($searchPlaceholder !== '' ? $searchPlaceholder : ($searchTitle !== '' ? $searchTitle : 'جستجو در سایت')) . '" autocomplete="off">'
                 . '<button class="tb-corp-search-submit" type="submit">جستجو</button>'
                 . '</form>'
                 . $chipsBlock
@@ -6945,12 +7086,14 @@ class BlockRenderer
 
         if ($isCorporateV1) {
             $headerAssetId = Header\HeaderStyleCatalog::uniqueIdFor($skin);
+            $corporateBodyHtml = $this->renderHeaderBodyViaAdapter($skin, $props, $rootId, $menuLabel, $resolvedHeader)
+                ?? $this->renderCorporateV1NavHeaderBody($props, $rootId, $menuLabel, $resolvedHeader);
 
             return $headerStyle['style']
                 . $customCssStyle
                 . '<div id="' . $this->escapeAttr($rootId) . '" class="' . $headerClass . '"' . $headerSetAttr . ' style="background:' . $background . ';color:' . $textColor . ';--tb-nav-header-glow:' . $glowColor . $animStyleVar . $colorVars . ';" dir="' . $dir . '" data-tb-block-id="' . $this->escapeAttr($id) . '" data-canvas-block-id="' . $this->escapeAttr($id) . '" data-tb-block-type="nav_header" data-tb-base-id="base:header" data-tb-asset-id="' . $this->escapeAttr($headerAssetId) . '"' . $headerAttrs . $motionInspectorAttrs . '>'
                 . '<div class="' . $rootClass . '">'
-                . $this->renderCorporateV1NavHeaderBody($props, $rootId, $menuLabel, $resolvedHeader)
+                . $corporateBodyHtml
                 . $scrollProgressHtml
                 . '</div></div>'
                 . $mobileBottomBarHtml
